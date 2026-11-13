@@ -1,0 +1,1133 @@
+{
+  "original_tip": "e70bb49ee2f3718f1a75f4f96d01afd90bb43fdf",
+  "papers": [
+    {
+      "path": "2025.10.02.680057v1.full.pdf",
+      "oid": "027dfb65fafb22da22b8565216c26b734c26e200",
+      "bytes": 2102886,
+      "mode": "100644",
+      "sha256": "55c6a9d769e0ce75a7150f73add81259789e12d03940632931c6183c8820ba2b",
+      "library_path": "repo-rescue-2026-11-13/papers/55c6a9d769e0ce75--2025.10.02.680057v1.full.pdf"
+    },
+    {
+      "path": "paper/graphplay_pitch.pdf",
+      "oid": "35bd1bdcd2b5746b5916c427fb19246b6acd6258",
+      "bytes": 121515,
+      "mode": "100644",
+      "sha256": "68399431956a3d74b3d7aed30609e0a64210d6b439aa74cdd5ac618d4aff6537",
+      "library_path": "repo-rescue-2026-11-13/papers/68399431956a3d74--graphplay_pitch.pdf"
+    },
+    {
+      "path": "paper/quasi_infinite_adjoint_v3.pdf",
+      "oid": "face1097138bb90d3de8fe735ee82b866009cb56",
+      "bytes": 216783,
+      "mode": "100644",
+      "sha256": "f53ecdd5dd1ba25ef0e4a237231d6dd67b13294e2d6cbf571ce6de819eab4c88",
+      "library_path": "repo-rescue-2026-11-13/papers/f53ecdd5dd1ba25e--quasi_infinite_adjoint_v3.pdf"
+    },
+    {
+      "path": "paper/research_program.pdf",
+      "oid": "ff8e945b00a9a8c8cdea1b0ed94ae787d0aafa80",
+      "bytes": 411313,
+      "mode": "100644",
+      "sha256": "10197765fabaee0c50dd0ddc30f32b52ce48731dd53aa8a4b21f630c9f5f750c",
+      "library_path": "repo-rescue-2026-11-13/papers/10197765fabaee0c--research_program.pdf"
+    },
+    {
+      "path": "references/0708.2096.pdf",
+      "oid": "18176d7355563ba513283933976a01aaf4b22e9f",
+      "bytes": 180614,
+      "mode": "100644",
+      "sha256": "52b53bf83df8ed8eb3210526979e0ad76a219c6e0037b3d19286adc001cb1038",
+      "library_path": "repo-rescue-2026-11-13/papers/52b53bf83df8ed8e--0708.2096.pdf"
+    },
+    {
+      "path": "references/0806.2074.pdf",
+      "oid": "a33a7751157cdf920c2052b78f0e0c5e3dbdf6af",
+      "bytes": 304851,
+      "mode": "100644",
+      "sha256": "7a10aaf96db32bd3c52bf976e5a71ccc1a70b4b0cb00996e562511414eba584f",
+      "library_path": "repo-rescue-2026-11-13/papers/7a10aaf96db32bd3--0806.2074.pdf"
+    },
+    {
+      "path": "references/0808.2382.pdf",
+      "oid": "b5ed888cc0ca52bfd93dcd3b8c883420a51a6f4b",
+      "bytes": 629406,
+      "mode": "100644",
+      "sha256": "b9a8b03c18c85014f4542690281a1aad8b0b53c563fd8aed6f4ba3bbd9004dce",
+      "library_path": "repo-rescue-2026-11-13/papers/b9a8b03c18c85014--0808.2382.pdf"
+    },
+    {
+      "path": "references/0907.2148.pdf",
+      "oid": "8ab6ef3c4df34917ccc408f7bdd11d7472b116d2",
+      "bytes": 229132,
+      "mode": "100644",
+      "sha256": "1f078b729584f81558ae2fb815c002e29a9d1576c814ee29f12d339cbddada59",
+      "library_path": "repo-rescue-2026-11-13/papers/1f078b729584f815--0907.2148.pdf"
+    },
+    {
+      "path": "references/0909.0431.pdf",
+      "oid": "22eb7c1f8ed5f8759706d29ce67c5e9744b036c7",
+      "bytes": 212012,
+      "mode": "100644",
+      "sha256": "762ef2866e889ae0bf7a10ea24e0778b23992ef789b20c5566e6d93630f29042",
+      "library_path": "repo-rescue-2026-11-13/papers/762ef2866e889ae0--0909.0431.pdf"
+    },
+    {
+      "path": "references/1003.5588.pdf",
+      "oid": "2dd55f623a2d9954853ee01dcd7c49dc0003dc08",
+      "bytes": 171257,
+      "mode": "100644",
+      "sha256": "0b670baec59a94f47e389e45933a2c8ede482a82ad3e7cb374270c284a7ed629",
+      "library_path": "repo-rescue-2026-11-13/papers/0b670baec59a94f4--1003.5588.pdf"
+    },
+    {
+      "path": "references/1009.1340.pdf",
+      "oid": "cb9d4dcb766e5412a49bc9ff90f5a33614ab0558",
+      "bytes": 250942,
+      "mode": "100644",
+      "sha256": "8e50abbce2d58dfa64525eb1674dc618554952d5c770ca8df5143430a93b74e7",
+      "library_path": "repo-rescue-2026-11-13/papers/8e50abbce2d58dfa--1009.1340.pdf"
+    },
+    {
+      "path": "references/1011.0231.pdf",
+      "oid": "3292f667d0b559c26c538ff84d755dfe2a917aea",
+      "bytes": 158367,
+      "mode": "100644",
+      "sha256": "0308c39ef541509b912db9941a0ee15c3457e55dd59c655d6a4c902d2f14639b",
+      "library_path": "repo-rescue-2026-11-13/papers/0308c39ef541509b--1011.0231.pdf"
+    },
+    {
+      "path": "references/1102.4898.pdf",
+      "oid": "5f0ed69590139e473ba8b3d1401a3a2b3f43707c",
+      "bytes": 276206,
+      "mode": "100644",
+      "sha256": "4923f2df5334434aa2e3cb80e33295f83268d5d1611e9ef3b8f7e33ade8d2006",
+      "library_path": "repo-rescue-2026-11-13/papers/4923f2df5334434a--1102.4898.pdf"
+    },
+    {
+      "path": "references/1103.2578.pdf",
+      "oid": "a245857c047ba92f27e19e87de3a17f57bf89277",
+      "bytes": 150772,
+      "mode": "100644",
+      "sha256": "d9b6d9603f8f9103b153beaef53427b42d588aa73a89b907c0ac3150633cf28e",
+      "library_path": "repo-rescue-2026-11-13/papers/d9b6d9603f8f9103--1103.2578.pdf"
+    },
+    {
+      "path": "references/1108.0339.pdf",
+      "oid": "1cdf8aa434045b3f461a4be70131e3179f564fef",
+      "bytes": 283556,
+      "mode": "100644",
+      "sha256": "d21bc5a47496cc1582a5f78cd95b5f26ccfcc5912223f9cb21d9922f4be4cc20",
+      "library_path": "repo-rescue-2026-11-13/papers/d21bc5a47496cc15--1108.0339.pdf"
+    },
+    {
+      "path": "references/1201.4822.pdf",
+      "oid": "41f722ff16946639109f54c5fe20459792c8d3ac",
+      "bytes": 155820,
+      "mode": "100644",
+      "sha256": "390ca171d90fcaea5f7f672935c9eb48e4550f498654b48c3762d9db41fa6672",
+      "library_path": "repo-rescue-2026-11-13/papers/390ca171d90fcaea--1201.4822.pdf"
+    },
+    {
+      "path": "references/1211.0505.pdf",
+      "oid": "948c628470c1a1b15a59088465478f8315c42007",
+      "bytes": 227158,
+      "mode": "100644",
+      "sha256": "82a6491463fb389f4c3356ff21ea5ee8c7a9e8ec098c8f26dacd3055ba51b85c",
+      "library_path": "repo-rescue-2026-11-13/papers/82a6491463fb389f--1211.0505.pdf"
+    },
+    {
+      "path": "references/1212.1724.pdf",
+      "oid": "656abddfe8c2397938defc5c4fb226737fd44288",
+      "bytes": 395934,
+      "mode": "100644",
+      "sha256": "239d4be3f9359458bbe593ffc5fba021b86be3222821c0db208b94ecc50ded8e",
+      "library_path": "repo-rescue-2026-11-13/papers/239d4be3f9359458--1212.1724.pdf"
+    },
+    {
+      "path": "references/1301.0973.pdf",
+      "oid": "1a0eb90320bb72b535293a83f914e7a99c738948",
+      "bytes": 188377,
+      "mode": "100644",
+      "sha256": "87c6d270c5fb25fddc13866278c07bfdf903c6ae35a12ea75453faa3325617f0",
+      "library_path": "repo-rescue-2026-11-13/papers/87c6d270c5fb25fd--1301.0973.pdf"
+    },
+    {
+      "path": "references/1301.5889.pdf",
+      "oid": "dfd2b3842cfb3a643aef63ea00c59645eb3a2208",
+      "bytes": 201715,
+      "mode": "100644",
+      "sha256": "3bccf6c42df38240af91c3d44ac0d79ae79bdc96f80a00b2bd227ea0290bdb9c",
+      "library_path": "repo-rescue-2026-11-13/papers/3bccf6c42df38240--1301.5889.pdf"
+    },
+    {
+      "path": "references/1310.3885.pdf",
+      "oid": "af3f07ca960485762cb6b24d645006e5ddabdb64",
+      "bytes": 306596,
+      "mode": "100644",
+      "sha256": "88671de5f580c79e735bbe942f154d7e8347d6571c7efd311e6888f9f2158f33",
+      "library_path": "repo-rescue-2026-11-13/papers/88671de5f580c79e--1310.3885.pdf"
+    },
+    {
+      "path": "references/1401.1745.pdf",
+      "oid": "b550d473a4b50b2dce5a7ba75ba454b691149117",
+      "bytes": 282397,
+      "mode": "100644",
+      "sha256": "450abb3682ee5ae498a700bd8cfe3e79d8d8fb38964dfebe2967de9bc2a2e7df",
+      "library_path": "repo-rescue-2026-11-13/papers/450abb3682ee5ae4--1401.1745.pdf"
+    },
+    {
+      "path": "references/1406.0339.pdf",
+      "oid": "bfdcea528d2d9569f0b8fbf2db34073ce366cb46",
+      "bytes": 611830,
+      "mode": "100644",
+      "sha256": "2336845937d4e662eee0a3ea153484deab7bc5f8672a96c2b32d15e19981a192",
+      "library_path": "repo-rescue-2026-11-13/papers/2336845937d4e662--1406.0339.pdf"
+    },
+    {
+      "path": "references/1409.5840.pdf",
+      "oid": "15d7260bc500e7d133305843e3b6570881c24851",
+      "bytes": 301782,
+      "mode": "100644",
+      "sha256": "0f6369d9087466817b752e68d7dd14d31a5e95f3586ee427f9630058608d7436",
+      "library_path": "repo-rescue-2026-11-13/papers/0f6369d908746681--1409.5840.pdf"
+    },
+    {
+      "path": "references/1501.04396.pdf",
+      "oid": "7b7faf5cae12426410d4c2215f970158fa456c44",
+      "bytes": 173165,
+      "mode": "100644",
+      "sha256": "02f9ee06f5e36ce90ec31e94bbdd61bcd6f0b55c828ba9fcd1ac40e012ccabfd",
+      "library_path": "repo-rescue-2026-11-13/papers/02f9ee06f5e36ce9--1501.04396.pdf"
+    },
+    {
+      "path": "references/1508.01327.pdf",
+      "oid": "b00d787942096975cbc913f8b7b9308c757e2f2a",
+      "bytes": 604661,
+      "mode": "100644",
+      "sha256": "76abda9d6612d7523c4ae60005e9129ee7a12df703263e4b35bbbf2bdb9e362a",
+      "library_path": "repo-rescue-2026-11-13/papers/76abda9d6612d752--1508.01327.pdf"
+    },
+    {
+      "path": "references/1508.05458.pdf",
+      "oid": "cd8f10242bf424002135a4acb6d5f19f31fc656c",
+      "bytes": 168092,
+      "mode": "100644",
+      "sha256": "10fef5fe3b8f14631e0cf836e287d36a83925ee7426669cfd915769918442e4e",
+      "library_path": "repo-rescue-2026-11-13/papers/10fef5fe3b8f1463--1508.05458.pdf"
+    },
+    {
+      "path": "references/1605.05260.pdf",
+      "oid": "2e15a5f88a00a50811cecfa944113bbf286f2db3",
+      "bytes": 325719,
+      "mode": "100644",
+      "sha256": "83af4d6383335ffae5d2bab4ca58ddacd667652fe2c5f7ee2b21a8f545a0f118",
+      "library_path": "repo-rescue-2026-11-13/papers/83af4d6383335ffa--1605.05260.pdf"
+    },
+    {
+      "path": "references/1606.02264.pdf",
+      "oid": "d7a5a70e4e1d07b0cdb521ac9749859622afeaee",
+      "bytes": 294543,
+      "mode": "100644",
+      "sha256": "889c2ff1b04649f34097efe84a07dd3cc51702ce29dcfbc87b009402a151e135",
+      "library_path": "repo-rescue-2026-11-13/papers/889c2ff1b04649f3--1606.02264.pdf"
+    },
+    {
+      "path": "references/1609.01854.pdf",
+      "oid": "dd06b44dd4b564052bf42081c3ec28bb70d8c20d",
+      "bytes": 71115,
+      "mode": "100644",
+      "sha256": "8e297d2fea3413b6eb0aca0264737e5734d95c04bea713a766eb72a951566066",
+      "library_path": "repo-rescue-2026-11-13/papers/8e297d2fea3413b6--1609.01854.pdf"
+    },
+    {
+      "path": "references/1701.04145.pdf",
+      "oid": "c177c7682abbb87fc7db68cbb1b4d8350ad11c57",
+      "bytes": 204029,
+      "mode": "100644",
+      "sha256": "259d9cdb75b2e280d11634365a91f645af07e65bde12821537fc57e55d95aa18",
+      "library_path": "repo-rescue-2026-11-13/papers/259d9cdb75b2e280--1701.04145.pdf"
+    },
+    {
+      "path": "references/1706.06939.pdf",
+      "oid": "a41d5146db5542d0f5a770dd0b3af3b5dcb40f0d",
+      "bytes": 345268,
+      "mode": "100644",
+      "sha256": "88043301e88a56af6cb3d6b85d536a758a6d4ecaf778f894f61337ed1243c71a",
+      "library_path": "repo-rescue-2026-11-13/papers/88043301e88a56af--1706.06939.pdf"
+    },
+    {
+      "path": "references/1709.03591.pdf",
+      "oid": "fafb848760328081525a62e97c0ac4b0c4abdcc7",
+      "bytes": 151774,
+      "mode": "100644",
+      "sha256": "2be5ebe7c4731e9b6b47fd065c979b08f7689a209daf245fb7b0443bd1ce0118",
+      "library_path": "repo-rescue-2026-11-13/papers/2be5ebe7c4731e9b--1709.03591.pdf"
+    },
+    {
+      "path": "references/1709.07975.pdf",
+      "oid": "905ba8bd79574ff66be5e04e1ac96f2e09934190",
+      "bytes": 364605,
+      "mode": "100644",
+      "sha256": "38144135a59eabdbf51c850b267491a27e5320f3a88d03729b66c6f678e3d028",
+      "library_path": "repo-rescue-2026-11-13/papers/38144135a59eabdb--1709.07975.pdf"
+    },
+    {
+      "path": "references/1710.02705.pdf",
+      "oid": "9737304dfac10bfd73593aea9c81bcc580177fbd",
+      "bytes": 178294,
+      "mode": "100644",
+      "sha256": "7c7b423290fb8015a23707060f411feb70bb651b80420f8b5e4939a5fc241373",
+      "library_path": "repo-rescue-2026-11-13/papers/7c7b423290fb8015--1710.02705.pdf"
+    },
+    {
+      "path": "references/1811.00626.pdf",
+      "oid": "10e429b46d74160483f80c39995c8390a0cb2fed",
+      "bytes": 980429,
+      "mode": "100644",
+      "sha256": "317ed5a7a036fbc95ec5bbfd0ec2e96367172c494316bd2c3b9c317632b46ce2",
+      "library_path": "repo-rescue-2026-11-13/papers/317ed5a7a036fbc9--1811.00626.pdf"
+    },
+    {
+      "path": "references/1906.01591.pdf",
+      "oid": "1cca3fc7c2d48df4ec97d4fd88542904fa265269",
+      "bytes": 264863,
+      "mode": "100644",
+      "sha256": "93e76fec1ba9e11953fc092361b6259e9413e97b870b02af861485f672c34096",
+      "library_path": "repo-rescue-2026-11-13/papers/93e76fec1ba9e119--1906.01591.pdf"
+    },
+    {
+      "path": "references/1907.04729.pdf",
+      "oid": "95ad955a7057ec6d1d186310b5492bbada3dd944",
+      "bytes": 261312,
+      "mode": "100644",
+      "sha256": "afe1b45f4a102252fbc6d6f65028ef66141be6105db20dbbe0ce7feaf9ce8e63",
+      "library_path": "repo-rescue-2026-11-13/papers/afe1b45f4a102252--1907.04729.pdf"
+    },
+    {
+      "path": "references/1911.01953.pdf",
+      "oid": "51d8e7ac9fa5b001b09793f33137651458d1c5d2",
+      "bytes": 816048,
+      "mode": "100644",
+      "sha256": "b49ad59feb3345e9955b2e075710d22dc0204a0239c8fdc01f06888b6ad0b6b7",
+      "library_path": "repo-rescue-2026-11-13/papers/b49ad59feb3345e9--1911.01953.pdf"
+    },
+    {
+      "path": "references/2002.04666.pdf",
+      "oid": "c10d27d7d49b842515c9c5d2d00f7d27f01ae141",
+      "bytes": 402170,
+      "mode": "100644",
+      "sha256": "5e555e40badea731ccde450db2104f4ff676536009cf1def6ef74b66ed90f9be",
+      "library_path": "repo-rescue-2026-11-13/papers/5e555e40badea731--2002.04666.pdf"
+    },
+    {
+      "path": "references/2004.00677.pdf",
+      "oid": "aac92934d8e0201be05f6f3b4208c5900d5ade71",
+      "bytes": 2503127,
+      "mode": "100644",
+      "sha256": "ea2674ba7383c89db5eb15a5c4147a5d29b8466ed2345549355a9906686e36ae",
+      "library_path": "repo-rescue-2026-11-13/papers/ea2674ba7383c89d--2004.00677.pdf"
+    },
+    {
+      "path": "references/2004.01129.pdf",
+      "oid": "0cb69302fc5e0ec006f52e861986dfb0ed50b050",
+      "bytes": 283795,
+      "mode": "100644",
+      "sha256": "974c7336579815649f4cac9701112758db690892e7c650b38489be97608f8e59",
+      "library_path": "repo-rescue-2026-11-13/papers/974c733657981564--2004.01129.pdf"
+    },
+    {
+      "path": "references/2004.12686.pdf",
+      "oid": "cdb94da9260e5b7bc68b35e713d7cf614c163cc3",
+      "bytes": 1244709,
+      "mode": "100644",
+      "sha256": "75ba0b35b0d2e25a0660f794115e3b72e318e8c52fe3b2ff5c0149c0d2551b40",
+      "library_path": "repo-rescue-2026-11-13/papers/75ba0b35b0d2e25a--2004.12686.pdf"
+    },
+    {
+      "path": "references/2110.07762.pdf",
+      "oid": "7c5ac4c6cc46a16ccade4182f35e546f434a3c2c",
+      "bytes": 207603,
+      "mode": "100644",
+      "sha256": "a578a053805f5e44ea0124bf66ed3398bfa9c84df8ca9b6f40c0042edd893f06",
+      "library_path": "repo-rescue-2026-11-13/papers/a578a053805f5e44--2110.07762.pdf"
+    },
+    {
+      "path": "references/2110.13686.pdf",
+      "oid": "2e3346b838d96c4e32a3b379fe7fdf2a96029228",
+      "bytes": 1767189,
+      "mode": "100644",
+      "sha256": "9e7a84e1f9479d4ca03d6619d17e3b2e15feb09fb360356d618aca01604224d1",
+      "library_path": "repo-rescue-2026-11-13/papers/9e7a84e1f9479d4c--2110.13686.pdf"
+    },
+    {
+      "path": "references/2204.04355.pdf",
+      "oid": "2ac3ec4cff2ef77d756670611780e4d5d4268d57",
+      "bytes": 895086,
+      "mode": "100644",
+      "sha256": "95e12e97a4197fea94504d98079dc8efe56c356298eef574760ebacd609961ab",
+      "library_path": "repo-rescue-2026-11-13/papers/95e12e97a4197fea--arxiv-2204.04355.pdf"
+    },
+    {
+      "path": "references/2206.02995.pdf",
+      "oid": "b5c80cdfe8875a44154136b37bad92d93004366f",
+      "bytes": 452087,
+      "mode": "100644",
+      "sha256": "dfa573a5e38fb3b5065a27ce35673006433e1252d7ae3d2e9ac90c16e2bffaaa",
+      "library_path": "repo-rescue-2026-11-13/papers/dfa573a5e38fb3b5--2206.02995.pdf"
+    },
+    {
+      "path": "references/2209.07688.pdf",
+      "oid": "322a5edb6bd13b796a4dc8378c0717d4b130d138",
+      "bytes": 159149,
+      "mode": "100644",
+      "sha256": "6f498f7910dfb3df302e8900bcc4338134ef2db620d10d4bc49caa0ef97ea886",
+      "library_path": "repo-rescue-2026-11-13/papers/6f498f7910dfb3df--2209.07688.pdf"
+    },
+    {
+      "path": "references/2209.08160.pdf",
+      "oid": "57f5583f0fca9e72340978a14597051ec39087ce",
+      "bytes": 145222,
+      "mode": "100644",
+      "sha256": "1883c10028fec68e15f8e8cc59b00c5303be5753bcc3c4c0436f18988fc84df4",
+      "library_path": "repo-rescue-2026-11-13/papers/1883c10028fec68e--2209.08160.pdf"
+    },
+    {
+      "path": "references/2210.10720.pdf",
+      "oid": "5471c1f3b68246df7c1e049fb1950029da2de503",
+      "bytes": 632959,
+      "mode": "100644",
+      "sha256": "32a1dee06744e7714bbdf3e369e6d4f27bd52db71089983c8de51012a75474f0",
+      "library_path": "repo-rescue-2026-11-13/papers/32a1dee06744e771--2210.10720.pdf"
+    },
+    {
+      "path": "references/2211.14704.pdf",
+      "oid": "5d7eadccc03d80f26bfc5688a600aa5a8fc92e92",
+      "bytes": 251364,
+      "mode": "100644",
+      "sha256": "f169deccbff9cf5f2921c28f55919765ab9bc1e5c42c3f6dd9fbf30965f9192d",
+      "library_path": "repo-rescue-2026-11-13/papers/f169deccbff9cf5f--arxiv-2211.14704.pdf"
+    },
+    {
+      "path": "references/2301.01473.pdf",
+      "oid": "6ae164eb2ead6af8545b7b8661865b3121a266b9",
+      "bytes": 213067,
+      "mode": "100644",
+      "sha256": "4a2d69492de9caee0b1a8e2f7e92d38304686c725e76ac79cb1c70cf1805a41c",
+      "library_path": "repo-rescue-2026-11-13/papers/4a2d69492de9caee--2301.01473.pdf"
+    },
+    {
+      "path": "references/2301.07251.pdf",
+      "oid": "eaaf5fba3b8be0f2212e029f88839637b8cf2a7e",
+      "bytes": 467141,
+      "mode": "100644",
+      "sha256": "7731b1c3a6a75ed4aa3e32a50817d9ea4a8e2f50529ccf156d1bb874b87a78be",
+      "library_path": "repo-rescue-2026-11-13/papers/7731b1c3a6a75ed4--arxiv-2301.07251.pdf"
+    },
+    {
+      "path": "references/2305.10199.pdf",
+      "oid": "29e8855a50ec235e8b3b5e7deeae26e7b9cee8a6",
+      "bytes": 548027,
+      "mode": "100644",
+      "sha256": "dd588bc8d4cea523400fb797415bbd71602731f40ada9e8edd91cb5a1ca5d603",
+      "library_path": "repo-rescue-2026-11-13/papers/dd588bc8d4cea523--2305.10199.pdf"
+    },
+    {
+      "path": "references/2312.06906.pdf",
+      "oid": "929d43f48ee1ce280ffb71e68a67b65028c72ee0",
+      "bytes": 383842,
+      "mode": "100644",
+      "sha256": "0b1a2ffe8b4dc4ae534ca3e08737d179de26842d8dc04668704ff8c5f56d035d",
+      "library_path": "repo-rescue-2026-11-13/papers/0b1a2ffe8b4dc4ae--2312.06906.pdf"
+    },
+    {
+      "path": "references/2404.02236.pdf",
+      "oid": "8ad055be8aedb33c9b5f98db5dbf2ea9a4031ff7",
+      "bytes": 699379,
+      "mode": "100644",
+      "sha256": "fba46b1b55deeb0f888f0378599ce36ed903b6713e01c4ae599e3faaf9b2760f",
+      "library_path": "repo-rescue-2026-11-13/papers/fba46b1b55deeb0f--2404.02236.pdf"
+    },
+    {
+      "path": "references/2411.09157.pdf",
+      "oid": "476f6d522bac131e98db9e5596fe028989b4612b",
+      "bytes": 270065,
+      "mode": "100644",
+      "sha256": "1995507bfa68fd56fbf0a1383d9d21cdd213a0b0570b348aac3cfb8da37961f2",
+      "library_path": "repo-rescue-2026-11-13/papers/1995507bfa68fd56--2411.09157.pdf"
+    },
+    {
+      "path": "references/2501.08148.pdf",
+      "oid": "0544e0a44aa5ed4b33ce91589b1f2289b4920107",
+      "bytes": 4523622,
+      "mode": "100644",
+      "sha256": "94481f276e8f54b1b0cd7a226d8e0f3755c482ce0296cd68bea0f38f4d617c2e",
+      "library_path": "repo-rescue-2026-11-13/papers/94481f276e8f54b1--2501.08148.pdf"
+    },
+    {
+      "path": "references/2502.08103.pdf",
+      "oid": "b3178bcb6dee589d74cdd87e916b325832149638",
+      "bytes": 419656,
+      "mode": "100644",
+      "sha256": "77ff6daf6675826609cf558d0930cb71044331c3560e1e806ec8f93c2ff35b79",
+      "library_path": "repo-rescue-2026-11-13/papers/77ff6daf66758266--2502.08103.pdf"
+    },
+    {
+      "path": "references/2506.21108.pdf",
+      "oid": "abb5f60065129ecdd90224d9d229129011a56223",
+      "bytes": 600173,
+      "mode": "100644",
+      "sha256": "1026ed6de2f546fad22b194fabf5f745bc297362758bc959762d42e51f57b503",
+      "library_path": "repo-rescue-2026-11-13/papers/1026ed6de2f546fa--2506.21108.pdf"
+    },
+    {
+      "path": "references/2507.18872.pdf",
+      "oid": "dd819d1eb9fd53d8bbeb330e546249ae8347376b",
+      "bytes": 749587,
+      "mode": "100644",
+      "sha256": "4e63373f2c2f7b8bc614f40156d1b8645222e1888ec77f0c6d2abceacd2a14c0",
+      "library_path": "repo-rescue-2026-11-13/papers/4e63373f2c2f7b8b--2507.18872.pdf"
+    },
+    {
+      "path": "references/2508.06611.pdf",
+      "oid": "9982bad1cc0f196d69e0184c70f5ebb154519fa0",
+      "bytes": 485954,
+      "mode": "100644",
+      "sha256": "69071aef77f2db0d4835109c561ddce01a8cd95e5c797a8126ee4247ae24ad18",
+      "library_path": "repo-rescue-2026-11-13/papers/69071aef77f2db0d--arxiv-2508.06611.pdf"
+    },
+    {
+      "path": "references/2509.09948.pdf",
+      "oid": "317719c955e9a76ca5b71946cf63e7373776ddef",
+      "bytes": 464067,
+      "mode": "100644",
+      "sha256": "6d24bf0dd592bea07c567ed00800cc9bd85d6c08cf4719a3e0d25d641304f0f0",
+      "library_path": "repo-rescue-2026-11-13/papers/6d24bf0dd592bea0--2509.09948.pdf"
+    },
+    {
+      "path": "references/2510.05306.pdf",
+      "oid": "a52a14e717ade35b23d11ea77c5690077beadbfc",
+      "bytes": 461590,
+      "mode": "100644",
+      "sha256": "e89499f57155653f02bd650e09493acebb3758891cb511cde1c7b1ef80d0f8dd",
+      "library_path": "repo-rescue-2026-11-13/papers/e89499f57155653f--2510.05306.pdf"
+    },
+    {
+      "path": "references/2512.08141.pdf",
+      "oid": "e2349816f049718cab72edd0494e0f372aa4a736",
+      "bytes": 658567,
+      "mode": "100644",
+      "sha256": "2e45d9cdf420114027b894fb9e7f26d3675e7315394f16604e16f108ac18cacd",
+      "library_path": "repo-rescue-2026-11-13/papers/2e45d9cdf4201140--2512.08141.pdf"
+    },
+    {
+      "path": "references/2605.04414.pdf",
+      "oid": "f0505e579d4f40b359f0a54742b68aeb0548d773",
+      "bytes": 378839,
+      "mode": "100644",
+      "sha256": "23269f33aef430fcb6f9d948177a273e46eb4b7393783b7fa01f4844a570da09",
+      "library_path": "repo-rescue-2026-11-13/papers/23269f33aef430fc--arxiv-2605.04414.pdf"
+    },
+    {
+      "path": "references/8qvgy_v2.pdf",
+      "oid": "165326eb54d39b99bf85b8d19ceae0d38e4922a7",
+      "bytes": 1360813,
+      "mode": "100644",
+      "sha256": "a840360df5e75b228364b878f816f2079e36fb23254b3c544124ea844c4b92af",
+      "library_path": "repo-rescue-2026-11-13/papers/a840360df5e75b22--8qvgy_v2.pdf"
+    },
+    {
+      "path": "references/CTQWformer_2605.09486.pdf",
+      "oid": "d529f694cfd97403fe6174d5ebe0b6fb2095af3d",
+      "bytes": 500547,
+      "mode": "100644",
+      "sha256": "e6d87e63feccbb632566f024c403221b8813ba2da5c385eece84affb4488743f",
+      "library_path": "repo-rescue-2026-11-13/papers/e6d87e63feccbb63--CTQWformer_2605.09486.pdf"
+    },
+    {
+      "path": "references/GQWformer_2412.02285.pdf",
+      "oid": "bc4e0228eca22457bda2c9c780fbad6b7447c7fa",
+      "bytes": 1758261,
+      "mode": "100644",
+      "sha256": "c242b8605170c009468074541bb69b309a6bb42000b62ccba7dd593eca2be171",
+      "library_path": "repo-rescue-2026-11-13/papers/c242b8605170c009--GQWformer_2412.02285.pdf"
+    },
+    {
+      "path": "references/IdeNarimatsu_2209.07688.pdf",
+      "oid": "322a5edb6bd13b796a4dc8378c0717d4b130d138",
+      "bytes": 159149,
+      "mode": "100644",
+      "sha256": "6f498f7910dfb3df302e8900bcc4338134ef2db620d10d4bc49caa0ef97ea886",
+      "library_path": "repo-rescue-2026-11-13/papers/6f498f7910dfb3df--2209.07688.pdf"
+    },
+    {
+      "path": "references/JanmarkMeyerWong_1403.2228.pdf",
+      "oid": "243acb94c46c2736687bdcd2af726669d0de65e5",
+      "bytes": 383019,
+      "mode": "100644",
+      "sha256": "3dfc7fd5a2cd9b73081b9c64fe5d8d1aac0325cd25dd45729655f0367e0d7c9c",
+      "library_path": "repo-rescue-2026-11-13/papers/3dfc7fd5a2cd9b73--JanmarkMeyerWong_1403.2228.pdf"
+    },
+    {
+      "path": "references/coutinho_thesis_2014.pdf",
+      "oid": "d1c4ef82d4a116afa651ed838370a317a172f97c",
+      "bytes": 714620,
+      "mode": "100644",
+      "sha256": "a136de5ecfc92cedc369cf4359fcb277d896651ad0a7ea4582dd0aebc0de3510",
+      "library_path": "repo-rescue-2026-11-13/papers/a136de5ecfc92ced--coutinho_thesis_2014.pdf"
+    },
+    {
+      "path": "references/math0109191.pdf",
+      "oid": "b8e796c5c812e353a89d06df0f88bc7416469b2f",
+      "bytes": 166110,
+      "mode": "100644",
+      "sha256": "cd071dcfa7953c8508946ee083694124b1d2c891cafb8f5fc87d584451f8402c",
+      "library_path": "repo-rescue-2026-11-13/papers/cd071dcfa7953c85--math0109191.pdf"
+    },
+    {
+      "path": "references/psyarxiv_8qvgy.pdf",
+      "oid": "165326eb54d39b99bf85b8d19ceae0d38e4922a7",
+      "bytes": 1360813,
+      "mode": "100644",
+      "sha256": "a840360df5e75b228364b878f816f2079e36fb23254b3c544124ea844c4b92af",
+      "library_path": "repo-rescue-2026-11-13/papers/a840360df5e75b22--8qvgy_v2.pdf"
+    },
+    {
+      "path": "references/quant-ph0209106.pdf",
+      "oid": "a5b296b530b6ed7a23e17a19dca99816bd17ec42",
+      "bytes": 105269,
+      "mode": "100644",
+      "sha256": "b81a9c0e095043d972edf22a603ec493c15d10287359e29b079bdd8bc03369d0",
+      "library_path": "repo-rescue-2026-11-13/papers/b81a9c0e095043d9--quant-ph0209106.pdf"
+    },
+    {
+      "path": "references/quant-ph0308073.pdf",
+      "oid": "6eb312802a8630ef9256f053b535f175431c9d73",
+      "bytes": 125955,
+      "mode": "100644",
+      "sha256": "3c10b0e3e86b6e55b66fa6fa72dbc38d846855bc5b642d8f98d2be6fa6b9ce7c",
+      "library_path": "repo-rescue-2026-11-13/papers/3c10b0e3e86b6e55--quant-ph0308073.pdf"
+    },
+    {
+      "path": "references/quant-ph0509059.pdf",
+      "oid": "196f029f7542ce75fd130dd49aff71b15e3ccf91",
+      "bytes": 185371,
+      "mode": "100644",
+      "sha256": "15388605e7fa464b08f6f312ab394e1505bcde9e77b6707934707327dcb856b4",
+      "library_path": "repo-rescue-2026-11-13/papers/15388605e7fa464b--quant-ph0509059.pdf"
+    },
+    {
+      "path": "references/quant-ph0509163.pdf",
+      "oid": "bada8e3ebdde2b3bfb063383f3b524fa502f9a37",
+      "bytes": 204802,
+      "mode": "100644",
+      "sha256": "54a5853838f2e206b1ae30b328f6ff23899c80b1efb8ac1591154eafb6b82b0a",
+      "library_path": "repo-rescue-2026-11-13/papers/54a5853838f2e206--quant-ph0509163.pdf"
+    },
+    {
+      "path": "references/quant-ph0608044.pdf",
+      "oid": "3585e76a8da2ca4d6a094b395979920a3a35fe0f",
+      "bytes": 196647,
+      "mode": "100644",
+      "sha256": "4b0ce1b0ed8ebb60d6d28d6fd540089d5a57448d65167433f12e289d13c56e89",
+      "library_path": "repo-rescue-2026-11-13/papers/4b0ce1b0ed8ebb60--quant-ph0608044.pdf"
+    },
+    {
+      "path": "references/quant-ph_0306054.pdf",
+      "oid": "4a982ef4a68d8f02ebdaa92b4abeccfab191564e",
+      "bytes": 295764,
+      "mode": "100644",
+      "sha256": "2a70aa0b6c449ce673a6f65f525634201b368be674801d9ffeb568a525de922d",
+      "library_path": "repo-rescue-2026-11-13/papers/2a70aa0b6c449ce6--quant-ph_0306054.pdf"
+    },
+    {
+      "path": "refs/ml-theory/DEQ_1909.01377.pdf",
+      "oid": "f7f2473b416c9c28f39af5d9fde37a2d19b36de9",
+      "bytes": 856245,
+      "mode": "100644",
+      "sha256": "731b37714d475497f02af65f85024bed2deb733b4aaecb757179909fd147916c",
+      "library_path": "repo-rescue-2026-11-13/papers/731b37714d475497--DEQ_1909.01377.pdf"
+    },
+    {
+      "path": "refs/ml-theory/Giannou_LoopedProgrammable_2301.13196.pdf",
+      "oid": "7514a6a9b332dcf7a4bc796ebce14a50f37e4e12",
+      "bytes": 2075697,
+      "mode": "100644",
+      "sha256": "e3f11f6989757a0924d574a2c11d1a6afd21394111449ae27654dbd0c313b3ab",
+      "library_path": "repo-rescue-2026-11-13/papers/e3f11f6989757a09--Giannou_LoopedProgrammable_2301.13196.pdf"
+    },
+    {
+      "path": "refs/ml-theory/HRM_2506.21734.pdf",
+      "oid": "9c87a62ab6b889c83947d4240c177d527662d4aa",
+      "bytes": 2268976,
+      "mode": "100644",
+      "sha256": "81b05b03ebd92748b1bc0e59d4b6e0d8271e1e56b84d1d589a03430db79b6e25",
+      "library_path": "repo-rescue-2026-11-13/papers/81b05b03ebd92748--2506.21734-hrm-hierarchical-reasoning.pdf"
+    },
+    {
+      "path": "refs/ml-theory/LoopedLearnLearning_2311.12424.pdf",
+      "oid": "62dc9640d3937d2950bbf0d4fad190cf88007a5d",
+      "bytes": 2824503,
+      "mode": "100644",
+      "sha256": "76b3be4b761409e6987a4f74a7caa80f434e59422bbb836ffec7b2092c34ebfc",
+      "library_path": "repo-rescue-2026-11-13/papers/76b3be4b761409e6--LoopedLearnLearning_2311.12424.pdf"
+    },
+    {
+      "path": "refs/ml-theory/LoopedLengthGen_2409.15647.pdf",
+      "oid": "4b34fa409c32378d4183992d749fab1239aa3f59",
+      "bytes": 1428367,
+      "mode": "100644",
+      "sha256": "6207287dd6bef2e9fad57b2d3010a264a196d55c3cb67d8327391fee6440ac00",
+      "library_path": "repo-rescue-2026-11-13/papers/6207287dd6bef2e9--LoopedLengthGen_2409.15647.pdf"
+    },
+    {
+      "path": "refs/ml-theory/StabilityLooped_2604.15259.pdf",
+      "oid": "17e888ac692016488eeac9dcd554ff2968b50da5",
+      "bytes": 1045965,
+      "mode": "100644",
+      "sha256": "800642a2b9ac1c686940bbcf8ac577c81c6fc7adbae57ef84583c32ccb2184b4",
+      "library_path": "repo-rescue-2026-11-13/papers/800642a2b9ac1c68--StabilityLooped_2604.15259.pdf"
+    },
+    {
+      "path": "refs/ml-theory/TinyRecursive_TRM_2510.04871.pdf",
+      "oid": "43077909b90721a01c1dbbfeb62eaa979e52c3ba",
+      "bytes": 427299,
+      "mode": "100644",
+      "sha256": "c2b3ef5a8d6bc68e667aa01e8405dcfd9ebe88cfe1c6e58f04c5a6d652ce7af9",
+      "library_path": "repo-rescue-2026-11-13/papers/c2b3ef5a8d6bc68e--2510.04871-trm-tiny-recursive-model.pdf"
+    },
+    {
+      "path": "refs/ml-theory/UniversalTransformers_1807.03819.pdf",
+      "oid": "9eb6877312d85e6f48b1f6a26338d3bd2961a583",
+      "bytes": 2371799,
+      "mode": "100644",
+      "sha256": "d4b8c752b7ad28b6df67bab764ba6744c575ffe8e2f09879c750b05c7daf3e90",
+      "library_path": "repo-rescue-2026-11-13/papers/d4b8c752b7ad28b6--1807.03819-universal-transformers.pdf"
+    },
+    {
+      "path": "refs/ml-theory/acdc_2304.14997.pdf",
+      "oid": "bf4f5b26ac5f388878aeb62b878755aee56498c3",
+      "bytes": 5176466,
+      "mode": "100644",
+      "sha256": "821191725252e8a2dc666c68a3e5dd2b684900fb2c80de041d22f17cf2956010",
+      "library_path": "repo-rescue-2026-11-13/papers/821191725252e8a2--acdc_2304.14997.pdf"
+    },
+    {
+      "path": "refs/ml-theory/activation_patching_bestpractices_2404.15255.pdf",
+      "oid": "b5fbe458239c2cd9f0a94b8f5250744ff2591bd3",
+      "bytes": 425830,
+      "mode": "100644",
+      "sha256": "6c21b4bfe7f5306ca8d3bf9f48c91270ce86ae76fe6e455894bf852b1d8c3025",
+      "library_path": "repo-rescue-2026-11-13/papers/6c21b4bfe7f5306c--activation_patching_bestpractices_2404.15255.pdf"
+    },
+    {
+      "path": "refs/ml-theory/anthropic2021_math_framework_transformer_circuits.pdf",
+      "oid": "432654d6101e3d7c991828924452eb98198fdff1",
+      "bytes": 4788832,
+      "mode": "100644",
+      "sha256": "0c2829a6b1604aba450bde214080d0cafb7510c91cdc7932d5e3deb601c09ff9",
+      "library_path": "repo-rescue-2026-11-13/papers/0c2829a6b1604aba--anthropic2021_math_framework_transformer_circuits.pdf"
+    },
+    {
+      "path": "refs/ml-theory/approx_equivariance_rl_2411.04225.pdf",
+      "oid": "b7dc1f2fc1ed770841ba3ba29d8cf3bfb7433375",
+      "bytes": 9057895,
+      "mode": "100644",
+      "sha256": "e5e6bc1ae29ea8dd9ff55557e611752dbd7f59600cf5d15a966c931e8c41b598",
+      "library_path": "repo-rescue-2026-11-13/papers/e5e6bc1ae29ea8dd--approx_equivariance_rl_2411.04225.pdf"
+    },
+    {
+      "path": "refs/ml-theory/attention_heads_survey_2024.pdf",
+      "oid": "cfc701edc79253a8119147c4c4add2a83812c1ad",
+      "bytes": 3625977,
+      "mode": "100644",
+      "sha256": "6bbff9b8ccede21171626ee358970bb349d39a1e637d5bf5fef60e5c5d68ecc4",
+      "library_path": "repo-rescue-2026-11-13/papers/6bbff9b8ccede211--attention_heads_survey_2024.pdf"
+    },
+    {
+      "path": "refs/ml-theory/attention_only_implementing_mlps.pdf",
+      "oid": "33875328b7ad416df8f81ea6db70e8197a286539",
+      "bytes": 188048,
+      "mode": "100644",
+      "sha256": "30364c992c0a5d0f98cbde66d58a16756d1af26771b83270295c4de3398df36f",
+      "library_path": "repo-rescue-2026-11-13/papers/30364c992c0a5d0f--attention_only_implementing_mlps.pdf"
+    },
+    {
+      "path": "refs/ml-theory/attention_only_unrolled_subspace_denoising_2025.pdf",
+      "oid": "f7a52092fec4cd1ec41a9d10815a0c11213feeb2",
+      "bytes": 3630055,
+      "mode": "100644",
+      "sha256": "17861329be576c38a2a8ad3207fa98701a353cddd699a77129991d2761600aa3",
+      "library_path": "repo-rescue-2026-11-13/papers/17861329be576c38--attention_only_unrolled_subspace_denoising_2025.pdf"
+    },
+    {
+      "path": "refs/ml-theory/attribution_patching_2310.10348.pdf",
+      "oid": "5728b2fec035b97dc9c3cce6f83e4e96530625b4",
+      "bytes": 2583167,
+      "mode": "100644",
+      "sha256": "d2bb28ed2f9a93ecf3287885c3fe221cadeddaf526b89a5361a8043a8ee63f04",
+      "library_path": "repo-rescue-2026-11-13/papers/d2bb28ed2f9a93ec--attribution_patching_2310.10348.pdf"
+    },
+    {
+      "path": "refs/ml-theory/causal_abstraction_nn_2106.02997.pdf",
+      "oid": "db904e4860689e974b2b3e5b759beb8b634bb8ec",
+      "bytes": 1353222,
+      "mode": "100644",
+      "sha256": "32bb7dea66595065c54b4f8d210d76e6b5fc7d53f8b211c6495b657903e8f219",
+      "library_path": "repo-rescue-2026-11-13/papers/32bb7dea66595065--causal_abstraction_nn_2106.02997.pdf"
+    },
+    {
+      "path": "refs/ml-theory/cohen2021_edge_of_stability.pdf",
+      "oid": "75d11d0383e619adceafa23678d53a264ea488b4",
+      "bytes": 8296092,
+      "mode": "100644",
+      "sha256": "12f3e84bf3d9d7682ee292e16c8b16ef113b6f9695607e27907eaeb53f6aefc3",
+      "library_path": "repo-rescue-2026-11-13/papers/12f3e84bf3d9d768--cohen2021_edge_of_stability.pdf"
+    },
+    {
+      "path": "refs/ml-theory/das_causal_alignment_2303.02536.pdf",
+      "oid": "4709537dc5218a510fe191627a5e8cc4e6718d17",
+      "bytes": 3209675,
+      "mode": "100644",
+      "sha256": "73eb70a24f0d67ed538152b42e6e77de5ecc14e0f537347c8ea35da945519f36",
+      "library_path": "espence-background-20261105/geiger2023-distributed-alignment-search.pdf"
+    },
+    {
+      "path": "refs/ml-theory/deepsets_symmetric_elements_maron_2002.08599.pdf",
+      "oid": "dc885b16d3fc417c4a27ba55c6e8187084c78ae2",
+      "bytes": 3961709,
+      "mode": "100644",
+      "sha256": "79910b525be5bc9be146d2c8097a861264d4f29091a83741b5c262c4a34abeba",
+      "library_path": "repo-rescue-2026-11-13/papers/79910b525be5bc9b--deepsets_symmetric_elements_maron_2002.08599.pdf"
+    },
+    {
+      "path": "refs/ml-theory/dong2021_pure_attention_rank_collapse.pdf",
+      "oid": "b7afd0c49f58aed24874d40b898ac0dfceb711fe",
+      "bytes": 1591173,
+      "mode": "100644",
+      "sha256": "6e996091c58b96f1324e54a322e513e33ff8c2b8b76aef5d2e02bd6e0a5a9e22",
+      "library_path": "repo-rescue-2026-11-13/papers/6e996091c58b96f1--dong2021_pure_attention_rank_collapse.pdf"
+    },
+    {
+      "path": "refs/ml-theory/elhage2021_mathematical_framework_transformer_circuits.pdf",
+      "oid": "432654d6101e3d7c991828924452eb98198fdff1",
+      "bytes": 4788832,
+      "mode": "100644",
+      "sha256": "0c2829a6b1604aba450bde214080d0cafb7510c91cdc7932d5e3deb601c09ff9",
+      "library_path": "repo-rescue-2026-11-13/papers/0c2829a6b1604aba--anthropic2021_math_framework_transformer_circuits.pdf"
+    },
+    {
+      "path": "refs/ml-theory/gcnn_cohen_welling_1602.07576.pdf",
+      "oid": "77575b05fe5507655e6d07c4493cfc65374cf04e",
+      "bytes": 204081,
+      "mode": "100644",
+      "sha256": "f99aa84fcd750c5f99ce700c635a2128cd741142d3df96d9794645c9cb199570",
+      "library_path": "repo-rescue-2026-11-13/papers/f99aa84fcd750c5f--gcnn_cohen_welling_1602.07576.pdf"
+    },
+    {
+      "path": "refs/ml-theory/ghorbani2019_hessian_spectrum.pdf",
+      "oid": "0526d3c02a4d38f4f2da612a6a0d5220f24c2c39",
+      "bytes": 1983020,
+      "mode": "100644",
+      "sha256": "a3461935a8a3fd990dee5f1071c35ccd181d064ab3f5a566e6d18c809a922adb",
+      "library_path": "repo-rescue-2026-11-13/papers/a3461935a8a3fd99--ghorbani2019_hessian_spectrum.pdf"
+    },
+    {
+      "path": "refs/ml-theory/grokking_power_2022.pdf",
+      "oid": "130162cfb6730ebdfd782fc564211f30dca7c569",
+      "bytes": 1786159,
+      "mode": "100644",
+      "sha256": "305dbd1256e1ac198dde517dda42b4f0a7eb9a9d3f4c03527c125b03eb9c62fc",
+      "library_path": "repo-rescue-2026-11-13/papers/305dbd1256e1ac19--grokking_power_2022.pdf"
+    },
+    {
+      "path": "refs/ml-theory/hashimoto_2018_deep_learning_adscft.pdf",
+      "oid": "d6bd1cae2f7644fc89d29989297022f0adb0d1c7",
+      "bytes": 3996290,
+      "mode": "100644",
+      "sha256": "4a16b19788cf8fbe3de71e552bf1791a095eb0ed560b3b04ccf62c3621bc9a16",
+      "library_path": "repo-rescue-2026-11-13/papers/4a16b19788cf8fbe--hashimoto_2018_deep_learning_adscft.pdf"
+    },
+    {
+      "path": "refs/ml-theory/importance_of_ffn_2025.pdf",
+      "oid": "e070807b6f27e96d4d3ed41b2131ddd99c6e22ab",
+      "bytes": 282655,
+      "mode": "100644",
+      "sha256": "452f6daff31028197352a0f817e392fd7b9f3ec48ecf1f65c0457cf82ff30a50",
+      "library_path": "repo-rescue-2026-11-13/papers/452f6daff3102819--importance_of_ffn_2025.pdf"
+    },
+    {
+      "path": "refs/ml-theory/induction_heads_2022.pdf",
+      "oid": "4f54064ca0c2c21b4da8d2ff37ee6be5fc206e24",
+      "bytes": 9957060,
+      "mode": "100644",
+      "sha256": "9fa4a667e559431efac5bf1d9463f3b0005633e0b78f3ebbacfb901e4ed36e50",
+      "library_path": "repo-rescue-2026-11-13/papers/9fa4a667e559431e--induction_heads_2022.pdf"
+    },
+    {
+      "path": "refs/ml-theory/intrinsic_dim_2012.13255.pdf",
+      "oid": "b5a975fb657787db26c0d03e47ac650472142918",
+      "bytes": 383666,
+      "mode": "100644",
+      "sha256": "e3205485a4222770dd73705495cbce0a27afdec63d6c21fa27f2a165e7f805f1",
+      "library_path": "repo-rescue-2026-11-13/papers/e3205485a4222770--intrinsic_dim_2012.13255.pdf"
+    },
+    {
+      "path": "refs/ml-theory/ioi_path_patching_2211.00593.pdf",
+      "oid": "488228b050e75abd5af50f4a0bd003022a5b5664",
+      "bytes": 1342518,
+      "mode": "100644",
+      "sha256": "af0ea3ca3912f819d2cd06b0f36f5c20bfcab72fbc83816d830c286af6872c91",
+      "library_path": "repo-rescue-2026-11-13/papers/af0ea3ca3912f819--ioi_path_patching_2211.00593.pdf"
+    },
+    {
+      "path": "refs/ml-theory/kochjanusz_ringel_2018_ml_realspace_RG.pdf",
+      "oid": "a8173096eb16d07a162c5e53c221b94408465d24",
+      "bytes": 3557583,
+      "mode": "100644",
+      "sha256": "2400bace9b755c9d209394a152d4c6687b41eec624ea1120d66fafebd5c13949",
+      "library_path": "repo-rescue-2026-11-13/papers/2400bace9b755c9d--kochjanusz_ringel_2018_ml_realspace_RG.pdf"
+    },
+    {
+      "path": "refs/ml-theory/li_wang_2018_neural_network_RG.pdf",
+      "oid": "7f25de9de6b9865573f03c66b6cdeb111ed13069",
+      "bytes": 730224,
+      "mode": "100644",
+      "sha256": "013297fed626bfcdfc8ecb92e7d7cb9150f353b3c4f38eaed8d4f27a0a050d19",
+      "library_path": "repo-rescue-2026-11-13/papers/013297fed626bfcd--li_wang_2018_neural_network_RG.pdf"
+    },
+    {
+      "path": "refs/ml-theory/linear_representation_hypothesis_2311.03658.pdf",
+      "oid": "c03d88c42212701ea066a6e030fbe7a60c720e2d",
+      "bytes": 2534772,
+      "mode": "100644",
+      "sha256": "a3d1be055237f65e7573e519845ba213f39bc67bef9b30441fd450983f6ef136",
+      "library_path": "repo-rescue-2026-11-13/papers/a3d1be055237f65e--linear_representation_hypothesis_2311.03658.pdf"
+    },
+    {
+      "path": "refs/ml-theory/linformer_2006.04768.pdf",
+      "oid": "c5de03e5f3ab096c15fa132d44c878c703e31cee",
+      "bytes": 922879,
+      "mode": "100644",
+      "sha256": "1c4e089b6108f5ed0a2f8301ab07a64eab9851dcb471348b88739a6458e2f215",
+      "library_path": "repo-rescue-2026-11-13/papers/1c4e089b6108f5ed--linformer_2006.04768.pdf"
+    },
+    {
+      "path": "refs/ml-theory/lora_2106.09685.pdf",
+      "oid": "671a8659de8fd75aca1db585452cdb9f18eeb29f",
+      "bytes": 1609513,
+      "mode": "100644",
+      "sha256": "e9a0d3128767db616085dc0f4e6e455e672e89af823e8ed1282793682787395a",
+      "library_path": "repo-rescue-2026-11-13/papers/e9a0d3128767db61--lora_2106.09685.pdf"
+    },
+    {
+      "path": "refs/ml-theory/mehta_schwab_2014_exact_RG_deeplearning.pdf",
+      "oid": "1eac2fd8d9ef21b78e0fe91fd407802404f81f86",
+      "bytes": 284857,
+      "mode": "100644",
+      "sha256": "23552a44cbe27dee91cca2b6998d92136cb67c5472d04283d39363399b05519b",
+      "library_path": "repo-rescue-2026-11-13/papers/23552a44cbe27dee--mehta_schwab_2014_exact_RG_deeplearning.pdf"
+    },
+    {
+      "path": "refs/ml-theory/mlps_with_attention_heads_2023.pdf",
+      "oid": "33875328b7ad416df8f81ea6db70e8197a286539",
+      "bytes": 188048,
+      "mode": "100644",
+      "sha256": "30364c992c0a5d0f98cbde66d58a16756d1af26771b83270295c4de3398df36f",
+      "library_path": "repo-rescue-2026-11-13/papers/30364c992c0a5d0f--attention_only_implementing_mlps.pdf"
+    },
+    {
+      "path": "refs/ml-theory/natural_graph_networks_2007.08349.pdf",
+      "oid": "75c8f26e7f889be9f57894f7a39c6e82e8710156",
+      "bytes": 541240,
+      "mode": "100644",
+      "sha256": "9e89923d94f125cdd995ea1da2a21c8e2bb374d39ad394f293c995814c690c63",
+      "library_path": "repo-rescue-2026-11-13/papers/9e89923d94f125cd--natural_graph_networks_2007.08349.pdf"
+    },
+    {
+      "path": "refs/ml-theory/olsson2022_induction_heads_icl.pdf",
+      "oid": "4f54064ca0c2c21b4da8d2ff37ee6be5fc206e24",
+      "bytes": 9957060,
+      "mode": "100644",
+      "sha256": "9fa4a667e559431efac5bf1d9463f3b0005633e0b78f3ebbacfb901e4ed36e50",
+      "library_path": "repo-rescue-2026-11-13/papers/9fa4a667e559431e--induction_heads_2022.pdf"
+    },
+    {
+      "path": "refs/ml-theory/omnigrok_2022.pdf",
+      "oid": "a150ca3941f1603e5a3f049615d9a56805743930",
+      "bytes": 1883736,
+      "mode": "100644",
+      "sha256": "b13aa4d19d7dedfac98a79f7918535e9cd34b0bc9f565322bd2df56fff8e7b3f",
+      "library_path": "repo-rescue-2026-11-13/papers/b13aa4d19d7dedfa--omnigrok_2022.pdf"
+    },
+    {
+      "path": "refs/ml-theory/param_space_symmetry_survey_2506.13018.pdf",
+      "oid": "21ca2946cb34cdd94fe933f787d1f32ca82628fe",
+      "bytes": 3800614,
+      "mode": "100644",
+      "sha256": "8bd7c3fb4b6c8d6acf6c23a0911cd40c21102c66ebb3e096bc265265d10fb681",
+      "library_path": "repo-rescue-2026-11-13/papers/8bd7c3fb4b6c8d6a--param_space_symmetry_survey_2506.13018.pdf"
+    },
+    {
+      "path": "refs/ml-theory/performer_2009.14794.pdf",
+      "oid": "96b5f762b3d35ea558922800d214e9b3e88b714e",
+      "bytes": 5880177,
+      "mode": "100644",
+      "sha256": "2634d0985b5ebc5235d983e388ec012883369eb1c39b351a024c31ee718b2e25",
+      "library_path": "repo-rescue-2026-11-13/papers/2634d0985b5ebc52--performer_2009.14794.pdf"
+    },
+    {
+      "path": "refs/ml-theory/phase_coherent_transformer_2605.10123.pdf",
+      "oid": "18cb1885546ef2f0dcb62830697c1d02822d590d",
+      "bytes": 752132,
+      "mode": "100644",
+      "sha256": "311a28bcb111e7436f5bda6e3d01369b01bfcb6068a978101a56334c27ffacc9",
+      "library_path": "repo-rescue-2026-11-13/papers/311a28bcb111e743--phase_coherent_transformer_2605.10123.pdf"
+    },
+    {
+      "path": "refs/ml-theory/probing_classifiers_promises.pdf",
+      "oid": "96c1788e87c9fa4e8eac97218b93fda4b712d01a",
+      "bytes": 205834,
+      "mode": "100644",
+      "sha256": "2a96a5654c2f96a7ceaa279cccc476b1e725812ad03b7e3aa71ee1fac9373a32",
+      "library_path": "repo-rescue-2026-11-13/papers/2a96a5654c2f96a7--probing_classifiers_promises.pdf"
+    },
+    {
+      "path": "refs/ml-theory/progress_measures_grokking_nanda_2023.pdf",
+      "oid": "4b30d981c0d49929037a9960f40dac424bf84b0e",
+      "bytes": 3057847,
+      "mode": "100644",
+      "sha256": "93dcdafc2ecf75d31ab2e32e74cdc11e2e488fec42edfef58ad3d4b6515bcd5f",
+      "library_path": "repo-rescue-2026-11-13/papers/93dcdafc2ecf75d3--progress_measures_grokking_nanda_2023.pdf"
+    },
+    {
+      "path": "refs/ml-theory/quantization_model_neural_scaling_2023.pdf",
+      "oid": "61f949626ac4827f6d3637e596fc78a4529c19be",
+      "bytes": 2176029,
+      "mode": "100644",
+      "sha256": "b9157d12d63c14176b91a67945c58d34b90d8314a8a921f70d5e20e9f6c8ab07",
+      "library_path": "repo-rescue-2026-11-13/papers/b9157d12d63c1417--quantization_model_neural_scaling_2023.pdf"
+    },
+    {
+      "path": "refs/ml-theory/rank_collapse_2103.03404.pdf",
+      "oid": "b7afd0c49f58aed24874d40b898ac0dfceb711fe",
+      "bytes": 1591173,
+      "mode": "100644",
+      "sha256": "6e996091c58b96f1324e54a322e513e33ff8c2b8b76aef5d2e02bd6e0a5a9e22",
+      "library_path": "repo-rescue-2026-11-13/papers/6e996091c58b96f1--dong2021_pure_attention_rank_collapse.pdf"
+    },
+    {
+      "path": "refs/ml-theory/sae_interpretable_features_2309.08600.pdf",
+      "oid": "6b9bc88f2aaa0945e82022f941614e34fa42cc9c",
+      "bytes": 1820169,
+      "mode": "100644",
+      "sha256": "0475237e835c07738a74b2f372f0b7aa33ac047dce6affd49bb750dc4009e661",
+      "library_path": "repo-rescue-2026-11-13/papers/0475237e835c0773--sae_interpretable_features_2309.08600.pdf"
+    },
+    {
+      "path": "refs/ml-theory/scatterbrain_2110.15343.pdf",
+      "oid": "e24adbf602929f36da2b9f20804d816b1bdc53a7",
+      "bytes": 3277983,
+      "mode": "100644",
+      "sha256": "24d255fb7bd129ae6a2fb25cbafe80709d98430e5e4ee52d86c484987124ca07",
+      "library_path": "repo-rescue-2026-11-13/papers/24d255fb7bd129ae--scatterbrain_2110.15343.pdf"
+    },
+    {
+      "path": "refs/ml-theory/shwartzziv_tishby_2017_opening_blackbox.pdf",
+      "oid": "713c527b44ba9e6756d575a9652f1f3a815600e4",
+      "bytes": 3921623,
+      "mode": "100644",
+      "sha256": "9fb6ce7497be44c5dc3212a5ffdb061667391ede096902dd7582423112f6ec49",
+      "library_path": "repo-rescue-2026-11-13/papers/9fb6ce7497be44c5--shwartzziv_tishby_2017_opening_blackbox.pdf"
+    },
+    {
+      "path": "refs/ml-theory/simsek2021_geometry_loss_landscape.pdf",
+      "oid": "1d6ed41c76b08fbe99faa892eb2d0d84698871e6",
+      "bytes": 10021751,
+      "mode": "100644",
+      "sha256": "c170eb793c0873249e4c0fdb84bec47691df160534687a7aac5abf19f3db3ac6",
+      "library_path": "repo-rescue-2026-11-13/papers/c170eb793c087324--simsek2021_geometry_loss_landscape.pdf"
+    },
+    {
+      "path": "refs/ml-theory/tishby_zaslavsky_2015_info_bottleneck_dl.pdf",
+      "oid": "c624fbc0a066107f100beca07ee61195f41bec62",
+      "bytes": 370205,
+      "mode": "100644",
+      "sha256": "26a612c807aab4685fa738d1e688fe3e34bee79a2086cd51da964e467f84bcee",
+      "library_path": "repo-rescue-2026-11-13/papers/26a612c807aab468--tishby_zaslavsky_2015_info_bottleneck_dl.pdf"
+    },
+    {
+      "path": "refs/ml-theory/toy_models_superposition_2022.pdf",
+      "oid": "60589fe98e19cdddf5f91f45dcd79c6e938bc952",
+      "bytes": 4919189,
+      "mode": "100644",
+      "sha256": "0acd3e05e40c1b703be3aed15c8cdbd5713a1840df9738b495d2bde2e8eb1e3a",
+      "library_path": "repo-rescue-2026-11-13/papers/0acd3e05e40c1b70--toy_models_superposition_2022.pdf"
+    },
+    {
+      "path": "refs/ml-theory/transformer_vs_mlpmixer_expressivity_gap.pdf",
+      "oid": "19b7dcf3386296d1816369016536843f9cc51154",
+      "bytes": 430388,
+      "mode": "100644",
+      "sha256": "2c74035a162ab09f6b9163f59cc875ef7095a09acbb3984c3462385f1dc33ea2",
+      "library_path": "repo-rescue-2026-11-13/papers/2c74035a162ab09f--transformer_vs_mlpmixer_expressivity_gap.pdf"
+    },
+    {
+      "path": "refs/ml-theory/tuci2026_generalization_at_eos.pdf",
+      "oid": "6257eced76bde7881c8c0535e6669128b9d4c60e",
+      "bytes": 9784399,
+      "mode": "100644",
+      "sha256": "d3f9b59b7d1fb40af48fc98337418ae7e31781991cdfb637be90f9dfbad5a73f",
+      "library_path": "repo-rescue-2026-11-13/papers/d3f9b59b7d1fb40a--2604.19740-generalization-edge-of-stability.pdf"
+    },
+    {
+      "path": "refs/ml-theory/tuned_lens_2303.08112.pdf",
+      "oid": "06a8807f1a6c6413ea52aa05afd746e4c3ab8d3d",
+      "bytes": 1671177,
+      "mode": "100644",
+      "sha256": "641bbdb6e070ace8c029d19f536cab67fa928d2b56af621482a42a0c3c349faa",
+      "library_path": "repo-rescue-2026-11-13/papers/641bbdb6e070ace8--tuned_lens_2303.08112.pdf"
+    },
+    {
+      "path": "refs/ml-theory/which_attention_heads_icl_2025.pdf",
+      "oid": "a9427e82a286fc6084dbab210104ae5261b3ac17",
+      "bytes": 1442190,
+      "mode": "100644",
+      "sha256": "aec75ecc22d1fbdfcaab9244ea4303ed09ece7310ac2f3130c82c0ae8b7006fc",
+      "library_path": "repo-rescue-2026-11-13/papers/aec75ecc22d1fbdf--which_attention_heads_icl_2025.pdf"
+    },
+    {
+      "path": "refs/ml-theory/which_attention_heads_matter_icl_2025.pdf",
+      "oid": "a9427e82a286fc6084dbab210104ae5261b3ac17",
+      "bytes": 1442190,
+      "mode": "100644",
+      "sha256": "aec75ecc22d1fbdfcaab9244ea4303ed09ece7310ac2f3130c82c0ae8b7006fc",
+      "library_path": "repo-rescue-2026-11-13/papers/aec75ecc22d1fbdf--which_attention_heads_icl_2025.pdf"
+    },
+    {
+      "path": "refs/ml-theory/why_attention_fails_degeneration_2025.pdf",
+      "oid": "8a82f1ae93843a133defc39b0f7bed30eab19c31",
+      "bytes": 1800300,
+      "mode": "100644",
+      "sha256": "70ad52aa070c25aaa32f14b3538d18ddb1ad494b4214a220ea381dc1c6f1e70c",
+      "library_path": "repo-rescue-2026-11-13/papers/70ad52aa070c25aa--why_attention_fails_degeneration_2025.pdf"
+    },
+    {
+      "path": "refs/ml-theory/why_attention_fails_degeneration_mlp_2025.pdf",
+      "oid": "8a82f1ae93843a133defc39b0f7bed30eab19c31",
+      "bytes": 1800300,
+      "mode": "100644",
+      "sha256": "70ad52aa070c25aaa32f14b3538d18ddb1ad494b4214a220ea381dc1c6f1e70c",
+      "library_path": "repo-rescue-2026-11-13/papers/70ad52aa070c25aa--why_attention_fails_degeneration_2025.pdf"
+    },
+    {
+      "path": "refs/ml-theory/zhao2022_symmetries_flat_minima_conserved.pdf",
+      "oid": "7eb9e240a6eda91fd95d53723f292d49894d9578",
+      "bytes": 2607207,
+      "mode": "100644",
+      "sha256": "447a966455b885cecac9dfb8cd52ee20723a7d79ae7c14b858a83857e7e2e156",
+      "library_path": "repo-rescue-2026-11-13/papers/447a966455b885ce--zhao2022_symmetries_flat_minima_conserved.pdf"
+    }
+  ]
+}
