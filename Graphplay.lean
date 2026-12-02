@@ -4,6 +4,7 @@
 -- Upstream-bound infrastructure staging (PR-ready, Mathlib-general)
 import Graphplay.ForMathlib.Basic
 import Graphplay.ForMathlib.HilbertSchmidt
+import Graphplay.ForMathlib.CourantFischer
 
 -- Proof-automation library (tactics / simp-sets / helper lemmas)
 import Graphplay.TacticsInit
@@ -41,6 +42,7 @@ import Graphplay.Graphon.Limit
 import Graphplay.Graphon.Spectrum
 import Graphplay.Graphon.LimitReverse
 import Graphplay.Graphon.Lindblad
+import Graphplay.Graphon.CutNormDynamics
 
 -- Categorical (Tower 5)
 import Graphplay.Categorical
@@ -69,6 +71,7 @@ import Graphplay.Relational
 import Graphplay.ConservationLaw
 import Graphplay.TopologicalProtection
 import Graphplay.Information
+import Graphplay.Information.EquitableEntanglementDFS
 import Graphplay.LovaszTheta
 import Graphplay.CarusoSpeedup
 import Graphplay.QuantumCSP
@@ -76,7 +79,7 @@ import Graphplay.ManyBody
 import Graphplay.DiscreteTime
 import Graphplay.DiscreteTime.Lifts
 
--- PST foundations (γ-loops L1, L2, L3)
+-- PST, PGST, peak state transfer, monogamy, and complementation
 import Graphplay.PST.Cospectrality
 import Graphplay.PST.GodsilRatio
 import Graphplay.PST.QuotientIff
@@ -84,8 +87,11 @@ import Graphplay.PST.DiagonalShift
 import Graphplay.PST.Periodicity
 import Graphplay.PST.Universal
 import Graphplay.PST.UniversalRatio
+import Graphplay.PST.PeakStateTransfer
+import Graphplay.PST.PGSTKronecker
+import Graphplay.PST.MonogamyAndComplement
 
--- Algorithms (γ-loops L4, L6 + β)
+-- Weisfeiler–Leman refinement, coloring, and inverse-design algorithms
 import Graphplay.Algorithm.WLRefinement
 import Graphplay.Algorithm.WLOrbit
 import Graphplay.Algorithm.Coloring
@@ -160,6 +166,8 @@ import Graphplay.Integrations.EpsEquitable
 import Graphplay.Integrations.EpsSoftmax
 import Graphplay.Integrations.EpsSpectral
 import Graphplay.Integrations.EpsDynamics
+import Graphplay.Integrations.MetastableSinkAttention
+import Graphplay.Integrations.OpenAIMath
 
 -- Kernel-checked equitability certificates for trained models
 import Graphplay.Integrations.EquitableCertChecker
