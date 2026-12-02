@@ -26,6 +26,7 @@ and the CSP / nonlocal-game development of `QuantumCSP.lean`.
 -/
 
 import Mathlib.Combinatorics.SimpleGraph.Basic
+import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Graphplay.Weighted
 import Graphplay.Equitable
@@ -807,6 +808,90 @@ def laplacianPartition
 
 end Lift
 
+/-! ### The binary case `k = 2`
+
+At `k = 2` the position phases are `1` and `-1`, so the column of `B` for an edge
+`(a, b)` is `e_a - e_b`, `B Bᴴ` is the signed graph Laplacian, and its negated
+off-diagonal part is the adjacency matrix. -/
+
+section Binary
+
+variable {V}
+
+theorem phase_two_zero : phase 2 0 = 1 := by
+  simp [phase]
+
+theorem phase_two_one : phase 2 1 = -1 := by
+  have h : (2 * Real.pi * Complex.I * (((1 : Fin 2) : ℕ) : ℂ) / ((2 : ℕ) : ℂ))
+      = Real.pi * Complex.I := by
+    simp only [Fin.val_one, Nat.cast_one, Nat.cast_ofNat]; field_simp
+  rw [phase, h, Complex.exp_pi_mul_I]
+
+omit [Fintype V] in
+theorem incidence_two_apply {E : Type*} [Fintype E] [DecidableEq E]
+    (edge : E → (Fin 2 → V)) (x : V) (e : E) :
+    incidence 2 V E edge x e
+      = (if edge e 0 = x then 1 else 0) + (if edge e 1 = x then -1 else 0) := by
+  simp [incidence, Fin.sum_univ_two, phase_two_zero, phase_two_one]
+
+omit [Fintype V] in
+/-- For an edge `(a, b)` with `a ≠ b` and distinct `u ≠ v`, the `(u, v)` entry of the
+rank-one matrix `B_e B_eᴴ` is `-1` if `{a, b} = {u, v}` and `0` otherwise. -/
+theorem incidence_two_mul_star {E : Type*} [Fintype E] [DecidableEq E]
+    (edge : E → (Fin 2 → V)) (e : E) (hab : edge e 0 ≠ edge e 1) {u v : V} (huv : u ≠ v) :
+    incidence 2 V E edge u e * star (incidence 2 V E edge v e)
+      = -(if s(edge e 0, edge e 1) = s(u, v) then 1 else 0) := by
+  rw [incidence_two_apply, incidence_two_apply]
+  simp only [Sym2.eq_iff]
+  by_cases h0u : edge e 0 = u <;> by_cases h1u : edge e 1 = u <;>
+    by_cases h0v : edge e 0 = v <;> by_cases h1v : edge e 1 = v <;>
+    simp_all
+
+/-- **The binary hypergraph Laplacian is the adjacency matrix.**  If `edge` lists
+each edge of a simple graph `G` exactly once (as an ordered pair, via an equivalence
+`E ≃ G.edgeSet`), then the `k = 2` hypergraph Laplacian `D - B Bᴴ` is the weighted
+graph of `G`. -/
+theorem laplacian_two_eq_toWeighted
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {E : Type*} [Fintype E] [DecidableEq E] (edge : E → (Fin 2 → V))
+    (ι : E ≃ G.edgeSet) (hι : ∀ e, (ι e : Sym2 V) = s(edge e 0, edge e 1)) :
+    (laplacian 2 V E edge).adj = (SimpleGraph.toWeighted G).adj := by
+  have hab : ∀ e, edge e 0 ≠ edge e 1 := fun e h => by
+    have hmem := (ι e).2
+    rw [hι e, SimpleGraph.mem_edgeSet, h] at hmem
+    exact G.loopless.irrefl _ hmem
+  ext u v
+  by_cases huv : u = v
+  · subst huv
+    rw [(laplacian 2 V E edge).loopless u]
+    simp [SimpleGraph.toWeighted]
+  · have hoff : (laplacian 2 V E edge).adj u v
+        = -((incidence 2 V E edge) * (incidence 2 V E edge).conjTranspose) u v := by
+      show (degreeMatrix 2 V E edge - _) u v = _
+      rw [Matrix.sub_apply, degreeMatrix, Matrix.diagonal_apply_ne _ huv, zero_sub]
+    rw [hoff, Matrix.mul_apply]
+    simp_rw [Matrix.conjTranspose_apply, incidence_two_mul_star edge _ (hab _) huv]
+    rw [Finset.sum_neg_distrib, neg_neg]
+    show _ = G.adjMatrix ℂ u v
+    rw [SimpleGraph.adjMatrix_apply]
+    by_cases hadj : G.Adj u v
+    · rw [ite_eq_left hadj]
+      set e₀ := ι.symm ⟨s(u, v), hadj⟩
+      rw [Finset.sum_eq_single e₀]
+      · exact ite_eq_left (by rw [← hι, Equiv.apply_symm_apply])
+      · intro e _ he
+        refine ite_eq_right fun hs => he ?_
+        apply ι.injective
+        rw [Equiv.apply_symm_apply]
+        exact Subtype.ext ((hι e).trans hs)
+      · intro h; exact absurd (Finset.mem_univ _) h
+    · rw [ite_eq_right hadj]
+      refine Finset.sum_eq_zero fun e _ => ite_eq_right fun hs => hadj ?_
+      have hmem := (ι e).2
+      rwa [hι e, hs, SimpleGraph.mem_edgeSet] at hmem
+
+end Binary
+
 end Hypergraph
 
 /-! ### CSP and non-classical chromatic-number hierarchy
@@ -819,7 +904,7 @@ admits a homomorphism into the template.
 This section provides the two CSP primitives:
 
 * the (classical) homomorphism-CSP (`Solvable`),
-* the relational `Coloring` (homomorphism into the complete structure).
+* the relational `Coloring` (homomorphism into the distinct-tuples template).
 
 The chromatic invariants live in `Graphplay.LovaszTheta` and the
 nonlocal-game development of `Graphplay.QuantumCSP`. -/
@@ -836,15 +921,18 @@ def Solvable {V : Type v} {T : Type w}
     (template : RelStructure σ T) (input : RelStructure σ V) : Prop :=
   Nonempty (RelStructure.Hom input template)
 
+/-- The **distinct-tuples** relational structure on `C`: the relation holds on a
+tuple iff all entries are distinct (`Function.Injective`).  For the graph
+signature (arity 2) this is `f 0 ≠ f 1`, i.e. the complete graph `K_C`. -/
+def distinctTemplate (σ : Signature) (C : Type w) : RelStructure σ C where
+  rel _ f := Function.Injective f
+
 /-- A *coloring* of a relational structure by a finite alphabet `C`
-of "colors" is a homomorphism into the `complete` relational structure
-on `C`.  This is the standard CSP-flavored definition: any relation
-that holds in `A` must also hold in the alphabet — which for
-`complete C` is automatic, so the only constraint is that the map
-respects the (trivial) template.  More interesting templates yield
-more interesting "colorings". -/
+of "colors" is a homomorphism into the `distinctTemplate` relational structure
+on `C`.  For graphs this sends adjacent pairs to distinct colors;
+for `k`-uniform hypergraphs it sends each hyperedge to `k` distinct colors. -/
 def Coloring {V : Type v} (A : RelStructure σ V) (C : Type w) : Type _ :=
-  RelStructure.Hom A (RelStructure.complete σ C)
+  RelStructure.Hom A (distinctTemplate σ C)
 
 end CSP
 
@@ -1019,6 +1107,32 @@ theorem ofSimpleGraph_toSimpleGraph {V : Type v} (G : SimpleGraph V) :
   rfl
 
 end RelStructure
+
+namespace CSP
+
+/-- A CSP coloring by `Fin k` of the relational structure of a simple graph exists
+iff the graph is `k`-colorable in the Mathlib sense. -/
+theorem nonempty_coloring_iff_colorable
+    {V : Type v} (G : SimpleGraph V) (k : ℕ) :
+    Nonempty (Coloring (RelStructure.ofSimpleGraph G) (Fin k)) ↔ G.Colorable k := by
+  constructor
+  · rintro ⟨c⟩
+    refine ⟨SimpleGraph.Coloring.mk c.toFun fun {v w} hadj heq => ?_⟩
+    have h : Function.Injective (fun i : Fin 2 => c.toFun ((![v, w] : Fin 2 → V) i)) :=
+      c.map_rel () ![v, w] hadj
+    exact absurd (h (a₁ := 0) (a₂ := 1) heq) (by decide)
+  · rintro ⟨c⟩
+    refine ⟨⟨c, fun (_ : Unit) (f : Fin 2 → V) (hrel : G.Adj (f 0) (f 1)) => ?_⟩⟩
+    have h01 : c (f 0) ≠ c (f 1) := c.valid hrel
+    change Function.Injective (fun i : Fin 2 => c (f i))
+    intro i j hij
+    fin_cases i <;> fin_cases j
+    · rfl
+    · exact absurd hij h01
+    · exact absurd hij.symm h01
+    · rfl
+
+end CSP
 
 /-! ### Binary reduction of relational equitable partitions
 

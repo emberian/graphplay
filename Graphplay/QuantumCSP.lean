@@ -2209,17 +2209,571 @@ theorem CHSH_commutingOperator_value :
 
 /-! ## 7. The quantum Lovász sandwich (Cameron–Montanaro–Newman–Severini–Winter 2007)
 
-The Lovász θ function satisfies `ϑ(G) ≤ χ_q(Ḡ)`: the quantum chromatic number
-of the complement is an upper bound for θ.  Combined with `α(G) ≤ ϑ(G)` and
-`χ_q(G) ≤ χ(G)`, this gives the full sandwich
-  `α(G) ≤ ϑ(G) ≤ χ_q(Ḡ) ≤ χ(Ḡ)`.
+`ϑ(G) ≤ χ_q(Ḡ)` (`lovaszTheta_le_quantumChromaticNumber_compl`); with `α(G) ≤ ϑ(G)` and
+`χ_q(G) ≤ χ(G)` this is the sandwich `α(G) ≤ ϑ(G) ≤ χ_q(Ḡ) ≤ χ(Ḡ)`.  Consequences are
+the clique bound `ω(G) ≤ χ_q(G)` and `χ_q(K_k) = k`.
 
-The proof follows CMNSW (2007): from a perfect quantum `c`-coloring strategy of
-`Ḡ`, build a PSD witness `W` whose inner product with every primal feasible `S`
-for `ϑ(G)` satisfies `0 ≤ tr(SW) = c · tr(S) − ∑ S_{ij}`, hence `ϑ(G) ≤ c`.
+Since `χ_q` asks for quantum value `1`, which need not be attained, the CMNSW argument runs
+on near-optimal strategies.  For a commuting-operator strategy with Alice's vectors
+`x_v^a = E_v^a ψ` and scaled loss `δ = |V|² (1 - win)`, the real Gram matrix of
+`y_v^a = c x_v^a - ψ` is `c (c M - J)` with `M_vw = ∑ₐ ⟨x_v^a, x_w^a⟩`
+(`CMNSW.witness_gram_re`).  Winning the diagonal questions makes Alice's and Bob's vectors
+close, and winning the edges of `Ḡ` then makes `M` small off the edges of `G`
+(`CMNSW.abs_gram_le`).  Pairing with a feasible point of the `ϑ(G)` SDP gives
+`∑ X ≤ c + c |V|² (δ + t/2 + δ/t)` for every `t > 0` (`CMNSW.objective_le`), and letting
+`δ, t → 0` gives `ϑ(G) ≤ c`.  Only the POVM structure of the effects is used, so the
+commuting-operator value is bounded as well
+(`lovaszTheta_le_of_commutingOperatorValue_eq_one`).
 -/
 
 section QuantumSandwich
+
+open Matrix
+
+namespace CMNSW
+
+variable {n : Type*} [Fintype n]
+
+/-- Real part of the Hermitian inner product `⟨x, y⟩ = star x ⬝ᵥ y`. -/
+noncomputable def ipR (x y : n → ℂ) : ℝ := (star x ⬝ᵥ y).re
+
+theorem ipR_comm (x y : n → ℂ) : ipR x y = ipR y x := by
+  simp only [ipR, dotProduct, Pi.star_apply, Complex.re_sum, RCLike.star_def, Complex.mul_re,
+    Complex.conj_re, Complex.conj_im]
+  exact Finset.sum_congr rfl fun i _ => by ring
+
+theorem ipR_add_left (x y z : n → ℂ) : ipR (x + y) z = ipR x z + ipR y z := by
+  simp [ipR, add_dotProduct]
+
+theorem ipR_add_right (x y z : n → ℂ) : ipR x (y + z) = ipR x y + ipR x z := by
+  simp [ipR, dotProduct_add]
+
+theorem ipR_sub_left (x y z : n → ℂ) : ipR (x - y) z = ipR x z - ipR y z := by
+  simp [ipR, sub_dotProduct]
+
+theorem ipR_sub_right (x y z : n → ℂ) : ipR x (y - z) = ipR x y - ipR x z := by
+  simp [ipR, dotProduct_sub]
+
+theorem ipR_smul_left (r : ℝ) (x y : n → ℂ) : ipR ((r : ℂ) • x) y = r * ipR x y := by
+  simp [ipR, star_smul, smul_dotProduct]
+
+theorem ipR_smul_right (r : ℝ) (x y : n → ℂ) : ipR x ((r : ℂ) • y) = r * ipR x y := by
+  simp [ipR, dotProduct_smul]
+
+theorem ipR_sum_left {ι : Type*} (s : Finset ι) (x : ι → n → ℂ) (y : n → ℂ) :
+    ipR (∑ i ∈ s, x i) y = ∑ i ∈ s, ipR (x i) y := by
+  simp [ipR, star_sum, sum_dotProduct, Complex.re_sum]
+
+theorem ipR_sum_right {ι : Type*} (s : Finset ι) (x : n → ℂ) (y : ι → n → ℂ) :
+    ipR x (∑ i ∈ s, y i) = ∑ i ∈ s, ipR x (y i) := by
+  simp [ipR, dotProduct_sum, Complex.re_sum]
+
+theorem ipR_self (x : n → ℂ) : ipR x x = ∑ i, ‖x i‖ ^ 2 := by
+  simp only [ipR, dotProduct, Pi.star_apply, RCLike.star_def, Complex.re_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [mul_comm, Complex.mul_conj, Complex.ofReal_re, Complex.normSq_eq_norm_sq]
+
+theorem ipR_self_nonneg (x : n → ℂ) : 0 ≤ ipR x x := by
+  rw [ipR_self]; positivity
+
+/-- **Weighted AM–GM for the real inner product**: `|⟨x, y⟩| ≤ (t‖x‖² + ‖y‖²/t)/2`. -/
+theorem abs_ipR_le (x y : n → ℂ) {t : ℝ} (ht : 0 < t) :
+    |ipR x y| ≤ (t * ipR x x + ipR y y / t) / 2 := by
+  have hexp : ∀ s : ℝ, ipR ((t : ℂ) • x + (s : ℂ) • y) ((t : ℂ) • x + (s : ℂ) • y)
+      = t ^ 2 * ipR x x + 2 * t * s * ipR x y + s ^ 2 * ipR y y := by
+    intro s
+    simp only [ipR_add_left, ipR_add_right, ipR_smul_left, ipR_smul_right, ipR_comm y x]
+    ring
+  have h1 := ipR_self_nonneg ((t : ℂ) • x + ((1 : ℝ) : ℂ) • y)
+  have h2 := ipR_self_nonneg ((t : ℂ) • x + ((-1 : ℝ) : ℂ) • y)
+  rw [hexp] at h1 h2
+  have e : (t * ipR x x + ipR y y / t) / 2 = (t ^ 2 * ipR x x + ipR y y) / (2 * t) := by
+    field_simp
+  rw [e, le_div_iff₀ (by positivity)]
+  cases abs_cases (ipR x y) <;> nlinarith
+
+/-- For a Hermitian `E`, `⟨ψ, E u⟩ = ⟨E ψ, u⟩`. -/
+theorem star_dotProduct_mulVec_of_herm {E : Matrix n n ℂ} (hE : Eᴴ = E) (ψ u : n → ℂ) :
+    star ψ ⬝ᵥ (E *ᵥ u) = star (E *ᵥ ψ) ⬝ᵥ u := by
+  rw [dotProduct_mulVec, star_mulVec, hE]
+
+variable [DecidableEq n]
+
+/-- An effect `0 ≤ E ≤ 1` satisfies `E² ≤ E`: `E - E² = E(1-E)E + (1-E)E(1-E)`. -/
+theorem effect_sub_sq_posSemidef {E : Matrix n n ℂ} (hE : E.PosSemidef)
+    (h1E : (1 - E).PosSemidef) : (E - E * E).PosSemidef := by
+  have hH : Eᴴ = E := hE.isHermitian.eq
+  have t0 := h1E.conjTranspose_mul_mul_same E
+  have t1 := hE.conjTranspose_mul_mul_same (1 - E)
+  rw [hH] at t0
+  rw [Matrix.conjTranspose_sub, Matrix.conjTranspose_one, hH] at t1
+  have key : E - E * E = E * (1 - E) * E + (1 - E) * E * (1 - E) := by noncomm_ring
+  rw [key]; exact t0.add t1
+
+/-- **Contraction**: for an effect `E`, `‖E ψ‖² ≤ ⟨ψ, E ψ⟩`. -/
+theorem ipR_mulVec_self_le {E : Matrix n n ℂ} (hE : E.PosSemidef)
+    (h1E : (1 - E).PosSemidef) (ψ : n → ℂ) :
+    ipR (E *ᵥ ψ) (E *ᵥ ψ) ≤ ipR ψ (E *ᵥ ψ) := by
+  have h := quadForm_re_nonneg (effect_sub_sq_posSemidef hE h1E) ψ
+  have h2 : star ψ ⬝ᵥ ((E * E) *ᵥ ψ) = star (E *ᵥ ψ) ⬝ᵥ (E *ᵥ ψ) := by
+    rw [← mulVec_mulVec, star_dotProduct_mulVec_of_herm hE.isHermitian.eq]
+  rw [quadForm_sub, Complex.sub_re, quadForm, quadForm, h2] at h
+  unfold ipR; linarith
+
+end CMNSW
+
+namespace NonLocalGame
+
+variable {n : ℕ} {O : Type*} [Fintype O]
+
+theorem POVM.sum_mulVec (P : POVM n O) (ψ : Fin n → ℂ) : ∑ a, P.effect a *ᵥ ψ = ψ := by
+  rw [← Matrix.sum_mulVec, P.sum_eq_one, one_mulVec]
+
+theorem POVM.one_sub_posSemidef [DecidableEq O] (P : POVM n O) (a : O) :
+    (1 - P.effect a).PosSemidef := by
+  have h := P.sum_eq_one
+  rw [← Finset.add_sum_erase _ _ (Finset.mem_univ a)] at h
+  rw [← h, add_sub_cancel_left]
+  exact Matrix.posSemidef_sum _ fun b _ => P.posSemidef b
+
+theorem POVM.ipR_effect_le [DecidableEq O] (P : POVM n O) (a : O) (ψ : Fin n → ℂ) :
+    CMNSW.ipR (P.effect a *ᵥ ψ) (P.effect a *ᵥ ψ) ≤ CMNSW.ipR ψ (P.effect a *ᵥ ψ) :=
+  CMNSW.ipR_mulVec_self_le (P.posSemidef a) (P.one_sub_posSemidef a) ψ
+
+/-- `∑ₐ ‖Eₐ ψ‖² ≤ ‖ψ‖²` for any POVM. -/
+theorem POVM.sum_ipR_effect_le [DecidableEq O] (P : POVM n O) (ψ : Fin n → ℂ) :
+    ∑ a, CMNSW.ipR (P.effect a *ᵥ ψ) (P.effect a *ᵥ ψ) ≤ CMNSW.ipR ψ ψ := by
+  calc ∑ a, CMNSW.ipR (P.effect a *ᵥ ψ) (P.effect a *ᵥ ψ)
+      ≤ ∑ a, CMNSW.ipR ψ (P.effect a *ᵥ ψ) :=
+        Finset.sum_le_sum fun a _ => P.ipR_effect_le a ψ
+    _ = CMNSW.ipR ψ ψ := by rw [← CMNSW.ipR_sum_right, P.sum_mulVec]
+
+variable {V : Type*} [Fintype V]
+
+theorem CommutingOperatorStrategy.ipR_state (T : CommutingOperatorStrategy V O) :
+    CMNSW.ipR T.state T.state = 1 := by
+  rw [CMNSW.ipR_self, T.state_unit]
+
+/-- A commuting-operator correlation is the real inner product `⟨E_v^a ψ, F_w^b ψ⟩`. -/
+theorem CommutingOperatorStrategy.correlation_eq_ipR (T : CommutingOperatorStrategy V O)
+    (v w : V) (a b : O) :
+    T.correlation v w a b = CMNSW.ipR ((T.alicePOVM v).effect a *ᵥ T.state)
+      ((T.bobPOVM w).effect b *ᵥ T.state) := by
+  rw [T.correlation_eq_quadForm, quadForm, ← mulVec_mulVec,
+    CMNSW.star_dotProduct_mulVec_of_herm ((T.alicePOVM v).herm a).eq]
+  rfl
+
+/-- The total losing mass on any single question pair is at most `|V|²` times the
+loss `1 - win` of a commuting-operator strategy. -/
+theorem CommutingOperatorStrategy.sum_loss_le [Nonempty V] (G : NonLocalGame V O)
+    (T : CommutingOperatorStrategy V O) (p : V × V) :
+    ∑ q : O × O, (if G.verifier p q then 0 else T.correlation p.1 p.2 q.1 q.2)
+      ≤ (Fintype.card V : ℝ) ^ 2 * (1 - commutingWin G T) := by
+  have hN : (0 : ℝ) < (Fintype.card V : ℝ) ^ 2 := by
+    have : 0 < Fintype.card V := Fintype.card_pos
+    positivity
+  have hsplit : ∀ p : V × V, ∀ q : O × O,
+      (if G.verifier p q then 0 else T.correlation p.1 p.2 q.1 q.2)
+        = T.correlation p.1 p.2 q.1 q.2
+          - (if G.verifier p q then T.correlation p.1 p.2 q.1 q.2 else 0) := by
+    intro p q; split_ifs <;> ring
+  have htot : ∑ p : V × V, ∑ q : O × O,
+      (if G.verifier p q then 0 else T.correlation p.1 p.2 q.1 q.2)
+        = (Fintype.card V : ℝ) ^ 2 * (1 - commutingWin G T) := by
+    simp_rw [hsplit, Finset.sum_sub_distrib, T.sum_correlation_eq_one, Finset.sum_const,
+      Finset.card_univ, Fintype.card_prod, nsmul_eq_mul, commutingWin]
+    push_cast
+    field_simp
+  rw [← htot]
+  refine Finset.single_le_sum (f := fun p : V × V => ∑ q : O × O,
+      (if G.verifier p q then 0 else T.correlation p.1 p.2 q.1 q.2))
+    (fun p _ => Finset.sum_nonneg fun q _ => ?_) (Finset.mem_univ p)
+  split_ifs
+  · exact le_rfl
+  · exact T.correlation_nonneg _ _ _ _
+
+end NonLocalGame
+
+namespace CMNSW
+
+open NonLocalGame
+
+/-- A sum over answer pairs of the diagonal terms. -/
+theorem sum_prod_ite_eq {c : ℕ} (f : Fin c → Fin c → ℝ) :
+    ∑ q : Fin c × Fin c, (if q.1 = q.2 then f q.1 q.2 else 0) = ∑ a, f a a := by
+  rw [Fintype.sum_prod_type]
+  exact Finset.sum_congr rfl fun a _ => by simp
+
+/-- The entries of a unit-trace PSD matrix are bounded by `1` in absolute value. -/
+theorem abs_apply_le_one {V : Type*} [Fintype V] [DecidableEq V] {X : Matrix V V ℝ}
+    (hX : X.PosSemidef) (htr : ∑ i, X i i = 1) (i j : V) : |X i j| ≤ 1 := by
+  have hdiag_nn : ∀ k, 0 ≤ X k k := fun k => hX.diag_nonneg
+  have hdiag_le : ∀ k, X k k ≤ 1 := fun k => by
+    rw [← htr]
+    exact Finset.single_le_sum (f := fun k => X k k) (fun k _ => hdiag_nn k) (Finset.mem_univ k)
+  have he : ∀ a b : V, (Pi.single a (1 : ℝ)) ⬝ᵥ (X *ᵥ Pi.single b 1) = X a b := by
+    intro a b
+    rw [single_dotProduct, one_mul]
+    simp [Matrix.mulVec, dotProduct, Pi.single_apply]
+  have hsq := posSemidef_bilinForm_sq_le hX (Pi.single i 1) (Pi.single j 1)
+  simp only [he] at hsq
+  have h1 : X i j ^ 2 ≤ 1 :=
+    hsq.trans ((mul_le_mul (hdiag_le i) (hdiag_le j) (hdiag_nn j) zero_le_one).trans
+      (le_of_eq (one_mul 1)))
+  exact (sq_le_one_iff_abs_le_one _).mp h1
+
+/-- The real part of a complex PSD matrix is a real PSD matrix. -/
+theorem re_posSemidef {V : Type*} [Fintype V] {H : Matrix V V ℂ} (hH : H.PosSemidef) :
+    (Matrix.of fun v w => (H v w).re).PosSemidef := by
+  refine Matrix.PosSemidef.of_dotProduct_mulVec_nonneg ?_ fun z => ?_
+  · ext v w
+    simp only [Matrix.conjTranspose_apply, Matrix.of_apply, star_trivial]
+    rw [← hH.isHermitian.apply v w, Complex.star_def, Complex.conj_re]
+  · have h := hH.re_dotProduct_nonneg (fun v => (z v : ℂ))
+    convert h using 1
+    simp only [dotProduct, Matrix.mulVec, Matrix.of_apply, Pi.star_apply, star_trivial,
+      RCLike.star_def, Complex.conj_ofReal, RCLike.re_to_complex, Complex.re_sum,
+      Finset.mul_sum]
+    refine Finset.sum_congr rfl fun v _ => Finset.sum_congr rfl fun w _ => ?_
+    simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im]
+    ring
+
+variable {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+  {c : ℕ} (T : CommutingOperatorStrategy V (Fin c))
+
+/-- Alice's post-measurement vectors `E_v^a ψ`. -/
+noncomputable def aVec (v : V) (a : Fin c) : Fin T.n → ℂ := (T.alicePOVM v).effect a *ᵥ T.state
+
+/-- Bob's post-measurement vectors `F_v^a ψ`. -/
+noncomputable def bVec (v : V) (a : Fin c) : Fin T.n → ℂ := (T.bobPOVM v).effect a *ᵥ T.state
+
+/-- The scaled loss `δ = |V|² (1 - win)` of a strategy for the `(Ḡ, c)`-coloring game. -/
+noncomputable def scaledLoss : ℝ :=
+  (Fintype.card V : ℝ) ^ 2 * (1 - commutingWin (GraphColoringGame Gᶜ c) T)
+
+/-- The Gram matrix `M v w = ∑ₐ ⟨E_v^a ψ, E_w^a ψ⟩` of Alice's vectors. -/
+noncomputable def gram (v w : V) : ℝ := ∑ a, ipR (aVec T v a) (aVec T w a)
+
+theorem scaledLoss_nonneg : 0 ≤ scaledLoss G T := by
+  have := commutingWin_le_one (GraphColoringGame Gᶜ c) T
+  unfold scaledLoss; have : 0 ≤ 1 - commutingWin (GraphColoringGame Gᶜ c) T := by linarith
+  positivity
+
+omit [DecidableEq V] in
+theorem sum_aVec (v : V) : ∑ a, aVec T v a = T.state := (T.alicePOVM v).sum_mulVec _
+
+omit [DecidableEq V] in
+theorem sum_ipR_aVec_le (v : V) : ∑ a, ipR (aVec T v a) (aVec T v a) ≤ 1 :=
+  T.ipR_state ▸ (T.alicePOVM v).sum_ipR_effect_le T.state
+
+omit [DecidableEq V] in
+theorem sum_ipR_bVec_le (v : V) : ∑ a, ipR (bVec T v a) (bVec T v a) ≤ 1 :=
+  T.ipR_state ▸ (T.bobPOVM v).sum_ipR_effect_le T.state
+
+variable [Nonempty V]
+
+/-- On a diagonal question `(v, v)` the players agree up to the loss. -/
+theorem one_sub_le_sum_ipR_diag (v : V) :
+    1 - scaledLoss G T ≤ ∑ a, ipR (aVec T v a) (bVec T v a) := by
+  have h := T.sum_loss_le (GraphColoringGame Gᶜ c) (v, v)
+  have hsum := T.sum_correlation_eq_one v v
+  have hver : ∀ q : Fin c × Fin c,
+      (if (GraphColoringGame Gᶜ c).verifier (v, v) q then 0 else T.correlation v v q.1 q.2)
+        = T.correlation v v q.1 q.2
+          - (if q.1 = q.2 then T.correlation v v q.1 q.2 else 0) := by
+    rintro ⟨a, b⟩
+    by_cases hab : a = b <;> simp [GraphColoringGame, hab]
+  simp_rw [hver, Finset.sum_sub_distrib, hsum, sum_prod_ite_eq] at h
+  have hc : ∀ a, ipR (aVec T v a) (bVec T v a) = T.correlation v v a a :=
+    fun a => (T.correlation_eq_ipR v v a a).symm
+  simp_rw [hc]
+  unfold scaledLoss; linarith
+
+/-- On a question `(v, w)` with `v ≁ w` in `G` (an edge of `Ḡ`), equal answers have
+total probability at most the loss. -/
+theorem sum_correlation_offdiag_le {v w : V} (hvw : v ≠ w) (hadj : ¬ G.Adj v w) :
+    ∑ a, T.correlation v w a a ≤ scaledLoss G T := by
+  have h := T.sum_loss_le (GraphColoringGame Gᶜ c) (v, w)
+  have hver : ∀ q : Fin c × Fin c,
+      (if (GraphColoringGame Gᶜ c).verifier (v, w) q then 0 else T.correlation v w q.1 q.2)
+        = (if q.1 = q.2 then T.correlation v w q.1 q.2 else 0) := by
+    rintro ⟨a, b⟩
+    by_cases hab : a = b <;> simp [GraphColoringGame, hab, hvw, hadj]
+  simp_rw [hver, sum_prod_ite_eq] at h
+  exact h
+
+/-- Alice's and Bob's vectors are `2δ`-close in total squared norm. -/
+theorem sum_ipR_sub_le (v : V) :
+    ∑ a, ipR (aVec T v a - bVec T v a) (aVec T v a - bVec T v a) ≤ 2 * scaledLoss G T := by
+  have hexp : ∀ a, ipR (aVec T v a - bVec T v a) (aVec T v a - bVec T v a)
+      = ipR (aVec T v a) (aVec T v a) - 2 * ipR (aVec T v a) (bVec T v a)
+        + ipR (bVec T v a) (bVec T v a) := by
+    intro a
+    simp only [ipR_sub_left, ipR_sub_right, ipR_comm (bVec T v a) (aVec T v a)]
+    ring
+  simp_rw [hexp, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
+  linarith [sum_ipR_aVec_le T v, sum_ipR_bVec_le T v, one_sub_le_sum_ipR_diag G T v]
+
+/-- **Approximate orthogonality**: off the edges of `G`, Alice's vector families at `v`
+and `w` have Gram entry at most `δ + t/2 + δ/t` in absolute value. -/
+theorem abs_gram_le {v w : V} (hvw : v ≠ w) (hadj : ¬ G.Adj v w) {t : ℝ} (ht : 0 < t) :
+    |gram T v w| ≤ scaledLoss G T + t / 2 + scaledLoss G T / t := by
+  set δ := scaledLoss G T
+  have hsplit : gram T v w = ∑ a, T.correlation v w a a
+      + ∑ a, ipR (aVec T v a) (aVec T w a - bVec T w a) := by
+    rw [gram, ← Finset.sum_add_distrib]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    rw [T.correlation_eq_ipR, ipR_sub_right]
+    simp only [aVec, bVec]; ring
+  have hc0 : 0 ≤ ∑ a, T.correlation v w a a :=
+    Finset.sum_nonneg fun a _ => T.correlation_nonneg _ _ _ _
+  have hc1 := sum_correlation_offdiag_le G T hvw hadj
+  have hd : |∑ a, ipR (aVec T v a) (aVec T w a - bVec T w a)| ≤ (t * 1 + 2 * δ / t) / 2 := by
+    calc |∑ a, ipR (aVec T v a) (aVec T w a - bVec T w a)|
+        ≤ ∑ a, |ipR (aVec T v a) (aVec T w a - bVec T w a)| := Finset.abs_sum_le_sum_abs _ _
+      _ ≤ ∑ a, (t * ipR (aVec T v a) (aVec T v a)
+            + ipR (aVec T w a - bVec T w a) (aVec T w a - bVec T w a) / t) / 2 :=
+          Finset.sum_le_sum fun a _ => abs_ipR_le _ _ ht
+      _ = (t * ∑ a, ipR (aVec T v a) (aVec T v a)
+            + (∑ a, ipR (aVec T w a - bVec T w a) (aVec T w a - bVec T w a)) / t) / 2 := by
+          simp only [Finset.mul_sum, Finset.sum_div, ← Finset.sum_add_distrib]
+      _ ≤ (t * 1 + 2 * δ / t) / 2 := by
+          gcongr
+          · exact sum_ipR_aVec_le T v
+          · exact sum_ipR_sub_le G T w
+  rw [hsplit]
+  calc |∑ a, T.correlation v w a a + ∑ a, ipR (aVec T v a) (aVec T w a - bVec T w a)|
+      ≤ |∑ a, T.correlation v w a a| + |∑ a, ipR (aVec T v a) (aVec T w a - bVec T w a)| :=
+        abs_add_le _ _
+    _ ≤ δ + (t * 1 + 2 * δ / t) / 2 := by
+        rw [abs_of_nonneg hc0]; exact add_le_add hc1 hd
+    _ = δ + t / 2 + δ / t := by ring
+
+omit [Nonempty V] in
+/-- The CMNSW vectors `y_v^a = c · E_v^a ψ - ψ`. -/
+noncomputable def yVec (v : V) (a : Fin c) : Fin T.n → ℂ := ((c : ℝ) : ℂ) • aVec T v a - T.state
+
+/-- The matrix whose columns stack the vectors `(y_v^a)_a`; its Gram matrix is the
+CMNSW witness. -/
+noncomputable def witness : Matrix (Fin c × Fin T.n) V ℂ := Matrix.of fun q v => yVec T v q.1 q.2
+
+omit [Nonempty V] [DecidableEq V] in
+/-- The real Gram matrix of the CMNSW vectors is `c · (c · M - J)`. -/
+theorem witness_gram_re (v w : V) :
+    (((witness T)ᴴ * witness T) v w).re = c * (c * gram T v w - 1) := by
+  have h1 : (((witness T)ᴴ * witness T) v w).re = ∑ a, ipR (yVec T v a) (yVec T w a) := by
+    rw [Matrix.mul_apply, Fintype.sum_prod_type, Complex.re_sum]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    simp [ipR, dotProduct, witness, Matrix.conjTranspose_apply, Complex.re_sum]
+  have h2 : ∀ a, ipR (yVec T v a) (yVec T w a)
+      = c ^ 2 * ipR (aVec T v a) (aVec T w a) - c * ipR (aVec T v a) T.state
+        - c * ipR T.state (aVec T w a) + ipR T.state T.state := by
+    intro a
+    simp only [yVec, ipR_sub_left, ipR_sub_right, ipR_smul_left, ipR_smul_right]
+    ring
+  have hl : ∑ a, ipR (aVec T v a) T.state = 1 := by
+    rw [← ipR_sum_left, sum_aVec, T.ipR_state]
+  have hr : ∑ a, ipR T.state (aVec T w a) = 1 := by
+    rw [← ipR_sum_right, sum_aVec, T.ipR_state]
+  rw [h1]
+  simp only [h2, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, hl, hr,
+    T.ipR_state, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
+  unfold gram
+  ring
+
+/-- **CMNSW bound for one strategy.**  For any commuting-operator strategy for the
+`(Ḡ, c)`-coloring game with scaled loss `δ`, every feasible point of the `ϑ(G)` SDP has
+objective at most `c + c |V|² (δ + t/2 + δ/t)`, for every `t > 0`. -/
+theorem objective_le (hc : 0 < c) {X : Matrix V V ℝ} (hX : lovaszThetaFeasible G X)
+    {t : ℝ} (ht : 0 < t) :
+    ∑ v, ∑ w, X v w ≤ c + c * (Fintype.card V : ℝ) ^ 2 *
+      (scaledLoss G T + t / 2 + scaledLoss G T / t) := by
+  obtain ⟨_, hPSD, htr, hedge⟩ := hX
+  set ε := scaledLoss G T + t / 2 + scaledLoss G T / t with hεdef
+  have hε : 0 ≤ ε := by have := scaledLoss_nonneg G T; positivity
+  have hcR : (0 : ℝ) < c := by exact_mod_cast hc
+  have hnn := posSemidef_sum_mul_nonneg hPSD
+    (re_posSemidef (Matrix.posSemidef_conjTranspose_mul_self (witness T)))
+  simp only [witness_gram_re, Matrix.of_apply] at hnn
+  have e : ∑ v, ∑ w, X v w * (c * (c * gram T w v - 1))
+      = c * (c * ∑ v, ∑ w, X v w * gram T w v - ∑ v, ∑ w, X v w) := by
+    simp only [Finset.mul_sum, ← Finset.sum_sub_distrib]
+    exact Finset.sum_congr rfl fun v _ => Finset.sum_congr rfl fun w _ => by ring
+  rw [e] at hnn
+  have hkey : ∑ v, ∑ w, X v w ≤ c * ∑ v, ∑ w, X v w * gram T w v := by
+    have := (mul_nonneg_iff_of_pos_left hcR).mp hnn
+    linarith
+  have hterm : ∀ v w, X v w * gram T w v ≤ (if v = w then X v v else 0) + ε := by
+    intro v w
+    by_cases hvw : v = w
+    · subst hvw
+      rw [ite_eq_left rfl]
+      have hg : gram T v v ≤ 1 := sum_ipR_aVec_le T v
+      nlinarith [hPSD.diag_nonneg (i := v)]
+    · rw [ite_eq_right hvw, zero_add]
+      by_cases hadj : G.Adj v w
+      · rw [hedge v w hadj, zero_mul]; exact hε
+      · have h1 := abs_apply_le_one hPSD htr v w
+        have h2 := abs_gram_le G T (Ne.symm hvw) (fun h => hadj h.symm) ht
+        calc X v w * gram T w v ≤ |X v w * gram T w v| := le_abs_self _
+          _ = |X v w| * |gram T w v| := abs_mul _ _
+          _ ≤ 1 * ε := mul_le_mul h1 h2 (abs_nonneg _) zero_le_one
+          _ = ε := one_mul _
+  have hsum : ∑ v, ∑ w, X v w * gram T w v ≤ 1 + (Fintype.card V : ℝ) ^ 2 * ε := by
+    calc ∑ v, ∑ w, X v w * gram T w v
+        ≤ ∑ v, ∑ w, ((if v = w then X v v else 0) + ε) :=
+          Finset.sum_le_sum fun v _ => Finset.sum_le_sum fun w _ => hterm v w
+      _ = 1 + (Fintype.card V : ℝ) ^ 2 * ε := by
+          simp only [Finset.sum_add_distrib, Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte,
+            htr, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+          ring
+  calc ∑ v, ∑ w, X v w ≤ c * ∑ v, ∑ w, X v w * gram T w v := hkey
+    _ ≤ c * (1 + (Fintype.card V : ℝ) ^ 2 * ε) := mul_le_mul_of_nonneg_left hsum hcR.le
+    _ = c + c * (Fintype.card V : ℝ) ^ 2 * ε := by ring
+
+end CMNSW
+
+/-- A real number bounded by `c + K (t² + t/2 + t)` for every `t > 0` is at most `c`. -/
+private theorem le_of_forall_pos_le_add_poly {s c K : ℝ} (hK : 0 ≤ K)
+    (h : ∀ t > 0, s ≤ c + K * (t ^ 2 + t / 2 + t)) : s ≤ c := by
+  refine le_of_forall_pos_le_add fun ε hε => ?_
+  set t := min 1 (ε / (3 * K + 1))
+  have ht : 0 < t := lt_min one_pos (by positivity)
+  have ht1 : t ≤ 1 := min_le_left _ _
+  have ht2 : t * (3 * K + 1) ≤ ε := (le_div_iff₀ (by positivity)).mp (min_le_right _ _)
+  have hsq : K * t ^ 2 ≤ K * t := mul_le_mul_of_nonneg_left (by nlinarith) hK
+  have := h t ht
+  nlinarith [mul_nonneg hK ht.le]
+
+/-- On an empty vertex type the Lovász number is `0`. -/
+theorem lovaszTheta_eq_zero_of_isEmpty {V : Type*} [Fintype V] [DecidableEq V] [IsEmpty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] : lovaszTheta G = 0 := by
+  have hempty : { v : ℝ | ∃ X : Matrix V V ℝ,
+      lovaszThetaFeasible G X ∧ v = ∑ i, ∑ j, X i j } = ∅ := by
+    rw [Set.eq_empty_iff_forall_notMem]
+    rintro v ⟨X, ⟨_, _, htr, _⟩, _⟩
+    simp at htr
+  unfold lovaszTheta
+  rw [hempty, Real.sSup_empty]
+
+/-- The commuting-operator value of a game is at most `1`. -/
+theorem NonLocalGame.CommutingOperatorValue_le_one {V O : Type*} [Fintype V] [Fintype O]
+    (G : NonLocalGame V O) : CommutingOperatorValue G ≤ 1 := by
+  rcases isEmpty_or_nonempty (CommutingOperatorStrategy V O) with h | h
+  · simp [CommutingOperatorValue]
+  · exact ciSup_le (commutingWin_le_one G)
+
+/-- A strategy with `0` answers forces an empty question set: a POVM indexed by `Fin 0`
+sums to `0 = 1`, which kills the unit state. -/
+theorem NonLocalGame.CommutingOperatorStrategy.pos_of_nonempty {V : Type*} [Fintype V]
+    [Nonempty V] {c : ℕ} (T : CommutingOperatorStrategy V (Fin c)) : 0 < c := by
+  rcases Nat.eq_zero_or_pos c with rfl | h
+  · obtain ⟨v⟩ := ‹Nonempty V›
+    have h01 : (1 : Matrix (Fin T.n) (Fin T.n) ℂ) = 0 := by
+      rw [← (T.alicePOVM v).sum_eq_one]; simp
+    have hψ : T.state = 0 := by rw [← one_mulVec T.state, h01, zero_mulVec]
+    have hu := T.state_unit
+    simp [hψ] at hu
+  · exact h
+
+/-- **The commuting-operator quantum Lovász sandwich** (Cameron–Montanaro–Newman–
+Severini–Winter): if the `(Ḡ, c)`-coloring game has commuting-operator value `1`, then
+`ϑ(G) ≤ c`.  The value need not be attained: the CMNSW witness is built from
+near-optimal strategies and the error vanishes in the limit. -/
+theorem lovaszTheta_le_of_commutingOperatorValue_eq_one
+    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (c : ℕ) (h : CommutingOperatorValue (GraphColoringGame Gᶜ c) = 1) :
+    lovaszTheta G ≤ c := by
+  rcases isEmpty_or_nonempty V with hV | hV
+  · rw [lovaszTheta_eq_zero_of_isEmpty]; positivity
+  have hne : Nonempty (CommutingOperatorStrategy V (Fin c)) := by
+    by_contra hne
+    rw [not_nonempty_iff] at hne
+    rw [CommutingOperatorValue, Real.iSup_of_isEmpty] at h
+    exact zero_ne_one h
+  have hc := (Classical.choice hne).pos_of_nonempty
+  have hN : (0 : ℝ) < (Fintype.card V : ℝ) ^ 2 := by
+    have : 0 < Fintype.card V := Fintype.card_pos
+    positivity
+  obtain ⟨X₀, hX₀⟩ := lovaszThetaFeasible_nonempty G
+  refine csSup_le ⟨_, X₀, hX₀, rfl⟩ ?_
+  rintro s ⟨X, hX, rfl⟩
+  refine le_of_forall_pos_le_add_poly (K := c * (Fintype.card V : ℝ) ^ 2) (by positivity)
+    fun t ht => ?_
+  obtain ⟨T, hT⟩ : ∃ T, 1 - t ^ 2 / (Fintype.card V : ℝ) ^ 2
+      < commutingWin (GraphColoringGame Gᶜ c) T := by
+    refine exists_lt_of_lt_ciSup ?_
+    rw [← CommutingOperatorValue, h]
+    have : 0 < t ^ 2 / (Fintype.card V : ℝ) ^ 2 := by positivity
+    linarith
+  have hδ : CMNSW.scaledLoss G T ≤ t ^ 2 := by
+    unfold CMNSW.scaledLoss
+    have h1 : 1 - commutingWin (GraphColoringGame Gᶜ c) T < t ^ 2 / (Fintype.card V : ℝ) ^ 2 := by
+      linarith
+    have h2 := (lt_div_iff₀ hN).mp h1
+    linarith
+  have hδt : CMNSW.scaledLoss G T / t ≤ t := by
+    rw [div_le_iff₀ ht]; nlinarith
+  calc ∑ v, ∑ w, X v w
+      ≤ c + c * (Fintype.card V : ℝ) ^ 2 *
+          (CMNSW.scaledLoss G T + t / 2 + CMNSW.scaledLoss G T / t) :=
+        CMNSW.objective_le G T hc hX ht
+    _ ≤ c + c * (Fintype.card V : ℝ) ^ 2 * (t ^ 2 + t / 2 + t) := by
+        gcongr
+
+/-- **Tensor-product quantum Lovász sandwich**: `ω^*(Ḡ, c) = 1` implies `ϑ(G) ≤ c`. -/
+theorem lovaszTheta_le_of_quantumValue_eq_one
+    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj]
+    (c : ℕ) (h : QuantumValue (GraphColoringGame Gᶜ c) = 1) :
+    lovaszTheta G ≤ c :=
+  lovaszTheta_le_of_commutingOperatorValue_eq_one G c
+    (le_antisymm (NonLocalGame.CommutingOperatorValue_le_one _)
+      (h ▸ QuantumValue_le_CommutingOperatorValue _))
+
+/-- **`ϑ(G) ≤ χ_q(Ḡ)`** (Cameron–Montanaro–Newman–Severini–Winter 2007). -/
+theorem lovaszTheta_le_quantumChromaticNumber_compl
+    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] :
+    lovaszTheta G ≤ quantumChromaticNumber Gᶜ := by
+  rcases isEmpty_or_nonempty V with hV | hV
+  · rw [lovaszTheta_eq_zero_of_isEmpty]; positivity
+  · exact lovaszTheta_le_of_quantumValue_eq_one G _ (quantumValue_quantumChromaticNumber Gᶜ)
+
+/-- `χ_q` depends only on the graph, not on the chosen decidability instance. -/
+theorem quantumChromaticNumber_congr {V : Type*} [Fintype V] [DecidableEq V]
+    {G H : SimpleGraph V} [DecidableRel G.Adj] [DecidableRel H.Adj] (h : G = H) :
+    quantumChromaticNumber G = quantumChromaticNumber H := by
+  subst h; congr!
+
+/-- **The clique bound `ω(G) ≤ χ_q(G)`**, through `ω(G) = α(Ḡ) ≤ ϑ(Ḡ) ≤ χ_q(G)`. -/
+theorem cliqueNum_le_quantumChromaticNumber
+    {V : Type*} [Fintype V] [DecidableEq V] (G : SimpleGraph V) [DecidableRel G.Adj] :
+    G.cliqueNum ≤ quantumChromaticNumber G := by
+  have h1 := alpha_le_lovaszTheta Gᶜ
+  have h2 := lovaszTheta_le_quantumChromaticNumber_compl Gᶜ
+  have h3 : independenceNumber Gᶜ = G.cliqueNum := by rw [independenceNumber, compl_compl]
+  rw [h3] at h1
+  rw [quantumChromaticNumber_congr (compl_compl G)] at h2
+  exact_mod_cast h1.trans h2
+
+/-- **`χ_q(K_k) = k`**: the complete graph has no quantum advantage in coloring. -/
+theorem quantumChromaticNumber_top (k : ℕ) :
+    quantumChromaticNumber (⊤ : SimpleGraph (Fin k)) = k := by
+  rcases Nat.eq_zero_or_pos k with rfl | hk
+  · unfold quantumChromaticNumber
+    rw [Nat.sInf_eq_zero]
+    right
+    ext m
+    simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
+    intro h
+    have h0 : QuantumValue (GraphColoringGame (⊤ : SimpleGraph (Fin 0)) m) ≤ 0 :=
+      Real.iSup_le (fun S => by simp [quantumWin]) le_rfl
+    linarith
+  · have : Nonempty (Fin k) := ⟨⟨0, hk⟩⟩
+    refine le_antisymm ?_ ?_
+    · have := quantumChromaticNumber_le_chromaticNumber (⊤ : SimpleGraph (Fin k))
+      rwa [SimpleGraph.chromaticNumber_top, Fintype.card_fin, ENat.toNat_natCast] at this
+    · have := cliqueNum_le_quantumChromaticNumber (⊤ : SimpleGraph (Fin k))
+      rwa [SimpleGraph.cliqueNum_top, Nat.card_eq_fintype_card, Fintype.card_fin] at this
 
 end QuantumSandwich
 

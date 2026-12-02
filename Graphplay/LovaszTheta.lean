@@ -31,7 +31,10 @@ The core SDP and spectral-duality layers are proved unconditionally:
   and complements of complete multipartite graphs `clusterGraph`);
 * the **Hoffman–Lovász ratio upper bound** `lovaszTheta_le_ratioBound_of_regular`
   (`ϑ(G) ≤ |V|·(-λ_min)/(d - λ_min)` on nonempty `d`-regular graphs with `d > 0`,
-  Lovász 1979 Theorem 9 upper bound);
+  Lovász 1979 Theorem 9 upper bound), and with it Hoffman's ratio bound on `α(G)`
+  (`independenceNumber_le_ratioBound_of_regular`);
+* the **pentagon** `lovaszTheta_cycleGraph5` (`ϑ(C₅) = √5`), with primal and dual
+  optima certified by exact rank-one sum-of-squares identities over `ℚ(√5)`;
 * **equitable-quotient monotonicity** `lovaszTheta_via_equitable_partition`
   (`ϑ(G/P) ≤ ϑ(G)` whenever all cells are nonempty);
 * **orbit-algebra Reynolds-averaging invariance** `lovaszTheta_eq_autInvariant`
@@ -1360,6 +1363,15 @@ theorem alpha_le_theta_le_chiBar
     ∧ lovaszTheta G ≤ (chromaticNumber Gᶜ : ℝ) :=
   ⟨alpha_le_lovaszTheta G, lovaszTheta_le_chromaticNumber_compl G⟩
 
+/-- **Hoffman's ratio bound** `α(G) ≤ |V|·(-λ_min)/(d - λ_min)` on nonempty `d`-regular
+graphs with `d > 0`, through `α(G) ≤ ϑ(G)`. -/
+theorem independenceNumber_le_ratioBound_of_regular
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {d : ℕ} (hreg : G.IsRegularOfDegree d) (hd : 0 < d) :
+    (independenceNumber G : ℝ) ≤ ratioBound G :=
+  (alpha_le_lovaszTheta G).trans (lovaszTheta_le_ratioBound_of_regular G hreg hd)
+
 /-! ## Strong duality with the eigenvalue SDP
 
 Lovász's dual description `ϑ(G) = min λ_max(M)` over real symmetric `M` with
@@ -2589,5 +2601,155 @@ theorem coherentAlgebra_le_orbitalSubmodule
   intro σ
   ext i j
   simp [SimpleGraph.toWeighted, SimpleGraph.adjMatrix_apply, σ.map_adj_iff]
+
+/-! ## The pentagon: `ϑ(C₅) = √5`
+
+Both bounds are exact sum-of-squares certificates over `ℚ(√5)`, written with the
+golden-ratio conjugate `φ = (√5 - 1)/2` (so `φ² = 1 - φ`).  The primal optimum is
+the circulant `S = circ(1, 0, φ, φ, 0)/5`, and the dual witness is the circulant
+`W = circ(2φ, 1 - φ, -1, -1, 1 - φ)`; each is a nonnegative combination of rank-one
+Gram matrices, so no eigenvalue or trigonometric computation is needed. -/
+
+/-- A real rank-one Gram matrix `v vᵀ` is positive semidefinite. -/
+theorem posSemidef_vecMulVec_self {n : Type*} [Fintype n] (v : n → ℝ) :
+    (vecMulVec v v).PosSemidef := by
+  simpa using Matrix.posSemidef_vecMulVec_self_star v
+
+/-- The pentagon `C₅` on `Fin 5`: `i ~ j` iff `j - i = ±1`. -/
+def cycleGraph5 : SimpleGraph (Fin 5) where
+  Adj i j := i ≠ j ∧ (j - i = 1 ∨ i - j = 1)
+  symm := ⟨fun _ _ h => ⟨h.1.symm, h.2.symm⟩⟩
+  loopless := ⟨fun _ h => h.1 rfl⟩
+
+instance : DecidableRel cycleGraph5.Adj := fun i j =>
+  inferInstanceAs (Decidable (i ≠ j ∧ (j - i = 1 ∨ i - j = 1)))
+
+/-- The golden-ratio conjugate `φ = (√5 - 1)/2`. -/
+noncomputable def c5phi : ℝ := (Real.sqrt 5 - 1) / 2
+
+theorem c5phi_sq : c5phi ^ 2 = 1 - c5phi := by
+  have h := Real.sq_sqrt (show (0 : ℝ) ≤ 5 by norm_num)
+  unfold c5phi; nlinarith [h]
+
+theorem c5phi_pos : 0 < c5phi := by
+  have : 1 < Real.sqrt 5 := by
+    rw [show (1 : ℝ) = Real.sqrt 1 from Real.sqrt_one.symm]
+    exact Real.sqrt_lt_sqrt (by norm_num) (by norm_num)
+  unfold c5phi; linarith
+
+theorem c5phi_lt_two : c5phi < 2 := by
+  have : Real.sqrt 5 < 5 := by
+    rw [show (5 : ℝ) = Real.sqrt 25 by rw [show (25 : ℝ) = 5 ^ 2 by norm_num,
+      Real.sqrt_sq (by norm_num)]]
+    exact Real.sqrt_lt_sqrt (by norm_num) (by norm_num)
+  unfold c5phi; linarith
+
+theorem two_mul_c5phi_add_one : 2 * c5phi + 1 = Real.sqrt 5 := by
+  unfold c5phi; ring
+
+/-- The `5 × 5` circulant matrix with first row `r`. -/
+def circ5 (r : Fin 5 → ℝ) : Matrix (Fin 5) (Fin 5) ℝ := Matrix.of fun i j => r (j - i)
+
+/-- The primal optimum of the `ϑ(C₅)` SDP. -/
+noncomputable def c5Primal : Matrix (Fin 5) (Fin 5) ℝ :=
+  circ5 ![1 / 5, 0, c5phi / 5, c5phi / 5, 0]
+
+/-- The dual witness for `ϑ(C₅) ≤ √5`. -/
+noncomputable def c5Dual : Matrix (Fin 5) (Fin 5) ℝ :=
+  circ5 ![2 * c5phi, 1 - c5phi, -1, -1, 1 - c5phi]
+
+/-- **Primal sum-of-squares certificate**: `5φ · S = φ v₀v₀ᵀ + φ v₁v₁ᵀ + v₂v₂ᵀ`. -/
+theorem c5Primal_sos : (5 * c5phi) • c5Primal =
+    c5phi • vecMulVec ![1, 0, c5phi, c5phi, 0] ![1, 0, c5phi, c5phi, 0]
+    + c5phi • vecMulVec ![0, 1, 0, c5phi, c5phi] ![0, 1, 0, c5phi, c5phi]
+    + vecMulVec ![0, 0, c5phi, c5phi - 1, c5phi] ![0, 0, c5phi, c5phi - 1, c5phi] := by
+  have h2 := c5phi_sq
+  have h3 : c5phi ^ 3 = 2 * c5phi - 1 := by linear_combination (c5phi - 1) * h2
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [c5Primal, circ5] <;> ring_nf <;> simp only [h2, h3] <;> ring_nf
+
+/-- **Dual sum-of-squares certificate**: `2φ(2 - φ) · W = (2 - φ) u₀u₀ᵀ + u₁u₁ᵀ`. -/
+theorem c5Dual_sos : (2 * c5phi * (2 - c5phi)) • c5Dual =
+    (2 - c5phi) • vecMulVec ![2 * c5phi, 1 - c5phi, -1, -1, 1 - c5phi]
+      ![2 * c5phi, 1 - c5phi, -1, -1, 1 - c5phi]
+    + vecMulVec
+        ![0, 2 - c5phi, (1 - c5phi) * (2 * c5phi + 1), -(1 - c5phi) * (2 * c5phi + 1),
+          -(2 - c5phi)]
+        ![0, 2 - c5phi, (1 - c5phi) * (2 * c5phi + 1), -(1 - c5phi) * (2 * c5phi + 1),
+          -(2 - c5phi)] := by
+  have h2 := c5phi_sq
+  have h3 : c5phi ^ 3 = 2 * c5phi - 1 := by linear_combination (c5phi - 1) * h2
+  have h4 : c5phi ^ 4 = 2 - 3 * c5phi := by linear_combination (c5phi ^ 2 - c5phi + 2) * h2
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [c5Dual, circ5] <;> ring_nf <;> simp only [h2, h3, h4] <;> ring_nf
+
+/-- A matrix `M` with `t • M` PSD for some `t > 0` is PSD. -/
+theorem posSemidef_of_pos_smul {n : Type*} [Fintype n] {M : Matrix n n ℝ} {t : ℝ}
+    (ht : 0 < t) (h : (t • M).PosSemidef) : M.PosSemidef := by
+  have := h.smul (inv_nonneg.mpr ht.le)
+  rwa [smul_smul, inv_mul_cancel₀ ht.ne', one_smul] at this
+
+theorem c5Primal_posSemidef : c5Primal.PosSemidef := by
+  refine posSemidef_of_pos_smul (by linarith [c5phi_pos] : (0 : ℝ) < 5 * c5phi) ?_
+  rw [c5Primal_sos]
+  exact (((posSemidef_vecMulVec_self _).smul c5phi_pos.le).add
+    ((posSemidef_vecMulVec_self _).smul c5phi_pos.le)).add (posSemidef_vecMulVec_self _)
+
+theorem c5Dual_posSemidef : c5Dual.PosSemidef := by
+  have h2φ : 0 < 2 - c5phi := by linarith [c5phi_lt_two]
+  refine posSemidef_of_pos_smul (by have := c5phi_pos; positivity :
+    (0 : ℝ) < 2 * c5phi * (2 - c5phi)) ?_
+  rw [c5Dual_sos]
+  exact ((posSemidef_vecMulVec_self _).smul h2φ.le).add (posSemidef_vecMulVec_self _)
+
+theorem c5Primal_feasible : lovaszThetaFeasible cycleGraph5 c5Primal := by
+  refine ⟨c5Primal_posSemidef.isHermitian, c5Primal_posSemidef, ?_, ?_⟩
+  · simp [c5Primal, circ5]
+  · intro i j h
+    fin_cases i <;> fin_cases j <;>
+      first | (simp [c5Primal, circ5]; done) | exact absurd h (by decide)
+
+theorem c5Primal_objective : ∑ i, ∑ j, c5Primal i j = Real.sqrt 5 := by
+  rw [← two_mul_c5phi_add_one]
+  simp [Fin.sum_univ_five, c5Primal, circ5]
+  ring
+
+/-- Off the edges of `C₅`, the dual witness is `2φ` on the diagonal and `-1` elsewhere. -/
+theorem c5Dual_apply_of_not_adj {i j : Fin 5} (h : ¬ cycleGraph5.Adj i j) :
+    c5Dual j i = if i = j then 2 * c5phi else -1 := by
+  fin_cases i <;> fin_cases j <;>
+    first | (simp [c5Dual, circ5]; done) | exact absurd (by decide) h
+
+/-- **Dual bound**: every feasible point of the `ϑ(C₅)` SDP has objective `≤ √5`. -/
+theorem lovaszThetaFeasible.objective_le_sqrt_five {X : Matrix (Fin 5) (Fin 5) ℝ}
+    (hX : lovaszThetaFeasible cycleGraph5 X) : ∑ i, ∑ j, X i j ≤ Real.sqrt 5 := by
+  obtain ⟨_, hPSD, htr, hedge⟩ := hX
+  have hnn := posSemidef_sum_mul_nonneg hPSD c5Dual_posSemidef
+  have hterm : ∀ i j, X i j * c5Dual j i
+      = (if i = j then (2 * c5phi + 1) * X i i else 0) - X i j := by
+    intro i j
+    by_cases hadj : cycleGraph5.Adj i j
+    · rw [hedge i j hadj, ite_eq_right (cycleGraph5.ne_of_adj hadj)]; ring
+    · rw [c5Dual_apply_of_not_adj hadj]
+      by_cases hij : i = j
+      · subst hij; simp only [↓reduceIte]; ring
+      · simp only [hij, ↓reduceIte]; ring
+  simp_rw [hterm, Finset.sum_sub_distrib] at hnn
+  have hdiag : (∑ i : Fin 5, ∑ j : Fin 5,
+      if i = j then (2 * c5phi + 1) * X i i else 0) = Real.sqrt 5 := by
+    simp only [Finset.sum_ite_eq, Finset.mem_univ, ↓reduceIte, ← Finset.mul_sum, htr, mul_one,
+      two_mul_c5phi_add_one]
+  linarith
+
+/-- **`ϑ(C₅) = √5`** (Lovász 1979), by exact `ℚ(√5)` sum-of-squares certificates. -/
+theorem lovaszTheta_cycleGraph5 : lovaszTheta cycleGraph5 = Real.sqrt 5 := by
+  refine le_antisymm ?_ ?_
+  · refine csSup_le ⟨_, c5Primal, c5Primal_feasible, rfl⟩ ?_
+    rintro v ⟨X, hX, rfl⟩
+    exact hX.objective_le_sqrt_five
+  · rw [← c5Primal_objective]
+    exact le_csSup (lovaszTheta_bddAbove _) ⟨_, c5Primal_feasible, rfl⟩
 
 end Graphplay

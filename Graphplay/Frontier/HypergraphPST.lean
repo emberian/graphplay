@@ -24,8 +24,10 @@ for the tensor walk (`tensorEquitable`).  PST, mixing and optimal spatial search
 lift through these partitions (`pst_lift_clique`, `pst_lift_tensor`,
 `mixing_lift_clique`, `search_lift_clique`, `chiral_pst_lift_hodge`).  Every
 Steiner triple system's clique-expansion walk equals the complete-graph walk
-(`steinerTriple_cliqueLaplacian_adj`), the clique expansion of `K_3^{(2)}` has no
-PST (`not_completeKUniformPST_conjecture_three`), and the last section defines
+(`steinerTriple_cliqueLaplacian_adj`), so no Steiner triple system admits
+clique-walk PST (`steinerTriple_not_isPST`, via the complete-graph obstruction
+`not_isPST_of_adj_eq_smul_complete`); the clique expansion of `K_3^{(2)}` has no PST
+(`not_completeKUniformPST_conjecture_three`), and the last section defines
 hypergraphons and their equitable partitions.
 
 References:
@@ -699,66 +701,74 @@ def completeKUniformPST_conjecture (n k : ℕ) : Prop :=
   ∃ u v : Fin n, u ≠ v ∧ ∃ τ : ℝ,
     IsHypergraphPST_clique (E := CompleteEdge n k) (fun e => e.1) u v τ
 
-/-- **No PST on real multiples of `K₃`** (Coutinho / Godsil obstruction).
-Writing `A_{K₃} = -I + 3 P` where `P = (1/3) J₃` is idempotent, every
-off-diagonal amplitude of `exp(-i τ c A_{K₃})` equals
-`e^{i c τ} (e^{-3 i c τ} - 1) / 3`, whose modulus is bounded by `2/3 < 1`. -/
-theorem not_isPST_of_adj_eq_smul_K3
-    (G : WeightedGraph (Fin 3)) (c : ℝ)
+/-- **No PST on real multiples of a complete graph with at least three vertices**
+(Coutinho / Godsil obstruction).  Writing `A_{K_n} = -I + n P` with `P = (1/n) J`
+idempotent, every off-diagonal amplitude of `exp(-i τ c A_{K_n})` equals
+`e^{i c τ} (e^{-i n c τ} - 1) / n`, whose modulus is at most `2/n ≤ 2/3 < 1`. -/
+theorem not_isPST_of_adj_eq_smul_complete
+    {V : Type u} [Fintype V] [DecidableEq V] (hcard : 3 ≤ Fintype.card V)
+    (G : WeightedGraph V) (c : ℝ)
     (hG : G.adj = (c : ℂ) •
-      (SimpleGraph.toWeighted (V := Fin 3) (⊤ : _root_.SimpleGraph (Fin 3))).adj)
-    {u v : Fin 3} (huv : u ≠ v) (τ : ℝ) : ¬ IsPST G u v τ := by
+      (SimpleGraph.toWeighted (V := V) (⊤ : _root_.SimpleGraph V)).adj)
+    {u v : V} (huv : u ≠ v) (τ : ℝ) : ¬ IsPST G u v τ := by
   intro hpst
-  set K3 := SimpleGraph.toWeighted (V := Fin 3) (⊤ : _root_.SimpleGraph (Fin 3))
-  set P : Matrix (Fin 3) (Fin 3) ℂ := Matrix.of (fun _ _ => (1 / 3 : ℂ))
+  set n : ℕ := Fintype.card V with hn
+  have hnR : (3 : ℝ) ≤ n := by exact_mod_cast hcard
+  have hnC : (n : ℂ) ≠ 0 := by
+    rw [Nat.cast_ne_zero]; omega
+  set K := SimpleGraph.toWeighted (V := V) (⊤ : _root_.SimpleGraph V)
+  set P : Matrix V V ℂ := Matrix.of (fun _ _ => (n : ℂ)⁻¹)
   have hP_idem : P * P = P := by
     ext i j
-    simp [P, Matrix.mul_apply]
-  have hK3_adj : K3.adj = (-1 : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ) + (3 : ℂ) • P := by
+    simp only [P, Matrix.mul_apply, Matrix.of_apply, Finset.sum_const, Finset.card_univ,
+      nsmul_eq_mul, ← hn]
+    field_simp
+  have hK_adj : K.adj = (-1 : ℂ) • (1 : Matrix V V ℂ) + (n : ℂ) • P := by
     ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [K3, SimpleGraph.toWeighted, P]
+    show (⊤ : _root_.SimpleGraph V).adjMatrix ℂ i j = _
+    by_cases hij : i = j
+    · subst hij; simp [P, hnC]
+    · simp [P, hij, hnC]
   set z : ℂ := -(Complex.I * (τ : ℂ)) with hz
   have hsplit : z • G.adj
-      = (-(z * c)) • (1 : Matrix (Fin 3) (Fin 3) ℂ) + (3 * z * c) • P := by
-    rw [hG, hK3_adj, smul_smul, smul_add, smul_smul, smul_smul]
-    have e1 : z * (c : ℂ) * -1 = -(z * c) := by ring
-    have e2 : z * (c : ℂ) * 3 = 3 * z * c := by ring
-    rw [e1, e2]
-  have hcomm : Commute ((-(z * c)) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) ((3 * z * c) • P) :=
+      = (-(z * c)) • (1 : Matrix V V ℂ) + (n * z * c) • P := by
+    rw [hG, hK_adj, smul_smul, smul_add, smul_smul, smul_smul]
+    congr 2 <;> ring
+  have hcomm : Commute ((-(z * c)) • (1 : Matrix V V ℂ)) ((n * z * c) • P) :=
     (Commute.one_left P).smul_left _ |>.smul_right _
   have hev : G.evolve τ =
-      (Complex.exp (-(z * c)) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) *
-        (1 + (Complex.exp (3 * z * c) - 1) • P) := by
+      (Complex.exp (-(z * c)) • (1 : Matrix V V ℂ)) *
+        (1 + (Complex.exp (n * z * c) - 1) • P) := by
     unfold WeightedGraph.evolve
     rw [show -(Complex.I * (τ : ℂ)) • G.adj = z • G.adj from rfl,
       hsplit, Matrix.exp_add_of_commute _ _ hcomm,
-      chiralExpSmulOne (-(z * c)), chiralExpSmulIdem (3 * z * c) P hP_idem]
+      chiralExpSmulOne (-(z * c)), chiralExpSmulIdem (n * z * c) P hP_idem]
   have hentry : G.evolve τ u v =
-      Complex.exp (-(z * c)) * ((Complex.exp (3 * z * c) - 1) * (1 / 3 : ℂ)) := by
+      Complex.exp (-(z * c)) * ((Complex.exp (n * z * c) - 1) * (n : ℂ)⁻¹) := by
     rw [hev, Matrix.smul_mul, Matrix.one_mul, Matrix.smul_apply, Matrix.add_apply,
       Matrix.one_apply_ne huv, zero_add, Matrix.smul_apply, smul_eq_mul, smul_eq_mul]
     simp [P]
+  have hunit : ∀ r : ℝ, ‖Complex.exp ((r : ℂ) * Complex.I)‖ = 1 :=
+    Complex.norm_exp_ofReal_mul_I
   have hnorm1 : ‖Complex.exp (-(z * c))‖ = 1 := by
     have h1 : -(z * (c : ℂ)) = ((τ * c : ℝ) : ℂ) * Complex.I := by
       rw [hz]; push_cast; ring
-    rw [h1]
-    exact Complex.norm_exp_ofReal_mul_I _
-  have hnorm3 : ‖Complex.exp (3 * z * c)‖ = 1 := by
-    have h3 : 3 * z * (c : ℂ) = ((-3 * τ * c : ℝ) : ℂ) * Complex.I := by
+    rw [h1, hunit]
+  have hnormn : ‖Complex.exp (n * z * c)‖ = 1 := by
+    have h3 : (n : ℂ) * z * (c : ℂ) = ((-(n * τ * c) : ℝ) : ℂ) * Complex.I := by
       rw [hz]; push_cast; ring
-    rw [h3]
-    exact Complex.norm_exp_ofReal_mul_I _
-  have hle : ‖G.evolve τ u v‖ ≤ 2 / 3 := by
-    rw [hentry, norm_mul, norm_mul, hnorm1, one_mul]
-    have h13 : ‖(1 / 3 : ℂ)‖ = (1 / 3 : ℝ) := by norm_num
-    rw [h13]
-    have htri : ‖Complex.exp (3 * z * c) - 1‖ ≤ 2 := by
-      calc ‖Complex.exp (3 * z * c) - 1‖
-          ≤ ‖Complex.exp (3 * z * c)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
-        _ = 1 + 1 := by rw [hnorm3, norm_one]
-        _ = 2 := by norm_num
-    linarith
+    rw [h3, hunit]
+  have hinv : ‖(n : ℂ)⁻¹‖ = (n : ℝ)⁻¹ := by
+    rw [norm_inv, Complex.norm_natCast]
+  have hle : ‖G.evolve τ u v‖ ≤ 2 * (n : ℝ)⁻¹ := by
+    rw [hentry, norm_mul, norm_mul, hnorm1, one_mul, hinv]
+    have htri : ‖Complex.exp (n * z * c) - 1‖ ≤ 2 := by
+      calc ‖Complex.exp (n * z * c) - 1‖
+          ≤ ‖Complex.exp (n * z * c)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+        _ = 2 := by rw [hnormn, norm_one]; norm_num
+    exact mul_le_mul_of_nonneg_right htri (by positivity)
+  have hsmall : 2 * (n : ℝ)⁻¹ < 1 := by
+    rw [← div_eq_mul_inv, div_lt_one (by linarith)]; linarith
   unfold IsPST at hpst
   linarith
 
@@ -789,7 +799,24 @@ theorem cliqueLaplacian_complete_three_two :
 theorem not_completeKUniformPST_conjecture_three :
     ¬ completeKUniformPST_conjecture 3 2 := by
   rintro ⟨u, v, huv, τ, hpst⟩
-  exact not_isPST_of_adj_eq_smul_K3 _ 2 cliqueLaplacian_complete_three_two huv τ hpst
+  exact not_isPST_of_adj_eq_smul_complete (by simp) _ 2 cliqueLaplacian_complete_three_two
+    huv τ hpst
+
+/-- **No Steiner triple system admits clique-walk PST.**  The clique expansion of
+any `STS(n)` is the complete graph `K_n` (`steinerTriple_cliqueLaplacian_adj`), and
+`K_n` with `n ≥ 3` has no perfect state transfer between distinct vertices. -/
+theorem steinerTriple_not_isPST
+    {V : Type u} [Fintype V] [DecidableEq V] (hcard : 3 ≤ Fintype.card V)
+    (S : SteinerTripleSystem V) {u v : V} (huv : u ≠ v) (τ : ℝ) :
+    letI : Fintype S.blocks := S.blocksFin
+    letI : DecidableEq S.blocks := S.blocksDec
+    ¬ IsHypergraphPST_clique (E := S.blocks) S.edge u v τ := by
+  let : Fintype S.blocks := S.blocksFin
+  let : DecidableEq S.blocks := S.blocksDec
+  refine not_isPST_of_adj_eq_smul_complete hcard _ 1 ?_ huv τ
+  ext x y
+  rw [Complex.ofReal_one, one_smul]
+  exact steinerTriple_cliqueLaplacian_adj S x y
 
 /-! ### 5c. Partition designs from finite geometries -/
 
