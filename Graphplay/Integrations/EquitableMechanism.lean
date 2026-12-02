@@ -143,14 +143,14 @@ the corrected truncation is *exact* at `k = 0`. -/
 theorem residual_eq_zero_iff_block (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin r) (Fin r) ℝ) (cell : Fin n → Fin r) :
     residual A B cell = 0 ↔ ∀ i j, A i j = B (cell i) (cell j) := by
-  unfold residual equitablePart
+  unfold residual
   constructor
   · intro h i j
     have := congrFun (congrFun h i) j
     simp only [Matrix.sub_apply, Matrix.zero_apply, sub_eq_zero] at this
     exact this
   · intro h
-    funext i j
+    ext i j
     simp only [Matrix.sub_apply, Matrix.zero_apply, sub_eq_zero]
     exact h i j
 

@@ -324,7 +324,7 @@ theorem isPST_hypercubeP_antipode :
     have hK2 : ‖K2.evolve (Real.pi / 2) b (if b = 0 then 1 else 0)‖ = 1 := by
       fin_cases b
       · -- `b = 0`: `0 → 1`, exactly `isPST_K2`.
-        simpa using isPST_K2
+        simpa [IsPST] using isPST_K2
       · -- `b = 1`: `1 → 0`, the symmetric transfer.
         exact isPST_K2_symm
     -- `Q_n` transfers `t → antipode n t` by the inductive hypothesis.

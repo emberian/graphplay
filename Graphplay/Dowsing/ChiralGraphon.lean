@@ -631,6 +631,7 @@ Banach algebra whose norm topology is definitionally the entrywise one, so
 theorem matrixExp_continuous : Continuous (NormedSpace.exp : Matrix I I ℂ → Matrix I I ℂ) :=
   open scoped Matrix.Norms.Operator in NormedSpace.exp_continuous
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **Existence of a *time-optimal* chiral phasing on the quotient.**
 
 The feasibility hypothesis `hfeas` is necessary: unconditional existence of a
@@ -704,7 +705,7 @@ theorem exists_optimal_chiral_phasing
     have hentry : Continuous fun M : Matrix I I ℂ => M j i :=
       (continuous_apply i).comp (continuous_apply j)
     have hfull := hentry.comp (matrixExp_continuous.comp (hscal.smul hmat))
-    simpa only [Function.comp_def] using hfull.norm.pow 2
+    exact (congrArg Continuous (funext fun _ => rfl)).mpr (hfull.norm.pow 2)
   -- `F` is closed: every clause is an equation or non-strict inequality
   -- between continuous functions of `(τ, t)`.
   have hFclosed : IsClosed F := by

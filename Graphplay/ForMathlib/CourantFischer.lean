@@ -156,7 +156,6 @@ theorem eigenvalues₀_last_eq_zero
   obtain ⟨i₀, hi₀⟩ := hdne
   have hindep : d i₀ * (hA.eigenvalues i₀ : ℂ) = 0 := by
     have hinner := congrArg (fun z => inner ℂ z (hA.eigenvectorBasis i₀)) hAexp
-    simp only at hinner
     rw [hA.eigenvectorBasis.orthonormal.inner_left_fintype, inner_zero_left] at hinner
     have := congrArg (starRingEnd ℂ) hinner
     rwa [starRingEnd_self_apply, map_zero] at this
@@ -252,7 +251,6 @@ theorem botCoord_eq_zero_of_constraint
   have hcoord : ∀ i, d i * (hA.eigenvalues i : ℂ) = 0 := by
     intro i
     have hinner := congrArg (fun z => inner ℂ z (hA.eigenvectorBasis i)) hAexp
-    simp only at hinner
     rw [hA.eigenvectorBasis.orthonormal.inner_left_fintype, inner_zero_left] at hinner
     have := congrArg (starRingEnd ℂ) hinner
     rwa [starRingEnd_self_apply, map_zero] at this
@@ -483,7 +481,6 @@ theorem eigencoord_null_eq_zero
     exact (ofLp_injective (p := 2) this).symm
   have hcoord : d j * (hA.eigenvalues j : ℂ) = 0 := by
     have hinner := congrArg (fun z => inner ℂ z (hA.eigenvectorBasis j)) hAexp
-    simp only at hinner
     rw [hA.eigenvectorBasis.orthonormal.inner_left_fintype, inner_zero_left] at hinner
     have := congrArg (starRingEnd ℂ) hinner
     rwa [starRingEnd_self_apply, map_zero] at this

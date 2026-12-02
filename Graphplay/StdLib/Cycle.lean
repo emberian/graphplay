@@ -33,12 +33,12 @@ def Cycle (n : ℕ) : SimpleGraph (Fin n) where
   Adj i j :=
     i ≠ j ∧
     ((i.val + 1) % n = j.val ∨ (j.val + 1) % n = i.val)
-  symm := by
+  symm := ⟨by
     intro i j h
     refine ⟨h.1.symm, ?_⟩
     rcases h.2 with h1 | h2
     · exact Or.inr h1
-    · exact Or.inl h2
+    · exact Or.inl h2⟩
   loopless := ⟨by intro i h; exact h.1 rfl⟩
 
 instance (n : ℕ) : DecidableRel (Cycle n).Adj := by

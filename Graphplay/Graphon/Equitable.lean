@@ -742,9 +742,9 @@ theorem range_cellUniformIsometry {Ω : Type u} [MeasurableSpace Ω] {μ : Measu
     show ∑ j : I, (EuclideanSpace.single i (1 : ℂ)) j • P.cellIndicator j
         = P.cellIndicator i
     rw [Finset.sum_eq_single i]
-    · rw [EuclideanSpace.single_apply]; simp
+    · rw [PiLp.single_apply]; simp
     · intro j _ hji
-      rw [EuclideanSpace.single_apply, if_neg hji, zero_smul]
+      rw [PiLp.single_apply, if_neg hji, zero_smul]
     · intro hi; exact absurd (Finset.mem_univ i) hi
 
 /-! ### **THE HEADLINE LIFTING THEOREM**
@@ -787,6 +787,7 @@ theorem _root_.Graphplay.GraphonEquitablePartition.cellIndicator_coeFn
     with x hx hx2
   rw [hx, Pi.smul_apply, hx2, Pi.smul_apply]
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The coeFn of `W.op (e_i)` is its pointwise integral action `opFun e_i`. -/
 theorem _root_.Graphplay.GraphonEquitablePartition.op_cellIndicator_coeFn [IsFiniteMeasure μ]
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i : I) :
@@ -977,8 +978,7 @@ theorem op_restrict_eq_quotient [IsFiniteMeasure μ]
   congr 1
   -- `∑ i, v i * Q̃ j i = (toEuclideanLin Q̃ v) j = (Q̃.mulVec v) j`.
   have hmv : (Matrix.toEuclideanLin P.symmQuotient v) j
-      = Matrix.mulVec P.symmQuotient (fun i => v i) j := by
-    rw [Matrix.toEuclideanLin_apply]
+      = Matrix.mulVec P.symmQuotient (fun i => v i) j := rfl
   rw [hmv, Matrix.mulVec, dotProduct]
   exact Finset.sum_congr rfl (fun i _ => by rw [mul_comm])
 

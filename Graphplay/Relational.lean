@@ -114,7 +114,7 @@ def Hom.id {σ : Signature} {V : Type v} (A : RelStructure σ V) : Hom A A where
   toFun := fun x => x
   map_rel := fun _ _ h => by
     -- `toFun ∘ f = f` for `toFun = id`
-    simpa using h
+    exact h
 
 /-- Composition of relational homomorphisms. -/
 def Hom.comp {σ : Signature} {V : Type v} {W : Type w} {X : Type _}
@@ -125,7 +125,7 @@ def Hom.comp {σ : Signature} {V : Type v} {W : Type w} {X : Type _}
     have h1 := f.map_rel s tup h
     have h2 := g.map_rel s (f.toFun ∘ tup) h1
     -- `g.toFun ∘ (f.toFun ∘ tup) = (fun x => g (f x)) ∘ tup`
-    simpa [Function.comp] using h2
+    exact h2
 
 /-- The empty / zero relational structure: every relation is empty. -/
 def empty (σ : Signature) (V : Type v) : RelStructure σ V where
@@ -163,7 +163,7 @@ def labeling (Q : RelStructure σ T) (label : V → T) :
   toFun := label
   map_rel := fun _ _ h => by
     -- `label ∘ tup` is exactly the witness in the pullback definition.
-    simpa using h
+    exact h
 
 theorem rel_iff (Q : RelStructure σ T) (label : V → T)
     (s : σ.symbols) (f : Fin (σ.arity s) → V) :
@@ -670,10 +670,8 @@ def tensorProduct.pair {σ : Signature}
   map_rel := fun s tup h => by
     refine ⟨?_, ?_⟩
     · -- show `A.rel s (Prod.fst ∘ (fun i => (f (tup i), g (tup i))))`
-      have := f.map_rel s tup h
-      simpa [Function.comp] using this
-    · have := g.map_rel s tup h
-      simpa [Function.comp] using this
+      exact f.map_rel s tup h
+    · exact g.map_rel s tup h
 
 /-- **Tensor-product universal property (β-rule, first leg).**  Projecting the
 mediating map `pair f g` onto the first factor recovers `f`. -/

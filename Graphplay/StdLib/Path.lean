@@ -292,7 +292,8 @@ in full above (`path2_entry02_at_time`); no `sorry`.
 Reference: Christandl, Datta, Ekert, Landahl, arXiv:quant-ph/0309131, Thm 1. -/
 theorem path_P3_PST_residual :
     IsPST (Path 2) (0 : Fin 3) (Fin.last 2) (pathPSTTime 2) := by
-  unfold IsPST WeightedGraph.evolve pathPSTTime
+  rw [show pathPSTTime 2 = π / √2 from rfl]
+  unfold IsPST WeightedGraph.evolve
   rw [show (Path 2).adj = !![0, 1, 0; 1, 0, 1; 0, 1, 0] by
     ext i j; fin_cases i <;> fin_cases j <;>
       simp [Path, Matrix.cons_val_zero, Matrix.cons_val_one]]
@@ -444,7 +445,8 @@ Reference: Christandl, Datta, Ekert, Landahl, arXiv:quant-ph/0309131; the
 one-edge PST at `τ = π/2`. -/
 theorem path_P2_PST_residual :
     IsPST (Path 1) (0 : Fin 2) (Fin.last 1) (pathPSTTime 1) := by
-  unfold IsPST WeightedGraph.evolve pathPSTTime
+  rw [show pathPSTTime 1 = π / 2 from rfl]
+  unfold IsPST WeightedGraph.evolve
   rw [show (Path 1).adj = !![0, 1; 1, 0] by
     ext i j; fin_cases i <;> fin_cases j <;>
       simp [Path, Matrix.cons_val_zero, Matrix.cons_val_one]]
@@ -579,7 +581,8 @@ theorem Path_adj_isSymm (n : ℕ) : (Path n).adj.IsSymm := by
 /-- The characteristic polynomial of `Path n` is the scaled Chebyshev poly. -/
 theorem Path_charpoly_eq_cheby (n : ℕ) :
     (Path n).adj.charpoly = PathChebyshev.chebyScaled (n+1) := by
-  rw [Path_adj_eq_pathGraph]
+  rw [Path_adj_eq_pathGraph, show (SimpleGraph.pathGraph (n + 1)).adjMatrix ℂ =
+    @SimpleGraph.adjMatrix ℂ _ (SimpleGraph.pathGraph (n + 1)) (Classical.decRel _) _ _ by congr]
   exact PathChebyshev.charpoly_pathGraph_eq_cheby (n+1)
 
 /-- The roots of `Path n`'s charpoly equal the `ofReal`-cast eigenvalue multiset. -/
@@ -640,8 +643,9 @@ theorem adj_eq_conj_diag {N : ℕ} (G : WeightedGraph (Fin N)) :
         * (eigU G)ᴴ := by
   have h := G.herm.spectral_theorem
   rw [Unitary.conjStarAlgAut_apply] at h
-  rw [eigU, ← Matrix.star_eq_conjTranspose]
-  convert h using 2
+  rw [eigU, ← Matrix.star_eq_conjTranspose,
+    show (fun i => (G.herm.eigenvalues i : ℂ)) = RCLike.ofReal ∘ G.herm.eigenvalues by ext i; simp]
+  exact h
 
 /-- `Uᴴ A = D Uᴴ`. -/
 theorem conjT_eigU_mul_adj {N : ℕ} (G : WeightedGraph (Fin N)) :
@@ -1101,7 +1105,9 @@ theorem isPST_exists_pathGraph_iff (n : ℕ) (hn : 2 ≤ n) :
   obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
   -- adjacency equality `pathGraph (m+1) = Path m`, endpoint identifications.
   have hadj : (PST.pathGraph (m + 1)).adj = (Path m).adj := by
-    rw [Path_adj_eq_pathGraph]; unfold PST.pathGraph; rfl
+    rw [Path_adj_eq_pathGraph]
+    ext i j
+    simp [PST.pathGraph, SimpleGraph.toWeighted, SimpleGraph.adjMatrix_apply]
   have hL : (PST.pathLeft (n := m + 1) (by omega) : Fin (m + 1)) = (0 : Fin (m + 1)) := rfl
   have hR : (PST.pathRight (n := m + 1) (by omega) : Fin (m + 1)) = Fin.last m := rfl
   rw [hL, hR]

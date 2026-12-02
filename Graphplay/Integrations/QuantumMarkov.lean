@@ -196,7 +196,7 @@ open-loop control sequence).  The qualitative `Pr = 1` reachability problem
 studied by Barry–Barry–Aaronson is equivalent — via belief-state collapse —
 to the existence of such a finite action word reaching the goal subspace, so
 we take finite action words as the policy class. -/
-def Policy (A : Type u) := List A
+abbrev Policy (A : Type u) := List A
 
 /-- Apply a (finite, open-loop) policy to the QOMDP's initial state, threading
 the Kraus channels in order. -/

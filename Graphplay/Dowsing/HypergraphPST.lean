@@ -144,7 +144,8 @@ def cliqueLaplacian
       · rw [if_pos hab, star_zero]
       · rw [if_neg hab, Complex.star_def, Complex.conj_natCast]
     ext u v
-    rw [Matrix.conjTranspose_apply, hstar v u, cliqueAdjEntry_symm (E := E) edge v u]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
+    rw [hstar v u, cliqueAdjEntry_symm (E := E) edge v u]
   loopless := by
     intro v
     simp [cliqueAdjEntry]
@@ -195,7 +196,7 @@ noncomputable def hodgeLaplacian
     set B := Hypergraph.incidence k V E edge with hB
     have hBBH : (B * Bᴴ).IsHermitian := Matrix.isHermitian_mul_conjTranspose_self B
     ext u v
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases huv : u = v
     · subst huv; simp
     · rw [if_neg huv, if_neg (Ne.symm huv)]
@@ -314,7 +315,7 @@ def tensorWalk
           rintro ⟨he, hc⟩
           exact h ⟨he.symm, hcard.trans hc⟩
     ext u v
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     show star _ = _
     rw [hsymm v u]
     -- The (symmetric) value is `0` or `1`, hence equal to its own conjugate.
@@ -1066,7 +1067,7 @@ noncomputable def signedHodgeLaplacian
     set B := s.signedIncidence edge with hB
     have hBBH : (B * Bᴴ).IsHermitian := Matrix.isHermitian_mul_conjTranspose_self B
     ext u v
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases huv : u = v
     · subst huv; simp
     · rw [if_neg huv, if_neg (Ne.symm huv)]

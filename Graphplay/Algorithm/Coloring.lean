@@ -530,7 +530,7 @@ open WL  -- pulls in `K3` and `Petersen` from WLRefinement
 /-- The 5-cycle on `Fin 5`. -/
 def C5 : _root_.SimpleGraph (Fin 5) where
   Adj x y := (x.val + 1) % 5 = y.val ∨ (y.val + 1) % 5 = x.val
-  symm := fun _ _ h => h.symm
+  symm := ⟨fun _ _ h => h.symm⟩
   loopless := ⟨fun x h => by
     rcases h with h | h <;>
       · have : x.val < 5 := x.isLt

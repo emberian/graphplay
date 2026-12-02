@@ -91,7 +91,7 @@ noncomputable def circulantGraph (n : ℕ) [NeZero n] (S : Finset (ZMod n)) :
     -- real `0/1` matrix is symmetric, hence Hermitian.
     unfold Matrix.IsHermitian
     ext i j
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     have hsymm : (j ≠ i ∧ (j - i ∈ S ∨ i - j ∈ S))
           ↔ (i ≠ j ∧ (i - j ∈ S ∨ j - i ∈ S)) := by
       constructor

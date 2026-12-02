@@ -139,8 +139,9 @@ theorem evolve_eq_eigU_sum (G : WeightedGraph V) (τ : ℝ) (u v : V) :
     -- `conjStarAlgAut ℂ _ U D = U * D * star U` definitionally; rewrite `h`'s
     -- RHS into that elementary product form.
     rw [Unitary.conjStarAlgAut_apply] at h
-    rw [eigU, ← Matrix.star_eq_conjTranspose]
-    convert h using 2
+    rw [eigU, ← Matrix.star_eq_conjTranspose,
+        show (fun i => (G.herm.eigenvalues i : ℂ)) = RCLike.ofReal ∘ G.herm.eigenvalues from rfl]
+    exact h
   -- Scale: c • A = U * (c • D₀) * Uᴴ, and c • D₀ = diagonal (c • λ).
   have hdiagsmul : c • (Matrix.diagonal (fun i => (G.herm.eigenvalues i : ℂ)))
       = (Matrix.diagonal (fun i => c * (G.herm.eigenvalues i : ℂ))) := by
@@ -1703,7 +1704,7 @@ noncomputable def hypercube (n : ℕ) : WeightedGraph (Fin (2^n)) where
     -- since `Nat.xor` is commutative), hence Hermitian.
     unfold Matrix.IsHermitian
     ext i j
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     -- `star` fixes the real values `0`/`1`; the guard at `(j,i)` equals the
     -- guard at `(i,j)` because `Nat.xor` is commutative.  Rewrite the whole
     -- guard predicate as a single proposition, then evaluate.
@@ -1779,7 +1780,7 @@ noncomputable def cayleyGraph {Γ : Type u} [Fintype Γ] [DecidableEq Γ]
       -- real `0/1` matrix is symmetric, hence Hermitian.
       unfold Matrix.IsHermitian
       ext i j
-      rw [Matrix.conjTranspose_apply]
+      dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
       have hsymm : (j ≠ i ∧ (j - i ∈ S ∨ i - j ∈ S))
             ↔ (i ≠ j ∧ (i - j ∈ S ∨ j - i ∈ S)) := by
         constructor
@@ -2092,9 +2093,9 @@ theorem padic_quasiIntegral_iff (q : ℚ) :
             intro hpn
             exact hp.one_lt.ne' (Nat.eq_one_of_dvd_coprimes hcop hpn hpdvd)
           rw [padicValNat.eq_zero_of_not_dvd hpnum]
-        have hden' : 1 ≤ padicValNat p q.den :=
-          one_le_padicValNat_of_dvd (by omega) hpdvd
-        have hden'' : (1 : ℤ) ≤ (padicValNat p q.den : ℤ) := by exact_mod_cast hden'
+        have hden' : 1 ≤ multiplicity p q.den :=
+          one_le_multiplicity_of_dvd (by omega) hpdvd
+        have hden'' : (1 : ℤ) ≤ (multiplicity p q.den : ℤ) := by exact_mod_cast hden'
         rw [hnum]
         simp only [Int.natCast_zero, zero_sub, neg_neg]
         omega

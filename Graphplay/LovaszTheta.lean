@@ -1025,9 +1025,9 @@ noncomputable def EquitablePartition.quotientLTGraph
     {G : WeightedGraph V} (P : EquitablePartition G I) :
     SimpleGraph I where
   Adj i j := i ≠ j ∧ (P.quotient i j ≠ 0 ∨ P.quotient j i ≠ 0)
-  symm := by
+  symm := ⟨by
     rintro i j ⟨hne, hQ⟩
-    exact ⟨hne.symm, hQ.symm⟩
+    exact ⟨hne.symm, hQ.symm⟩⟩
   loopless := ⟨fun _ ⟨hne, _⟩ => hne rfl⟩
 
 /-- The quotient matrix of the **discrete** (singleton) partition of

@@ -365,7 +365,7 @@ noncomputable def K_n_plus_path
   -- folded together with the `m` path-tail vertices.  Vertex count grows by one
   -- per stage (one new tail vertex), realizing the path attachment; the
   -- one-cell partition merges all distance shells.
-  completeCPS (fun m => n + m) (fun m => by dsimp only; omega)
+  completeCPS (fun m => n + m) (fun m => by omega)
 
 /-- **Quotient growth for `K_n + path` (corrected, honest form).**
 With the one-cell (fully-folded) realization `completeCPS (fun m => n + m)`, the
@@ -454,7 +454,7 @@ noncomputable def K_n_plus_tree
   completeCPS (fun m => n + (2 ^ (m + 1) - 1))
     (fun m => by
       have : 2 ^ (m + 1) ≤ 2 ^ (m + 1 + 1) := Nat.pow_le_pow_right (by norm_num) (by omega)
-      dsimp only; omega)
+      omega)
 
 /-- **Quotient divergence for `K_n + tree` (corrected, honest form).**  At the
 single-cell (fully-folded) resolution the unique quotient entry is the regular
@@ -497,7 +497,7 @@ noncomputable def K_n_plus_lattice
     (fun m => by
       have : (2 * m + 1) ^ d ≤ (2 * (m + 1) + 1) ^ d :=
         Nat.pow_le_pow_left (by omega) d
-      dsimp only; omega)
+      omega)
 
 /-- **Quotient divergence for `K_n + ℤ^d lattice` (corrected, honest form,
 `d ≥ 1`).**  At single-cell resolution the unique quotient entry is the regular
@@ -538,7 +538,7 @@ noncomputable def K_n_plus_clique_tower
   completeCPS (fun m => n ^ (m + 1))
     (fun m => by
       have : n ^ (m + 1) ≤ n ^ (m + 1 + 1) := Nat.pow_le_pow_right (by omega) (by omega)
-      dsimp only; omega)
+      omega)
 
 /-- The off-diagonal weights of the stage quotients grow *exponentially*
 rather than polynomially: concretely, the common degree of the stage-`m`
@@ -579,7 +579,7 @@ noncomputable def Hamming_plus_path
   -- Stage `m`: the regular fully-folded representative on `q^n + m` vertices —
   -- the Hamming template `H(n,q)` (which has `q^n` vertices) together with `m`
   -- path-tail vertices.  Only the tail grows, so the count is monotone.
-  completeCPS (fun m => q ^ n + m) (fun m => by dsimp only; omega)
+  completeCPS (fun m => q ^ n + m) (fun m => by omega)
 
 /-- **Quotient divergence for `Hamming(n,q) + path` (corrected, honest form,
 `q ≥ 1`).**  At single-cell resolution the unique quotient entry is the regular
@@ -618,7 +618,7 @@ noncomputable def surfaceHeawood_plus_path
   -- `⌊(7 + √(1 + 48 g))/2⌋` is the template size (computed via `Nat.sqrt`),
   -- together with `m` path-tail vertices.  Only the tail grows.
   completeCPS (fun m => (7 + Nat.sqrt (1 + 48 * g)) / 2 + m)
-    (fun m => by dsimp only; omega)
+    (fun m => by omega)
 
 /-- **Quotient divergence for `surfaceHeawood(g) + path` (corrected, honest
 form).**  At single-cell resolution the unique quotient entry is `sz m - 1` with
@@ -655,7 +655,7 @@ noncomputable def K_n_cart_path
   -- Stage `m`: the regular fully-folded representative of `K_n □ path-(m+1)`,
   -- which has `n * (m + 1)` vertices (one `K_n`-slab per path position).  The
   -- count grows by one slab of `n` vertices per stage.
-  completeCPS (fun m => n * (m + 1)) (fun m => by dsimp only; nlinarith [Nat.zero_le n])
+  completeCPS (fun m => n * (m + 1)) (fun m => by nlinarith [Nat.zero_le n])
 
 /-- **Quotient divergence for `K_n □ path` (corrected, honest form, `n ≥ 1`).**
 At single-cell resolution the unique quotient entry is `sz m - 1` with
@@ -687,7 +687,7 @@ noncomputable def template_cart_path
   -- The template `Q` enters only through its cardinality at this level of
   -- resolution; the count grows by one slab per stage.
   completeCPS (fun m => Fintype.card V_Q * (m + 1))
-    (fun m => by dsimp only; nlinarith [Nat.zero_le (Fintype.card V_Q)])
+    (fun m => by nlinarith [Nat.zero_le (Fintype.card V_Q)])
 
 /-- **Quotient divergence for `Q □ path` (corrected, honest form, nonempty
 `Q`).**  At single-cell resolution the unique quotient entry is `sz m - 1` with

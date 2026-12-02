@@ -199,9 +199,9 @@ Dirac evolution `exp(-iτ H)` is unitary. -/
 theorem blockHamiltonian_isHermitian [Fintype V] [DecidableEq V]
     (G : CliffordWeightedGraph V) :
     G.blockHamiltonian.IsHermitian := by
-  unfold Matrix.IsHermitian blockHamiltonian
   ext p q
   rw [Matrix.conjTranspose_apply]
+  dsimp only [blockHamiltonian]
   -- `(adj q.1 p.1)ᴴ_{p.2 q.2}` via `herm`, then unfold `conjTranspose`.
   show star (G.adj q.1 p.1 q.2 p.2) = G.adj p.1 q.1 p.2 q.2
   rw [G.herm q.1 p.1, Matrix.conjTranspose_apply]

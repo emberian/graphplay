@@ -270,7 +270,6 @@ theorem hcEquiv_succ (n : ℕ) (x : Fin (2^(n+1))) :
       apply Fin.ext
       simp only [lowPart, Fin.modNat, Fin.coe_cast]
     rw [hmod]
-    rfl
 
 theorem hcEquiv_fst (n : ℕ) (x : Fin (2^(n+1))) :
     (hcEquiv (n+1) x).1 = topFin n x := by rw [hcEquiv_succ]

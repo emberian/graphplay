@@ -122,12 +122,12 @@ instance (n m : ℕ) : DecidableRel (HoneycombAdj n m) := by
 /-- The honeycomb lattice as a Mathlib `SimpleGraph` on the brick-wall grid. -/
 def HoneycombLattice (n m : ℕ) : SimpleGraph (HoneyVertex n m) where
   Adj := HoneycombAdj n m
-  symm := by
+  symm := ⟨by
     intro x y h
     unfold HoneycombAdj at h ⊢
     rcases h with ⟨hxA, hyB, hpat⟩ | ⟨hxB, hyA, hpat⟩
     · exact Or.inr ⟨hyB, hxA, hpat⟩
-    · exact Or.inl ⟨hyA, hxB, hpat⟩
+    · exact Or.inl ⟨hyA, hxB, hpat⟩⟩
   loopless := ⟨by
     rintro x (⟨hA, hB, _⟩ | ⟨hA, hB, _⟩) <;>
       · rw [hA] at hB; exact absurd hB (by decide)⟩
@@ -208,7 +208,7 @@ instance (n m : ℕ) : DecidableRel (HeavyAdj n m) := by
 /-- The genuine **heavy-hexagonal lattice** as a Mathlib `SimpleGraph`. -/
 def HeavyHex (n m : ℕ) : SimpleGraph (HeavyVertex n m) where
   Adj := HeavyAdj n m
-  symm := by intro x y h; cases x <;> cases y <;> simp_all [HeavyAdj]
+  symm := ⟨by intro x y h; cases x <;> cases y <;> simp_all [HeavyAdj]⟩
   loopless := ⟨by rintro x h; cases x <;> simp_all [HeavyAdj]⟩
 
 instance (n m : ℕ) : DecidableRel (HeavyHex n m).Adj :=
@@ -281,7 +281,7 @@ def flagOfHoneyNeighbor (n m : ℕ) (u v : HoneyVertex n m)
   if hu : u.2.2 = false then
     ⟨(u, v), h, hu⟩
   else
-    ⟨(v, u), (HoneycombLattice n m).symm h, by
+    ⟨(v, u), h.symm, by
       -- `u` is not A, so `u` is B (`true`), hence its honeycomb partner `v` is A.
       have huB : u.2.2 = true := by cases h2 : u.2.2 with
         | false => exact absurd h2 hu | true => rfl
@@ -347,7 +347,7 @@ theorem data_degree_eq_honeyDegree (n m : ℕ) (u : HoneyVertex n m) :
           rcases hadj with ⟨_, hb, _⟩ | ⟨ha, _, _⟩
           · exact hb
           · rw [ha] at hAfalse; exact absurd hAfalse (by decide)
-        have hsym := (HoneycombLattice n m).symm hadj
+        have hsym : (HoneycombLattice n m).Adj u a := (HoneycombLattice n m).adj_symm hadj
         refine ⟨a, (SimpleGraph.mem_neighborFinset _ _ _).mpr hsym, ?_⟩
         have hbf : ¬ u.2.2 = false := by rw [hbB]; decide
         show HeavyVertex.flag (flagOfHoneyNeighbor n m u a hsym)
@@ -474,6 +474,7 @@ instance : DecidableRel UnitCell.Adj := by unfold UnitCell; infer_instance
 noncomputable def unitCellWeighted : WeightedGraph (Fin 12) :=
   Graphplay.SimpleGraph.toWeighted UnitCell
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The two qubit roles on the unit cell. -/
 inductive Role : Type
   | data : Role
@@ -1039,9 +1040,9 @@ flag.  Symmetry is by the symmetric shape of `HeavyHexAdj`; looplessness holds
 because data-data and flag-flag adjacencies are `False`. -/
 def HeavyHexLattice (n m : ℕ) : SimpleGraph (HeavyHexVertex n m) where
   Adj := HeavyHexAdj n m
-  symm := by
+  symm := ⟨by
     intro x y h
-    cases x <;> cases y <;> simp_all [HeavyHexAdj]
+    cases x <;> cases y <;> simp_all [HeavyHexAdj]⟩
   loopless := ⟨by
     rintro x h
     cases x <;> simp_all [HeavyHexAdj]⟩
@@ -1389,8 +1390,9 @@ theorem cellCard_data (n m : ℕ) :
   rw [show (Finset.univ.filter (fun w : HeavyHexVertex n m =>
         (dataFlagPartition n m).cells w = Role.data))
       = Finset.univ.image HeavyHexVertex.data by
-    ext x; rcases x with v | e <;>
-      simp [dataFlagPartition, role, HeavyHexVertex.data.injEq]]
+    ext x
+    simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_image, true_and]
+    rcases x with v | e <;> simp [dataFlagPartition, role]]
   rw [Finset.card_image_of_injective _ (fun a b h => by injection h)]
   rfl
 
@@ -1403,8 +1405,9 @@ theorem cellCard_flag (n m : ℕ) :
   rw [show (Finset.univ.filter (fun w : HeavyHexVertex n m =>
         (dataFlagPartition n m).cells w = Role.flag))
       = Finset.univ.image HeavyHexVertex.flag by
-    ext x; rcases x with v | e <;>
-      simp [dataFlagPartition, role, HeavyHexVertex.flag.injEq]]
+    ext x
+    simp only [Finset.mem_filter, Finset.mem_univ, Finset.mem_image, true_and]
+    rcases x with v | e <;> simp [dataFlagPartition, role]]
   rw [Finset.card_image_of_injective _ (fun a b h => by injection h)]
   rfl
 

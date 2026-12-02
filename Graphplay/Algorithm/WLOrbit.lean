@@ -107,9 +107,9 @@ on the same vertex set. -/
 def toMathlib {V : Type u} (G : Graphplay.SimpleGraph V) :
     _root_.SimpleGraph V where
   Adj := G.Adj
-  symm := by
+  symm := ⟨by
     intro a b h
-    exact G.symm h
+    exact G.symm h⟩
   loopless := ⟨fun a h => G.irrefl a h⟩
 
 /-- A permutation `σ : Equiv.Perm V` is a **graph automorphism** of `G` if it
@@ -629,7 +629,7 @@ noncomputable def cfiWeighted (G : Graphplay.SimpleGraph (Fin 6))
   adj := fun i j => if G.Adj i j then 1 else 0
   herm := by
     ext i j
-    simp only [Matrix.conjTranspose_apply]
+    dsimp [Matrix.conjTranspose, Matrix.transpose, Matrix.map]
     by_cases h : G.Adj j i
     · rw [if_pos h, if_pos (G.symm h)]; simp
     · rw [if_neg h, if_neg (fun hc => h (G.symm hc))]; simp

@@ -95,7 +95,7 @@ theorem Tree.adjNat_irrefl (i : ℕ) : ¬ Tree.AdjNat i i := by
 of the other (`Tree.AdjNat` on the underlying naturals). -/
 def Tree (d : ℕ) : SimpleGraph (Fin (Tree.numVertices d)) where
   Adj i j := Tree.AdjNat i.val j.val
-  symm := fun _ _ h => Tree.adjNat_symm h
+  symm := ⟨fun _ _ h => Tree.adjNat_symm h⟩
   loopless := ⟨fun i h => Tree.adjNat_irrefl i.val h⟩
 
 instance (d : ℕ) : DecidableRel (Tree d).Adj := by
@@ -121,7 +121,7 @@ theorem Tree.loopless (d : ℕ) (i : Fin (Tree.numVertices d)) :
 symmetric). -/
 theorem Tree.symm (d : ℕ) {i j : Fin (Tree.numVertices d)}
     (h : (Tree d).Adj i j) : (Tree d).Adj j i :=
-  (Tree d).symm h
+  h.symm
 
 /-- The **depth (level)** of heap-index `i`: the unique `k` with
 `2^k − 1 ≤ i < 2^{k+1} − 1`, equivalently `⌊log₂ (i + 1)⌋`. -/

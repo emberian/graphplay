@@ -506,6 +506,7 @@ theorem NParticleAdjacency_boson_isHermitian
     push_neg at huv
     rw [dif_neg (by simp [huv]), dif_neg (by simp [huv]), star_zero]
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The N-particle adjacency is Hermitian for all statistics.  This is the
 hop-symmetry of the second-quantized hopping operator.
 
@@ -717,6 +718,7 @@ theorem NParticleAdjacency_isHermitian
     · push_neg at huv
       rw [dif_neg (by simp [huv]), dif_neg (by simp [huv]), star_zero]
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **The N-particle adjacency has zero diagonal for all statistics.**  The
 hopping operator only connects *distinct* configurations: for the matrix-indexed
 (distinguishable / hard-core) statistics the diagonal is a sum of loopless
@@ -943,7 +945,6 @@ theorem manyBody_distinguishable_branching_factor
       -- cell constraint `P∘z = d` matches `frozen-cells ∧ P(z k) = d k`.
       intro z hz
       rw [Finset.mem_filter] at hz
-      simp only []
       by_cases hzd : P.cells ∘ z = d
       · rw [if_pos hzd, if_pos hz.2, if_pos]
         refine ⟨fun i hi => ?_, ?_⟩
@@ -1302,9 +1303,7 @@ theorem feder_bosonic_quotient_eq
       = (NParticleAdjacency G N .Boson).2 n m
   have hstar : star ((NParticleAdjacency G N .Boson).2 m n)
       = (NParticleAdjacency G N .Boson).2 n m := by
-    have := congrFun (congrFun hherm n) m
-    -- `hherm : Bᴴ = B`, i.e. `star (B m n) = B n m` at entry `(n, m)`.
-    rwa [Matrix.conjTranspose_apply] at this
+    exact hherm.apply n m
   rw [hstar]
   ring
 
@@ -1696,6 +1695,7 @@ theorem exp_slotEmbed {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
   rw [hterm] at hMφ
   exact (hMφ.unique hSk).symm
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The distinguishable `N`-particle adjacency is the Kronecker sum of the
 single-particle adjacency over the `N` slots: `H_N = ∑_k slotEmbed k G.adj`. -/
 theorem nparticleAdjacency_distinguishable_eq_slotSum
@@ -1707,6 +1707,7 @@ theorem nparticleAdjacency_distinguishable_eq_slotSum
       = ∑ k : Fin N, slotEmbed k G.adj x y
   exact Finset.sum_congr rfl (fun k _ => (slotEmbed_apply k G.adj x y).symm)
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **Distinguishable propagator tensor-power factorization (Childs–Gosset–Webb).**
 The `N`-distinguishable-particle propagator entry is the product of the
 single-particle propagator entries over the slots:
@@ -1785,6 +1786,7 @@ noncomputable def IsManyBodyUniformMixing
     ‖manyBodyEvolve G N s τ u v‖ ^ 2
       = 1 / (Fintype.card (NParticleIndex G N s) : ℝ)
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **Many-body mixing lifting (distinguishable statistics,
 Childs–Gosset–Webb).**  If the *single-particle* CTQW on `G` is uniformly mixing
 at time `τ` — every propagator amplitude has modulus `1/√|V|`, i.e.

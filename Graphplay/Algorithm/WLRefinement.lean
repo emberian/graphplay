@@ -1312,7 +1312,7 @@ section Examples
 /-- The complete graph on `Fin 3`. -/
 def K3 : _root_.SimpleGraph (Fin 3) where
   Adj x y := x ≠ y
-  symm := fun _ _ h => h.symm
+  symm := ⟨fun _ _ h => h.symm⟩
   loopless := ⟨fun _ h => h rfl⟩
 
 instance : DecidableRel K3.Adj := fun x y => inferInstanceAs (Decidable (x ≠ y))
@@ -1320,7 +1320,7 @@ instance : DecidableRel K3.Adj := fun x y => inferInstanceAs (Decidable (x ≠ y
 /-- The 4-cycle on `Fin 4`: `i ~ j` iff `|i - j| = 1 mod 4`. -/
 def C4 : _root_.SimpleGraph (Fin 4) where
   Adj x y := (x.val + 1) % 4 = y.val ∨ (y.val + 1) % 4 = x.val
-  symm := fun _ _ h => h.symm
+  symm := ⟨fun _ _ h => h.symm⟩
   loopless := ⟨fun x h => by
     rcases h with h | h <;>
       · have : x.val < 4 := x.isLt
@@ -1337,8 +1337,8 @@ def K33 : _root_.SimpleGraph (Fin 3 ⊕ Fin 3) where
     | Sum.inl _, Sum.inr _ => True
     | Sum.inr _, Sum.inl _ => True
     | _, _ => False
-  symm := by
-    rintro (x | x) (y | y) h <;> simp_all
+  symm := ⟨by
+    rintro (x | x) (y | y) h <;> simp_all⟩
   loopless := ⟨by rintro (x | x) h <;> simp_all⟩
 
 instance : DecidableRel K33.Adj := fun x y => by
@@ -1378,7 +1378,7 @@ def Petersen : _root_.SimpleGraph (Fin 5 × Bool) where
     ∨
     -- Matching (cross-layer with same first component).
     (x.1 = y.1 ∧ x.2 ≠ y.2)
-  symm := by
+  symm := ⟨by
     rintro ⟨a, sa⟩ ⟨b, sb⟩ h
     dsimp at h ⊢
     rcases h with ⟨h1, h2, h3 | h3⟩ | ⟨h1, h2, h3 | h3⟩ | ⟨h1, h2⟩
@@ -1386,7 +1386,7 @@ def Petersen : _root_.SimpleGraph (Fin 5 × Bool) where
     · exact Or.inl ⟨h2, h1, Or.inl h3⟩
     · exact Or.inr (Or.inl ⟨h2, h1, Or.inr h3⟩)
     · exact Or.inr (Or.inl ⟨h2, h1, Or.inl h3⟩)
-    · exact Or.inr (Or.inr ⟨h1.symm, fun e => h2 e.symm⟩)
+    · exact Or.inr (Or.inr ⟨h1.symm, fun e => h2 e.symm⟩)⟩
   loopless := ⟨fun x h => by
     dsimp at h
     rcases h with ⟨_, _, h⟩ | ⟨_, _, h⟩ | ⟨_, h⟩

@@ -279,7 +279,7 @@ theorem hamChi_update (n q : ℕ) (w x : Fin n → Fin q) (i : Fin n) (a : Fin q
         * LatticeGauge.zmodChar q (((w i:ℕ):ZMod q) * ((a:ℕ):ZMod q)) := by
   unfold hamChi
   rw [← Finset.prod_erase_mul Finset.univ _ (Finset.mem_univ i)]
-  congr 1
+  refine congrArg₂ (· * ·) ?_ ?_
   · apply Finset.prod_congr rfl; intro j hj
     rw [Finset.mem_erase] at hj; rw [Function.update_of_ne hj.1]
   · rw [Function.update_self]

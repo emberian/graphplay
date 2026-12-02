@@ -123,7 +123,9 @@ theorem isRegular_eigenvalue_real (G : WeightedGraph V) (d : ℂ)
       _ = (starRingEnd ℂ) d := by rw [hsum]
   -- Summing column sums over all `w` gives `card • conj d`.
   have hcol : ∑ v, ∑ w, G.adj v w = (Fintype.card V : ℂ) * (starRingEnd ℂ) d := by
-    rw [Finset.sum_comm]
+    have hcomm : (∑ v : V, ∑ w : V, G.adj v w) = ∑ w : V, ∑ v : V, G.adj v w :=
+      Finset.sum_comm
+    rw [hcomm]
     simp [hcolconj, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
   -- Therefore `card • d = card • conj d`.
   have hconj : (Fintype.card V : ℂ) * d = (Fintype.card V : ℂ) * (starRingEnd ℂ) d := by

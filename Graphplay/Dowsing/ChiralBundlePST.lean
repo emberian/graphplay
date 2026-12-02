@@ -113,7 +113,7 @@ structure ChiralBundle {I : Type u} [Fintype I] [DecidableEq I]
   /-- The signing on the reversed template edge is the pointwise conjugate
   of the forward signing (chiral Hermitian condition on bundle edges). -/
   edgeHermCompat : ∀ {i j : I} (h : Q.Adj i j),
-    ∀ x y, (edgeSigning (Q.symm h)).phase y x = star ((edgeSigning h).phase x y)
+    ∀ x y, (edgeSigning h.symm).phase y x = star ((edgeSigning h).phase x y)
 
 namespace ChiralBundle
 
@@ -174,10 +174,7 @@ noncomputable def totalChiralSigning (B : ChiralBundle Q V) :
       · rw [dif_pos hadj, dif_pos hadj.symm]
         -- `edgeHermCompat` at `hadj`, with `Q.symm hadj = hadj.symm` by
         -- proof irrelevance.
-        have hc := B.edgeHermCompat hadj xv yv
-        have hcoup : (B.edgeSigning hadj.symm).phase yv xv
-            = (B.edgeSigning (Q.symm hadj)).phase yv xv := by rfl
-        rw [hcoup, hc]
+        exact B.edgeHermCompat hadj xv yv
       · have hadj' : ¬ Q.Adj yi xi := fun hc => hadj hc.symm
         rw [dif_neg hadj, dif_neg hadj']; simp
   diag := by
@@ -917,9 +914,9 @@ theorem chiralHammingBundle_pst_time (n m : ℕ) [NeZero n] [NeZero m]
       subst hm2
       have hmat : (chiralHammingBundle n 2).quotientSigned.adj
           = (Complex.ofReal ((n : ℝ) ^ 2)) • (StdLib.Path 1).adj := by
-        funext a b
-        rw [chiralHammingBundle_quotientSigned_adj_apply]
-        simp only [Matrix.smul_apply, smul_eq_mul, StdLib.Path]
+        ext a b
+        rw [chiralHammingBundle_quotientSigned_adj_apply, Matrix.smul_apply, smul_eq_mul]
+        dsimp only [StdLib.Path]
         by_cases hab : a = b
         · subst hab
           simp
@@ -938,9 +935,9 @@ theorem chiralHammingBundle_pst_time (n m : ℕ) [NeZero n] [NeZero m]
       subst hm3
       have hmat : (chiralHammingBundle n 3).quotientSigned.adj
           = (Complex.ofReal ((n : ℝ) ^ 2)) • (StdLib.Path 2).adj := by
-        funext a b
-        rw [chiralHammingBundle_quotientSigned_adj_apply]
-        simp only [Matrix.smul_apply, smul_eq_mul, StdLib.Path]
+        ext a b
+        rw [chiralHammingBundle_quotientSigned_adj_apply, Matrix.smul_apply, smul_eq_mul]
+        dsimp only [StdLib.Path]
         by_cases hab : a = b
         · subst hab
           simp

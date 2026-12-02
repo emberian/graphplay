@@ -164,7 +164,7 @@ theorem kernel_mul_integrable [IsFiniteMeasure μ] {K : Ω → Ω → ℂ} {C : 
     (hbdd : ∀ᵐ p ∂(μ.prod μ), ‖Function.uncurry K p‖ ≤ C) (f : Lp ℂ 2 μ) :
     Integrable (fun p : Ω × Ω => K p.1 p.2 * f p.2) (μ.prod μ) := by
   -- a.e. strong measurability of the integrand
-  have hf : AEStronglyMeasurable (f : Ω → ℂ) μ := (Lp.memLp f).1
+  have hf : AEStronglyMeasurable (f : Ω → ℂ) μ := (Lp.aestronglyMeasurable f)
   have hmeas : AEStronglyMeasurable (fun p : Ω × Ω => K p.1 p.2 * f p.2) (μ.prod μ) :=
     aestronglyMeasurable_kernel_mul hK hf
   -- `f` is integrable on `μ` (finite measure: `L² ⊆ L¹`)
@@ -286,7 +286,7 @@ theorem kernelIntegralFun_memLp [SFinite μ] (hμ : μ Set.univ ≠ ∞) {K : Ω
     hbdd.mono fun p hp => hp.trans (le_max_left _ _)
   -- a.e. strong measurability of `T_K f` from the Fubini measurability lemma.
   have hmeas : AEStronglyMeasurable (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) μ :=
-    kernelIntegralFun_aestronglyMeasurable (aestronglyMeasurable_kernel_mul hK (Lp.memLp f).1)
+    kernelIntegralFun_aestronglyMeasurable (aestronglyMeasurable_kernel_mul hK (Lp.aestronglyMeasurable f))
   -- a.e. constant bound on `T_K f` (the analytic core).
   have hae := kernelIntegralFun_ae_norm_le (μ := μ) (le_max_right M 0) hK hbdd' f
   -- bounded a.e. on a finite measure ⟹ `MemLp 2`.
@@ -310,12 +310,14 @@ theorem kernelIntegralFun_eLpNorm_le_mul [SFinite μ] (hμ : μ Set.univ ≠ ∞
     eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ
       ≤ ENNReal.ofReal (M * (μ Set.univ).toReal) * eLpNorm (f : Ω → ℂ) 2 μ := by
   haveI : IsFiniteMeasure μ := ⟨lt_top_iff_ne_top.mpr hμ⟩
+  have hmeas : AEStronglyMeasurable (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) μ :=
+    kernelIntegralFun_aestronglyMeasurable (aestronglyMeasurable_kernel_mul hK (Lp.aestronglyMeasurable f))
   have hae := kernelIntegralFun_ae_norm_le (μ := μ) hM hK hbdd f
   -- `eLpNorm (T_K f) 2 μ ≤ (μ univ)^{1/2} · ofReal (M · √(μ univ).toReal · ‖f‖)`.
   have hstep : eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ
       ≤ μ Set.univ ^ (2 : ℝ≥0∞).toReal⁻¹
         * ENNReal.ofReal (M * (μ Set.univ).toReal.sqrt * ‖f‖) :=
-    eLpNorm_le_of_ae_bound hae
+    eLpNorm_le_of_ae_bound hmeas hae
   refine hstep.trans ?_
   -- `(μ univ)^{1/2} = ofReal (√(μ univ).toReal)`  (finite measure).
   have hsqrt : μ Set.univ ^ (2 : ℝ≥0∞).toReal⁻¹ = ENNReal.ofReal (μ Set.univ).toReal.sqrt := by
@@ -397,7 +399,7 @@ noncomputable def kernelIntegralCLM (K : Ω → Ω → ℂ) (C : ℝ) (hC : 0 �
     rw [kernelIntegralLM_apply (μ := μ), Lp.norm_toLp]
     have hle := hSchur f
     have hfin : eLpNorm (f : Ω → ℂ) 2 μ ≠ ∞ := Lp.eLpNorm_ne_top f
-    have hmemfin : eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ ≠ ∞ := (hmem f).2.ne
+    have hmemfin : eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ ≠ ∞ := (hmem f).eLpNorm_lt_top.ne
     have key : (eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ).toReal
         ≤ (ENNReal.ofReal C * eLpNorm (f : Ω → ℂ) 2 μ).toReal :=
       ENNReal.toReal_mono (by finiteness) hle
@@ -441,9 +443,9 @@ theorem lintegral_enorm_mul_sq_le (f g : Ω → ℝ≥0∞)
           ← ENNReal.rpow_mul, ← ENNReal.rpow_mul]; norm_num
 
 /-- `(eLpNorm f 2 μ)² = ∫⁻ ‖f‖ₑ²` — the `L²` seminorm as a Lebesgue integral. -/
-theorem eLpNorm_two_sq (f : Ω → ℂ) :
+theorem eLpNorm_two_sq {f : Ω → ℂ} (hf : AEStronglyMeasurable f μ) :
     (eLpNorm f 2 μ) ^ 2 = ∫⁻ x, ‖f x‖ₑ ^ 2 ∂μ := by
-  rw [eLpNorm_eq_lintegral_rpow_enorm_toReal (by norm_num) (by norm_num),
+  rw [eLpNorm_eq_lintegral_rpow_eNorm_toReal (by norm_num) (by norm_num) hf,
     show (2 : ℝ≥0∞).toReal = 2 by norm_num,
     ← ENNReal.rpow_natCast (((∫⁻ x, ‖f x‖ₑ ^ (2:ℝ) ∂μ)) ^ (1 / (2:ℝ))) 2, ← ENNReal.rpow_mul]
   norm_num
@@ -470,7 +472,9 @@ theorem kernelIntegralFun_eLpNorm_sq_le_hs [SFinite μ] (K : Ω → Ω → ℂ) 
     (hf : AEStronglyMeasurable f μ) :
     (eLpNorm (kernelIntegralFun (μ := μ) K f) 2 μ) ^ 2
       ≤ (eLpNorm (Function.uncurry K) 2 (μ.prod μ)) ^ 2 * (eLpNorm f 2 μ) ^ 2 := by
-  rw [eLpNorm_two_sq, eLpNorm_two_sq, eLpNorm_two_sq]
+  have hTKm : AEStronglyMeasurable (kernelIntegralFun (μ := μ) K f) μ :=
+    kernelIntegralFun_aestronglyMeasurable (aestronglyMeasurable_kernel_mul hK hf)
+  rw [eLpNorm_two_sq hTKm, eLpNorm_two_sq hK, eLpNorm_two_sq hf]
   have hKslice : ∀ᵐ x ∂μ, AEMeasurable (fun y => ‖K x y‖ₑ) μ := by
     filter_upwards [hK.prodMk_left (ν := μ)] with x hx using hx.enorm
   have hfe : AEMeasurable (fun y => ‖f y‖ₑ) μ := hf.enorm
@@ -580,13 +584,14 @@ Genuine: `(eLpNorm)²` of the uncurried kernel is `∫⁻_p ‖g p.1‖ₑ²·�
 function whose squared `L²`-seminorm is finite is `MemLp 2`. -/
 theorem tensorKernel_memLp (g h : Lp ℂ 2 μ) :
     MemLp (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ) := by
-  refine ⟨tensorKernel_aestronglyMeasurable (Lp.memLp g).1 (Lp.memLp h).1, ?_⟩
+  have htkm := tensorKernel_aestronglyMeasurable (Lp.aestronglyMeasurable g) (Lp.aestronglyMeasurable h)
+  show eLpNorm (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ) < ∞
   -- compute the squared `L²` seminorm and show it is finite
   have hsq : (eLpNorm (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ)) ^ 2
       = (eLpNorm (g : Ω → ℂ) 2 μ) ^ 2 * (eLpNorm (h : Ω → ℂ) 2 μ) ^ 2 := by
-    rw [eLpNorm_two_sq, eLpNorm_two_sq, eLpNorm_two_sq]
-    have hge : AEMeasurable (fun x => ‖(g : Ω → ℂ) x‖ₑ ^ 2) μ := (Lp.memLp g).1.enorm.pow_const 2
-    have hhe : AEMeasurable (fun y => ‖(h : Ω → ℂ) y‖ₑ ^ 2) μ := (Lp.memLp h).1.enorm.pow_const 2
+    rw [eLpNorm_two_sq htkm, eLpNorm_two_sq (Lp.aestronglyMeasurable g), eLpNorm_two_sq (Lp.aestronglyMeasurable h)]
+    have hge : AEMeasurable (fun x => ‖(g : Ω → ℂ) x‖ₑ ^ 2) μ := (Lp.aestronglyMeasurable g).enorm.pow_const 2
+    have hhe : AEMeasurable (fun y => ‖(h : Ω → ℂ) y‖ₑ ^ 2) μ := (Lp.aestronglyMeasurable h).enorm.pow_const 2
     -- pointwise `‖g x · conj(h y)‖ₑ² = ‖g x‖ₑ²·‖h y‖ₑ²`
     have hpt : ∀ p : Ω × Ω, ‖Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ)) p‖ₑ ^ 2
         = ‖(g : Ω → ℂ) p.1‖ₑ ^ 2 * ‖(h : Ω → ℂ) p.2‖ₑ ^ 2 := by
@@ -596,9 +601,9 @@ theorem tensorKernel_memLp (g h : Lp ℂ 2 μ) :
     simp_rw [hpt]
     -- Tonelli: `∫⁻ over prod = ∫⁻∫⁻`, then factor
     rw [← lintegral_lintegral_mul hge hhe]
-    exact (lintegral_lintegral
-      (f := fun x y => ‖(g : Ω → ℂ) x‖ₑ ^ 2 * ‖(h : Ω → ℂ) y‖ₑ ^ 2)
-      ((hge.comp_fst).mul (hhe.comp_snd))).symm
+    have hghm : AEMeasurable (Function.uncurry fun x y => ‖(g : Ω → ℂ) x‖ₑ ^ 2 * ‖(h : Ω → ℂ) y‖ₑ ^ 2) (μ.prod μ) :=
+      (hge.comp_fst).mul (hhe.comp_snd)
+    exact (lintegral_lintegral hghm).symm
   -- finiteness of the squared seminorm ⟹ finiteness of the seminorm
   have hfin : (eLpNorm (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ)) ^ 2
       ≠ ∞ := by
@@ -704,7 +709,7 @@ theorem kernelIntegralFun_finsetTensor_eq [IsFiniteMeasure μ] {ι : Type*}
       (fun y => g i x * conj ((h i : Ω → ℂ) y) * (f : Ω → ℂ) y) μ := by
     intro i _
     have hmul : MemLp ((f : Ω → ℂ) * star (h i : Ω → ℂ)) 1 μ :=
-      (Lp.memLp (h i)).star.mul (Lp.memLp f) (r := 1) (q := 2) (p := 2)
+      (Lp.memLp f).mul (Lp.memLp (h i)).star (p := 2) (q := 2) (r := 1)
     have hi1 : Integrable (fun y => conj ((h i : Ω → ℂ) y) * (f : Ω → ℂ) y) μ := by
       refine (hmul.integrable le_rfl).congr ?_
       filter_upwards with y
@@ -865,7 +870,7 @@ theorem isSetSemiring_measurableRectangle :
   inter_mem := by
     rintro _ ⟨A, B, hA, hB, rfl⟩ _ ⟨A', B', hA', hB', rfl⟩
     exact ⟨A ∩ A', B ∩ B', hA.inter hA', hB.inter hB', by rw [Set.prod_inter_prod]⟩
-  diff_eq_sUnion' := by
+  sdiff_eq_sUnion' := by
     classical
     rintro _ ⟨A, B, hA, hB, rfl⟩ _ ⟨A', B', hA', hB', rfl⟩
     refine ⟨{A ×ˢ (B \ B'), (A \ A') ×ˢ (B ∩ B')}, ?_, ?_, ?_⟩
@@ -972,7 +977,7 @@ theorem IsSeparableKernelFun.aestronglyMeasurable {F : (Ω × Ω) → ℂ}
     (hF : IsSeparableKernelFun (μ := μ) F) :
     AEStronglyMeasurable F (μ.prod μ) := by
   obtain ⟨n, g, h, rfl⟩ := hF
-  exact (finsetTensorKernel_memLp g h Finset.univ).1
+  exact (finsetTensorKernel_memLp g h Finset.univ).aestronglyMeasurable
 
 /-- **Separable kernel functions are closed under addition.**  Concatenating the two finite
 families (via `finSumFinEquiv : Fin n ⊕ Fin m ≃ Fin (n+m)`) realizes `F + G` as a single
@@ -1070,10 +1075,10 @@ theorem exists_separable_eLpNorm_indicator_le [IsFiniteMeasure μ]
     intro p hp; simp only [hAdef, hBdef, if_pos hp]; exact hAB₀ p hp
   -- the `L²` factor families (toLp of the indicator factors), total in `p`.
   set gfun : Set (Ω × Ω) → Lp ℂ 2 μ := fun p =>
-    (((memLp_indicator_const 2 (hA p) (1 : ℂ) (Or.inr (measure_ne_top μ _))).const_smul c)).toLp
+    (((memLp_indicator_const 2 (hA p).nullMeasurableSet (1 : ℂ) (Or.inr (measure_ne_top μ _))).const_smul c)).toLp
       (c • (A p).indicator (fun _ => (1 : ℂ))) with hgfun
   set hfun : Set (Ω × Ω) → Lp ℂ 2 μ := fun p =>
-    ((memLp_indicator_const 2 (hB p) (1 : ℂ) (Or.inr (measure_ne_top μ _)))).toLp
+    ((memLp_indicator_const 2 (hB p).nullMeasurableSet (1 : ℂ) (Or.inr (measure_ne_top μ _)))).toLp
       ((B p).indicator (fun _ => (1 : ℂ))) with hhfun
   -- the separable approximant `F = Σ_{p ∈ parts} g_p ⊗ conj h_p`.
   refine ⟨Function.uncurry (finsetTensorKernel
@@ -1105,8 +1110,8 @@ theorem exists_separable_eLpNorm_indicator_le [IsFiniteMeasure μ]
       exact eventuallyEq_sum fun p hp => hpt p hp
     -- the resulting `eLpNorm` collapses to the symmetric-difference indicator bound.
     rw [eLpNorm_congr_ae (hFt.sub (Filter.EventuallyEq.refl _ (s.indicator (fun _ => c)))),
-      eLpNorm_indicator_sub_indicator,
-      eLpNorm_indicator_const (htmeas.symmDiff hs) (by norm_num) (by norm_num)]
+      eLpNorm_indicator_sub_indicator (fun _ => c) htmeas.nullMeasurableSet hs.nullMeasurableSet,
+      eLpNorm_indicator_const (htmeas.symmDiff hs).nullMeasurableSet (by norm_num) (by norm_num)]
     have hexp : (1 / (2 : ℝ≥0∞).toReal) = (1 / (2 : ℝ)) := by norm_num
     rw [hexp]
     have hmul : ‖c‖ₑ * δ ^ (1 / (2 : ℝ)) = ε := by
@@ -1114,7 +1119,7 @@ theorem exists_separable_eLpNorm_indicator_le [IsFiniteMeasure μ]
         show ((2 : ℕ) : ℝ) * (1 / (2 : ℝ)) = 1 by norm_num, ENNReal.rpow_one,
         ENNReal.mul_div_cancel hcne hcnetop]
     have hbound : ‖c‖ₑ * ((μ.prod μ) (t ∆ s)) ^ (1 / (2 : ℝ)) ≤ ‖c‖ₑ * δ ^ (1 / (2 : ℝ)) :=
-      mul_le_mul_left' (ENNReal.rpow_le_rpow htlt.le (by norm_num)) _
+      mul_le_mul_of_nonneg_left (ENNReal.rpow_le_rpow htlt.le (by norm_num)) zero_le
     exact hbound.trans hmul.le
   · -- separability: reindex the parts-finset to `Fin (#parts)` over `univ`.
     rw [finsetTensorKernel_reindex_fin gfun hfun P.parts]
@@ -1178,7 +1183,7 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
   -- abbreviations
   set Ks : Ω → Ω → ℂ :=
     finsetTensorKernel (fun i => (g i : Ω → ℂ)) (fun i => (h i : Ω → ℂ)) S with hKs
-  have hKsmeas : AEStronglyMeasurable (Function.uncurry Ks) (μ.prod μ) := hKsHS.1
+  have hKsmeas : AEStronglyMeasurable (Function.uncurry Ks) (μ.prod μ) := hKsHS.aestronglyMeasurable
   have hdmeas : AEStronglyMeasurable
       (Function.uncurry fun x y => Ks x y - Function.uncurry K (x, y)) (μ.prod μ) :=
     hKsmeas.sub hKmeas
@@ -1197,7 +1202,7 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
     filter_upwards with x
     have hmem2 : MemLp (fun y => Ks x y) 2 μ := finsetTensorKernel_slice_memLp _ h S x
     have hmul : MemLp ((f : Ω → ℂ) * fun y => Ks x y) 1 μ :=
-      hmem2.mul (Lp.memLp f) (r := 1) (q := 2) (p := 2)
+      (Lp.memLp f).mul hmem2 (p := 2) (q := 2) (r := 1)
     refine (hmul.integrable le_rfl).congr ?_
     filter_upwards with y; simp only [Pi.mul_apply]; ring
   have hsiK : ∀ᵐ x ∂μ, Integrable (fun y => K x y * (f : Ω → ℂ) y) μ :=
@@ -1218,7 +1223,7 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
   rw [Lp.norm_def, eLpNorm_congr_ae hcoe]
   -- now bound by the HS norm of the difference kernel
   have hle := kernelIntegralFun_eLpNorm_le_hs (fun x y => Ks x y - K x y) (f : Ω → ℂ)
-    hdmeas (Lp.memLp f).1
+    hdmeas (Lp.aestronglyMeasurable f)
   have hffin : eLpNorm (f : Ω → ℂ) 2 μ ≠ ∞ := Lp.eLpNorm_ne_top f
   -- the difference kernel is `L²`: `Ks ∈ L²(μ⊗μ)` (hypothesis) and `K` bounded ⟹ `K ∈ L²` on
   -- the finite product `μ⊗μ`, so their difference is `L²`.
@@ -1226,9 +1231,9 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
     MemLp.of_bound hKmeas D hbdd
   have hdfin : eLpNorm (Function.uncurry fun x y => Ks x y - K x y) 2 (μ.prod μ) ≠ ∞ := by
     have : MemLp (Function.uncurry fun x y => Ks x y - K x y) 2 (μ.prod μ) := by
-      have := hKsHS.sub hKHS
-      simpa [Function.uncurry, hKs] using this
-    exact this.2.ne
+      have hsub : MemLp (Function.uncurry Ks - Function.uncurry K) 2 (μ.prod μ) := hKsHS.sub hKHS
+      exact hsub
+    exact this.eLpNorm_lt_top.ne
   calc (eLpNorm (kernelIntegralFun (μ := μ) (fun x y => Ks x y - K x y) (f : Ω → ℂ)) 2 μ).toReal
       ≤ (eLpNorm (Function.uncurry fun x y => Ks x y - K x y) 2 (μ.prod μ)
           * eLpNorm (f : Ω → ℂ) 2 μ).toReal := ENNReal.toReal_mono (by finiteness) hle
@@ -1309,8 +1314,8 @@ theorem kernelIntegralCLM_isSelfAdjoint [IsFiniteMeasure μ] {D : ℝ}
     have hKbar : AEStronglyMeasurable (Function.uncurry fun x y => conj (K x y)) (μ.prod μ) :=
       hKmeas.star
     have hf : AEStronglyMeasurable (fun y => conj ((f : Ω → ℂ) y)) μ :=
-      (Lp.memLp f).1.star
-    have hg : AEStronglyMeasurable (fun x => (g : Ω → ℂ) x) μ := (Lp.memLp g).1
+      (Lp.aestronglyMeasurable f).star
+    have hg : AEStronglyMeasurable (fun x => (g : Ω → ℂ) x) μ := (Lp.aestronglyMeasurable g)
     have hmeas : AEStronglyMeasurable
         (fun p : Ω × Ω => (conj (K p.1 p.2) * conj ((f : Ω → ℂ) p.2)) * (g : Ω → ℂ) p.1)
         (μ.prod μ) :=
@@ -1388,8 +1393,8 @@ theorem kernelIntegralCLM_opNorm_le_hs [SFinite μ]
   apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
   intro f
   rw [kernelIntegralCLM_apply, Lp.norm_toLp]
-  have hle := kernelIntegralFun_eLpNorm_le_hs K (f : Ω → ℂ) hKmeas (Lp.memLp f).1
-  have hmemfin : eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ ≠ ∞ := (hmem f).2.ne
+  have hle := kernelIntegralFun_eLpNorm_le_hs K (f : Ω → ℂ) hKmeas (Lp.aestronglyMeasurable f)
+  have hmemfin : eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ ≠ ∞ := (hmem f).eLpNorm_lt_top.ne
   calc (eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ).toReal
       ≤ (eLpNorm (Function.uncurry K) 2 (μ.prod μ) * eLpNorm (f : Ω → ℂ) 2 μ).toReal :=
         ENNReal.toReal_mono (by finiteness) hle
@@ -1468,7 +1473,6 @@ theorem exists_separable_tendsto_kernel [IsFiniteMeasure μ]
         (IsSeparableKernelFun (μ := μ))
         (fun c s hsm hsμ {ε} hε => exists_separable_eLpNorm_indicator_le c hsm hsμ hε)
         (fun f g hf hg => hf.add hg)
-        (fun f hf => hf.aestronglyMeasurable)
         hHS hεn
     refine ⟨rn, gn, hn, ?_⟩
     -- `G =ᵐ uncurry (finsetTensorKernel ...)`, and `eLpNorm (uncurry K - G) ≤ 1/(n+1)`.
@@ -1533,8 +1537,9 @@ theorem exists_finiteRank_tendsto_of_separable_density [IsFiniteMeasure μ] {D :
         finsetTensorKernel (fun i => (g n i : Ω → ℂ)) (fun i => (h n i : Ω → ℂ))
           Finset.univ p.1 p.2 - Function.uncurry K p) 2 (μ.prod μ)).toReal with hB
     have hBtendsto : Filter.Tendsto B Filter.atTop (nhds 0) := by
-      have := (ENNReal.tendsto_toReal (by simp : (0 : ℝ≥0∞) ≠ ∞)).comp hconv
-      simpa [hB, Function.comp] using this
+      have htr := (ENNReal.tendsto_toReal (by simp : (0 : ℝ≥0∞) ≠ ∞)).comp hconv
+      rw [ENNReal.toReal_zero] at htr
+      exact htr
     refine squeeze_zero (fun n => norm_nonneg _) (fun n => ?_) hBtendsto
     exact norm_finsetSumRankOne_sub_kernelIntegralCLM_le K C hC hmem hadd hsmul hSchur
       (g n) (h n) Finset.univ hKmeas hbdd (hHSn n)
@@ -1668,14 +1673,14 @@ theorem kernelIntegralCLM_sub_opNorm_le [IsFiniteMeasure μ]
   have hae := kernelIntegralFun_sub_ae K₁ K₂ hK₁ hK₂ hb₁ hb₂ f
   rw [eLpNorm_congr_ae hae]
   have hle := kernelIntegralFun_eLpNorm_le_hs (fun x y => K₁ x y - K₂ x y) (f : Ω → ℂ) hKd
-    (Lp.memLp f).1
+    (Lp.aestronglyMeasurable f)
   have hdfin : eLpNorm (Function.uncurry fun x y => K₁ x y - K₂ x y) 2 (μ.prod μ) ≠ ∞ := by
     have hbd : ∀ᵐ p ∂(μ.prod μ),
         ‖Function.uncurry (fun x y => K₁ x y - K₂ x y) p‖ ≤ D₁ + D₂ := by
       filter_upwards [hb₁, hb₂] with p hp₁ hp₂
       calc ‖K₁ p.1 p.2 - K₂ p.1 p.2‖ ≤ ‖K₁ p.1 p.2‖ + ‖K₂ p.1 p.2‖ := norm_sub_le _ _
         _ ≤ D₁ + D₂ := add_le_add hp₁ hp₂
-    exact (MemLp.of_bound hKd _ hbd).2.ne
+    exact (MemLp.of_bound hKd _ hbd).eLpNorm_lt_top.ne
   have hffin : eLpNorm (f : Ω → ℂ) 2 μ ≠ ∞ := Lp.eLpNorm_ne_top f
   calc (eLpNorm (kernelIntegralFun (μ := μ) (fun x y => K₁ x y - K₂ x y) (f : Ω → ℂ)) 2 μ).toReal
       ≤ (eLpNorm (Function.uncurry fun x y => K₁ x y - K₂ x y) 2 (μ.prod μ)

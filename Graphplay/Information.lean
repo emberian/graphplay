@@ -218,7 +218,8 @@ noncomputable def quotientChannel (P : EquitablePartition G I) :
     -- `trace (apply ρ) = ∑_i ∑_{x ∈ C_i} ρ x x = ∑_x ρ x x = trace ρ`,
     -- partitioning `V` by the (total) cell map.
     intro ρ
-    simp only [Matrix.trace, Matrix.diag_apply, if_pos rfl, if_true]
+    dsimp only [Matrix.trace, Matrix.diag]
+    simp only [↓reduceIte]
     -- LHS: `∑ i, ∑ x, if cells x = i then ρ x x else 0`.
     rw [Finset.sum_comm]
     -- `∑ x, ∑ i, if cells x = i then ρ x x else 0 = ∑ x, ρ x x`.

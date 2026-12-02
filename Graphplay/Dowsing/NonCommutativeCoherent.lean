@@ -653,6 +653,7 @@ theorem continuous_embed (V : CellMatrixUnits Q) : Continuous V.embed := by
   rw [hcomp]
   exact LinearMap.continuous_of_finiteDimensional _
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **The embedding intertwines the matrix exponential**:
 `embed (exp M) = exp (embed M)`.  This is the construction that was previously
 blocked: with the genuine cell matrix-unit data the block-diagonal embedding is a
@@ -930,6 +931,7 @@ theorem continuous_toLin (φ : QuantumHom n m S T) :
   rw [hcomp]
   exact LinearMap.continuous_of_finiteDimensional _
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **∗-homomorphism / matrix-exponential intertwining.**  A `QuantumHom`
 commutes with the matrix exponential: `φ(exp X) = exp(φ X)`.
 

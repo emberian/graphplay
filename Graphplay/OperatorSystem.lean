@@ -247,8 +247,7 @@ noncomputable def amplification (k : ℕ)
     have : φ ((fun i j => A (pi.1, i) (qj.1, j)) + fun i j => B (pi.1, i) (qj.1, j))
         = φ (fun i j => A (pi.1, i) (qj.1, j)) + φ (fun i j => B (pi.1, i) (qj.1, j)) :=
       φ.map_add _ _
-    rw [this]
-    simp [Matrix.add_apply]
+    rw [this]; rfl
   map_smul' c A := by
     ext pi qj
     have hblk : (fun i j => (c • A) (pi.1, i) (qj.1, j))
@@ -257,8 +256,7 @@ noncomputable def amplification (k : ℕ)
     rw [hblk]
     have : φ (c • fun i j => A (pi.1, i) (qj.1, j))
         = c • φ (fun i j => A (pi.1, i) (qj.1, j)) := φ.map_smul c _
-    rw [this]
-    simp [Matrix.smul_apply]
+    rw [this]; rfl
 
 /-- The amplification of the identity map is the identity map: blockwise
 application of `id` returns the original entries. -/
@@ -338,6 +336,7 @@ theorem isCompletelyPositive_iff_choi_posSemidef [h : ChoiTheorem n m]
     IsCompletelyPositive φ ↔ (choiMatrix φ).PosSemidef :=
   h.cp_iff_choi_posSemidef φ
 
+set_option backward.isDefEq.respectTransparency false in
 /-- A k-positive map for `k ≥ 1` is, in particular, positive (the `k = 1`
 case). -/
 theorem IsKPositive.one_le_isPositive
@@ -409,8 +408,7 @@ theorem padBlock_submatrix
     (A : Matrix (Fin k × Fin n) (Fin k × Fin n) ℂ) :
     (padBlock A).submatrix (blockCastSucc k n) (blockCastSucc k n) = A := by
   ext pi qj
-  simp only [Matrix.submatrix_apply, padBlock, blockCastSucc, Fin.coe_castSucc]
-  rw [dif_pos pi.1.isLt, dif_pos qj.1.isLt]
+  simp [Matrix.submatrix_apply, padBlock, blockCastSucc]
 
 /-- The `0/1` indicator matrix of the block embedding `blockCastSucc`, viewed as
 a rectangular matrix `Fin (k+1) × Fin n` ← `Fin k × Fin n`. Conjugating by it is
@@ -499,6 +497,7 @@ theorem padBlock_posSemidef
   rw [padBlock_eq_conj]
   exact hA.mul_mul_conjTranspose_same (padEmbed k n)
 
+set_option backward.isDefEq.respectTransparency false in
 /-- Amplification commutes with the block-embedding: restricting the
 `(k+1)`-amplification of `φ` applied to the zero-padding of `A` back to the
 `Fin k`-block recovers the `k`-amplification of `φ` applied to `A`. -/

@@ -1177,9 +1177,9 @@ theorem chiral_PST_open_mirror
     refine ⟨0, NoiseModel.trivial V, 0, ?_⟩
     have hU0 : NormedSpace.exp (-(Complex.I * ((0 : ℝ) : ℂ)) • (0 : Matrix V V ℂ)) = 1 := by
       simp
-    simp only [noisyEvolve, hrate, hU0, mul_zero, Real.exp_zero, Complex.ofReal_one,
+    simp only [noisyEvolve, hrate, hU0, hρ, mul_zero, Real.exp_zero, Complex.ofReal_one,
       if_true, one_mul, Matrix.conjTranspose_one, Matrix.one_mul, Matrix.mul_one,
-      and_self]
+      Matrix.single_apply_same, and_self]
     norm_num
   · -- u ≠ v: the rank-one symmetric-qubit projector `Q` at time `π`.
     set B : Matrix V V ℂ :=

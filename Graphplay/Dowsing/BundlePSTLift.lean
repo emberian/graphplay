@@ -291,7 +291,7 @@ theorem exp_mulVec_eigen {U : Type*} [Fintype U] [DecidableEq U]
   have hcont : Continuous (fun A : Matrix U U ℂ => A.mulVec x) := by
     refine continuous_pi (fun i => ?_)
     simp only [Matrix.mulVec, dotProduct]
-    exact continuous_finset_sum _ (fun j _ => (continuous_id.matrix_elem i j).mul continuous_const)
+    exact continuous_finsetSum _ (fun j _ => (continuous_id.matrix_elem i j).mul continuous_const)
   let φ : Matrix U U ℂ →+ (U → ℂ) :=
     { toFun := fun A => A.mulVec x
       map_zero' := by simp

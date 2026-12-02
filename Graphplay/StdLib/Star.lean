@@ -73,9 +73,9 @@ instance {n : ℕ} : DecidableRel (Star.AdjFin (n := n)) := fun i j => by
 non-adjacent. -/
 def Star (n : ℕ) : SimpleGraph (Fin (n + 1)) where
   Adj i j := Star.AdjFin i j
-  symm := by
+  symm := ⟨by
     intro i j h
-    exact ⟨h.1.symm, h.2.symm⟩
+    exact ⟨h.1.symm, h.2.symm⟩⟩
   loopless := ⟨fun i h => h.1 rfl⟩
 
 instance (n : ℕ) : DecidableRel (Star n).Adj := by
@@ -202,10 +202,10 @@ theorem Star.adjSq_diag_hub (n : ℕ) :
         = if (Star n).Adj 0 k then (1 : ℂ) else 0 := by
     intro k
     by_cases h : (Star n).Adj 0 k
-    · simp only [SimpleGraph.adjMatrix_apply, if_pos h, if_pos ((Star n).symm h),
+    · simp only [SimpleGraph.adjMatrix_apply, if_pos h, if_pos h.symm,
         one_mul]
     · simp only [SimpleGraph.adjMatrix_apply, if_neg h,
-        if_neg (fun hk => h ((Star n).symm hk)), mul_zero]
+        if_neg (fun hk : (Star n).Adj k 0 => h hk.symm), mul_zero]
   simp_rw [hterm]
   -- Sum over `k` of `[0 ~ k]` is the hub degree `n`.
   rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const]
@@ -227,10 +227,10 @@ theorem Star.adjSq_diag_leaf {n : ℕ} (i : Fin (n + 1)) (hi : i.val ≠ 0) :
         = if (Star n).Adj i k then (1 : ℂ) else 0 := by
     intro k
     by_cases h : (Star n).Adj i k
-    · simp only [SimpleGraph.adjMatrix_apply, if_pos h, if_pos ((Star n).symm h),
+    · simp only [SimpleGraph.adjMatrix_apply, if_pos h, if_pos h.symm,
         one_mul]
     · simp only [SimpleGraph.adjMatrix_apply, if_neg h,
-        if_neg (fun hk => h ((Star n).symm hk)), mul_zero]
+        if_neg (fun hk : (Star n).Adj k i => h hk.symm), mul_zero]
   simp_rw [hterm]
   rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const]
   have : (Finset.univ.filter fun k : Fin (n + 1) => (Star n).Adj i k)

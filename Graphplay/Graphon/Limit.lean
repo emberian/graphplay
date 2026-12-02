@@ -317,7 +317,9 @@ theorem ConsistentPartitionSequence.limit_exists
       -- the cell quotient matrices converge to `Plim.quotient` in operator norm
       Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop
         (nhds Plim.quotient) :=
-  ⟨Ω, ‹_›, μ, Wlim, Plim, hconv⟩
+by
+  refine ⟨Ω, inferInstance, μ, Wlim, Plim, ?_⟩
+  exact hconv
 
 /-- **Convergence-of-quotients ⟹ Cauchy.**  The finite quotient matrices
 `𝒮.quotient n` form a Cauchy sequence in operator norm **whenever they
@@ -530,7 +532,7 @@ theorem continuous_finiteSearchHamiltonian
           map_smul' := fun r A => by
             simp [map_smul (Matrix.toEuclideanCLM (𝕜 := ℂ)) r A] }
       exact L.continuous_of_finiteDimensional
-    exact hcont.const_smul _
+    exact hcont.const_smul (γ : ℂ)
   exact hlin.sub continuous_const
 
 /-- **Finite spatial-search success passes to matrix + time limits.**  If

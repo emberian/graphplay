@@ -243,6 +243,7 @@ noncomputable def commutingWin (G : NonLocalGame V O)
 noncomputable def CommutingOperatorValue (G : NonLocalGame V O) : ℝ :=
   ⨆ S : CommutingOperatorStrategy V O, commutingWin G S
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The 1-dimensional quantum strategy realizing a classical strategy: both
 local Hilbert spaces are `Fin 1`, the (unique) shared state is `1`, and each
 local POVM is the deterministic indicator `E_v^a = ⟦a = alice v⟧` (a `1×1`
@@ -261,7 +262,8 @@ noncomputable def classicalToQuantum (σ : ClassicalStrategy V O) :
           intro a
           ext i j
           fin_cases i; fin_cases j
-          simp [Matrix.IsHermitian, Matrix.conjTranspose]
+          dsimp [Matrix.IsHermitian, Matrix.conjTranspose, Matrix.transpose, Matrix.map]
+          simp
         posSemidef := by
           intro a
           by_cases ha : a = σ.alice v
@@ -286,7 +288,8 @@ noncomputable def classicalToQuantum (σ : ClassicalStrategy V O) :
           intro b
           ext i j
           fin_cases i; fin_cases j
-          simp [Matrix.IsHermitian, Matrix.conjTranspose]
+          dsimp [Matrix.IsHermitian, Matrix.conjTranspose, Matrix.transpose, Matrix.map]
+          simp
         posSemidef := by
           intro b
           by_cases hb : b = σ.bob w

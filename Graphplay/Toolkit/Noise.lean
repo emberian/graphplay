@@ -194,9 +194,10 @@ noncomputable def NoiseModel.quotient
   lindblad_operators :=
     N.lindblad_operators.image
       (fun L : Matrix V V ℂ => fun i j : I => L (cellRep P i) (cellRep P j))
-  coherence_rates Lbar :=
+  coherence_rates Lbar := by
+    classical
     -- pull back the rate: pick any host operator compressing to `Lbar`.
-    if h : ∃ L ∈ N.lindblad_operators,
+    exact if h : ∃ L ∈ N.lindblad_operators,
         (fun i j : I => L (cellRep P i) (cellRep P j)) = Lbar then
       N.coherence_rates h.choose
     else 0

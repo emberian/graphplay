@@ -1475,10 +1475,12 @@ theorem wassersteinDistance_eq_quotient [MetricSpace Ω] [IsFiniteMeasure μ]
     -- exactly one `(i,j) = (cells p.1, cells p.2)` indicator fires
     rw [Finset.sum_eq_single (P₁.cells p.1) (fun i _ hi =>
         Finset.sum_eq_zero (fun j _ =>
-          Set.indicator_of_notMem (fun hp => hi (show P₁.cells p.1 = i from hp.1).symm) _))
+          Set.indicator_of_notMem (fun (hp : p ∈ P₁.cell i ×ˢ P₁.cell j) =>
+            hi (show P₁.cells p.1 = i from hp.1).symm) _))
       (fun h => absurd (Finset.mem_univ _) h)]
     rw [Finset.sum_eq_single (P₁.cells p.2) (fun j _ hj =>
-        Set.indicator_of_notMem (fun hp => hj (show P₁.cells p.2 = j from hp.2).symm) _)
+        Set.indicator_of_notMem (fun (hp : p ∈ P₁.cell (P₁.cells p.1) ×ˢ P₁.cell j) =>
+          hj (show P₁.cells p.2 = j from hp.2).symm) _)
       (fun h => absurd (Finset.mem_univ _) h)]
     rw [Set.indicator_of_mem (Set.mem_prod.2
       ⟨show P₁.cells p.1 = P₁.cells p.1 from rfl, show P₁.cells p.2 = P₁.cells p.2 from rfl⟩)]
@@ -1489,9 +1491,9 @@ theorem wassersteinDistance_eq_quotient [MetricSpace Ω] [IsFiniteMeasure μ]
   have hint : (∫ p, ‖W₁.kernel p.1 p.2 - W₂.kernel p.1 p.2‖ ^ 2 ∂(μ.prod μ))
       = ∑ i : I, ∑ j : I, P₁.cellMass i * P₁.cellMass j * g i j := by
     rw [integral_congr_ae (Filter.Eventually.of_forall (fun p => (hfac p).trans (hsum p)))]
-    rw [integral_finset_sum _ (fun i _ => ?_)]
+    rw [integral_finsetSum _ (fun i _ => ?_)]
     · refine Finset.sum_congr rfl (fun i _ => ?_)
-      rw [integral_finset_sum _ (fun j _ => ?_)]
+      rw [integral_finsetSum _ (fun j _ => ?_)]
       · refine Finset.sum_congr rfl (fun j _ => ?_)
         rw [integral_indicator (hrect i j), setIntegral_const]
         -- `(μ⊗μ)(Cᵢ ×ˢ Cⱼ).real • g i j = cellMass i · cellMass j · g i j`
@@ -1501,7 +1503,7 @@ theorem wassersteinDistance_eq_quotient [MetricSpace Ω] [IsFiniteMeasure μ]
         rw [ENNReal.toReal_mul, smul_eq_mul]
         rfl
       · exact (integrable_const _).indicator (hrect i j)
-    · exact integrable_finset_sum _ (fun j _ => (integrable_const _).indicator (hrect i j))
+    · exact integrable_finsetSum _ (fun j _ => (integrable_const _).indicator (hrect i j))
   rw [wassersteinDistance, hint]
 
 end Graphon

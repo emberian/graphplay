@@ -794,9 +794,7 @@ theorem szReflectionProj_mulVec_generator_eq [Nonempty V]
     -- `φ_{p.1}(p.2) = ∑_k ψ(i,k)·(e_k)_{p.2}` (coin row resolved at rep `i`).
     have hrow : G.szCoinAmp p.1 p.2
         = ∑ k, P.compressionCoinAmp i k * P.cellUniformVec k p.2 := by
-      have := congrFun (hcombo p.1) p.2
-      simp only at this
-      rw [this]; apply Finset.sum_congr rfl; intro k _
+      rw [congrFun (hcombo p.1) p.2]; apply Finset.sum_congr rfl; intro k _
       rw [show G.szCoinAmp p.1 (P.cellRep k)
           = G.szCoinAmp (P.cellRep i) (P.cellRep k) from
         szCoinAmp_magEquitable P hME (x := p.1) (y := P.cellRep k) hrepi.symm rfl]
@@ -826,11 +824,16 @@ theorem szReflectionProjQuotient [Nonempty V] (P : EquitablePartition G I)
   rw [← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec, doubledCellEmbed_mulVec_single,
     szReflectionProj_mulVec_generator_eq P hME hne i j]
   -- `(B⊗B)ᴴ ·ᵥ ∑_k coeff_k • (e_i ⊗ e_k) = ∑_k coeff_k • e_{(i,k)}`.
-  rw [Matrix.mulVec_sum, Matrix.mulVec_single_one]
+  rw [Matrix.mulVec_sum, show ((fun p q : I × I => if p.1 = q.1
+      then P.compressionCoinAmp q.1 p.2 * P.compressionCoinAmp q.1 q.2 else 0) : Matrix (I × I) (I × I) ℂ)
+    = Matrix.of (fun p q => if p.1 = q.1
+      then P.compressionCoinAmp q.1 p.2 * P.compressionCoinAmp q.1 q.2 else 0) from rfl,
+    Matrix.mulVec_single_one]
   simp only [Matrix.mulVec_smul, doubledCellEmbedH_mulVec_generator P hne]
   -- Read off entry `p`: column index is `(i,j)`, so RHS is `[p.1 = i]·ψ(i,p.2)·ψ(i,j)`.
   funext p
   rw [Matrix.col_apply, Finset.sum_apply]
+  dsimp only [Matrix.of_apply]
   simp only [Pi.smul_apply, smul_eq_mul, Pi.single_apply]
   -- Goal: `∑_x ψ(i,j)·ψ(i,x)·[p = (i,x)] = [p.1 = i]·ψ(i,p.2)·ψ(i,j)`.
   by_cases hpi : p.1 = i

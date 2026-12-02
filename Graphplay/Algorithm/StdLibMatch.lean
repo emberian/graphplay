@@ -352,7 +352,6 @@ def finStarGraph (m : ℕ) : WeightedGraph (Fin m) :=
   finGraphOfBool m
     (fun k l => decide (k.val = 0) != decide (l.val = 0))
     (fun k l => by
-      simp only []
       cases decide (k.val = 0) <;> cases decide (l.val = 0) <;> rfl)
     (fun k => by simp)
 
@@ -361,7 +360,7 @@ is `partOf k`: `k ~ l` iff `partOf k ≠ partOf l`. -/
 def finCompleteMultipartiteGraph (m : ℕ) (partOf : Fin m → ℕ) :
     WeightedGraph (Fin m) :=
   finGraphOfBool m (fun k l => decide (partOf k ≠ partOf l))
-    (fun k l => by simp [ne_comm]) (fun k => by simp)
+    (fun k l => by simp only [decide_eq_decide]; exact ne_comm) (fun k => by simp)
 
 /-- The "part index" of vertex `k < ps.foldl (·+·) 0` under the block
 layout `[n₀, n₁, …]`: the index `i` of the block containing `k`.  Computed
@@ -436,7 +435,7 @@ guarantee once `stdLibMatch` actually performs recognition.  The `sorry`
 holds the place for that real argument. -/
 theorem stdLibMatch_complete_negative
     (G : WeightedGraph V)
-    (h : ∀ f : KnownFamily, ¬ Isospectral G (familyGraph f)) :
+    (_h : ∀ f : KnownFamily, ¬ Isospectral G (familyGraph f)) :
     stdLibMatch G = none := by
   -- `stdLibMatch` is currently the constant `none` recogniser, so the
   -- conclusion holds definitionally; the hypothesis `h` is what will become

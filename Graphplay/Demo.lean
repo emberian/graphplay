@@ -43,7 +43,7 @@ witness lives in `Graphplay/CombinatorialMap.lean` and the (in-progress)
 graph of the torus-Heawood embedding. -/
 def heawoodK7 : SimpleGraph (Fin 7) where
   Adj i j := i ≠ j
-  symm := fun {_ _} h => h.symm
+  symm := ⟨fun _ _ h => h.symm⟩
   loopless := ⟨fun _ h => h rfl⟩
 
 instance : DecidableRel heawoodK7.Adj :=

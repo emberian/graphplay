@@ -116,9 +116,9 @@ instance {k n : ℕ} : DecidableRel (DeBruijn.SymAdj (k := k) (n := n)) :=
 window type `Fin (n+1) → Fin k`. -/
 def DeBruijn (k n : ℕ) : SimpleGraph (DeBruijn.Window k n) where
   Adj w w' := DeBruijn.SymAdj w w'
-  symm := by
+  symm := ⟨by
     intro w w' h
-    exact ⟨h.1.symm, h.2.symm⟩
+    exact ⟨h.1.symm, h.2.symm⟩⟩
   loopless := ⟨fun w h => h.1 rfl⟩
 
 instance (k n : ℕ) : DecidableRel (DeBruijn k n).Adj := by
@@ -255,7 +255,8 @@ theorem DeBruijn.inDegree (k n : ℕ) (w : DeBruijn.Window k n) :
   · simp
   · intro a b hab
     have := congrArg (fun f => f ⟨0, by omega⟩) hab
-    simpa [DeBruijn.prependSym_zero] using this
+    dsimp only at this
+    rwa [DeBruijn.prependSym_zero, DeBruijn.prependSym_zero] at this
 
 /-! ## Loopless / symmetric (structural) -/
 
@@ -268,7 +269,7 @@ theorem DeBruijn.loopless (k n : ℕ) (w : DeBruijn.Window k n) :
 /-- `B(k, n+1)` is **symmetric** (it is a `SimpleGraph`). -/
 theorem DeBruijn.symm (k n : ℕ) {w w' : DeBruijn.Window k n}
     (h : (DeBruijn k n).Adj w w') : (DeBruijn k n).Adj w' w :=
-  (DeBruijn k n).symm h
+  h.symm
 
 /-! ## Eulerian local balance -/
 

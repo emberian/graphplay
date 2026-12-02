@@ -527,6 +527,7 @@ theorem noncommProd_attach {α γ : Type*} [DecidableEq α] [Monoid γ]
   intro h₁
   rfl
 
+set_option backward.isDefEq.respectTransparency false in
 /-- **General distributive interchange for a globally-commuting `noncommProd`.**
 For a family `f i : κ i → A` whose *entire* image pairwise commutes (the
 `gcomm` hypothesis), the non-commutative product over `s` of the row-sums
@@ -639,6 +640,7 @@ theorem parityFactorBit_comm (v w : C.layout.V) (a b : ZMod 2) :
   · exact (Commute.one_left _).smul_right _
   · exact ((hPP.smul_left _).smul_right _)
 
+set_option backward.isDefEq.respectTransparency false in
 /-- Sector projectors sum to the identity (complete decomposition).
 
 `∑_s ∏_v g_v(s_v) = ∏_v (∑_b g_v(b)) = ∏_v 1 = 1`, the distributive interchange
@@ -1416,7 +1418,7 @@ theorem payoff1_braiding_realizes_logical_gate
       ∀ a b : ParitySector C.layout, ‖U a b - BD.braid.wordMatrix w a b‖ < ε :=
   -- `U` is two-sidedly unitary (one side suffices for square matrices,
   -- `Matrix.mul_eq_one_comm`); the FKLW density theorem then gives the word.
-  TQFT.braid_gate_realizable BD.braid U hU (Matrix.mul_eq_one_comm.mp hU) hε
+  TQFT.braid_gate_realizable BD.braid U hU (mul_eq_one_comm.mp hU) hε
 
 /-! ### 6.2.  Parity-uniform-symmetric noise model
 

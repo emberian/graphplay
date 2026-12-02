@@ -142,8 +142,8 @@ theorem _root_.Graphplay.GraphonEquitablePartition.evolve_cellIndicator_matrixEl
   have hei : P.cellIndicator i = P.cellUniformIsometry (EuclideanSpace.single i (1 : ℂ)) := by
     show P.cellIndicator i = ∑ k : I, (EuclideanSpace.single i (1 : ℂ)) k • P.cellIndicator k
     rw [Finset.sum_eq_single i]
-    · rw [EuclideanSpace.single_apply, if_pos rfl, one_smul]
-    · intro k _ hki; rw [EuclideanSpace.single_apply, if_neg hki, zero_smul]
+    · rw [PiLp.single_apply, if_pos rfl, one_smul]
+    · intro k _ hki; rw [PiLp.single_apply, if_neg hki, zero_smul]
     · intro hi; exact absurd (Finset.mem_univ i) hi
   rw [hei, P.evolve_cellUniformIsometry_eq τ (EuclideanSpace.single i (1 : ℂ))]
   -- `⟨e_j, B w⟩ = w j` by orthonormality (`B w = ∑ k w k • e_k`).
@@ -345,8 +345,8 @@ theorem cellUniformSearch_iff_quotientSearch
     rw [hB, LinearIsometry.coe_toContinuousLinearMap]
     show P.cellIndicator k = ∑ l : I, (EuclideanSpace.single k (1 : ℂ)) l • P.cellIndicator l
     rw [Finset.sum_eq_single k]
-    · rw [EuclideanSpace.single_apply, if_pos rfl, one_smul]
-    · intro l _ hlk; rw [EuclideanSpace.single_apply, if_neg hlk, zero_smul]
+    · rw [PiLp.single_apply, if_pos rfl, one_smul]
+    · intro l _ hlk; rw [PiLp.single_apply, if_neg hlk, zero_smul]
     · intro hk; exact absurd (Finset.mem_univ k) hk
   -- Op-level intertwining of the search Hamiltonians: `H_γ ∘ B = B ∘ H_γ^{fin}`.
   have hHinter : ∀ v : EuclideanSpace ℂ I,

@@ -1243,9 +1243,7 @@ theorem szReflectionProj_preserves_doubled [Nonempty V] (P : EquitablePartition 
       have hrow : G.szCoinAmp p.1 p.2
           = ∑ k, (G.szCoinAmp (P.cellRep i) (P.cellRep k) *
               (Real.sqrt (P.cellCard k) : ℂ)) * P.cellUniformVec k p.2 := by
-        have := congrFun (hcombo p.1) p.2
-        simp only at this
-        rw [this]; apply Finset.sum_congr rfl; intro k _; rw [hφ k]
+        rw [congrFun (hcombo p.1) p.2]; apply Finset.sum_congr rfl; intro k _; rw [hφ k]
       rw [htp, hrow, Finset.mul_sum]
       apply Finset.sum_congr rfl; intro k _; ring
     · -- off cell `i`: `(e_i)_{p.1} = 0`, both sides vanish.

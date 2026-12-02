@@ -135,7 +135,7 @@ noncomputable def completeWG (m : ℕ) : WeightedGraph (Fin m) where
   adj := fun x y => if x ≠ y then (1 : ℂ) else 0
   herm := by
     ext x y
-    rw [Matrix.conjTranspose_apply, apply_ite (star : ℂ → ℂ), star_one, star_zero]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]; rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
     by_cases h : x = y
     · rw [if_neg (not_not.mpr h.symm), if_neg (not_not.mpr h)]
     · rw [if_pos (Ne.symm h), if_pos h]
@@ -912,7 +912,7 @@ Xie–Tamon graph; see `knPlusPathWG` for that. -/
 noncomputable def Kn_plus_pathn_skeleton :
     Graphon.ConsistentPartitionSequence (Fin 1 : Type) :=
   singleCellCompleteSeqFin1 (fun n => 2 * n + 2)
-    (fun n => by simp only; omega)
+    (fun n => by omega)
 
 /-- Specialisation to the complete-graph single-cell builder. -/
 theorem singleCellFin1_no_chiral_speedup
@@ -950,7 +950,7 @@ noncomputable def K4multipartite (n : ℕ → ℕ) (hn : ∀ k, 0 < n k)
     { adj := fun x y => if x.1 ≠ y.1 then (1 : ℂ) else 0
       herm := by
         ext x y
-        rw [Matrix.conjTranspose_apply, apply_ite (star : ℂ → ℂ), star_one, star_zero]
+        dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]; rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
         by_cases h : x.1 = y.1
         · rw [if_neg (not_not.mpr h.symm), if_neg (not_not.mpr h)]
         · rw [if_pos (Ne.symm h), if_pos h]

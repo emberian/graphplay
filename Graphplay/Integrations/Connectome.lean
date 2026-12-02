@@ -315,7 +315,7 @@ noncomputable def regionalNetwork (H : WeightedGraph R) (Reg : WeightedGraph W) 
     if p.1 = q.1 then Reg.adj p.2 q.2 else H.adj p.1 q.1 / (Fintype.card W : ℂ)
   herm := by
     ext p q
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases h : p.1 = q.1
     · rw [if_pos h.symm, if_pos h]
       exact Reg.herm.apply p.2 q.2
@@ -479,7 +479,7 @@ theorem regionalPartition_symmQuotient_eq [Nonempty W] (H : WeightedGraph R) (Re
 
 /-- The regional partition satisfies the Laplacian degree-balance, so the
 Laplacian interlacing applies.  (Real degrees from `RealNonnegWeights`.) -/
-instance regionalPartition_laplacianDegreeAligned
+theorem regionalPartition_laplacianDegreeAligned
     (H : WeightedGraph R) (Reg : WeightedGraph W) (d : ℂ) (hreg : Reg.isRegular d)
     (hH : RealNonnegWeights H) (hReg : RealNonnegWeights Reg) :
     LaplacianDegreeAligned (regionalPartition H Reg d hreg) where
@@ -915,7 +915,7 @@ noncomputable def prune (G : WeightedGraph V) (keep : V → V → Prop)
   adj := fun u w => if keep u w then G.adj u w else 0
   herm := by
     ext u w
-    rw [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases h : keep w u
     · rw [if_pos h, if_pos ((hsymm w u).mp h)]
       exact G.herm.apply u w
@@ -1024,7 +1024,7 @@ def K2 : WeightedGraph (Fin 2) where
   adj := fun i j => if i = j then 0 else 1
   herm := by
     ext i j
-    simp only [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases h : i = j <;> simp [h, eq_comm]
   loopless := fun i => by simp
 

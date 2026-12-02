@@ -635,10 +635,10 @@ overlap homs — i.e. a presheaf on the poset `Nerve(cover)`. -/
 edges = pairs whose covers have nonempty intersection. -/
 def nerveGraph (P : SheafEquitablePartition F) : SimpleGraph P.I where
   Adj i j := i ≠ j ∧ (P.cover i ⊓ P.cover j : Opens X) ≠ ⊥
-  symm := by
+  symm := ⟨by
     intro i j ⟨hij, hcov⟩
     refine ⟨hij.symm, ?_⟩
-    rwa [inf_comm]
+    rwa [inf_comm]⟩
   loopless := ⟨by intro i hh; exact hh.1 rfl⟩
 
 /-- Adjacency in the nerve graph is exactly "distinct cells with overlapping

@@ -27,7 +27,7 @@ structure GraphBundle {I : Type u} [Fintype I] [DecidableEq I]
   fiber : ∀ i, WeightedGraph (V i)
   coupling : ∀ {i j : I}, Q.Adj i j → Matrix (V i) (V j) ℂ
   hermCompat : ∀ {i j : I} (h : Q.Adj i j),
-    coupling (Q.symm h) = Matrix.conjTranspose (coupling h)
+    coupling h.symm = Matrix.conjTranspose (coupling h)
 
 namespace GraphBundle
 
@@ -54,31 +54,23 @@ noncomputable def total (B : GraphBundle Q V) : WeightedGraph (Σ i, V i) where
     obtain ⟨xi, xv⟩ := x
     obtain ⟨yi, yv⟩ := y
     -- Goal: `star (adj ⟨yi,yv⟩ ⟨xi,xv⟩) = adj ⟨xi,xv⟩ ⟨yi,yv⟩`.
-    simp only [Matrix.conjTranspose_apply]
+    change star (if hxy : yi = xi then (B.fiber yi).adj yv (hxy ▸ xv)
+        else if hadj : Q.Adj yi xi then B.coupling hadj yv xv else 0) =
+      if hxy : xi = yi then (B.fiber xi).adj xv (hxy ▸ yv)
+        else if hadj : Q.Adj xi yi then B.coupling hadj xv yv else 0
     by_cases hxy : xi = yi
-    · -- Diagonal block: use `(fiber xi).herm`.
-      subst hxy
-      have hf := (B.fiber xi).herm
-      have := congrFun (congrFun hf xv) yv
-      simpa [Matrix.conjTranspose_apply] using this
-    · -- Off-diagonal block.
-      have hyx : ¬ yi = xi := fun h => hxy h.symm
-      simp only [dif_neg hxy, dif_neg hyx]
+    · subst hxy
+      simp only [↓reduceDIte]
+      exact (B.fiber xi).herm.apply xv yv
+    · have hyx : ¬ yi = xi := fun h => hxy h.symm
+      simp only [hxy, hyx, ↓reduceDIte]
       by_cases hadj : Q.Adj xi yi
-      · -- Use `hermCompat` at the edge `xi ~ yi`.
-        have hadj' : Q.Adj yi xi := hadj.symm
-        rw [dif_pos hadj, dif_pos hadj']
-        have hc := B.hermCompat hadj
-        -- `coupling (Q.symm hadj) = (coupling hadj)ᴴ`; the LHS coupling is at the
-        -- edge `yi ~ xi`, but `Q.symm hadj` and `hadj'` are proofs of the same
-        -- proposition, hence give the same coupling by proof irrelevance.
-        have hcoup : B.coupling hadj' = B.coupling (Q.symm hadj) := by rfl
-        rw [hcoup, hc]
-        simp [Matrix.conjTranspose_apply]
-      · -- No template edge: both entries are `0`.
-        have hadj' : ¬ Q.Adj yi xi := fun h => hadj h.symm
-        rw [dif_neg hadj, dif_neg hadj']
-        simp
+      · have hadj' : Q.Adj yi xi := hadj.symm
+        simp only [hadj, hadj', ↓reduceDIte]
+        have hc := congrFun (congrFun (B.hermCompat hadj) yv) xv
+        simp only [hc, Matrix.conjTranspose_apply, star_star]
+      · have hadj' : ¬ Q.Adj yi xi := fun h => hadj h.symm
+        simp only [hadj, hadj', ↓reduceDIte, star_zero]
   loopless := by
     intro v
     -- The diagonal-of-diagonal entry reduces to `(fiber v.1).adj v.2 v.2 = 0`.

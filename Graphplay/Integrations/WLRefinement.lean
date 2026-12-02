@@ -476,8 +476,6 @@ theorem trivialCoherentAlgebra_isCoherentAlgebra :
     rw [hA, Matrix.conjTranspose_add, Matrix.conjTranspose_smul, Matrix.conjTranspose_smul,
       Matrix.conjTranspose_one]
     congr 1
-    ext x y
-    simp [Matrix.conjTranspose_apply]
   · -- matrix product: entrywise, `(aδ+b)(cδ+d)` summed over the middle index.
     rintro A ⟨a, b, hA⟩ B ⟨c, d, hB⟩
     refine ⟨a * c, a * d + b * c + b * d * (Fintype.card V : ℂ), ?_⟩

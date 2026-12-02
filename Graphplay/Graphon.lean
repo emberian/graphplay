@@ -235,6 +235,7 @@ theorem op_isSelfAdjoint [IsFiniteMeasure μ] (W : Graphon Ω μ) :
   Graphplay.ForMathlib.kernelIntegralCLM_isSelfAdjoint (μ := μ) W.kernel _ _ _ _ _ _
     W.measurable.aestronglyMeasurable W.bounded W.herm
 
+set_option backward.isDefEq.respectTransparency false in
 open Graphplay.ForMathlib in
 /-- The graphon operator has operator norm at most `essBound · μ(Ω)`.
 
@@ -285,7 +286,7 @@ theorem op_norm_le [IsFiniteMeasure μ] (W : Graphon Ω μ) (hμ : μ Set.univ �
     (le_max_right _ _) W.measurable.aestronglyMeasurable hbdd' f
   have hfin : eLpNorm (f : Ω → ℂ) 2 μ ≠ ∞ := Lp.eLpNorm_ne_top f
   have hmemfin : eLpNorm (kernelIntegralFun (μ := μ) W.kernel (f : Ω → ℂ)) 2 μ ≠ ∞ :=
-    (W.opFun_memLp f).2.ne
+    (W.opFun_memLp f).eLpNorm_ne_top
   have key : (eLpNorm (kernelIntegralFun (μ := μ) W.kernel (f : Ω → ℂ)) 2 μ).toReal
       ≤ (ENNReal.ofReal (max W.essBound 0 * (μ Set.univ).toReal)
           * eLpNorm (f : Ω → ℂ) 2 μ).toReal :=
@@ -313,14 +314,15 @@ noncomputable def evolve [IsFiniteMeasure μ] (W : Graphon Ω μ) (t : ℝ) :
     (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) :=
   NormedSpace.exp (((-Complex.I) * (t : ℂ)) • W.op)
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The graphon evolution at time zero is the identity. -/
 theorem evolve_zero [IsFiniteMeasure μ] (W : Graphon Ω μ) :
     W.evolve 0 = ContinuousLinearMap.id ℂ (Lp ℂ 2 μ) := by
-  -- `exp ((-I·0)•op) = exp 0 = 1 = id`.
   unfold Graphon.evolve
-  rw [Complex.ofReal_zero, mul_zero, zero_smul, NormedSpace.exp_zero,
-    ← ContinuousLinearMap.one_def]
+  have h0 : ((-Complex.I) * ((0 : ℝ) : ℂ)) • W.op = 0 := by ext g; simp
+  rw [h0, NormedSpace.exp_zero, ← ContinuousLinearMap.one_def]
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The graphon evolution is a one-parameter group:
 `evolve (s + t) = evolve s ∘ evolve t`.
 
@@ -330,19 +332,16 @@ holds because the two exponents commute (they are both scalar multiples of
 theorem evolve_add [IsFiniteMeasure μ] (W : Graphon Ω μ) (s t : ℝ) :
     W.evolve (s + t) = W.evolve s ∘L W.evolve t := by
   unfold Graphon.evolve
-  -- `exp_add_of_commute` lives in the `[NormedAlgebra ℚ _]` section; provide the
-  -- instance by restricting scalars from the CLM `ℂ`-algebra structure.
-  let _ : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
+  letI : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
   -- The two exponents are scalar multiples of `W.op`, hence commute.
   have hcomm : Commute (((-Complex.I) * (s : ℂ)) • W.op) (((-Complex.I) * (t : ℂ)) • W.op) :=
     ((Commute.refl W.op).smul_left _).smul_right _
-  -- `(-I·(s+t))•op = (-I·s)•op + (-I·t)•op`, then split the exponential.
-  rw [← ContinuousLinearMap.mul_def,
-    ← NormedSpace.exp_add_of_commute hcomm, ← add_smul]
-  congr 2
-  push_cast
-  ring
+  have hsmul : ((-Complex.I) * ((s + t : ℝ) : ℂ)) • W.op
+      = ((-Complex.I) * (s : ℂ)) • W.op + ((-Complex.I) * (t : ℂ)) • W.op := by
+    ext g; push_cast; simp [mul_add, add_smul]
+  rw [← ContinuousLinearMap.mul_def, hsmul, NormedSpace.exp_add_of_commute hcomm]
 
+set_option backward.isDefEq.respectTransparency false in
 /-- The graphon evolution is unitary at every time `t`.  This is a consequence
 of self-adjointness of `op` together with `exp(i A)` being unitary for
 self-adjoint `A`. -/
@@ -350,16 +349,17 @@ theorem evolve_isUnitary [IsFiniteMeasure μ] (W : Graphon Ω μ) (t : ℝ) :
     (W.evolve t).adjoint ∘L (W.evolve t) =
       ContinuousLinearMap.id ℂ (Lp ℂ 2 μ) := by
   unfold Graphon.evolve
-  let _ : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
+  letI : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
   set A : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) := ((-Complex.I) * (t : ℂ)) • W.op with hA
   -- `adjoint = star` on the CLM C⋆-algebra, and `star (exp A) = exp (star A)`.
   rw [← ContinuousLinearMap.star_eq_adjoint, NormedSpace.star_exp]
   -- `star A = (I·t)•op = -A`, since `op` is self-adjoint.
   have hstarA : star A = -A := by
-    rw [hA, star_smul, (W.op_isSelfAdjoint).star_eq, ← neg_smul]
-    congr 1
-    rw [star_mul', Complex.star_def, Complex.conj_ofReal, Complex.conj_neg_I]
-    ring
+    have hsc : star ((-Complex.I) * (t : ℂ)) = -((-Complex.I) * (t : ℂ)) := by
+      rw [star_mul', Complex.star_def, Complex.conj_ofReal, Complex.conj_neg_I]
+      ring
+    rw [hA, star_smul, (W.op_isSelfAdjoint).star_eq, hsc]
+    ext g; simp
   rw [hstarA, ← ContinuousLinearMap.mul_def, ← NormedSpace.exp_add_of_commute
     (Commute.refl A).neg_left, neg_add_cancel, NormedSpace.exp_zero,
     ← ContinuousLinearMap.one_def]
@@ -397,21 +397,10 @@ noncomputable def WeightedGraph.toGraphon
   essBound :=
     (((Finset.univ : Finset (V × V)).sup
       (fun p => (‖G.adj p.1 p.2‖₊ : NNReal))) : NNReal)
-  bounded := by
-    -- Pointwise (not merely a.e.) every entry is ≤ the max norm over `V × V`.
-    refine Filter.Eventually.of_forall (fun p => ?_)
-    have hmem : p ∈ (Finset.univ : Finset (V × V)) := Finset.mem_univ _
-    have hle :
-        (‖G.adj p.1 p.2‖₊ : NNReal) ≤
-          (Finset.univ : Finset (V × V)).sup
-            (fun q => (‖G.adj q.1 q.2‖₊ : NNReal)) :=
-      Finset.le_sup (f := fun q => (‖G.adj q.1 q.2‖₊ : NNReal)) hmem
-    -- Push `≤` from `NNReal` to `ℝ` via `NNReal.coe_le_coe`.
-    have hcoe : (‖G.adj p.1 p.2‖₊ : ℝ) ≤
-        (((Finset.univ : Finset (V × V)).sup
-            (fun q => (‖G.adj q.1 q.2‖₊ : NNReal)) : NNReal) : ℝ) := by
-      exact_mod_cast hle
-    simpa [Function.uncurry, coe_nnnorm] using hcoe
+  bounded :=
+    Filter.Eventually.of_forall fun p =>
+      NNReal.coe_le_coe.mpr
+        (Finset.le_sup (f := fun q : V × V => (‖G.adj q.1 q.2‖₊ : NNReal)) (Finset.mem_univ p))
   loopless := G.loopless
 
 namespace Graphon

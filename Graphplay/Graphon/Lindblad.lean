@@ -191,6 +191,7 @@ theorem LindbladEvolution_zero [IsFiniteMeasure μ]
     (LB : GraphonLindbladian Ω μ A ν) :
     LindbladEvolution LB 0 = id := by
   funext X
+  ext f
   simp [LindbladEvolution]
 
 /-- **First-order composition identity.**  With `LindbladEvolution` realised
@@ -326,6 +327,7 @@ theorem integral_isSelfAdjoint [IsFiniteMeasure μ]
     rw [integral_undef hint]
     exact (ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.1 (IsSelfAdjoint.zero _))
 
+set_option maxHeartbeats 800000 in
 /-- **The GKLS generator preserves self-adjointness.**  When `X` is self-adjoint,
 so is `LB.superoperator X`: the coherent part `-i[H, X]` is self-adjoint
 (`H = LB.hamiltonian.op` is self-adjoint and `(-i[H,X])† = -i[H,X]`), and the
@@ -341,10 +343,12 @@ theorem superoperator_isSelfAdjoint_preserving [IsFiniteMeasure μ]
   -- the coherent part `-i • (H∘X - X∘H)`.
   have hcoh : IsSelfAdjoint (-(Complex.I) • (H.comp X - X.comp H)) := by
     unfold IsSelfAdjoint
-    rw [star_smul, star_sub]
+    rw [star_smul (R := ℂ) (A := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+      star_sub (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))]
     -- `star (H.comp X) = star X ∘ star H = X ∘ H` (comp is `*` in the CLM ring).
     rw [show H.comp X = H * X from rfl, show X.comp H = X * H from rfl,
-      star_mul, star_mul, hH.star_eq, hX.star_eq]
+      star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+      star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)), hH.star_eq, hX.star_eq]
     rw [show star (-Complex.I) = Complex.I by
       rw [star_neg, Complex.star_def, Complex.conj_I, neg_neg]]
     -- goal: `I • (X*H - H*X) = -I • (H*X - X*H)`.
@@ -366,28 +370,35 @@ theorem superoperator_isSelfAdjoint_preserving [IsFiniteMeasure μ]
     have hLd' : star Ld = L := by
       rw [hLddef, ← ContinuousLinearMap.star_eq_adjoint, star_star]
     unfold IsSelfAdjoint
-    rw [star_smul]
+    rw [star_smul (R := ℂ) (A := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))]
     rw [show (LB.coherence_rate α : ℂ) = ((LB.coherence_rate α : ℝ) : ℂ) by norm_cast]
     rw [show star (((LB.coherence_rate α : ℝ) : ℂ)) = ((LB.coherence_rate α : ℝ) : ℂ) by
       rw [Complex.star_def, Complex.conj_ofReal]]
     congr 1
-    rw [star_sub, star_smul]
+    rw [star_sub (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+      star_smul (R := ℂ) (A := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))]
     rw [show (2⁻¹ : ℂ) = ((2⁻¹ : ℝ) : ℂ) by push_cast; ring,
       show star (((2⁻¹ : ℝ) : ℂ)) = ((2⁻¹ : ℝ) : ℂ) by rw [Complex.star_def, Complex.conj_ofReal]]
     -- `star (L ∘ X ∘ L†) = L ∘ X† ∘ L† = L ∘ X ∘ L†`; `star {L†L, X} = {L†L, X}`.
     congr 1
     · -- `L X L†` term: comps are `*`.
-      rw [show L.comp (X.comp Ld) = L * (X * Ld) from rfl, star_mul, star_mul,
+      rw [show L.comp (X.comp Ld) = L * (X * Ld) from rfl,
+        star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+        star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
         hLd', hX.star_eq, hLd]
       rfl
     · -- `{L†L, X}` term.
       rw [show Ld.comp (L.comp X) = Ld * (L * X) from rfl,
-        show X.comp (Ld.comp L) = X * (Ld * L) from rfl, star_add, star_mul, star_mul,
-        star_mul, star_mul, hX.star_eq, hLd, hLd']
+        show X.comp (Ld.comp L) = X * (Ld * L) from rfl,
+        star_add (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+        star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+        star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+        star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+        star_mul (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)), hX.star_eq, hLd, hLd']
       noncomm_ring
   -- assemble.
   unfold GraphonLindbladian.superoperator
-  exact hcoh.add hdiss
+  exact IsSelfAdjoint.add (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) hcoh hdiss
 
 /-- **Hermiticity preservation (the expressible face of trace preservation).**
 A trace-preserving Lindblad evolution maps self-adjoint operators to
@@ -404,10 +415,11 @@ theorem LindbladEvolution_isSelfAdjoint_preserving [IsFiniteMeasure μ]
     (X : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) (hX : IsSelfAdjoint X) :
     IsSelfAdjoint (LindbladEvolution LB t X) := by
   unfold LindbladEvolution
-  refine hX.add ?_
+  refine IsSelfAdjoint.add (R := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) hX ?_
   -- `(t : ℂ) • 𝓛(X)` is self-adjoint: `t` is real and `𝓛(X)` is self-adjoint.
   unfold IsSelfAdjoint
-  rw [star_smul, (superoperator_isSelfAdjoint_preserving LB X hX).star_eq]
+  rw [star_smul (R := ℂ) (A := (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)),
+    (superoperator_isSelfAdjoint_preserving LB X hX).star_eq]
   rw [show star ((t : ℝ) : ℂ) = ((t : ℝ) : ℂ) by rw [Complex.star_def, Complex.conj_ofReal]]
 
 /-- **Positivity preservation at `t = 0`.**
@@ -425,7 +437,7 @@ theorem LindbladEvolution_positive [IsFiniteMeasure μ]
     (LB : GraphonLindbladian Ω μ A ν)
     (X : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) (hX : X.IsPositive) :
     (LindbladEvolution LB 0 X).IsPositive := by
-  rw [show LindbladEvolution LB 0 X = X by simp [LindbladEvolution]]
+  rw [show LindbladEvolution LB 0 X = X by ext f; simp [LindbladEvolution]]
   exact hX
 
 /-! ## Cell-uniform invariance
@@ -711,18 +723,18 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
     intro f hf
     by_cases hint : Integrable G ν
     · -- `Dᴴ = ∫ (G α)ᴴ` via the continuous semilinear `adjointAux`.
+      let adjCLM : ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) →L⋆[ℂ] ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) :=
+        (ContinuousLinearMap.adjoint (𝕜 := ℂ) (E := Lp ℂ 2 μ) (F := Lp ℂ 2 μ)).toLinearIsometry.toContinuousLinearMap
       have hadj_int : ContinuousLinearMap.adjoint D
           = ∫ α, ContinuousLinearMap.adjoint (G α) ∂ν := by
         rw [hDdef,
           show ContinuousLinearMap.adjoint (∫ α, G α ∂ν)
-            = ContinuousLinearMap.adjointAux (∫ α, G α ∂ν) from rfl,
+            = adjCLM (∫ α, G α ∂ν) from rfl,
           ← ContinuousLinearMap.integral_comp_commSL
-            (fun r x => by simp) ContinuousLinearMap.adjointAux hint]
+            (fun r x => by simp) adjCLM hint]
         rfl
-      have hint' : Integrable (fun α => ContinuousLinearMap.adjoint (G α)) ν := by
-        have := ContinuousLinearMap.integrable_comp
-          (ContinuousLinearMap.adjointAux (𝕜 := ℂ) (E := Lp ℂ 2 μ) (F := Lp ℂ 2 μ)) hint
-        exact this
+      have hint' : Integrable (fun α => ContinuousLinearMap.adjoint (G α)) ν :=
+        ContinuousLinearMap.integrable_comp adjCLM hint
       rw [hadj_int, ContinuousLinearMap.integral_apply hint' f]
       refine integral_mem_closed_submodule S (fun α => ContinuousLinearMap.adjoint (G α) f) ?_
       filter_upwards [hGa] with α hα using hα f hf

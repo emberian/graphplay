@@ -160,14 +160,14 @@ instance (M : CombinatorialMap V E) : DecidableRel M.Adj := by
 darts on different vertices). -/
 def toSimpleGraph (M : CombinatorialMap V E) : SimpleGraph V where
   Adj := M.Adj
-  symm := by
+  symm := ⟨by
     classical
     intro u v ⟨hne, e, hu, hv⟩
     refine ⟨hne.symm, M.σ e, hv, ?_⟩
     have : M.σ (M.σ e) = e := by
       have h := congrArg (fun (g : Equiv.Perm E) => g e) M.σ_involutive
       simpa [Equiv.Perm.mul_apply] using h
-    simp [this, hu]
+    simp [this, hu]⟩
   loopless := ⟨fun _ hv => hv.1 rfl⟩
 
 instance (M : CombinatorialMap V E) : DecidableRel M.toSimpleGraph.Adj :=

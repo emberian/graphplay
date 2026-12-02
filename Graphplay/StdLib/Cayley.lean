@@ -68,7 +68,7 @@ noncomputable def CayleyGraph {G : Type u} [Group G] [Fintype G] [DecidableEq G]
     -- `0/1` matrix is symmetric, hence Hermitian.
     unfold Matrix.IsHermitian
     ext i j
-    rw [Matrix.conjTranspose_apply]
+    dsimp [Matrix.conjTranspose, Matrix.transpose, Matrix.map]
     have hsymm : (j ≠ i ∧ (j⁻¹ * i ∈ S ∨ i⁻¹ * j ∈ S))
           ↔ (i ≠ j ∧ (i⁻¹ * j ∈ S ∨ j⁻¹ * i ∈ S)) := by
       constructor
@@ -338,7 +338,7 @@ noncomputable def cycle (n : ℕ) [NeZero n] : WeightedGraph (ZMod n) := by
     herm := by
       unfold Matrix.IsHermitian
       ext i j
-      rw [Matrix.conjTranspose_apply]
+      dsimp [Matrix.conjTranspose, Matrix.transpose, Matrix.map]
       have hsymm : (j ≠ i ∧ (i - j = 1 ∨ i - j = -1))
             ↔ (i ≠ j ∧ (j - i = 1 ∨ j - i = -1)) := by
         constructor

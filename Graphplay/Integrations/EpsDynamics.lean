@@ -60,6 +60,10 @@ namespace Graphplay
 
 namespace EpsDynamics
 
+noncomputable local instance {V : Type u} [Fintype V] [DecidableEq V] :
+    NormedSpace ℝ (Matrix V V ℂ) :=
+  NormedSpace.restrictScalars ℝ ℂ _
+
 variable {V : Type u} [Fintype V] [DecidableEq V]
 
 /-! ### Part 1: the unitary-invariance toolkit for the L² operator norm.
@@ -174,6 +178,24 @@ private theorem star_I_mul_sub (a b : ℝ) :
     Complex.conj_ofReal]
   ring
 
+set_option maxHeartbeats 600000 in
+set_option backward.isDefEq.respectTransparency false in
+private theorem hasDerivAt_exp_comp_smul {M : Matrix V V ℂ}
+    {φ : ℝ → ℂ} {φ' : ℂ} {s : ℝ} (hφ : HasDerivAt φ φ' s) :
+    HasDerivAt (fun u : ℝ => NormedSpace.exp (φ u • M))
+      (φ' • (NormedSpace.exp (φ s • M) * M)) s := by
+  simpa only [Function.comp_def] using
+    HasDerivAt.scomp (𝕜 := ℝ) s (hasDerivAt_exp_smul_const M (φ s)) hφ
+
+set_option maxHeartbeats 600000 in
+set_option backward.isDefEq.respectTransparency false in
+private theorem hasDerivAt_exp_comp_smul' {M : Matrix V V ℂ}
+    {φ : ℝ → ℂ} {φ' : ℂ} {s : ℝ} (hφ : HasDerivAt φ φ' s) :
+    HasDerivAt (fun u : ℝ => NormedSpace.exp (φ u • M))
+      (φ' • (M * NormedSpace.exp (φ s • M))) s := by
+  simpa only [Function.comp_def] using
+    HasDerivAt.scomp (𝕜 := ℝ) s (hasDerivAt_exp_smul_const' M (φ s)) hφ
+
 /-- **Hermitian Duhamel perturbation bound (the keystone).**
 
 For Hermitian `H, K` and any real time `t`,
@@ -205,20 +227,16 @@ theorem norm_exp_sub_exp_le_of_isHermitian {H K : Matrix V V ℂ}
     intro s
     have hc : HasDerivAt (fun u : ℝ => Complex.I * u - Complex.I * t)
         Complex.I s := by
-      simpa using ((hasDerivAt_id s).ofReal_comp.const_mul Complex.I).sub_const
+      simpa using (((hasDerivAt_id s).ofReal_comp).const_mul Complex.I).sub_const
         (Complex.I * (t : ℂ))
-    simpa only [Function.comp_def] using
-      HasDerivAt.scomp (𝕜 := ℝ) s
-        (hasDerivAt_exp_smul_const H ((Complex.I * s - Complex.I * t : ℂ))) hc
+    exact hasDerivAt_exp_comp_smul hc
   have hf₂ : ∀ s : ℝ,
       HasDerivAt (fun u : ℝ => NormedSpace.exp ((-(Complex.I * u)) • K))
         ((-Complex.I) • (K * NormedSpace.exp ((-(Complex.I * s)) • K))) s := by
     intro s
     have hc : HasDerivAt (fun u : ℝ => -(Complex.I * u)) (-Complex.I) s := by
-      simpa using ((hasDerivAt_id s).ofReal_comp.const_mul Complex.I).neg
-    simpa only [Function.comp_def] using
-      HasDerivAt.scomp (𝕜 := ℝ) s
-        (hasDerivAt_exp_smul_const' K ((-(Complex.I * s) : ℂ))) hc
+      simpa using (((hasDerivAt_id s).ofReal_comp).const_mul Complex.I).fun_neg
+    exact hasDerivAt_exp_comp_smul' hc
   -- The interpolation differentiates to the Duhamel integrand everywhere
   -- (product rule, then regroup the scalars across the product).
   have hderiv : ∀ s : ℝ,

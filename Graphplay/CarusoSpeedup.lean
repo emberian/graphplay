@@ -233,10 +233,7 @@ theorem searchHamiltonian_isHermitian
   unfold WeightedGraph.searchHamiltonian
   rw [star_sub, star_mul']
   congr 1
-  · congr 1
-    · rw [Complex.star_def, map_neg, Complex.conj_ofReal]
-    · have := congrFun (congrFun G.herm u) v
-      simpa [Matrix.conjTranspose_apply] using this
+  · simp [G.herm.apply u v]
   · by_cases h : u = v
     · subst h; simp
     · rw [if_neg (fun hc => h hc.1.symm), if_neg (fun hc => h hc.1)]; simp
@@ -464,7 +461,7 @@ breaking scores that should produce Grover-rate search.
 `toyMaxBreakingScore` (see their notes and the file banner): it is a placeholder
 interval, NOT the physical CDHHP window.  (Renamed from `carusoWindow`, audit
 2026-06.) -/
-def toyCarusoWindow
+noncomputable def toyCarusoWindow
     (G : WeightedGraph V) (M : Finset V) (γ : ℝ)
     (P : EquitablePartition G I) : Set ℝ :=
   Set.Ioo (toyMinBreakingScore (I := I) G M γ P) (toyMaxBreakingScore (I := I) G M γ P)
@@ -722,9 +719,10 @@ noncomputable def completeWG
   adj := fun u v => if u = v then 0 else 1
   herm := by
     ext u v
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases h : u = v
     · simp [h]
-    · simp [Matrix.conjTranspose_apply, h, Ne.symm h]
+    · simp [h, Ne.symm h]
   loopless := by intro v; simp
 
 /-- **Single-vertex dephasing** at vertex `m`: a single Lindblad operator
@@ -811,8 +809,7 @@ noncomputable def hypercubeWG (d : ℕ) : WeightedGraph (Fin (2 ^ d)) where
     if ∃ i : Fin d, u.val ^^^ v.val = 2 ^ (i : ℕ) then 1 else 0
   herm := by
     ext u v
-    -- XOR is commutative, so the predicate is symmetric.
-    simp only [Matrix.conjTranspose_apply, RCLike.star_def]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     rw [Nat.xor_comm v.val u.val]
     by_cases h : ∃ i : Fin d, u.val ^^^ v.val = 2 ^ (i : ℕ) <;> simp [h]
   loopless := by

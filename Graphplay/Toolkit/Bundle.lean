@@ -95,11 +95,11 @@ noncomputable def toMatrixℂ (m : List (List Float)) (n : Nat) :
 theorem toMatrixℂ_isHermitian (m : List (List Float)) (n : Nat) :
     (toMatrixℂ m n).IsHermitian := by
   ext i j
-  unfold toMatrixℂ
+  dsimp [toMatrixℂ, Matrix.conjTranspose, Matrix.transpose, Matrix.map]
   by_cases h : i = j
-  · subst h; simp [Matrix.conjTranspose_apply]
+  · subst h; simp
   · have h' : ¬ j = i := fun hh => h hh.symm
-    simp only [Matrix.conjTranspose_apply, if_neg h, if_neg h', Complex.star_def,
+    simp only [if_neg h, if_neg h', Complex.star_def,
       Complex.conj_ofReal]
     congr 1
     unfold symEntry
@@ -146,9 +146,9 @@ def CompilerSpec.templateSimpleGraph (s : CompilerSpec) :
     SimpleGraph (Fin s.templateSize) where
   Adj i j := i ≠ j ∧
     (s.weightEntry i.val j.val ≠ 0.0 ∨ s.weightEntry j.val i.val ≠ 0.0)
-  symm := by
+  symm := ⟨by
     intro i j ⟨hne, hw⟩
-    exact ⟨hne.symm, hw.symm⟩
+    exact ⟨hne.symm, hw.symm⟩⟩
   loopless := ⟨fun _ hi => hi.1 rfl⟩
 
 /-- Per-vertex fiber type. -/
@@ -178,7 +178,7 @@ structure HostBundle {I : Type u} [Fintype I] [DecidableEq I]
   fiber : ∀ i, WeightedGraph (V i)
   coupling : ∀ {i j : I}, Q.Adj i j → Matrix (V i) (V j) ℂ
   hermCompat : ∀ {i j : I} (h : Q.Adj i j),
-    coupling (Q.symm h) = (coupling h)ᴴ
+    coupling h.symm = (coupling h)ᴴ
 
 /-- Local mirror of `Graphplay.GraphBundle.EquitablePartition` specialized to
 the fiber-index cells. -/
@@ -228,7 +228,7 @@ noncomputable def CompilerSpec.hostBundle (s : CompilerSpec) :
     -- transpose is the constant `star (couplingWeight j i) = couplingWeight i j
     -- = coupling h`.  Genuine, uses `couplingWeight_star`.
     ext a b
-    simp only [Matrix.conjTranspose_apply]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     rw [s.couplingWeight_star]
 
 /-! ## The certificate
@@ -254,24 +254,23 @@ noncomputable def HostBundle.total
     ext x y
     obtain ⟨xi, xv⟩ := x
     obtain ⟨yi, yv⟩ := y
-    simp only [Matrix.conjTranspose_apply]
+    change star (if hxy : yi = xi then (B.fiber yi).adj yv (hxy ▸ xv)
+        else if hadj : Q.Adj yi xi then B.coupling hadj yv xv else 0) =
+      if hxy : xi = yi then (B.fiber xi).adj xv (hxy ▸ yv)
+        else if hadj : Q.Adj xi yi then B.coupling hadj xv yv else 0
     by_cases hxy : xi = yi
     · subst hxy
-      have hf := (B.fiber xi).herm
-      have := congrFun (congrFun hf xv) yv
-      simpa [Matrix.conjTranspose_apply] using this
+      simp only [↓reduceDIte]
+      exact (B.fiber xi).herm.apply xv yv
     · have hyx : ¬ yi = xi := fun h => hxy h.symm
-      simp only [dif_neg hxy, dif_neg hyx]
+      simp only [hxy, hyx, ↓reduceDIte]
       by_cases hadj : Q.Adj xi yi
       · have hadj' : Q.Adj yi xi := hadj.symm
-        rw [dif_pos hadj, dif_pos hadj']
-        have hc := B.hermCompat hadj
-        have hcoup : B.coupling hadj' = B.coupling (Q.symm hadj) := rfl
-        rw [hcoup, hc]
-        simp [Matrix.conjTranspose_apply]
+        simp only [hadj, hadj', ↓reduceDIte]
+        have hc := congrFun (congrFun (B.hermCompat hadj) yv) xv
+        simp only [hc, Matrix.conjTranspose_apply, star_star]
       · have hadj' : ¬ Q.Adj yi xi := fun h => hadj h.symm
-        rw [dif_neg hadj, dif_neg hadj']
-        simp
+        simp only [hadj, hadj', ↓reduceDIte, star_zero]
   loopless := by
     intro v
     -- Diagonal-of-diagonal: `(fiber v.1).adj v.2 v.2 = 0` from `(fiber).loopless`.

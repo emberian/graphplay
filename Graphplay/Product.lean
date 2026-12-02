@@ -52,15 +52,17 @@ def cartesianProduct (G : WeightedGraph V) (H : WeightedGraph W) :
   herm := by
     -- conjugate-transpose of an entrywise sum of two Hermitian-symmetric terms.
     ext p q
-    simp only [Matrix.conjTranspose_apply, star_add]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
+    simp only [star_add]
     congr 1
-    · -- star (if q.2 = p.2 then G.adj q.1 p.1 else 0) = if p.2 = q.2 then G.adj p.1 q.1 else 0
-      by_cases h : p.2 = q.2
-      · rw [if_pos h, if_pos h.symm]; exact G.herm.apply p.1 q.1
-      · rw [if_neg h, if_neg (fun e => h e.symm), star_zero]
+    · by_cases h : p.2 = q.2
+      · simp only [if_pos h, if_pos h.symm]; exact G.herm.apply p.1 q.1
+      · have h' : ¬ q.2 = p.2 := fun e => h e.symm
+        simp only [if_neg h, if_neg h', star_zero]
     · by_cases h : p.1 = q.1
-      · rw [if_pos h, if_pos h.symm]; exact H.herm.apply p.2 q.2
-      · rw [if_neg h, if_neg (fun e => h e.symm), star_zero]
+      · simp only [if_pos h, if_pos h.symm]; exact H.herm.apply p.2 q.2
+      · have h' : ¬ q.1 = p.1 := fun e => h e.symm
+        simp only [if_neg h, if_neg h', star_zero]
   loopless := by
     intro v
     simp [G.loopless, H.loopless]
@@ -125,19 +127,19 @@ def strongProduct (G : WeightedGraph V) (H : WeightedGraph W) :
       + G.adj p.1 q.1 * H.adj p.2 q.2
   herm := by
     ext p q
-    simp only [Matrix.conjTranspose_apply, star_add]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
+    simp only [star_add]
     congr 1
     · congr 1
       · by_cases h : p.2 = q.2
-        · rw [if_pos h, if_pos h.symm]; exact G.herm.apply p.1 q.1
-        · rw [if_neg h, if_neg (fun e => h e.symm), star_zero]
+        · simp only [if_pos h, if_pos h.symm]; exact G.herm.apply p.1 q.1
+        · have h' : ¬ q.2 = p.2 := fun e => h e.symm
+          simp only [if_neg h, if_neg h', star_zero]
       · by_cases h : p.1 = q.1
-        · rw [if_pos h, if_pos h.symm]; exact H.herm.apply p.2 q.2
-        · rw [if_neg h, if_neg (fun e => h e.symm), star_zero]
-    · -- star (G.adj q.1 p.1 * H.adj q.2 p.2) = G.adj p.1 q.1 * H.adj p.2 q.2
-      rw [star_mul']
-      rw [show star (G.adj q.1 p.1) = G.adj p.1 q.1 from G.herm.apply p.1 q.1,
-          show star (H.adj q.2 p.2) = H.adj p.2 q.2 from H.herm.apply p.2 q.2]
+        · simp only [if_pos h, if_pos h.symm]; exact H.herm.apply p.2 q.2
+        · have h' : ¬ q.1 = p.1 := fun e => h e.symm
+          simp only [if_neg h, if_neg h', star_zero]
+    · simp only [star_mul, G.herm.apply p.1 q.1, H.herm.apply p.2 q.2]; ring
   loopless := by
     intro v
     simp [G.loopless, H.loopless]

@@ -67,6 +67,7 @@ References for the spectral content:
   spectrum.
 -/
 
+import Mathlib.MeasureTheory.Measure.Typeclasses.NoAtoms
 import Mathlib.MeasureTheory.Function.L2Space
 import Mathlib.Analysis.InnerProductSpace.Spectrum
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
@@ -85,6 +86,28 @@ namespace Graphon
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
 variable {I : Type v} [Fintype I] [DecidableEq I]
 variable {W : Graphon Ω μ}
+
+private instance nullSingletonClass_of_noAtoms [NoAtoms μ] :
+    NullSingletonClass μ where
+  measure_singleton x := by
+    by_contra hx
+    have hpos : 0 < μ (toMeasurable μ {x}) := by
+      rw [measure_toMeasurable]
+      exact pos_iff_ne_zero.mpr hx
+    obtain ⟨t, hts, ht_meas, ht_pos, ht_lt⟩ :=
+      NoAtoms.exists_measurable_subset_lt (measurableSet_toMeasurable μ {x}) hpos
+    rw [measure_toMeasurable] at ht_lt
+    by_cases hxt : x ∈ t
+    · exact (measure_mono (Set.singleton_subset_iff.mpr hxt)).not_gt ht_lt
+    · have hadd := measure_inter_add_diff (μ := μ) (toMeasurable μ {x}) ht_meas
+      rw [Set.inter_eq_right.mpr hts, measure_toMeasurable] at hadd
+      have hle : μ {x} ≤ μ (toMeasurable μ {x} \ t) :=
+        measure_mono (Set.singleton_subset_iff.mpr ⟨subset_toMeasurable μ {x} rfl, hxt⟩)
+      have hfin : μ {x} ≠ ⊤ := measure_ne_top μ {x}
+      exact absurd (calc μ {x} = 0 + μ {x} := (zero_add _).symm
+        _ < μ t + μ {x} := ENNReal.add_lt_add_right hfin ht_pos
+        _ ≤ μ t + μ (toMeasurable μ {x} \ t) := add_le_add le_rfl hle
+        _ = μ {x} := hadd) (lt_irrefl _)
 
 /-! ## 1. Pointwise, continuous, and residual spectrum
 
@@ -503,10 +526,7 @@ theorem constant_op_slice [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
     Measure.ae_ae_of_ae_prod hW
   filter_upwards [hrow] with x hx
   -- Under `[NoAtoms μ]`, `{x}` is null, so `∀ᵐ y, y ≠ x`.
-  have hne : ∀ᵐ y ∂μ, y ≠ x := by
-    have : μ {x} = 0 := measure_singleton x
-    rw [ae_iff]
-    simpa only [not_not] using this
+  have hne : ∀ᵐ y ∂μ, y ≠ x := μ.ae_ne x
   -- Combine: the integrand is `c` a.e.
   have hae : (fun y => W.kernel x y) =ᵐ[μ] fun _ => c := by
     filter_upwards [hx, hne] with y hyc hyne
@@ -516,6 +536,7 @@ theorem constant_op_slice [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
   rw [show (μ.real Set.univ : ℝ) = (μ Set.univ).toReal from rfl]
   ring
 
+set_option backward.isDefEq.respectTransparency false in
 /-- A constant non-zero graphon has a single non-zero L²-eigenvalue
 (the constant function `1`); the orthogonal complement has spectrum `{0}`,
 and the only invariant cell-uniform sector is one-dimensional.
@@ -892,8 +913,7 @@ theorem constant_quotient_apply [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
   have hgood : ∀ᵐ x ∂μ,
       (∫ z, (if P.cells z = j then W.kernel x z else 0) ∂μ) = c * (μ (P.cell j)).toReal := by
     filter_upwards [hrow] with x hx
-    have hne : ∀ᵐ y ∂μ, y ≠ x := by
-      rw [ae_iff]; simpa only [not_not] using measure_singleton x
+    have hne : ∀ᵐ y ∂μ, y ≠ x := μ.ae_ne x
     -- the slice integrand is `[cells z = j] · c` for a.e. `z`.
     have hae : (fun z => (if P.cells z = j then W.kernel x z else 0))
         =ᵐ[μ] fun z => (if P.cells z = j then c else 0) := by
@@ -1250,8 +1270,9 @@ theorem evolve_eq_U_sum (τ : ℝ) (u v : I) :
           * (U hH)ᴴ := by
     have h := hH.spectral_theorem
     rw [Unitary.conjStarAlgAut_apply] at h
-    rw [U, ← Matrix.star_eq_conjTranspose]
-    convert h using 2
+    rw [U, ← Matrix.star_eq_conjTranspose,
+        show (fun k => (hH.eigenvalues k : ℂ)) = RCLike.ofReal ∘ hH.eigenvalues from rfl]
+    exact h
   have hdiagsmul : c • (Matrix.diagonal (fun k => (hH.eigenvalues k : ℂ)))
       = (Matrix.diagonal (fun k => c * (hH.eigenvalues k : ℂ))) := by
     rw [← Matrix.diagonal_smul]; rfl
@@ -1656,7 +1677,7 @@ theorem cellUniformPST_implies_stronglyCospectral
   have hconj := HermProj.proj_conjTranspose_apply P.symmQuotient_isHermitian lam j i
   -- `proj _ lam i j = star (proj _ lam j i) = star (ε * sqrt(d_j d_i))`.
   rw [hconj, heq, star_mul']
-  congr 1
+  refine congrArg (star ε * ·) ?_
   rw [Complex.star_def, Complex.conj_ofReal, mul_comm (HermProj.projDiag _ lam j)]
 
 /-! ## 8. Tower-4 closing remarks

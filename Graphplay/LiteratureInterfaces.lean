@@ -623,7 +623,8 @@ theorem chsh_matrix :
     rw [A1, B0, mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul]
   have e11 : A1 * B1 = c⁻¹ • (pZ ⊗ₖ (pX - pZ)) := by
     rw [A1, B1, mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul]
-  rw [chshOp, e00, e01, e10, e11,
+  change A0 * B0 + A0 * B1 + A1 * B0 - A1 * B1 = _
+  rw [e00, e01, e10, e11,
     Matrix.kronecker_add, kron_sub, Matrix.kronecker_add, kron_sub]
   module
 

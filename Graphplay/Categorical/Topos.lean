@@ -657,8 +657,7 @@ def discrete_adjoint_forget : Discrete.{u} ⊣ Forget.{u} where
         · intro v; rfl
         · intro i
           -- cell-level square is exactly `f.cellMap_comm`.
-          show Y.cells (f.base.toFun i) = f.cellMap (X.cells i)
-          rw [f.cellMap_comm] }
+          exact (f.cellMap_comm i).symm }
   left_triangle_components := by
     intro X
     apply WGraphPHom.ext <;> intros <;> rfl

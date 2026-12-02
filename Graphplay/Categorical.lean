@@ -420,6 +420,9 @@ instance WGraphPQ.category : CategoryTheory.Category.{u, u + 1} WGraphPQ.{u} whe
   assoc f g h := by
     apply Subtype.ext; apply WGraphPHom.ext <;> intros <;> rfl
 
+instance (X : WGraphPQ.{u}) : Fintype (WGraphPObj.I X) := WGraphPObj.fintypeI X
+instance (X : WGraphPQ.{u}) : DecidableEq (WGraphPObj.I X) := WGraphPObj.decEqI X
+
 /-- **The Quotient functor** on the quotient-morphism subcategory `WGraphPQ`.
 Sends `(G, P)` to the cell-to-cell weighted graph on the index type, and a
 *quotient* morphism to the induced cell-index map.
@@ -800,29 +803,26 @@ noncomputable def WGraphPObj.restrictCells : WGraphPObj.{u} where
                   then X.base.G.adj y.1 z.1 else 0) :=
               (WGraphPObj.restrictCells_sum_aux X U j hj y.1).symm }
 
+set_option backward.isDefEq.respectTransparency false in
 /-- Restriction preserves the cardinality of every surviving cell. -/
 theorem WGraphPObj.restrictCells_cellCard (i : X.I) (hi : i ∈ U) :
     (X.restrictCells U).P.cellCard ⟨i, hi⟩ = X.P.cellCard i := by
-  have hcard :
-      (Finset.univ.filter
-          (fun w : (X.restrictCells U).V =>
-            (X.restrictCells U).P.cells w = ⟨i, hi⟩)).card
-        = (Finset.univ.filter (fun w : X.V => X.P.cells w = i)).card := by
-    apply Finset.card_bij (fun (a : (X.restrictCells U).V) _ => a.1)
-    · intro a ha
-      rw [Finset.mem_filter] at ha ⊢
-      exact ⟨Finset.mem_univ _, congrArg Subtype.val ha.2⟩
-    · intro a _ b _ hab
-      exact Subtype.ext hab
-    · intro b hb
-      rw [Finset.mem_filter] at hb
-      refine ⟨⟨b, ?_⟩, ?_, rfl⟩
-      · show X.cells b ∈ U
-        rw [show X.cells b = i from hb.2]
-        exact hi
-      · rw [Finset.mem_filter]
-        exact ⟨Finset.mem_univ _, Subtype.ext hb.2⟩
-  exact congrArg (fun n : ℕ => (n : ℝ)) hcard
+  unfold EquitablePartition.cellCard
+  congr 1
+  apply Finset.card_bij (fun (a : (X.restrictCells U).V) _ => a.1)
+  · intro a ha
+    rw [Finset.mem_filter] at ha ⊢
+    exact ⟨Finset.mem_univ _, congrArg Subtype.val ha.2⟩
+  · intro a _ b _ hab
+    exact Subtype.ext hab
+  · intro b hb
+    rw [Finset.mem_filter] at hb
+    refine ⟨⟨b, ?_⟩, ?_, rfl⟩
+    · show X.cells b ∈ U
+      rw [show X.cells b = i from hb.2]
+      exact hi
+    · rw [Finset.mem_filter]
+      exact ⟨Finset.mem_univ _, Subtype.ext hb.2⟩
 
 /-- Restriction preserves every quotient (branching) entry over surviving
 cells: the branching sums range over whole cells, all of which survive. -/
@@ -994,9 +994,15 @@ noncomputable def Quotient.mapCocone_isColimit
             (e.symm ((c.ι.app j).1.cellMap x))
           = (K.map (IsFiltered.rightToMax j₀ j)).1.cellMap x := by
         apply (c.ι.app (IsFiltered.max j₀ j)).2.cell_inj
-        rw [← Quotient.cocone_cellMap_eq K c (IsFiltered.leftToMax j₀ j),
-          ← Quotient.cocone_cellMap_eq K c (IsFiltered.rightToMax j₀ j)]
-        exact e.apply_symm_apply ((c.ι.app j).1.cellMap x)
+        calc (c.ι.app (IsFiltered.max j₀ j)).1.cellMap
+              ((K.map (IsFiltered.leftToMax j₀ j)).1.cellMap (e.symm ((c.ι.app j).1.cellMap x)))
+            = (c.ι.app j₀).1.cellMap (e.symm ((c.ι.app j).1.cellMap x)) :=
+              (Quotient.cocone_cellMap_eq K c (IsFiltered.leftToMax j₀ j) _).symm
+          _ = (c.ι.app j).1.cellMap x :=
+              e.apply_symm_apply ((c.ι.app j).1.cellMap x)
+          _ = (c.ι.app (IsFiltered.max j₀ j)).1.cellMap
+              ((K.map (IsFiltered.rightToMax j₀ j)).1.cellMap x) :=
+              Quotient.cocone_cellMap_eq K c (IsFiltered.rightToMax j₀ j) x
       rw [hsw (IsFiltered.leftToMax j₀ j) (e.symm ((c.ι.app j).1.cellMap x)), hkey,
         ← hsw (IsFiltered.rightToMax j₀ j) x]
     uniq := fun s m w => by

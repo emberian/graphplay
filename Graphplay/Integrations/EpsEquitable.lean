@@ -266,9 +266,9 @@ theorem frobNormSq_residual_eq_fiber_sum (A : Matrix (Fin n) (Fin n) ℝ)
           ∑ p ∈ fiber cell c ×ˢ fiber cell c', (A p.1 p.2 - B c c') ^ 2 := by
   have h1 : frobNormSq (EquitableMechanism.residual A B cell)
       = ∑ p : Fin n × Fin n, (A p.1 p.2 - B (cell p.1) (cell p.2)) ^ 2 := by
-    unfold frobNormSq EquitableMechanism.residual equitablePart
+    unfold frobNormSq EquitableMechanism.residual
     rw [← Finset.sum_product', Finset.univ_product_univ]
-    exact Finset.sum_congr rfl fun p _ => by rw [Matrix.sub_apply]
+    exact Finset.sum_congr rfl fun p _ => by rw [Matrix.sub_apply]; rfl
   rw [h1,
     ← Finset.sum_fiberwise Finset.univ (fun p : Fin n × Fin n => (cell p.1, cell p.2))
       (fun p => (A p.1 p.2 - B (cell p.1) (cell p.2)) ^ 2),

@@ -250,7 +250,8 @@ noncomputable def completeGraph (n : ℕ) : WeightedGraph (Fin n) where
   herm := by
     unfold Matrix.IsHermitian
     ext i j
-    rw [Matrix.conjTranspose_apply, apply_ite (star : ℂ → ℂ), star_one, star_zero]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
+    rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
     by_cases h : i = j
     · subst h; simp
     · rw [if_neg h, if_neg (fun h' : j = i => h h'.symm)]

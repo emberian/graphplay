@@ -123,11 +123,9 @@ theorem fullHam_isHermitian : (C.fullHam).IsHermitian := by
   · -- top-right block: `(γ • couplingᴴ)ᴴ = γ • coupling`
     rw [Matrix.conjTranspose_smul, Matrix.conjTranspose_conjTranspose]
     congr 1
-    simp [Complex.conj_ofReal]
   · -- bottom-left block: `(γ • coupling)ᴴ = γ • couplingᴴ`
     rw [Matrix.conjTranspose_smul]
     congr 1
-    simp [Complex.conj_ofReal]
   · exact C.env.herm
 
 /-- At `γ = 0` the full Hamiltonian is block-diagonal: the subsystem and

@@ -84,6 +84,7 @@ import Graphplay.Graphon
 import Graphplay.Graphon.Equitable
 import Graphplay.Toolkit.Scheduler
 import Mathlib.Analysis.ODE.Gronwall
+import Mathlib.Analysis.ODE.ExistUnique
 import Mathlib.Analysis.InnerProductSpace.Projection.Basic
 
 open scoped MeasureTheory ENNReal Complex BigOperators
@@ -207,8 +208,10 @@ theorem freeEvolution_hasDerivAt (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) (t : 
     funext s; exact hL_apply _
   rw [hfun] at hev
   -- `Aop` commutes with `exp(t • Aop)`, so `(exp(t•A)*A) ξ = A (exp(t•A) ξ)`
-  have hcomm : Commute (NormedSpace.exp (t • P.Aop)) P.Aop :=
-    ((Commute.refl P.Aop).smul_left t).exp_left
+  have hcomm : Commute (NormedSpace.exp (t • P.Aop)) P.Aop := by
+    have htc : (t : ℝ) • P.Aop = (t : ℂ) • P.Aop := (algebraMap_smul ℂ t P.Aop).symm
+    rw [htc]
+    exact ((Commute.refl P.Aop).smul_left (t : ℂ)).exp_left
   have hval : (NormedSpace.exp (t • P.Aop) * P.Aop) ξ
       = P.Aop (P.freeEvolution ξ t) := by
     show (NormedSpace.exp (t • P.Aop) * P.Aop) ξ = P.Aop (NormedSpace.exp (t • P.Aop) ξ)
@@ -236,7 +239,8 @@ theorem mildSolution_exists_unique (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) :
   refine ⟨P.freeEvolution ξ, ?_, ?_⟩
   · -- initial condition `x 0 = exp(0 • Aop) ξ = ξ`
     show (NormedSpace.exp ((0 : ℝ) • P.Aop)) ξ = ξ
-    simp
+    have h0 : (0 : ℝ) • P.Aop = 0 := by ext g; simp
+    rw [h0, NormedSpace.exp_zero, ContinuousLinearMap.one_apply]
   · -- derivative: `Bop 0 = 0`, so the forcing term drops and we use the free flow
     intro t _ _
     have hB0 : P.Bop (0 : Lp ℂ 2 μ) = 0 := map_zero _
@@ -473,7 +477,7 @@ theorem Aop_restrict_eq_quotient [IsFiniteMeasure μ]
     GraphonLQR.AopQuotient]
   -- `toEuclideanLin (La • 1 + Da • symmQuotient) v = La • v + Da • toEuclideanLin symmQuotient v`
   have hone : Matrix.toEuclideanLin (1 : Matrix I I ℂ) v = v := by
-    rw [Matrix.toEuclideanLin_apply, Matrix.one_mulVec]
+    rw [Matrix.toLpLin_apply, Matrix.one_mulVec]
   have hexp : Matrix.toEuclideanLin (P.La • (1 : Matrix I I ℂ) + P.Da • EP.symmQuotient) v
       = P.La • v + P.Da • Matrix.toEuclideanLin EP.symmQuotient v := by
     rw [map_add, map_smul, map_smul, LinearMap.add_apply,
@@ -493,7 +497,7 @@ theorem Bop_restrict_eq_quotient [IsFiniteMeasure μ]
     ContinuousLinearMap.id_apply, Graphon.op_restrict_eq_quotient EP v,
     GraphonLQR.BopQuotient]
   have hone : Matrix.toEuclideanLin (1 : Matrix I I ℂ) v = v := by
-    rw [Matrix.toEuclideanLin_apply, Matrix.one_mulVec]
+    rw [Matrix.toLpLin_apply, Matrix.one_mulVec]
   have hexp : Matrix.toEuclideanLin (P.Lb • (1 : Matrix I I ℂ) + P.Db • EP.symmQuotient) v
       = P.Lb • v + P.Db • Matrix.toEuclideanLin EP.symmQuotient v := by
     rw [map_add, map_smul, map_smul, LinearMap.add_apply,
@@ -614,7 +618,8 @@ theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
     -- compose the CLM `Q` (restricted to `ℝ`-scalars, to match the real-time
     -- derivative) with the trajectory derivative (cf. `freeEvolution_hasDerivAt`)
     have h := ((Q.restrictScalars ℝ).hasFDerivAt.comp t (hψ t).hasFDerivAt).hasDerivAt
-    simpa [hy, Function.comp] using h
+    rw [hy]
+    simpa only [Function.comp_def, ContinuousLinearMap.comp_apply, ContinuousLinearMap.toSpanSingleton_apply, one_smul, ContinuousLinearMap.coe_restrictScalars'] using h
   -- `Q` is idempotent: `Q (Q v) = Q v`
   have hidem : ∀ v : Lp ℂ 2 μ, Q (Q v) = Q v := by
     intro v

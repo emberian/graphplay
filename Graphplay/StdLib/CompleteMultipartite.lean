@@ -49,13 +49,8 @@ namespace StdLib
 /-- The **part-index** type of a multiset of part sizes
 `parts : Multiset ℕ`: a sigma-type pairing each part index `i` with a
 vertex `j : Fin (parts.toList.get i)` inside part `i`. -/
-def CompleteMultipartiteV (parts : List ℕ) : Type :=
+abbrev CompleteMultipartiteV (parts : List ℕ) : Type :=
   Σ i : Fin parts.length, Fin (parts.get i)
-
-instance (parts : List ℕ) : Fintype (CompleteMultipartiteV parts) := by
-  unfold CompleteMultipartiteV; infer_instance
-instance (parts : List ℕ) : DecidableEq (CompleteMultipartiteV parts) := by
-  unfold CompleteMultipartiteV; infer_instance
 
 /-- The **complete multipartite graph** `K_{n_1, …, n_k}` as a weighted
 graph on `CompleteMultipartiteV parts`: edge weight `1` between vertices
@@ -69,7 +64,8 @@ noncomputable def CompleteMultipartite (parts : List ℕ) :
   herm := by
     -- Symmetric real 0/1 matrix: `x.1 ≠ y.1 ↔ y.1 ≠ x.1`, and `star` fixes `0`, `1`.
     ext x y
-    rw [Matrix.conjTranspose_apply, apply_ite (star : ℂ → ℂ), star_one, star_zero]
+    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
+    rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
     -- Goal: `(if y.1 ≠ x.1 then 1 else 0) = if x.1 ≠ y.1 then 1 else 0`.
     by_cases h : x.1 = y.1
     · rw [if_neg (not_not.mpr h.symm), if_neg (not_not.mpr h)]
@@ -123,9 +119,7 @@ theorem cm_adj_mulVec (parts : List ℕ) (f : CompleteMultipartiteV parts → �
     (i : Fin parts.length) (j : Fin (parts.get i)) :
     ((CompleteMultipartite parts).adj.mulVec f) ⟨i, j⟩
       = (∑ v, f v) - (∑ j' : Fin (parts.get i), f ⟨i, j'⟩) := by
-  rw [Matrix.mulVec]
-  show (fun k => (CompleteMultipartite parts).adj ⟨i,j⟩ k) ⬝ᵥ f = _
-  rw [dotProduct]
+  dsimp only [Matrix.mulVec, dotProduct]
   rw [show (∑ k : CompleteMultipartiteV parts,
         (CompleteMultipartite parts).adj ⟨i,j⟩ k * f k)
       = ∑ k : Σ i : Fin parts.length, Fin (parts.get i),
@@ -204,7 +198,8 @@ theorem cm_laplacian_mulVec (parts : List ℕ) (f : CompleteMultipartiteV parts 
       = ((parts.sum : ℂ) - (parts.get i : ℂ)) * f ⟨i,j⟩
         - ((∑ v, f v) - (∑ j' : Fin (parts.get i), f ⟨i, j'⟩)) := by
   unfold laplacian
-  rw [Matrix.sub_mulVec, Pi.sub_apply]
+  rw [Matrix.sub_mulVec]
+  dsimp only [Pi.sub_apply]
   rw [Matrix.mulVec_diagonal, cm_adj_mulVec parts f i j]
   -- diagonal entry at ⟨i,j⟩ is the rowsum
   have hd : (∑ u, (CompleteMultipartite parts).adj ⟨i,j⟩ u)
@@ -292,7 +287,7 @@ theorem cm_partEig_mem_spectrum (parts : List ℕ) (i0 : Fin parts.length)
               (if (⟨i', x⟩ : CompleteMultipartiteV parts) = ⟨i', a0⟩ then (1:ℂ) else 0))
             - (∑ x : Fin (parts.get i'),
               (if (⟨i', x⟩ : CompleteMultipartiteV parts) = ⟨i', a1⟩ then (1:ℂ) else 0)) := by
-            rw [← Finset.sum_sub_distrib]; rfl
+            rw [← Finset.sum_sub_distrib]
         _ = 0 := by rw [hsingle a0, hsingle a1, sub_self]
     · -- on a different part, both indicators are 0 since the part index differs
       have : ∀ j' : Fin (parts.get i'), f ⟨i',j'⟩ = 0 := by

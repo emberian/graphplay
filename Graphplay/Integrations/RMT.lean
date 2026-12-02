@@ -237,7 +237,7 @@ noncomputable def wignerGraphon
     RandomGraphon X Ω μ where
   realise := fun x =>
     { kernel := fun ω₁ ω₂ => (s x : ℂ) • g ω₁ ω₂
-      measurable := (measurable_const.smul hg_meas)
+      measurable := hg_meas.const_smul (s x : ℂ)
       herm := fun ω₁ ω₂ => by
         rw [hg_herm ω₁ ω₂]
         simp [Complex.conj_ofReal, mul_comm]
