@@ -9,17 +9,12 @@ spectral invariant sitting at the heart of the chain
 The Lovász theta function is the canonical spectral upper bound on the
 independence number and (equivalently, via complementation) the canonical
 spectral lower bound on the clique-cover / chromatic-of-complement number.
-On graphs with `α(G) = χ(Ḡ)` (and in particular on perfect graphs) the
-sandwich collapses to equality, and Lovász's original 1979 paper used this
-collapse to give the first polynomial-time recognition algorithm for the
-independence number of perfect graphs (the Grötschel–Lovász–Schrijver theorem).
+On graphs with `α(G) = χ(Ḡ)` the sandwich collapses to equality.
 
 In Graphplay, the LT number is the **Tower 2** representative that bridges
 combinatorial bounds (Tower 1: independence, chromatic) to operator-system
-bounds (Tower 3: quantum chromatic, coherent algebra). It enters Tower 3
-through the Mancinska–Roberson identification of `ϑ` with the *quantum*
-LT number `ϑ_q` (arXiv:1212.1724), and descends to Tower 1 via the Lovász
-sandwich theorem.
+bounds (Tower 3: coherent algebra).  The game-based quantum chromatic number
+lives in `Graphplay.QuantumCSP`.
 
 The core SDP and spectral-duality layers are proved unconditionally:
 
@@ -42,9 +37,13 @@ The core SDP and spectral-duality layers are proved unconditionally:
 * **orbit-algebra Reynolds-averaging invariance** `lovaszTheta_eq_autInvariant`
   (restricting `lovaszThetaFeasible G` to `Aut(G)`-invariant matrices preserves
   `ϑ(G)`, together with `coherentAlgebra_le_orbitalSubmodule`);
-* abstract min-max gap-closing `ciSup_eq_ciInf_of_forall_le_of_approx` powering
-  `lovaszTheta_eq_dualSDP` under explicit weak-duality and approximate-gap
-  hypotheses.
+* **strong SDP duality** `lovaszTheta_eq_dualSDP`
+  (`ϑ(G) = inf λ_max(M)` over dual-feasible `M`), from weak duality
+  `lovaszTheta_le_lovaszDualObjective` and the Sion–von Neumann minimax theorem on
+  the compact convex `spectraplex`;
+* the **refined sandwich** `alpha_le_theta_le_fractionalChiBar_le_chiBar`
+  (`α(G) ≤ ϑ(G) ≤ χ_f(Ḡ) ≤ χ(Ḡ)`) through the fractional chromatic number;
+* the order lemma `ciSup_eq_ciInf_of_forall_le_of_approx`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -60,6 +59,8 @@ import Mathlib.Analysis.Matrix.PosDef
 import Mathlib.Combinatorics.SimpleGraph.LapMatrix
 import Mathlib.Algebra.QuadraticDiscriminant
 import Mathlib.Algebra.Order.Chebyshev
+import Mathlib.Topology.Instances.Matrix
+import Mathlib.Topology.Sion
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.QuantumGraph
@@ -377,7 +378,9 @@ we prove unconditionally:
 
 * `lovaszTheta_le_orthonormalRep_value` (`ϑ(G) ≤ ρ.value`, Lovász 1979 Lemma 3)
   and its clique-cover consequence `lovaszTheta_le_cliqueCover`;
-* `ciSup_eq_ciInf_of_forall_le_of_approx` and `lovaszTheta_eq_dualSDP`;
+* the order lemma `ciSup_eq_ciInf_of_forall_le_of_approx` and the dual feasible set
+  `lovaszDualFeasible` with objective `lovaszDualObjective` (strong duality
+  `lovaszTheta_eq_dualSDP` is proved after the sandwich theorem);
 * `lovaszTheta_le_ratioBound_of_regular` (`ϑ(G) ≤ ratioBound G` on any nonempty
   `d`-regular graph with `d > 0`, Lovász 1979 Theorem 9 upper bound).
 -/
@@ -797,55 +800,6 @@ the largest eigenvalue, `⨆ i, eig_i(M)`. -/
 noncomputable def lovaszDualObjective {V : Type u} [Fintype V] [DecidableEq V]
     {M : Matrix V V ℝ} (hM : M.IsHermitian) : ℝ :=
   ⨆ i, hM.eigenvalues i
-
-/-- **The dual SDP / "M-formulation"** (Lovász 1979).  Given weak duality
-`hweak` (`∀ X M, ∑∑ X i j ≤ λ_max(M)`) and arbitrary-precision gap closure
-`hslater`, `lovaszTheta G` equals the infimum of `λ_max(M)` over dual-feasible
-Hermitian matrices `M`, discharged directly via
-`ciSup_eq_ciInf_of_forall_le_of_approx`. -/
-theorem lovaszTheta_eq_dualSDP
-    {V : Type} [Fintype V] [DecidableEq V] [Nonempty V]
-    (G : SimpleGraph V) [DecidableRel G.Adj]
-    (hweak : ∀ (X : {X : Matrix V V ℝ // lovaszThetaFeasible G X})
-               (M : {M : Matrix V V ℝ // lovaszDualFeasible G M}),
-        (∑ i, ∑ j, X.1 i j) ≤ lovaszDualObjective M.2.1)
-    (hslater : ∀ ε > 0,
-        ∃ (X : {X : Matrix V V ℝ // lovaszThetaFeasible G X})
-          (M : {M : Matrix V V ℝ // lovaszDualFeasible G M}),
-          lovaszDualObjective M.2.1 - (∑ i, ∑ j, X.1 i j) < ε)
-    (_hPne : Nonempty {X : Matrix V V ℝ // lovaszThetaFeasible G X})
-    (_hDne : Nonempty {M : Matrix V V ℝ // lovaszDualFeasible G M}) :
-    lovaszTheta G = sInf
-      { v : ℝ | ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
-          v = lovaszDualObjective hM.1 } := by
-  classical
-  set P := {X : Matrix V V ℝ // lovaszThetaFeasible G X}
-  set D := {M : Matrix V V ℝ // lovaszDualFeasible G M}
-  set primal : P → ℝ := fun X => ∑ i, ∑ j, X.1 i j
-  set dual : D → ℝ := fun M => lovaszDualObjective M.2.1
-  have hsd : ⨆ p, primal p = ⨅ d, dual d :=
-    ciSup_eq_ciInf_of_forall_le_of_approx primal dual hweak hslater
-  have hA : lovaszTheta G = ⨆ p, primal p := by
-    unfold lovaszTheta
-    have hsetrange :
-        { v : ℝ | ∃ X : Matrix V V ℝ, lovaszThetaFeasible G X ∧ v = ∑ i, ∑ j, X i j }
-          = Set.range primal := by
-      ext v
-      constructor
-      · rintro ⟨X, hX, rfl⟩; exact ⟨⟨X, hX⟩, rfl⟩
-      · rintro ⟨X, rfl⟩; exact ⟨X.1, X.2, rfl⟩
-    rw [hsetrange]; rw [iSup]
-  have hB : sInf { v : ℝ | ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
-        v = lovaszDualObjective hM.1 } = ⨅ d, dual d := by
-    have hsetrange :
-        { v : ℝ | ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
-            v = lovaszDualObjective hM.1 } = Set.range dual := by
-      ext v
-      constructor
-      · rintro ⟨M, hM, rfl⟩; exact ⟨⟨M, hM⟩, rfl⟩
-      · rintro ⟨M, rfl⟩; exact ⟨M.1, M.2, rfl⟩
-    rw [hsetrange]; rw [iInf]
-  rw [hA, hB, hsd]
 
 /-- **Hoffman–Lovász spectral ratio expression**:
 `|V| · (-λ_min(A)) / (λ_max(A) - λ_min(A))` built from the spectrum of the
@@ -1437,6 +1391,664 @@ theorem alpha_le_theta_le_chiBar
     ∧ lovaszTheta G ≤ (chromaticNumber Gᶜ : ℝ) :=
   ⟨alpha_le_lovaszTheta G, lovaszTheta_le_chromaticNumber_compl G⟩
 
+/-! ## Strong duality with the eigenvalue SDP
+
+Lovász's dual description `ϑ(G) = min λ_max(M)` over real symmetric `M` with
+`M i j = 1` on the diagonal and off the edges of `G`.  Weak duality is the Rayleigh
+bound `⟨M, S⟩ ≤ λ_max(M)` on the spectraplex; the reverse inequality is the
+Sion–von Neumann minimax theorem applied to the bilinear pairing `⟨M, S⟩` on
+(spectraplex) × (dual feasible set). -/
+
+/-- Orthogonal diagonalisation of a real symmetric matrix:
+`M = U * diagonal λ * Uᴴ` with `Uᴴ * U = 1 = U * Uᴴ`. -/
+private theorem exists_orthogonal_diagonalisation
+    {V : Type u} [Fintype V] [DecidableEq V] {M : Matrix V V ℝ} (hM : M.IsHermitian) :
+    ∃ U : Matrix V V ℝ, Uᴴ * U = 1 ∧ U * Uᴴ = 1 ∧
+      M = U * Matrix.diagonal hM.eigenvalues * Uᴴ := by
+  refine ⟨hM.eigenvectorUnitary, ?_, ?_, ?_⟩
+  · simpa only [Matrix.star_eq_conjTranspose] using
+      Unitary.coe_star_mul_self hM.eigenvectorUnitary
+  · simpa only [Unitary.coe_star, Matrix.star_eq_conjTranspose] using
+      Unitary.coe_mul_star_self hM.eigenvectorUnitary
+  · have h := hM.spectral_theorem
+    rw [Unitary.conjStarAlgAut_apply] at h
+    have hd_eq : (RCLike.ofReal ∘ hM.eigenvalues : V → ℝ) = hM.eigenvalues := by
+      funext i; simp
+    rw [hd_eq] at h
+    simpa only [Matrix.star_eq_conjTranspose] using h
+
+/-- **Rayleigh bound on the spectraplex.**  For a real symmetric `M` and a PSD matrix `S`
+of unit trace, `∑ i, ∑ j, M i j * S i j ≤ λ_max(M)`. -/
+theorem sum_mul_le_lovaszDualObjective
+    {V : Type u} [Fintype V] [DecidableEq V] {M S : Matrix V V ℝ}
+    (hM : M.IsHermitian) (hS : S.PosSemidef) (htr : ∑ i, S i i = 1) :
+    ∑ i, ∑ j, M i j * S i j ≤ lovaszDualObjective hM := by
+  obtain ⟨U, _, hUU, hspec⟩ := exists_orthogonal_diagonalisation hM
+  obtain ⟨lmax, hl⟩ : ∃ l : ℝ, l = lovaszDualObjective hM := ⟨_, rfl⟩
+  rw [← hl]
+  have hle : ∀ i, hM.eigenvalues i ≤ lmax := fun i => by
+    rw [hl]; exact le_ciSup (f := hM.eigenvalues) (Finite.bddAbove_range _) i
+  have hN : (lmax • (1 : Matrix V V ℝ) - M).PosSemidef := by
+    have hEq : lmax • (1 : Matrix V V ℝ) - M =
+        U * Matrix.diagonal (fun i => lmax - hM.eigenvalues i) * Uᴴ := by
+      have hsub : Matrix.diagonal (fun i => lmax - hM.eigenvalues i) =
+          lmax • (1 : Matrix V V ℝ) - Matrix.diagonal hM.eigenvalues := by
+        ext i j
+        by_cases hij : i = j
+        · subst hij; simp
+        · simp [hij]
+      rw [hsub, Matrix.mul_sub, Matrix.sub_mul, Matrix.mul_smul, Matrix.smul_mul,
+        Matrix.mul_one, hUU, ← hspec]
+    rw [hEq]
+    exact (Matrix.posSemidef_diagonal_iff.mpr fun i =>
+      sub_nonneg.mpr (hle i)).mul_mul_conjTranspose_same U
+  have hnn := posSemidef_sum_mul_nonneg hS hN
+  have hsymm : ∀ i j, M j i = M i j := fun i j => by
+    have := hM.apply j i
+    simpa [Matrix.conjTranspose_apply] using this.symm
+  have hN_apply : ∀ i j, (lmax • (1 : Matrix V V ℝ) - M) j i =
+      (if j = i then lmax else 0) - M j i := by
+    intro i j; simp [Matrix.one_apply]
+  have hterm : ∀ i j, S i j * (lmax • (1 : Matrix V V ℝ) - M) j i =
+      (if i = j then lmax * S i i else 0) - M i j * S i j := by
+    intro i j
+    rw [hN_apply, hsymm i j]
+    by_cases hij : i = j
+    · subst hij
+      simp only [↓reduceIte]
+      ring
+    · have hji : ¬ j = i := fun h => hij h.symm
+      simp only [hij, hji, ↓reduceIte]
+      ring
+  simp_rw [hterm, Finset.sum_sub_distrib] at hnn
+  have hdiag : (∑ i : V, ∑ j : V, if i = j then lmax * S i i else 0) = lmax := by
+    have hinner : ∀ i : V, (∑ j : V, if i = j then lmax * S i i else 0) = lmax * S i i := by
+      intro i
+      rw [Finset.sum_ite_eq Finset.univ i (fun _ => lmax * S i i)]
+      simp
+    simp_rw [hinner, ← Finset.mul_sum, htr, mul_one]
+  rw [hdiag] at hnn
+  linarith
+
+/-- **Weak SDP duality, pointwise**: every primal-feasible `X` and dual-feasible `M`
+satisfy `∑ i, ∑ j, X i j ≤ λ_max(M)`. -/
+theorem lovaszThetaFeasible.objective_le_lovaszDualObjective
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {X M : Matrix V V ℝ} (hX : lovaszThetaFeasible G X) (hM : lovaszDualFeasible G M) :
+    ∑ i, ∑ j, X i j ≤ lovaszDualObjective hM.1 := by
+  obtain ⟨_, hPSD, htr, hedge⟩ := hX
+  have hpair : ∑ i, ∑ j, X i j = ∑ i, ∑ j, M i j * X i j := by
+    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => ?_
+    by_cases hadj : G.Adj i j
+    · rw [hedge i j hadj, mul_zero]
+    · rw [hM.2 i j (Or.inr hadj), one_mul]
+  rw [hpair]
+  exact sum_mul_le_lovaszDualObjective hM.1 hPSD htr
+
+/-- **Weak SDP duality**: `ϑ(G) ≤ λ_max(M)` for every dual-feasible `M`. -/
+theorem lovaszTheta_le_lovaszDualObjective
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {M : Matrix V V ℝ} (hM : lovaszDualFeasible G M) :
+    lovaszTheta G ≤ lovaszDualObjective hM.1 := by
+  rcases isEmpty_or_nonempty V with hV | hV
+  · have hempty : { v : ℝ | ∃ X : Matrix V V ℝ,
+        lovaszThetaFeasible G X ∧ v = ∑ i, ∑ j, X i j } = ∅ := by
+      rw [Set.eq_empty_iff_forall_notMem]
+      rintro v ⟨X, ⟨_, _, htr, _⟩, _⟩
+      simp at htr
+    unfold lovaszTheta lovaszDualObjective
+    exact le_of_eq (by rw [hempty, Real.sSup_empty, Real.iSup_of_isEmpty])
+  · obtain ⟨X₀, hX₀⟩ := lovaszThetaFeasible_nonempty G
+    refine csSup_le ⟨∑ i, ∑ j, X₀ i j, X₀, hX₀, rfl⟩ ?_
+    rintro v ⟨X, hX, rfl⟩
+    exact hX.objective_le_lovaszDualObjective G hM
+
+/-- The all-ones matrix `J` is dual feasible for every graph. -/
+theorem lovaszDualFeasible_allOnes
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    lovaszDualFeasible G (Matrix.of fun _ _ => (1 : ℝ)) :=
+  ⟨by ext i j; simp [Matrix.conjTranspose_apply], fun _ _ _ => rfl⟩
+
+/-- The top eigenvalue of a real symmetric matrix is attained on the spectraplex, at the
+rank-one projection onto a top eigenvector. -/
+theorem exists_posSemidef_sum_mul_eq_lovaszDualObjective
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
+    {M : Matrix V V ℝ} (hM : M.IsHermitian) :
+    ∃ S : Matrix V V ℝ, S.PosSemidef ∧ ∑ i, S i i = 1 ∧
+      ∑ i, ∑ j, M i j * S i j = lovaszDualObjective hM := by
+  obtain ⟨U, hU, _, hspec⟩ := exists_orthogonal_diagonalisation hM
+  obtain ⟨i₀, hi₀⟩ := exists_eq_ciSup_of_finite (f := hM.eigenvalues)
+  have hvv : ∑ j, U j i₀ * U j i₀ = 1 := by
+    have h := congrFun (congrFun hU i₀) i₀
+    simpa [Matrix.mul_apply, Matrix.conjTranspose_apply] using h
+  have hMU : M * U = U * Matrix.diagonal hM.eigenvalues := by
+    have h := congrArg (fun N : Matrix V V ℝ => N * U) hspec
+    simp only [Matrix.mul_assoc, hU, Matrix.mul_one] at h
+    exact h
+  have hMv : ∀ i, ∑ j, M i j * U j i₀ = U i i₀ * hM.eigenvalues i₀ := by
+    intro i
+    have h := congrFun (congrFun hMU i) i₀
+    rw [Matrix.mul_diagonal] at h
+    simpa [Matrix.mul_apply] using h
+  refine ⟨Matrix.vecMulVec (fun j => U j i₀) (fun j => U j i₀), ?_, ?_, ?_⟩
+  · have h := Matrix.posSemidef_vecMulVec_self_star (fun j => U j i₀)
+    rwa [show star (fun j => U j i₀) = fun j => U j i₀ from by ext i; simp] at h
+  · simpa [Matrix.vecMulVec_apply] using hvv
+  · calc ∑ i, ∑ j, M i j * Matrix.vecMulVec (fun j => U j i₀) (fun j => U j i₀) i j
+        = ∑ i, U i i₀ * ∑ j, M i j * U j i₀ := by
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [Finset.mul_sum]
+          refine Finset.sum_congr rfl fun j _ => ?_
+          rw [Matrix.vecMulVec_apply]; ring
+      _ = ∑ i, hM.eigenvalues i₀ * (U i i₀ * U i i₀) := by
+          refine Finset.sum_congr rfl fun i _ => ?_
+          rw [hMv i]; ring
+      _ = lovaszDualObjective hM := by
+          rw [← Finset.mul_sum, hvv, mul_one]; exact hi₀
+
+/-- The **spectraplex**: real PSD matrices of unit trace. -/
+def spectraplex (V : Type u) [Fintype V] : Set (Matrix V V ℝ) :=
+  { S | S.PosSemidef ∧ ∑ i, S i i = 1 }
+
+theorem spectraplex_nonempty (V : Type u) [Fintype V] [DecidableEq V] [Nonempty V] :
+    (spectraplex V).Nonempty := by
+  obtain ⟨X, _, hPSD, htr, _⟩ := lovaszThetaFeasible_nonempty (⊥ : SimpleGraph V)
+  exact ⟨X, hPSD, htr⟩
+
+theorem convex_spectraplex (V : Type u) [Fintype V] :
+    Convex ℝ (spectraplex V) := by
+  rintro S ⟨hS, hStr⟩ T ⟨hT, hTtr⟩ a b ha hb hab
+  refine ⟨(hS.smul ha).add (hT.smul hb), ?_⟩
+  simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Finset.sum_add_distrib,
+    ← Finset.mul_sum, hStr, hTtr, mul_one]
+  exact hab
+
+/-- The spectraplex is compact: it is closed and contained in the cube `[-1, 1]^{V × V}`. -/
+theorem isCompact_spectraplex (V : Type u) [Fintype V] [DecidableEq V] :
+    IsCompact (spectraplex V) := by
+  have hbox : IsCompact (Set.pi Set.univ fun _ : V => Set.pi Set.univ fun _ : V =>
+      Set.Icc (-1 : ℝ) 1 : Set (Matrix V V ℝ)) :=
+    isCompact_univ_pi fun _ => isCompact_univ_pi fun _ => isCompact_Icc
+  have hset : spectraplex V =
+      ({S : Matrix V V ℝ | Sᴴ = S} ∩ ⋂ x : V → ℝ, {S : Matrix V V ℝ | 0 ≤ x ⬝ᵥ (S *ᵥ x)}) ∩
+        {S : Matrix V V ℝ | ∑ i, S i i = 1} := by
+    ext S
+    constructor
+    · rintro ⟨hS, htr⟩
+      refine ⟨⟨hS.isHermitian, Set.mem_iInter.mpr fun x => ?_⟩, htr⟩
+      have h := hS.dotProduct_mulVec_nonneg x
+      rwa [show star x = x from by ext u; simp [star_trivial]] at h
+    · rintro ⟨⟨hH, hx⟩, htr⟩
+      refine ⟨Matrix.PosSemidef.of_dotProduct_mulVec_nonneg hH fun x => ?_, htr⟩
+      rw [show star x = x from by ext u; simp [star_trivial]]
+      exact Set.mem_iInter.mp hx x
+  have hclosed : IsClosed (spectraplex V) := by
+    rw [hset]
+    refine ((isClosed_eq (by fun_prop) continuous_id).inter
+      (isClosed_iInter fun x => isClosed_le continuous_const (by fun_prop))).inter
+      (isClosed_eq (by fun_prop) continuous_const)
+  refine hbox.of_isClosed_subset hclosed ?_
+  rintro S ⟨hS, htr⟩ i _ j _
+  have hdiag_nn : ∀ k, 0 ≤ S k k := fun k => hS.diag_nonneg
+  have hdiag_le : ∀ k, S k k ≤ 1 := fun k => by
+    rw [← htr]
+    exact Finset.single_le_sum (f := fun k => S k k) (fun k _ => hdiag_nn k) (Finset.mem_univ k)
+  have he : ∀ a b : V, (Pi.single a (1 : ℝ)) ⬝ᵥ (S *ᵥ Pi.single b 1) = S a b := by
+    intro a b
+    rw [single_dotProduct, one_mul]
+    simp [Matrix.mulVec, dotProduct, Pi.single_apply]
+  have hsq := posSemidef_bilinForm_sq_le hS (Pi.single i 1) (Pi.single j 1)
+  simp only [he] at hsq
+  have h1 : S i j ^ 2 ≤ 1 :=
+    hsq.trans ((mul_le_mul (hdiag_le i) (hdiag_le j) (hdiag_nn j) zero_le_one).trans
+      (le_of_eq (one_mul 1)))
+  exact abs_le.mp ((sq_le_one_iff_abs_le_one _).mp h1)
+
+/-- The dual feasible set of the Lovász SDP is convex. -/
+theorem convex_lovaszDualFeasible
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    Convex ℝ { M : Matrix V V ℝ | lovaszDualFeasible G M } := by
+  rintro M ⟨hMH, hM1⟩ N ⟨hNH, hN1⟩ a b _ _ hab
+  refine ⟨(hMH.smul (IsSelfAdjoint.all a)).add (hNH.smul (IsSelfAdjoint.all b)),
+    fun i j hij => ?_⟩
+  simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, hM1 i j hij, hN1 i j hij,
+    mul_one]
+  exact hab
+
+/-- A real function that is affine along segments is, viewed in `EReal`, both quasiconvex
+and quasiconcave on every convex set. -/
+private theorem quasiconvexOn_quasiconcaveOn_coe_of_affine
+    {E : Type*} [AddCommGroup E] [Module ℝ E] {s : Set E} (hs : Convex ℝ s)
+    (g : E → ℝ)
+    (hg : ∀ (x y : E) (a b : ℝ), a + b = 1 → g (a • x + b • y) = a * g x + b * g y) :
+    QuasiconvexOn ℝ s (fun x => ((g x : ℝ) : EReal)) ∧
+      QuasiconcaveOn ℝ s (fun x => ((g x : ℝ) : EReal)) := by
+  constructor
+  · intro r x hx y hy a b ha hb hab
+    refine ⟨hs hx.1 hy.1 ha hb hab, ?_⟩
+    rcases le_total (g x) (g y) with h | h
+    · have e : a * g y + b * g y = g y := by rw [← add_mul, hab, one_mul]
+      have hle : g (a • x + b • y) ≤ g y := by
+        rw [hg x y a b hab]; linarith [mul_le_mul_of_nonneg_left h ha, e]
+      exact (EReal.coe_le_coe_iff.mpr hle).trans hy.2
+    · have e : a * g x + b * g x = g x := by rw [← add_mul, hab, one_mul]
+      have hle : g (a • x + b • y) ≤ g x := by
+        rw [hg x y a b hab]; linarith [mul_le_mul_of_nonneg_left h hb, e]
+      exact (EReal.coe_le_coe_iff.mpr hle).trans hx.2
+  · intro r x hx y hy a b ha hb hab
+    refine ⟨hs hx.1 hy.1 ha hb hab, ?_⟩
+    rcases le_total (g x) (g y) with h | h
+    · have e : a * g x + b * g x = g x := by rw [← add_mul, hab, one_mul]
+      have hle : g x ≤ g (a • x + b • y) := by
+        rw [hg x y a b hab]; linarith [mul_le_mul_of_nonneg_left h hb, e]
+      exact hx.2.trans (EReal.coe_le_coe_iff.mpr hle)
+    · have e : a * g y + b * g y = g y := by rw [← add_mul, hab, one_mul]
+      have hle : g y ≤ g (a • x + b • y) := by
+        rw [hg x y a b hab]; linarith [mul_le_mul_of_nonneg_left h ha, e]
+      exact hy.2.trans (EReal.coe_le_coe_iff.mpr hle)
+
+private theorem neg_sum_mul_combo_right
+    {V : Type u} [Fintype V] (M S T : Matrix V V ℝ) (a b : ℝ) :
+    -(∑ i, ∑ j, M i j * (a • S + b • T) i j) =
+      a * -(∑ i, ∑ j, M i j * S i j) + b * -(∑ i, ∑ j, M i j * T i j) := by
+  have h : ∑ i, ∑ j, M i j * (a • S + b • T) i j =
+      a * ∑ i, ∑ j, M i j * S i j + b * ∑ i, ∑ j, M i j * T i j := by
+    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Finset.mul_sum,
+      ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+  rw [h]; ring
+
+private theorem neg_sum_mul_combo_left
+    {V : Type u} [Fintype V] (M N S : Matrix V V ℝ) (a b : ℝ) :
+    -(∑ i, ∑ j, (a • M + b • N) i j * S i j) =
+      a * -(∑ i, ∑ j, M i j * S i j) + b * -(∑ i, ∑ j, N i j * S i j) := by
+  have h : ∑ i, ∑ j, (a • M + b • N) i j * S i j =
+      a * ∑ i, ∑ j, M i j * S i j + b * ∑ i, ∑ j, N i j * S i j := by
+    simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Finset.mul_sum,
+      ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+  rw [h]; ring
+
+/-- Against every point `S` of the spectraplex there is a dual-feasible `M` with
+`⟨M, S⟩ ≤ ϑ(G)`: `M = J` when `S` is primal feasible, and otherwise `J` shifted along an
+edge `{p, q}` on which `S p q ≠ 0`. -/
+private theorem exists_lovaszDualFeasible_sum_mul_le
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {S : Matrix V V ℝ} (hS : S.PosSemidef) (htr : ∑ i, S i i = 1) :
+    ∃ M : Matrix V V ℝ, lovaszDualFeasible G M ∧
+      ∑ i, ∑ j, M i j * S i j ≤ lovaszTheta G := by
+  by_cases hedge : ∀ i j, G.Adj i j → S i j = 0
+  · refine ⟨Matrix.of fun _ _ => (1 : ℝ), lovaszDualFeasible_allOnes G, ?_⟩
+    have hfeas : lovaszThetaFeasible G S := ⟨hS.isHermitian, hS, htr, hedge⟩
+    have hJ : ∑ i, ∑ j, (Matrix.of fun _ _ => (1 : ℝ)) i j * S i j = ∑ i, ∑ j, S i j := by
+      simp
+    rw [hJ]
+    exact le_csSup (lovaszTheta_bddAbove G) ⟨S, hfeas, rfl⟩
+  · push Not at hedge
+    obtain ⟨p, q, hadj, hne⟩ := hedge
+    have hpq : p ≠ q := G.ne_of_adj hadj
+    have hsymm : S q p = S p q := by
+      have := hS.isHermitian.apply q p
+      simpa [Matrix.conjTranspose_apply] using this.symm
+    obtain ⟨t, ht⟩ : ∃ t : ℝ, t * (2 * S p q) = lovaszTheta G - ∑ i, ∑ j, S i j :=
+      ⟨(lovaszTheta G - ∑ i, ∑ j, S i j) / (2 * S p q),
+        div_mul_cancel₀ _ (mul_ne_zero two_ne_zero hne)⟩
+    let M : Matrix V V ℝ := Matrix.of fun a b =>
+      1 + t * ((if a = p ∧ b = q then 1 else 0) + (if a = q ∧ b = p then 1 else 0))
+    have hM_apply : ∀ a b, M a b =
+        1 + t * ((if a = p ∧ b = q then 1 else 0) + (if a = q ∧ b = p then 1 else 0)) :=
+      fun _ _ => rfl
+    refine ⟨M, ⟨?_, ?_⟩, ?_⟩
+    · ext a b
+      rw [Matrix.conjTranspose_apply, star_trivial, hM_apply, hM_apply]
+      congr 2
+      rw [add_comm]
+      simp only [and_comm]
+    · intro a b hab
+      have h1 : ¬ (a = p ∧ b = q) := by
+        rintro ⟨ha, hb⟩
+        rcases hab with h | h
+        · exact hpq (ha.symm.trans (h.trans hb))
+        · exact h (by rw [ha, hb]; exact hadj)
+      have h2 : ¬ (a = q ∧ b = p) := by
+        rintro ⟨ha, hb⟩
+        rcases hab with h | h
+        · exact hpq (hb.symm.trans (h.symm.trans ha))
+        · exact h (by rw [ha, hb]; exact hadj.symm)
+      rw [hM_apply]
+      simp only [h1, h2, ↓reduceIte, add_zero, mul_zero]
+    · have hsingle : ∀ p' q' : V,
+          ∑ a, ∑ b, (if a = p' ∧ b = q' then (1 : ℝ) else 0) * S a b = S p' q' := by
+        intro p' q'
+        rw [Finset.sum_eq_single p', Finset.sum_eq_single q']
+        · simp
+        · intro b _ hb; simp [hb]
+        · intro h; exact absurd (Finset.mem_univ _) h
+        · intro a _ ha; exact Finset.sum_eq_zero fun b _ => by simp [ha]
+        · intro h; exact absurd (Finset.mem_univ _) h
+      have hterm : ∀ a b, M a b * S a b = S a b +
+          t * ((if a = p ∧ b = q then (1 : ℝ) else 0) * S a b +
+            (if a = q ∧ b = p then (1 : ℝ) else 0) * S a b) := fun a b => by
+        rw [hM_apply]; ring
+      have hsum : ∑ a, ∑ b, M a b * S a b =
+          (∑ a, ∑ b, S a b) + t * (S p q + S q p) := by
+        simp_rw [hterm, Finset.sum_add_distrib, ← Finset.mul_sum, Finset.sum_add_distrib,
+          hsingle]
+      rw [hsum, hsymm]
+      exact le_of_eq (by linear_combination ht)
+
+/-- **Vanishing duality gap**: for every `ε > 0` some dual-feasible `M` has
+`λ_max(M) < ϑ(G) + ε`. -/
+theorem exists_lovaszDualFeasible_objective_lt
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] {ε : ℝ} (hε : 0 < ε) :
+    ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
+      lovaszDualObjective hM.1 < lovaszTheta G + ε := by
+  let f : Matrix V V ℝ → Matrix V V ℝ → EReal :=
+    fun S M => ((-(∑ i, ∑ j, M i j * S i j) : ℝ) : EReal)
+  have helem : ∀ i j : V, Continuous fun S : Matrix V V ℝ => S i j :=
+    fun i j => continuous_id.matrix_elem i j
+  have hcontS : ∀ M : Matrix V V ℝ, Continuous fun S : Matrix V V ℝ => f S M := fun M =>
+    continuous_coe_real_ereal.comp (continuous_finsetSum _ fun i _ =>
+      continuous_finsetSum _ fun j _ => continuous_const.mul (helem i j)).neg
+  have hcontM : ∀ S : Matrix V V ℝ, Continuous fun M : Matrix V V ℝ => f S M := fun S =>
+    continuous_coe_real_ereal.comp (continuous_finsetSum _ fun i _ =>
+      continuous_finsetSum _ fun j _ => (helem i j).mul continuous_const).neg
+  have hminimax :
+      (⨅ S ∈ spectraplex V, ⨆ M ∈ { M : Matrix V V ℝ | lovaszDualFeasible G M }, f S M) =
+        ⨆ M ∈ { M : Matrix V V ℝ | lovaszDualFeasible G M }, ⨅ S ∈ spectraplex V, f S M :=
+    Sion.minimax' (spectraplex_nonempty V) (convex_spectraplex V) (isCompact_spectraplex V)
+      (fun M _ => (hcontS M).lowerSemicontinuous.lowerSemicontinuousOn _)
+      (fun M _ => (quasiconvexOn_quasiconcaveOn_coe_of_affine (convex_spectraplex V)
+        (fun S => -(∑ i, ∑ j, M i j * S i j))
+        (fun S T a b _ => neg_sum_mul_combo_right M S T a b)).1)
+      (convex_lovaszDualFeasible G)
+      (fun S _ => (hcontM S).upperSemicontinuous.upperSemicontinuousOn _)
+      (fun S _ => (quasiconvexOn_quasiconcaveOn_coe_of_affine (convex_lovaszDualFeasible G)
+        (fun M => -(∑ i, ∑ j, M i j * S i j))
+        (fun M N a b _ => neg_sum_mul_combo_left M N S a b)).2)
+  have hlow : ((-(lovaszTheta G) : ℝ) : EReal) ≤
+      ⨅ S ∈ spectraplex V, ⨆ M ∈ { M : Matrix V V ℝ | lovaszDualFeasible G M }, f S M := by
+    refine le_iInf₂ fun S hS => ?_
+    obtain ⟨M, hM, hle⟩ := exists_lovaszDualFeasible_sum_mul_le G hS.1 hS.2
+    exact le_iSup₂_of_le M hM (EReal.coe_le_coe_iff.mpr (neg_le_neg hle))
+  have hlt : ((-(lovaszTheta G + ε) : ℝ) : EReal) <
+      ⨆ M ∈ { M : Matrix V V ℝ | lovaszDualFeasible G M }, ⨅ S ∈ spectraplex V, f S M :=
+    lt_of_lt_of_le (EReal.coe_lt_coe_iff.mpr (by linarith)) (hlow.trans hminimax.le)
+  obtain ⟨M, hM, hMlt⟩ := lt_biSup_iff.mp hlt
+  obtain ⟨S, hS, htr, hSeq⟩ := exists_posSemidef_sum_mul_eq_lovaszDualObjective hM.1
+  have hle : (⨅ S ∈ spectraplex V, f S M) ≤ ((-(lovaszDualObjective hM.1) : ℝ) : EReal) :=
+    iInf₂_le_of_le S ⟨hS, htr⟩
+      (le_of_eq (congrArg (fun r : ℝ => ((-r : ℝ) : EReal)) hSeq))
+  have hreal := EReal.coe_lt_coe_iff.mp (lt_of_lt_of_le hMlt hle)
+  exact ⟨M, hM, by linarith⟩
+
+/-- **Strong duality for the Lovász SDP** (Lovász 1979, Theorem 3):
+`ϑ(G) = inf λ_max(M)` over real symmetric `M` with `M i j = 1` whenever `i = j` or
+`i ≁ j`. -/
+theorem lovaszTheta_eq_dualSDP
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    lovaszTheta G = sInf
+      { v : ℝ | ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
+          v = lovaszDualObjective hM.1 } := by
+  set T : Set ℝ := { v : ℝ | ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
+    v = lovaszDualObjective hM.1 }
+  have hne : T.Nonempty := ⟨_, _, lovaszDualFeasible_allOnes G, rfl⟩
+  have hlower : ∀ v ∈ T, lovaszTheta G ≤ v := by
+    rintro v ⟨M, hM, rfl⟩
+    exact lovaszTheta_le_lovaszDualObjective G hM
+  refine le_antisymm (le_csInf hne hlower) ?_
+  by_contra hlt
+  push Not at hlt
+  obtain ⟨M, hM, hM_lt⟩ := exists_lovaszDualFeasible_objective_lt G (sub_pos.mpr hlt)
+  have hle : sInf T ≤ lovaszDualObjective hM.1 := csInf_le ⟨_, hlower⟩ ⟨M, hM, rfl⟩
+  linarith
+
+/-! ## The fractional chromatic number and the refined sandwich
+
+`α(G) ≤ ϑ(G) ≤ χ_f(Ḡ) ≤ χ(Ḡ)`: the Lovász number sits below the *fractional*
+clique-cover number, which in turn sits below the integral one. -/
+
+/-- The **fractional chromatic number** `χ_f(G)`: the least total weight of a nonnegative
+weighting `w` of the independent sets of `G` (cliques of `Gᶜ`) in which the sets through
+each vertex carry total weight at least `1`. -/
+noncomputable def fractionalChromaticNumber
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) : ℝ :=
+  sInf { t : ℝ | ∃ w : Finset V → ℝ,
+    (∀ S : Finset V, 0 ≤ w S) ∧
+    (∀ S : Finset V, w S ≠ 0 → Gᶜ.IsClique (↑S : Set V)) ∧
+    (∀ v : V, 1 ≤ ∑ S with v ∈ S, w S) ∧
+    t = ∑ S, w S }
+
+/-- **Fractional clique-cover bound, primal form.**  Let `X` be feasible for the Lovász
+SDP on `G`, and let `w ≥ 0` weight the cliques of `G` so that the cliques through each
+vertex carry total weight at least `1`.  Then `∑ i, ∑ j, X i j ≤ ∑ S, w S`.
+
+With `c i = ∑_{S ∋ i} w S ≥ 1` and `y_S = 1_S / c`, the vectors `w S • y_S` sum to the
+all-ones vector, `y_Sᵀ X y_T ≤ (y_Sᵀ X y_S + y_Tᵀ X y_T) / 2`, and
+`y_Sᵀ X y_S = ∑_{i ∈ S} X i i / c i ^ 2` because `X` vanishes on the edges inside `S`. -/
+theorem lovaszThetaFeasible.objective_le_fractionalCliqueCover
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    {X : Matrix V V ℝ} (hX : lovaszThetaFeasible G X)
+    (w : Finset V → ℝ) (hw : ∀ S, 0 ≤ w S)
+    (hclique : ∀ S : Finset V, w S ≠ 0 → G.IsClique (↑S : Set V))
+    (hcover : ∀ v : V, 1 ≤ ∑ S with v ∈ S, w S) :
+    ∑ i, ∑ j, X i j ≤ ∑ S, w S := by
+  classical
+  obtain ⟨_hHerm, hPSD, htr, hedge⟩ := hX
+  obtain ⟨c, hc_def⟩ : ∃ c : V → ℝ, ∀ i, c i = ∑ S with i ∈ S, w S := ⟨_, fun _ => rfl⟩
+  have hc : ∀ i, 1 ≤ c i := fun i => by rw [hc_def]; exact hcover i
+  have hc_ne : ∀ i, c i ≠ 0 := fun i => (lt_of_lt_of_le one_pos (hc i)).ne'
+  obtain ⟨y, hy⟩ : ∃ y : Finset V → V → ℝ,
+      ∀ S i, y S i = if i ∈ S then (c i)⁻¹ else 0 := ⟨_, fun _ _ => rfl⟩
+  have h_one : ∀ i, ∑ S, w S * y S i = 1 := by
+    intro i
+    simp only [hy, mul_ite, mul_zero]
+    rw [← Finset.sum_filter, ← Finset.sum_mul, ← hc_def]
+    exact mul_inv_cancel₀ (hc_ne i)
+  have hones : (∑ S, w S • y S) = fun _ => (1 : ℝ) := by
+    funext i
+    simp only [Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
+    exact h_one i
+  have hobj : ∑ i, ∑ j, X i j = ∑ S, ∑ T, (w S • y S) ⬝ᵥ (X *ᵥ (w T • y T)) := by
+    have hmulVec_sum : (X *ᵥ (∑ T, w T • y T)) = ∑ T, (X *ᵥ (w T • y T)) := by
+      funext i
+      simp only [Matrix.mulVec, dotProduct, Finset.sum_apply]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl (fun j _ => ?_)
+      rw [Finset.mul_sum]
+    have hcollapse : ∑ S, ∑ T, (w S • y S) ⬝ᵥ (X *ᵥ (w T • y T))
+        = (∑ S, w S • y S) ⬝ᵥ (X *ᵥ (∑ T, w T • y T)) := by
+      rw [hmulVec_sum, sum_dotProduct]
+      refine Finset.sum_congr rfl (fun S _ => ?_)
+      rw [dotProduct_sum]
+    rw [hcollapse, hones]
+    simp only [dotProduct, Matrix.mulVec, one_mul, mul_one]
+  obtain ⟨p, hp⟩ : ∃ p : Finset V → ℝ, ∀ S, p S = y S ⬝ᵥ (X *ᵥ y S) := ⟨_, fun _ => rfl⟩
+  have hp_nonneg : ∀ S, 0 ≤ p S := by
+    intro S
+    have h := hPSD.dotProduct_mulVec_nonneg (y S)
+    rw [hp]
+    rwa [show star (y S) = y S from by ext i; simp [star_trivial]] at h
+  have hB : ∀ S T, (w S • y S) ⬝ᵥ (X *ᵥ (w T • y T)) =
+      w S * w T * (y S ⬝ᵥ (X *ᵥ y T)) := by
+    intro S T
+    simp only [Matrix.mulVec_smul, smul_dotProduct, dotProduct_smul, smul_eq_mul]
+    ring
+  have hcs : ∀ S T, y S ⬝ᵥ (X *ᵥ y T) ≤ (p S + p T) / 2 := by
+    intro S T
+    have hsq := posSemidef_bilinForm_sq_le hPSD (y S) (y T)
+    rw [← hp, ← hp] at hsq
+    by_contra hgt
+    push Not at hgt
+    have hpos : 0 < y S ⬝ᵥ (X *ᵥ y T) + (p S + p T) / 2 := by
+      linarith [hp_nonneg S, hp_nonneg T]
+    nlinarith [sq_nonneg (p S - p T), mul_pos (sub_pos.mpr hgt) hpos]
+  have hdiagS : ∀ S, w S * p S =
+      w S * ∑ i, if i ∈ S then X i i * ((c i)⁻¹) ^ 2 else 0 := by
+    intro S
+    by_cases hw0 : w S = 0
+    · rw [hw0, zero_mul, zero_mul]
+    · congr 1
+      rw [hp]
+      simp only [dotProduct, Matrix.mulVec]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      by_cases hi : i ∈ S
+      · have hrow : ∑ j, X i j * y S j = X i i * (c i)⁻¹ := by
+          rw [Finset.sum_eq_single i]
+          · rw [hy]; simp only [hi, ↓reduceIte]
+          · intro j _ hji
+            by_cases hj : j ∈ S
+            · rw [hedge i j (hclique S hw0 (Finset.mem_coe.mpr hi) (Finset.mem_coe.mpr hj)
+                (Ne.symm hji)), zero_mul]
+            · rw [hy]; simp only [hj, ↓reduceIte, mul_zero]
+          · intro h; exact absurd (Finset.mem_univ i) h
+        rw [hrow, hy]
+        simp only [hi, ↓reduceIte]
+        ring
+      · rw [hy]; simp only [hi, ↓reduceIte, zero_mul]
+  have hQ : ∑ S, w S * p S ≤ 1 := by
+    have hswap : ∑ S, w S * p S = ∑ i, c i * (X i i * ((c i)⁻¹) ^ 2) := by
+      rw [Finset.sum_congr rfl fun S _ => hdiagS S]
+      simp only [Finset.mul_sum, mul_ite, mul_zero]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      rw [← Finset.sum_filter, ← Finset.sum_mul, ← hc_def]
+    rw [hswap]
+    refine le_of_le_of_eq (Finset.sum_le_sum fun i _ => ?_) htr
+    have hXii : 0 ≤ X i i := hPSD.diag_nonneg
+    have hinv_le : (c i)⁻¹ ≤ 1 := inv_le_one_of_one_le₀ (hc i)
+    have hci : c i * (X i i * ((c i)⁻¹) ^ 2) = X i i * (c i)⁻¹ := by
+      have h : c i * (X i i * ((c i)⁻¹) ^ 2) = X i i * (c i * (c i)⁻¹ * (c i)⁻¹) := by ring
+      rw [h, mul_inv_cancel₀ (hc_ne i), one_mul]
+    rw [hci]
+    exact mul_le_of_le_one_right hXii hinv_le
+  have hW_nonneg : 0 ≤ ∑ S, w S := Finset.sum_nonneg fun S _ => hw S
+  calc ∑ i, ∑ j, X i j
+      = ∑ S, ∑ T, w S * w T * (y S ⬝ᵥ (X *ᵥ y T)) := by
+        rw [hobj]
+        exact Finset.sum_congr rfl fun S _ => Finset.sum_congr rfl fun T _ => hB S T
+    _ ≤ ∑ S, ∑ T, w S * w T * ((p S + p T) / 2) := by
+        refine Finset.sum_le_sum fun S _ => Finset.sum_le_sum fun T _ => ?_
+        exact mul_le_mul_of_nonneg_left (hcs S T) (mul_nonneg (hw S) (hw T))
+    _ = (∑ S, w S) * ∑ S, w S * p S := by
+        have hsplit : ∀ S T, w S * w T * ((p S + p T) / 2) =
+            w S * p S * w T / 2 + w S * (w T * p T) / 2 := fun S T => by ring
+        simp_rw [hsplit, Finset.sum_add_distrib, ← Finset.sum_div, ← Finset.mul_sum,
+          ← Finset.sum_mul]
+        ring
+    _ ≤ (∑ S, w S) * 1 := mul_le_mul_of_nonneg_left hQ hW_nonneg
+    _ = ∑ S, w S := mul_one _
+
+/-- A proper `k`-colouring is a fractional colouring of total weight `k`: weight each
+subset by the number of colours whose colour class it is. -/
+private theorem natCast_mem_fractionalColoringValues
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) {k : ℕ} (C : G.Coloring (Fin k)) :
+    (k : ℝ) ∈ { t : ℝ | ∃ w : Finset V → ℝ,
+      (∀ S : Finset V, 0 ≤ w S) ∧
+      (∀ S : Finset V, w S ≠ 0 → Gᶜ.IsClique (↑S : Set V)) ∧
+      (∀ v : V, 1 ≤ ∑ S with v ∈ S, w S) ∧
+      t = ∑ S, w S } := by
+  classical
+  have hite : ∀ (q : Prop) [Decidable q], (0 : ℝ) ≤ if q then 1 else 0 := fun q _ => by
+    split_ifs <;> norm_num
+  obtain ⟨cls, hcls⟩ : ∃ cls : Fin k → Finset V, ∀ a v, v ∈ cls a ↔ C v = a :=
+    ⟨fun a => Finset.univ.filter fun v => C v = a, fun a v => by simp⟩
+  refine ⟨fun S => ∑ a : Fin k, if cls a = S then (1 : ℝ) else 0, ?_, ?_, ?_, ?_⟩
+  · intro S
+    exact Finset.sum_nonneg fun a _ => hite _
+  · intro S hS
+    obtain ⟨a, -, ha⟩ := Finset.exists_ne_zero_of_sum_ne_zero hS
+    have haS : cls a = S := by
+      by_contra hne
+      exact ha (by simp [hne])
+    intro x hx y hy hxy
+    rw [← haS, Finset.mem_coe, hcls] at hx hy
+    rw [SimpleGraph.compl_adj]
+    exact ⟨hxy, fun hadj => C.valid hadj (hx.trans hy.symm)⟩
+  · intro v
+    have hmem : cls (C v) ∈ Finset.univ.filter (fun S : Finset V => v ∈ S) :=
+      Finset.mem_filter.mpr ⟨Finset.mem_univ _, (hcls (C v) v).mpr rfl⟩
+    have hone : (1 : ℝ) ≤ ∑ a : Fin k, if cls a = cls (C v) then (1 : ℝ) else 0 := by
+      have h := Finset.single_le_sum
+        (f := fun a : Fin k => if cls a = cls (C v) then (1 : ℝ) else 0)
+        (fun a _ => hite _) (Finset.mem_univ (C v))
+      simpa using h
+    exact hone.trans (Finset.single_le_sum
+      (f := fun S : Finset V => ∑ a : Fin k, if cls a = S then (1 : ℝ) else 0)
+      (fun S _ => Finset.sum_nonneg fun a _ => hite _) hmem)
+  · show (k : ℝ) = ∑ S : Finset V, ∑ a : Fin k, if cls a = S then (1 : ℝ) else 0
+    rw [Finset.sum_comm]
+    simp
+
+/-- The total weights of fractional colourings are bounded below by `0`. -/
+private theorem bddBelow_fractionalColoringValues
+    {V : Type u} [Fintype V] [DecidableEq V] (G : SimpleGraph V) :
+    BddBelow { t : ℝ | ∃ w : Finset V → ℝ,
+      (∀ S : Finset V, 0 ≤ w S) ∧
+      (∀ S : Finset V, w S ≠ 0 → Gᶜ.IsClique (↑S : Set V)) ∧
+      (∀ v : V, 1 ≤ ∑ S with v ∈ S, w S) ∧
+      t = ∑ S, w S } := by
+  refine ⟨0, ?_⟩
+  rintro t ⟨w, hw, -, -, rfl⟩
+  exact Finset.sum_nonneg fun S _ => hw S
+
+/-- `χ_f(G) ≤ χ(G)`. -/
+theorem fractionalChromaticNumber_le_chromaticNumber
+    {V : Type u} [Fintype V] [DecidableEq V] (G : SimpleGraph V) :
+    fractionalChromaticNumber G ≤ (chromaticNumber G : ℝ) := by
+  obtain ⟨C⟩ : Nonempty (G.Coloring (Fin (chromaticNumber G))) :=
+    G.colorable_chromaticNumber_of_fintype
+  exact csInf_le (bddBelow_fractionalColoringValues G)
+    (natCast_mem_fractionalColoringValues G C)
+
+/-- `1 ≤ χ_f(G)` on a nonempty vertex type: the sets through any one vertex already
+carry weight `1`. -/
+theorem one_le_fractionalChromaticNumber
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V] (G : SimpleGraph V) :
+    1 ≤ fractionalChromaticNumber G := by
+  obtain ⟨C⟩ : Nonempty (G.Coloring (Fin (chromaticNumber G))) :=
+    G.colorable_chromaticNumber_of_fintype
+  refine le_csInf ⟨_, natCast_mem_fractionalColoringValues G C⟩ ?_
+  rintro t ⟨w, hw, -, hcover, rfl⟩
+  obtain ⟨v⟩ := (inferInstance : Nonempty V)
+  exact (hcover v).trans (Finset.sum_le_sum_of_subset_of_nonneg (Finset.filter_subset _ _)
+    fun S _ _ => hw S)
+
+/-- **`ϑ(G) ≤ χ_f(Ḡ)`**: the Lovász number is at most the fractional clique-cover number. -/
+theorem lovaszTheta_le_fractionalChromaticNumber_compl
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    lovaszTheta G ≤ fractionalChromaticNumber Gᶜ := by
+  obtain ⟨C⟩ : Nonempty (Gᶜ.Coloring (Fin (chromaticNumber Gᶜ))) :=
+    Gᶜ.colorable_chromaticNumber_of_fintype
+  refine le_csInf ⟨_, natCast_mem_fractionalColoringValues Gᶜ C⟩ ?_
+  rintro t ⟨w, hw, hclique, hcover, rfl⟩
+  refine Real.sSup_le ?_ (Finset.sum_nonneg fun S _ => hw S)
+  rintro v ⟨X, hX, rfl⟩
+  refine hX.objective_le_fractionalCliqueCover G w hw (fun S hS => ?_) hcover
+  have h := hclique S hS
+  rwa [compl_compl] at h
+
+/-- **Refined Lovász sandwich**: `α(G) ≤ ϑ(G) ≤ χ_f(Ḡ) ≤ χ(Ḡ)`. -/
+theorem alpha_le_theta_le_fractionalChiBar_le_chiBar
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    (independenceNumber G : ℝ) ≤ lovaszTheta G
+    ∧ lovaszTheta G ≤ fractionalChromaticNumber Gᶜ
+    ∧ fractionalChromaticNumber Gᶜ ≤ (chromaticNumber Gᶜ : ℝ) :=
+  ⟨alpha_le_lovaszTheta G, lovaszTheta_le_fractionalChromaticNumber_compl G,
+    fractionalChromaticNumber_le_chromaticNumber Gᶜ⟩
+
 /-! ## Equitable-partition monotonicity (Tower 1 ↔ Tower 2 bridge) -/
 
 /-- The **quotient graph** of an equitable partition: vertices are
@@ -1649,52 +2261,6 @@ theorem lovaszTheta_via_equitable_partition
     change sSup SI ≤ sSup SV
     rw [hSI_emp, hSV_emp]
 
-/-! ## Bridge to quantum chromatic numbers (Tower 3) -/
-
-/-- The *fractional* chromatic number of `G`: the LP relaxation of `χ`. -/
-noncomputable def fractionalChromaticNumber
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) : ℝ :=
-  sInf { t : ℝ | ∃ w : Finset V → ℝ,
-    (∀ S : Finset V, 0 ≤ w S) ∧
-    (∀ S : Finset V, w S ≠ 0 → Gᶜ.IsClique (↑S : Set V)) ∧
-    (∀ v : V, 1 ≤ ∑ S ∈ (Finset.univ : Finset V).powerset.filter (v ∈ ·), w S) ∧
-    t = ∑ S ∈ (Finset.univ : Finset V).powerset, w S }
-
-/-- The *quantum* chromatic number `χ_q(G)` (classical-colouring upper-bound surrogate). -/
-noncomputable def quantumChromaticNumber
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) : ℕ :=
-  G.chromaticNumber.toNat
-
-/-- The *quantum* Lovász theta function `ϑ_q(G)` (Mancinska–Roberson identification
-`ϑ_q = ϑ`, arXiv:1212.1724). -/
-noncomputable def quantumLovaszTheta
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] : ℝ :=
-  lovaszTheta G
-
-/-- **The quantum-chromatic upper chain** (complement-consistent form):
-`ϑ(G) ≤ χ_q(Ḡ) ≤ χ(Ḡ)`. -/
-theorem theta_le_quantumChromatic_compl_le_chromatic_compl
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] [DecidableRel Gᶜ.Adj] :
-    lovaszTheta G ≤ (quantumChromaticNumber Gᶜ : ℝ)
-    ∧ (quantumChromaticNumber Gᶜ : ℝ) ≤ (chromaticNumber Gᶜ : ℝ) := by
-  classical
-  have hqeq : quantumChromaticNumber Gᶜ = chromaticNumber Gᶜ := rfl
-  refine ⟨?_, ?_⟩
-  · rw [hqeq]; exact lovaszTheta_le_chromaticNumber_compl G
-  · rw [hqeq]
-
-/-- **`ϑ_q = ϑ` by definition** (the Mancinska–Roberson identification is baked into
-the surrogate `quantumLovaszTheta`). -/
-theorem quantumLovaszTheta_eq_lovaszTheta_def
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] :
-    lovaszTheta G = quantumLovaszTheta G :=
-  rfl
-
 /-! ## Sandwich collapse and concrete exact families
 
 Whenever `α(G) = χ(Ḡ)`, the Lovász sandwich `α(G) ≤ ϑ(G) ≤ χ(Ḡ)` collapses
@@ -1708,12 +2274,6 @@ unconditionally on:
 * the **complete graph** `⊤ : SimpleGraph V` (`ϑ(K_n) = 1`),
 * the **edgeless graph** `⊥ : SimpleGraph V` (`ϑ(⊥_n) = |V|`).
 -/
-
-/-- The *perfect graph* predicate: every induced subgraph `G.induce s`
-satisfies `χ(H) = ω(H)` (chromatic number equals clique number). -/
-def IsPerfect {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) : Prop :=
-  ∀ s : Set V, (G.induce s).chromaticNumber.toNat = (G.induce s).cliqueNum
 
 /-- **Unconditional Lovász sandwich collapse**: on any graph `G` with
 `independenceNumber G = chromaticNumber Gᶜ`, we have
@@ -1893,23 +2453,7 @@ theorem sandwich_collapse_of_compl_colorable_two
     chromaticNumber_le_cliqueNum_of_colorable_two Gᶜ h
   exact sandwich_collapse_of_alpha_eq_chiBar G (le_antisymm hle hge)
 
-/-- **Tightness characterisation.**  The discrete equitable partition's quotient
-graph realises the LT bound on the nose (`lovaszTheta P.quotientLTGraph = lovaszTheta G`). -/
-theorem exists_equitablePartition_tight_of_perfect
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj]
-    (_hG : IsPerfect G) :
-    ∃ (I : Type u) (_ : Fintype I) (_ : DecidableEq I)
-      (P : EquitablePartition (SimpleGraph.toWeighted G) I)
-      (_ : DecidableRel P.quotientLTGraph.Adj),
-      lovaszTheta P.quotientLTGraph = lovaszTheta G := by
-  classical
-  refine ⟨V, inferInstance, inferInstance,
-    EquitablePartition.discrete (SimpleGraph.toWeighted G), Classical.decRel _, ?_⟩
-  have hGeq := EquitablePartition.discrete_toWeighted_quotientLTGraph_eq G
-  congr 1
-
-/-! ## Engineering use: spectral lower bound on `χ` and on cell count -/
+/-! ## Spectral lower bound on `χ` -/
 
 /-- **Spectral lower bound on `χ`**: `χ(G) ≥ ϑ(Ḡ)`. -/
 theorem lovaszTheta_complement_le_chromaticNumber
@@ -1920,17 +2464,6 @@ theorem lovaszTheta_complement_le_chromaticNumber
   have h := lovaszTheta_le_chromaticNumber_compl (G := Gᶜ)
   rw [show Gᶜᶜ = G from compl_compl G] at h
   exact h
-
-/-- **Engineering corollary: SDP granularity bound on the equitable quotient**:
-`ϑ((G/P)ᶜ) ≤ |I|`. -/
-theorem lovaszTheta_quotient_compl_le_card_cells
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type u} [Fintype I] [DecidableEq I]
-    (G : SimpleGraph V) [DecidableRel G.Adj]
-    (P : EquitablePartition (SimpleGraph.toWeighted G) I)
-    [DecidableRel P.quotientLTGraph.Adj] [DecidableRel P.quotientLTGraphᶜ.Adj] :
-    lovaszTheta P.quotientLTGraphᶜ ≤ (Fintype.card I : ℝ) :=
-  lovaszTheta_le_card P.quotientLTGraphᶜ
 
 /-! ## Tower-3 connection: `Aut(G)` Reynolds averaging and the orbital coherent algebra
 

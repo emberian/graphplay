@@ -23,8 +23,6 @@ pullback) are all proven outright.
 Conventions follow `Graphplay.Relational`:
 
 * hypergraphs live as `RelStructure (Signature.kUniform k) V`;
-* the hypergraph Laplacian and incidence matrices are the ones already
-  defined in `Hypergraph.incidence` and `Hypergraph.laplacian`;
 * the equitable-partition machinery is the `RelEquitablePartition`
   one from `Relational.lean`;
 * quantum-walk evolution is `WeightedGraph.evolve`.

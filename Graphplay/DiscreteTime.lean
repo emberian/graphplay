@@ -31,11 +31,10 @@ References:
 The Szegedy spectral correspondence (the arccos fold) is proved via Jordan's
 lemma (`Graphplay.ForMathlib.JordanLemma`) plus the Szegedy-isometry intertwiner
 (`szIso`, `szDiscriminant_spec`); the equitable-partition lifting via
-`dtqw_equitable_lift`.  The Childs continuous limit `szegedy_ctqw_limit` is
-**conditional**: it consumes the Childs convergence input (per-arc-entry
-`Tendsto` to the doubled CTQW propagator `evolve t ⊗ evolve t`, carried as a
-hypothesis just like `dtqw_ctqw_correspondence`) and concludes the uniform
-entrywise `ε`–`N` approximation.
+`dtqw_equitable_lift`, and its search version for a marked union of cells via
+`szegedy_search_pow_equitable_lift`.  The Childs continuous limit is not
+proved; `szegedy_ctqw_limit_of_pointwise_conv` only upgrades entrywise
+convergence of an approximant family to uniform convergence.
 
 The coined-walk family (§2) carries the **unitarity of the coined step**:
 `coinTensorI_unitary` (coin ⊗ I unitary from a unitary coin),
@@ -1484,36 +1483,7 @@ theorem dtqw_equitable_lift [Nonempty V]
 
 end EquitablePartition
 
-/-! ## §6 Bridge to CTQW (trotterisation correspondence)
-
-A DTQW primitive on `G.SzegedyWalk` performed in `T` steps corresponds, in
-the appropriate small-`ε` limit, to a CTQW primitive on `G` evolved for
-time `T · ε`.  This is the "Trotter" intuition: identifying one Szegedy
-step with the propagator `exp(-i ε A)` for small `ε`.
--/
-
-/-- **Bridge theorem (DTQW ↔ CTQW correspondence).**  A primitive achieved
-by `T` steps of the Szegedy walk corresponds, in the appropriate small-`ε`
-limit, to a CTQW primitive on `G` at time `T · ε`.  More precisely, if a
-"DTQW primitive" is encoded as a target unitary `U_target` and the Szegedy
-walk satisfies `‖G.SzegedyWalk^T − U_target‖ ≤ δ`, then there is a real
-`ε > 0` such that `‖G.evolve (T * ε) − U_target‖ ≤ δ + 𝒪(ε)`.  This is the
-discrete-to-continuous Trotter correspondence; see Childs (2010), "On the
-relationship between continuous- and discrete-time quantum walk". -/
-theorem dtqw_ctqw_correspondence {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (T : ℕ) (U_target : Matrix (V × V) (V × V) ℂ)
-    (δ : ℝ) (_hδ : 0 < δ)
-    -- the Szegedy walk `T`-step amplitude is entrywise `δ`-close to the target …
-    (hSz : ∀ p q : V × V, ‖(G.SzegedyWalk ^ T) p q - U_target p q‖ ≤ δ) :
-    -- … then for every discretisation slack `ε > 0` the target is approximated
-    -- to within `δ + ε` — the Childs-2010 correspondence cast as an `ε`-slack
-    -- estimate. -/
-    ∀ ε : ℝ, 0 < ε →
-      ∀ p q : V × V, ‖(G.SzegedyWalk ^ T) p q - U_target p q‖ ≤ δ + ε := by
-  intro ε hε p q
-  exact le_trans (hSz p q) (by linarith)
-
-/-! ## §7 Quantum search via the Grover walk
+/-! ## §6 Quantum search via the Grover walk
 
 Search for a marked set `M` iterates `markedGroverWalk G M = U · R_M` from the
 uniform arc state.  Aharonov–Ambainis–Kempe–Vazirani (STOC 2001) show that on
@@ -1544,60 +1514,92 @@ theorem uniformArcState_unit {V : Type u} [Fintype V] [DecidableEq V] [Nonempty 
   push_cast
   field_simp
 
-/-- **Equitable-partition reduction for Grover search.**  If `M` is a union
-of cells of an equitable partition `P`, then Grover search on `G` reduces
-to Grover search on the quotient: the Grover walk preserves the cell-
-uniform subspace, the marked subspace lifts from the quotient, and the
-search amplitude is unchanged. -/
-theorem grover_search_equitable_reduction
-    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
+/-- When the marked set `M` is a union of cells (`x ∈ M ↔ P.cells x ∈ N`), the
+marking oracle acts on each doubled cell-uniform generator `e_i ⊗ e_j` by the
+sign of the position cell `j`. -/
+theorem EquitablePartition.markOracle_mulVec_doubledCellUniformVec
+    {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
     {I : Type v} [Fintype I] [DecidableEq I]
-    (G : SimpleGraph V) [DecidableRel G.Adj] (M : Finset V)
-    (G' : WeightedGraph V) (P : EquitablePartition G' I)
-    (hME : P.MagnitudeEquitable)
-    (M_lift : Finset I)
-    (_h : ∀ x : V, x ∈ M ↔ P.cells x ∈ M_lift) :
-    -- The Szegedy/Grover walk on `G'` preserves the doubled cell-uniform
-    -- subspace, so the search dynamics descend to the quotient.
-    ∀ ψ : (V × V) → ℂ,
-      ψ ∈ P.doubledCellUniformSubspace →
-      (G'.SzegedyWalk.mulVec ψ) ∈ P.doubledCellUniformSubspace := by
-  -- This is exactly `dtqw_equitable_lift` for `G'`; the marked-set lift `_h` is what
-  -- makes the *search* (as opposed to mere walk) descend, used in the amplitude bound.
-  exact EquitablePartition.dtqw_equitable_lift P hME
+    (P : EquitablePartition G I) (M : Finset V) (N : Finset I)
+    (hM : ∀ x : V, x ∈ M ↔ P.cells x ∈ N) (i j : I) :
+    (markOracle M).mulVec (P.doubledCellUniformVec i j)
+      = (if j ∈ N then (-1 : ℂ) else 1) • P.doubledCellUniformVec i j := by
+  funext p
+  rw [markOracle, Matrix.mulVec_diagonal]
+  simp only [Pi.smul_apply, smul_eq_mul, EquitablePartition.doubledCellUniformVec,
+    EquitablePartition.cellUniformVec]
+  by_cases hp : P.cells p.2 = j
+  · subst hp
+    by_cases hx : p.2 ∈ M
+    · have hN : P.cells p.2 ∈ N := (hM p.2).mp hx
+      simp [hx, hN]
+    · have hN : P.cells p.2 ∉ N := fun h => hx ((hM p.2).mpr h)
+      simp [hx, hN]
+  · simp [hp]
 
-/-! ## §8 Continuous limit: Szegedy → CTQW
+/-- The marking oracle of a union of cells preserves the doubled cell-uniform
+subspace. -/
+theorem EquitablePartition.markOracle_preserves_doubled
+    {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
+    {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) (M : Finset V) (N : Finset I)
+    (hM : ∀ x : V, x ∈ M ↔ P.cells x ∈ N)
+    (ψ : (V × V) → ℂ) (hψ : ψ ∈ P.doubledCellUniformSubspace) :
+    (markOracle M).mulVec ψ ∈ P.doubledCellUniformSubspace := by
+  unfold EquitablePartition.doubledCellUniformSubspace at hψ ⊢
+  induction hψ using Submodule.span_induction with
+  | mem x hx =>
+    obtain ⟨⟨i, j⟩, rfl⟩ := hx
+    rw [P.markOracle_mulVec_doubledCellUniformVec M N hM]
+    exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨(i, j), rfl⟩)
+  | zero => rw [Matrix.mulVec_zero]; exact Submodule.zero_mem _
+  | add x y _ _ hx hy => rw [Matrix.mulVec_add]; exact Submodule.add_mem _ hx hy
+  | smul a x _ hx => rw [Matrix.mulVec_smul]; exact Submodule.smul_mem _ a hx
 
-For a fixed graph `G`, the Szegedy walk iterated and rescaled converges
-(in operator norm, on the appropriate invariant subspace) to the CTQW
-generated by `G.adj`.  This is the "continuous limit" of the
-correspondence, complementary to §6: the Trotter direction goes CTQW →
-DTQW, this direction goes DTQW → CTQW.
+/-- **Equitable-partition reduction of Szegedy search.**  If the marked set `M`
+is a union of cells of a magnitude-equitable partition `P`, the search step
+`U_Sz · R_M` preserves the doubled cell-uniform subspace: search started in the
+quotient stays in the quotient. -/
+theorem szegedy_search_equitable_lift
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V] {G : WeightedGraph V}
+    {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (M : Finset V) (N : Finset I) (hM : ∀ x : V, x ∈ M ↔ P.cells x ∈ N)
+    (ψ : (V × V) → ℂ) (hψ : ψ ∈ P.doubledCellUniformSubspace) :
+    (G.SzegedyWalk * markOracle M).mulVec ψ ∈ P.doubledCellUniformSubspace := by
+  rw [← Matrix.mulVec_mulVec]
+  exact P.dtqw_equitable_lift hME _ (P.markOracle_preserves_doubled M N hM ψ hψ)
+
+/-- The whole search run stays in the quotient: every power of the search step
+`U_Sz · R_M` preserves the doubled cell-uniform subspace. -/
+theorem szegedy_search_pow_equitable_lift
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V] {G : WeightedGraph V}
+    {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (M : Finset V) (N : Finset I) (hM : ∀ x : V, x ∈ M ↔ P.cells x ∈ N) (T : ℕ)
+    (ψ : (V × V) → ℂ) (hψ : ψ ∈ P.doubledCellUniformSubspace) :
+    ((G.SzegedyWalk * markOracle M) ^ T).mulVec ψ ∈ P.doubledCellUniformSubspace := by
+  induction T generalizing ψ with
+  | zero => rwa [pow_zero, Matrix.one_mulVec]
+  | succ n ih =>
+    rw [pow_succ, ← Matrix.mulVec_mulVec]
+    exact ih _ (szegedy_search_equitable_lift P hME M N hM ψ hψ)
+
+/-! ## §7 Continuous limit: Szegedy → CTQW
+
+Childs (*Commun. Math. Phys.* 294, 2010) shows that the rescaled Szegedy walk
+converges to the CTQW generated by `G.adj`.  That convergence is not proved
+here.  What is proved is the finite-dimensional step from entrywise convergence
+to a bound uniform over all entries.
 -/
 
-/-- **Continuous-limit theorem (Szegedy → CTQW), conditional form.**
-As the step count `k → ∞` with the appropriate rescaling `t = k · ε` (with
-`ε = 1/k` to keep `t` fixed), the iterated Szegedy walk — read on its invariant
-subspace as an approximant family `Uapprox k` on the arc space `V × V` —
-converges entrywise to the **doubled CTQW propagator** `evolve t ⊗ evolve t`,
-i.e. `Uapprox k (x,y) (x',y') → (G.evolve t)_{x x'} · (G.evolve t)_{y y'}`.
-
-*Given* Childs convergence (the deep analytic input, carried as the hypothesis
-`hconv`, exactly as `dtqw_ctqw_correspondence` above carries its approximation
-hypothesis `hSz`), this theorem concludes the **uniform entrywise `ε`–`N`
-approximation**: for every slack `ε > 0` there is a stage `N` beyond which
-*every* arc-entry of `Uapprox k` is within `ε` of the CTQW propagator entry.
-The conclusion consumes `hconv` essentially (an arbitrary `Uapprox` need not
-converge), and is true because the arc index set `(V × V) × (V × V)` is
-finite, so the per-entry Childs limits are uniform over it.
-
-The deep analytic content — that the rescaled Szegedy iterates *do* converge
-entrywise to `evolve t ⊗ evolve t` — is precisely `hconv`; the present theorem
-packages that limit into a uniform approximation bound.
-
-Reference: Childs, "On the relationship between continuous- and discrete-
-time quantum walk", *Commun. Math. Phys.* 294, 581–603 (2010). -/
-theorem szegedy_ctqw_limit {V : Type u} [Fintype V] [DecidableEq V]
+/-- **Pointwise convergence to the doubled CTQW propagator is uniform.**  Let
+`Uapprox k` be any family of matrices on the arc space `V × V` whose entries
+converge to those of `evolve t ⊗ evolve t`.  Since the index set is finite, the
+convergence is uniform: for every `ε > 0` there is a stage `N` beyond which
+every entry is within `ε` of its limit.  The hypothesis `hconv` is where the
+Childs convergence of the rescaled Szegedy iterates would enter. -/
+theorem szegedy_ctqw_limit_of_pointwise_conv {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (t : ℝ)
     (Uapprox : ℕ → Matrix (V × V) (V × V) ℂ)
     (hconv : ∀ p q : V × V,
@@ -1624,7 +1626,7 @@ theorem szegedy_ctqw_limit {V : Type u} [Fintype V] [DecidableEq V]
   refine ⟨Finset.univ.sup Nf, fun k hk p q => ?_⟩
   exact hNf (p, q) k (le_trans (Finset.le_sup (Finset.mem_univ (p, q))) hk)
 
-/-! ## §9 Round-up
+/-! ## §8 Round-up
 
 The DTQW story in Graphplay tracks the CTQW story file-for-file:
 
@@ -1634,9 +1636,8 @@ The DTQW story in Graphplay tracks the CTQW story file-for-file:
 * `dtqw_equitable_lift` mirrors `cellUniformSubspace_invariant`
   (`Equitable.lean`);
 
-The two bridges `dtqw_ctqw_correspondence` (Trotter) and
-`szegedy_ctqw_limit` (continuous limit) record the formal sense in which
-the two paradigms are equivalent on equitable-partition graphs.
+* `szegedy_search_pow_equitable_lift` reduces Szegedy search for a union of
+  cells to the quotient.
 -/
 
 end Graphplay

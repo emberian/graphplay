@@ -32,9 +32,7 @@ The two Tower 3 statements that we expose here are:
      exactly the Tower 3 specialization of the operator-system picture to a commutative
      family of normal matrices (1907.04729, §3).
 
-These statements are proven.  (The chromatic numbers remain placeholder
-definitions and no inequalities are stated against them; see the note at the
-bottom of the file.)
+The game-based quantum chromatic number is defined in `Graphplay.QuantumCSP`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -539,30 +537,5 @@ theorem BoseMesner.comm
   | zero => simp
   | add x y _ _ hx hy => rw [Matrix.mul_add, Matrix.add_mul, hx, hy]
   | smul a x _ hx => rw [Matrix.mul_smul, Matrix.smul_mul, hx]
-
-/-! ## Quantum chromatic number
-
-We expose the quantum chromatic number `χ_q(S)` of a quantum graph only at the
-level of placeholder *definitions*: a full development requires the quantum-strategy
-formalism (projective measurements / Naimark dilation / nonlocal games), which lives
-in `Graphplay.QuantumCSP` (where the colouring game's `QuantumValue` /
-`ClassicalValue` give the chromatic numbers stub-independent content).
-
-NOTE.  The classical bound `χ_q(S) ≤ χ(S)` is **not** stated here.  With the two
-numbers defined as the `0` placeholders below, any such theorem would be the
-contentless `0 ≤ 0` — it would not establish the real Lovász-theta /
-nonlocal-game inequality its name would claim.  The stub-independent half of
-the chromatic chain is
-`QuantumCSP.quantumColorable_imp_one_le_quantumValue`. -/
-
-/-- The **quantum chromatic number** of a quantum graph. Placeholder `0`
-definition; the rigorous value (via projective-measurement strategies for the
-graph colouring game) is developed in `Graphplay.QuantumCSP`, not here.  Carries no
-content on its own — do not state inequalities against it at this scaffold layer. -/
-def QuantumChromatic {n : ℕ} (_S : QuantumGraph n) : ℕ := 0
-
-/-- The classical chromatic number of a classical graph, viewed as a quantum graph
-via its adjacency operator system.  Placeholder `0` definition (see `QuantumChromatic`). -/
-def Chromatic {n : ℕ} (_S : QuantumGraph n) : ℕ := 0
 
 end Graphplay

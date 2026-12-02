@@ -32,7 +32,7 @@ This file:
   `K_n_quantum`, the adjacency part `OperatorSystem.adj`, the tensor
   product, and the Stinespring dilation as a UCP-morphism construction;
 * states the open connection to quantum-chromatic numbers
-  (`Graphplay.QuantumCSP.quantumChromaticNumber`) and the Tsirelson chain
+  (`Graphplay.quantumChromaticNumber`, `Graphplay/QuantumCSP.lean`) and the Tsirelson chain
   `θ ≤ θ_q ≤ χ_q ≤ χ`.
 
 Both Choi's CP⟺Choi-PSD theorem (`isCompletelyPositive_iff_choi_posSemidef`)
@@ -1212,9 +1212,8 @@ satisfying a certain *zero-pattern* condition encoding the graph coloring
 constraint (cf. Stahlke 2014, arXiv:1405.5254 §IV; Mančinska–Roberson,
 *Quantum homomorphisms*, J. Combin. Theory B 2016).
 
-This conjecturally recovers, on the nose, the `quantumChromaticNumber`
-defined in `Graphplay/Relational.lean` (and re-exported in
-`Graphplay/QuantumCSP.lean`). Stating the precise correspondence is the
+This conjecturally recovers, on the nose, the game-based
+`Graphplay.quantumChromaticNumber` defined in `Graphplay/QuantumCSP.lean`. Stating the precise correspondence is the
 content of the next two declarations. -/
 
 /-- The **operator-system characterisation of quantum colorings**: a

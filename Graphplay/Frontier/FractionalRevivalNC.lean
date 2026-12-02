@@ -666,7 +666,7 @@ def Graphon.IsFR {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 /-- **Graphon FR limit theorem (assembly from the limit-produced FR data).**
 
 Following the pattern of the sibling limit theorems
-(`ConsistentPartitionSequence.limit_exists`, `quotient_cauchy`), we take the
+(`ConsistentPartitionSequence.quotient_cauchy`), we take the
 **cut-norm-limit-produced FR data as hypotheses** — the normalisation `hnorm`
 and the three limiting `L²` amplitude identities (`hαamp` interior, `hβamp`
 off-diagonal, `hannih` third-bump annihilation) that a convergent finite FR

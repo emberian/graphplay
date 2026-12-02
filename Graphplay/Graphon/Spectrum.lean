@@ -540,17 +540,14 @@ theorem constant_op_slice [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
   rw [show (μ.real Set.univ : ℝ) = (μ Set.univ).toReal from rfl]
   ring
 
-/-- A constant non-zero graphon has a single non-zero L²-eigenvalue
-(the constant function `1`); the orthogonal complement has spectrum `{0}`,
-and the only invariant cell-uniform sector is one-dimensional.
+/-- For a constant graphon `W ≡ c` on an atomless finite measure space,
+`c · μ(Ω)` lies in the point spectrum of `W.op`, with the constant function
+`1 ∈ L²(μ)` as eigenvector.
 
-**Proven** for the canonical *atomless* constant graphon (the `K_n`-limit
-regime, e.g. Lebesgue measure on `[0,1]`): the witness is the constant
-function `1 ∈ L²(μ)` (`indicatorConstLp` over the whole space).  By
-`constant_op_slice` the slice integral `∫ y, W.kernel x y ∂μ = c · μ(Ω)` for
-a.e. `x`, so `W.op 1 = (c · μ(Ω)) • 1`.  The `[NoAtoms μ]` hypothesis is the
-genuine atomless requirement (see `constant_op_slice`). -/
-theorem constant_pointSpectrum [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ) (_hc : c ≠ 0)
+By `constant_op_slice` the slice integral `∫ y, W.kernel x y ∂μ = c · μ(Ω)` for
+a.e. `x`, so `W.op 1 = (c · μ(Ω)) • 1`.  The measure is atomless because a
+graphon kernel vanishes on the diagonal (see `constant_op_slice`). -/
+theorem constant_pointSpectrum [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
     (hW : W.IsConstant c) (hμ : μ Set.univ ≠ ∞) (hμ0 : μ Set.univ ≠ 0) :
     (c * (μ Set.univ).toReal) ∈ W.pointSpectrum := by
   classical
@@ -883,8 +880,7 @@ theorem cellUniformPST_decouples_from_continuous
     -- subspace: it is exactly finite PST on the symmetric quotient matrix
     -- `P.symmQuotient`, with no reference to the continuous part of `W.op`.
     IsCellUniformPST W P i j τ ↔ IsPST_finite P.symmQuotient i j τ :=
-  -- genuine: this is the headline PST theorem of `Graphon/PST.lean`, which is
-  -- itself proven (modulo the single named `exp`-lift gap it depends on).
+  -- the headline PST theorem of `Graphon/PST.lean`
   Graphon.cellUniformPST_iff_quotientPST P i j τ
 
 /-! ## 5. Wave-packet PST: a generalisation to non-eigenstate transfer
@@ -930,19 +926,12 @@ theorem isCellUniformPST_iff_isWavePacketTransfer
 `φ₀` to a **unit phase** times `φ₁`:
 $$ \mathrm{WavePacketPST} \iff \exists\, \alpha \in \mathbb{R},\;
    W.\mathrm{evolve}(\tau)\,\varphi_0 = e^{i\alpha}\,\varphi_1. $$
-This is the genuine "transfer up to a phase" reformulation of the
-modulus-one inner-product condition (Cauchy–Schwarz equality case for unit
-vectors), and is the right Tower-4 shape of the finite Godsil criterion.
-
-The `HasPointSpectrum` hypothesis is recorded for context (in the pure-point
-regime the phase `α` is computed from the eigenvalue ratios, the Godsil
-condition); the equivalence itself holds generally for unit vectors.  **Proven**
-axiom-cleanly via the `Lp` Cauchy–Schwarz equality characterisation
-`norm_inner_eq_norm_iff` (colinearity with a unit-modulus scalar) plus the
-unitarity of `evolve`. -/
-theorem isWavePacketTransfer_pointSpectrum
+This is the "transfer up to a phase" reformulation of the modulus-one
+inner-product condition: the Cauchy–Schwarz equality case for unit vectors
+(`norm_inner_eq_norm_iff`) together with the unitarity of `evolve`.  It holds
+for every graphon, with no assumption on the spectrum. -/
+theorem isWavePacketTransfer_iff_exists_phase
     (W : Graphon Ω μ) (phi0 phi1 : Lp ℂ 2 μ) (τ : ℝ)
-    (_h : W.HasPointSpectrum)
     (hphi0 : ‖phi0‖ = 1) (hphi1 : ‖phi1‖ = 1) :
     W.IsWavePacketTransfer phi0 phi1 τ ↔
       ∃ α : ℝ, W.evolve τ phi0 = (Complex.exp (Complex.I * α)) • phi1 := by

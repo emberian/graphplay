@@ -21,9 +21,8 @@ relational signatures.  The two main reasons this tower exists:
   here is what lets the spectral lifting of Tower 2 actually carry to
   the quantum side.
 
-This is a scaffold: it lays out
-the *shape* of the layer so the surrounding towers can refer to it; several
-constructions are statement-level placeholders.
+The layer is used by the hypergraph walks of `Frontier/HypergraphPST.lean`
+and the CSP / nonlocal-game development of `QuantumCSP.lean`.
 -/
 
 import Mathlib.Combinatorics.SimpleGraph.Basic
@@ -324,29 +323,96 @@ We package this as a `Prop`-valued condition first, then bundle it. -/
 
 namespace RelEquitablePartition
 
-/-- For a relational structure `A` of arity `k` on a finite type `V`,
-together with a partition `cells : V → I`, the number of tuples
-satisfying the relation `s`, with prescribed cell labels `idx`, and
-with the `pos`-th vertex pinned to a chosen value `v`.
-
-This is the basic count that has to be cell-uniform for an equitable
-partition. -/
-def countExt {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+open Classical in
+/-- The extensions of `v`: the tuples `f` satisfying the relation `s`, with
+prescribed cell labels (`cells (f i) = idx i` for every position `i`), and with
+the `pos`-th vertex pinned to `v`. -/
+noncomputable def extSet {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
     {I : Type w} [DecidableEq I]
-    (_A : RelStructure σ V) (_cells : V → I)
+    (A : RelStructure σ V) (cells : V → I)
     (s : σ.symbols)
-    (_idx : Fin (σ.arity s) → I)
-    (_pos : Fin (σ.arity s))
-    (_v : V) : ℕ :=
-  -- Number of `k`-tuples `f : Fin (σ.arity s) → V` with `f pos = v`,
-  -- `cells (f i) = idx i` for every `i`, and `A.rel s f`.
-  --
-  -- This count is morally
-  --   `#{ f | f pos = v ∧ (∀ i, cells (f i) = idx i) ∧ A.rel s f }`
-  -- but to spell that out we'd need `Decidable (A.rel s f)`.  The actual
-  -- implementation is deferred — the layer this file lives in is
-  -- statements, not computations.
-  0  -- placeholder; replace once Tower 2 commits to a decidability mode.
+    (idx : Fin (σ.arity s) → I)
+    (pos : Fin (σ.arity s))
+    (v : V) : Finset (Fin (σ.arity s) → V) :=
+  Finset.univ.filter (fun f : Fin (σ.arity s) → V =>
+    f pos = v ∧ (∀ i, cells (f i) = idx i) ∧ A.rel s f)
+
+open Classical in
+theorem mem_extSet {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    {I : Type w} [DecidableEq I]
+    {A : RelStructure σ V} {cells : V → I} {s : σ.symbols}
+    {idx : Fin (σ.arity s) → I} {pos : Fin (σ.arity s)} {v : V}
+    {f : Fin (σ.arity s) → V} :
+    f ∈ extSet A cells s idx pos v
+      ↔ f pos = v ∧ (∀ i, cells (f i) = idx i) ∧ A.rel s f := by
+  unfold extSet
+  rw [Finset.mem_filter]
+  exact and_iff_right (Finset.mem_univ _)
+
+/-- For a relational structure `A` on a finite type `V` with a cell map
+`cells : V → I`, the number of tuples `f` satisfying the relation `s`, with
+prescribed cell labels (`cells (f i) = idx i` for every position `i`), and with
+the `pos`-th vertex pinned to `v`:
+
+    #{ f | f pos = v ∧ (∀ i, cells (f i) = idx i) ∧ A.rel s f }.
+
+This is the count that has to be cell-uniform for an equitable partition. -/
+noncomputable def countExt {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    {I : Type w} [DecidableEq I]
+    (A : RelStructure σ V) (cells : V → I)
+    (s : σ.symbols)
+    (idx : Fin (σ.arity s) → I)
+    (pos : Fin (σ.arity s))
+    (v : V) : ℕ :=
+  (extSet A cells s idx pos v).card
+
+/-- The count vanishes unless the pinned vertex lies in the cell prescribed for
+its position. -/
+theorem countExt_eq_zero_of_ne {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    {I : Type w} [DecidableEq I]
+    (A : RelStructure σ V) (cells : V → I) (s : σ.symbols)
+    (idx : Fin (σ.arity s) → I) (pos : Fin (σ.arity s)) (v : V)
+    (h : cells v ≠ idx pos) :
+    countExt A cells s idx pos v = 0 := by
+  unfold countExt
+  refine Finset.card_eq_zero.mpr (Finset.eq_empty_of_forall_notMem fun f hf => ?_)
+  obtain ⟨hf0, hc, -⟩ := mem_extSet.mp hf
+  apply h
+  rw [← hf0]
+  exact hc pos
+
+open Classical in
+/-- The `s`-tuples through `v` at position `pos`. -/
+noncomputable def posSet {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    (A : RelStructure σ V) (s : σ.symbols) (pos : Fin (σ.arity s)) (v : V) :
+    Finset (Fin (σ.arity s) → V) :=
+  Finset.univ.filter (fun f : Fin (σ.arity s) → V => f pos = v ∧ A.rel s f)
+
+open Classical in
+theorem mem_posSet {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    {A : RelStructure σ V} {s : σ.symbols} {pos : Fin (σ.arity s)} {v : V}
+    {f : Fin (σ.arity s) → V} :
+    f ∈ posSet A s pos v ↔ f pos = v ∧ A.rel s f := by
+  unfold posSet
+  rw [Finset.mem_filter]
+  exact and_iff_right (Finset.mem_univ _)
+
+/-- The number of `s`-tuples through `v` at position `pos`. -/
+noncomputable def posDegree {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    (A : RelStructure σ V) (s : σ.symbols) (pos : Fin (σ.arity s)) (v : V) : ℕ :=
+  (posSet A s pos v).card
+
+/-- With a single cell the cell constraints are void and `countExt` is the
+positional degree. -/
+theorem countExt_unit {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    (A : RelStructure σ V) (cells : V → Unit) (s : σ.symbols)
+    (idx : Fin (σ.arity s) → Unit) (pos : Fin (σ.arity s)) (v : V) :
+    countExt A cells s idx pos v = posDegree A s pos v := by
+  unfold countExt posDegree
+  congr 1
+  ext f
+  rw [mem_extSet, mem_posSet]
+  exact ⟨fun h => ⟨h.1, h.2.2⟩, fun h => ⟨h.1, fun _ => rfl, h.2⟩⟩
 
 end RelEquitablePartition
 
@@ -376,8 +442,22 @@ structure RelEquitablePartition
 
 namespace RelEquitablePartition
 
-/-- The trivial (finest) equitable partition: every vertex is its own
-cell.  Trivially equitable for any relational structure. -/
+/-- Two vertices in the same cell have equal extension counts for every tuple
+type and anchor position. -/
+theorem countExt_eq
+    {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    {A : RelStructure σ V} {I : Type w} [DecidableEq I]
+    (π : RelEquitablePartition A I) (s : σ.symbols)
+    (idx : Fin (σ.arity s) → I) (pos : Fin (σ.arity s)) {v w : V}
+    (h : π.cells v = π.cells w) :
+    countExt A π.cells s idx pos v = countExt A π.cells s idx pos w := by
+  by_cases hv : π.cells v = idx pos
+  · exact π.uniform s idx pos v w h hv
+  · rw [countExt_eq_zero_of_ne A π.cells s idx pos v hv,
+      countExt_eq_zero_of_ne A π.cells s idx pos w (fun hw => hv (h.trans hw))]
+
+/-- The finest partition: every vertex is its own cell.  Equitable for any
+relational structure, since two vertices in the same cell coincide. -/
 def discrete
     {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
     (A : RelStructure σ V) :
@@ -385,42 +465,71 @@ def discrete
   cells := fun v => v
   uniform := by
     intro s idx pos v w hvw _
-    -- If `cells v = cells w` then `v = w` because cells = id.
     cases hvw
     rfl
 
-/-- The trivial (coarsest) equitable partition: every vertex is in the
-unique cell.  Equitable because the count is the same constant for any
-`v`. -/
+/-- The coarsest partition: a single cell.  It is equitable exactly when the
+structure is regular at every position, i.e. `posDegree A s pos` is constant;
+`arrow_isEmpty_relEquitablePartition_unit` shows the hypothesis cannot be
+dropped. -/
 def indiscrete
     {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
-    (A : RelStructure σ V) :
+    (A : RelStructure σ V)
+    (hreg : ∀ (s : σ.symbols) (pos : Fin (σ.arity s)) (v w : V),
+      posDegree A s pos v = posDegree A s pos w) :
     RelEquitablePartition A Unit where
   cells := fun _ => ()
   uniform := by
-    -- All vertices land in the same cell, and `countExt` was set to
-    -- the placeholder `0`, which is trivially constant.
-    intros; rfl
+    intro s idx pos v w _ _
+    rw [countExt_unit, countExt_unit]
+    exact hreg s pos v w
+
+/-- A one-cell equitable partition forces positional regularity. -/
+theorem posDegree_eq_of_unit
+    {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
+    {A : RelStructure σ V} (π : RelEquitablePartition A Unit)
+    (s : σ.symbols) (pos : Fin (σ.arity s)) (v w : V) :
+    posDegree A s pos v = posDegree A s pos w := by
+  rw [← countExt_unit A π.cells s (fun _ => ()) pos v,
+    ← countExt_unit A π.cells s (fun _ => ()) pos w]
+  exact π.countExt_eq s _ pos rfl
+
+/-- The one-arrow digraph `0 → 1` on `Fin 2`. -/
+def arrow : RelStructure Signature.graph (Fin 2) where
+  rel := fun (_ : Unit) (f : Fin 2 → Fin 2) => f 0 = 0 ∧ f 1 = 1
+
+/-- The one-cell partition of the arrow `0 → 1` is not equitable: the source has
+one out-neighbour and the target has none. -/
+theorem arrow_isEmpty_relEquitablePartition_unit :
+    IsEmpty (RelEquitablePartition arrow Unit) := by
+  refine ⟨fun π => ?_⟩
+  have h := posDegree_eq_of_unit π () (0 : Fin 2) 0 1
+  have h1 : posDegree arrow () (0 : Fin 2) 1 = 0 := by
+    unfold posDegree
+    refine Finset.card_eq_zero.mpr (Finset.eq_empty_of_forall_notMem fun f hf => ?_)
+    obtain ⟨hf0, hr, -⟩ := mem_posSet.mp hf
+    exact absurd (hf0.symm.trans hr) (by decide)
+  have h0 : 0 < posDegree arrow () (0 : Fin 2) 0 := by
+    unfold posDegree
+    exact Finset.card_pos.mpr
+      ⟨![0, 1], mem_posSet.mpr ⟨rfl, rfl, rfl⟩⟩
+  omega
 
 end RelEquitablePartition
 
 /-! ### Tower-2 bridge: hypergraph Laplacians
 
-Given a k-uniform hypergraph (encoded as a relational structure on the
-signature `Signature.kUniform k`), we build a complex incidence
-matrix `B : V × E → ℂ` whose entries are roots of unity
-(`exp (2π i · (position in edge) / k)`), and form the *hypergraph
-Laplacian*
+Given a `k`-uniform hypergraph with hyperedges enumerated by `edge : E → Fin k → V`,
+the complex incidence matrix `B : Matrix V E ℂ` has entries built from the roots
+of unity `exp (2π i · (position in edge) / k)`, and the *hypergraph Laplacian* is
 
     L := D - B Bᴴ
 
-where `D` is the diagonal vertex-degree matrix.  This Laplacian is
-Hermitian and loopless-on-the-diagonal-in-the-right-sense, so it
-embeds into Tower 2's `WeightedGraph` shape — and any
-`RelEquitablePartition` on the original hypergraph induces a Tower-2
-`EquitablePartition` on `L`, hence the spectral lifting of Tower 2
-("the quotient matrix has the same nonzero eigenvalues as the
-parent") carries over to hypergraphs unchanged. -/
+where `D` is the diagonal of `B Bᴴ`.  It is Hermitian with zero diagonal, hence a
+`WeightedGraph`.  When `edge` enumerates the hyperedges of a simple hypergraph
+`H` without repetition, every `RelEquitablePartition` of `H` is an
+`EquitablePartition` of `L` (`equitable_partition_lifts`), so the quotient
+theory of Tower 2 applies to hypergraph spectra. -/
 
 namespace Hypergraph
 
@@ -430,40 +539,42 @@ variable (k : ℕ) (V : Type u) [Fintype V] [DecidableEq V]
 structure: one relation symbol of arity `k`. -/
 abbrev KUniform : Type _ := RelStructure (Signature.kUniform k) V
 
-/-- The vertex–edge incidence matrix, given a finite set of hyperedges
-`E` along with their incidence data.  Each hyperedge is a function
-`Fin k → V`; the incidence entry `B v e` is the root of unity
-`exp (2π i · pos / k)` summed over positions `pos` at which `v` sits in
-edge `e`.
+/-- The position phase `exp (2π i · p / k)`, a `k`-th root of unity. -/
+noncomputable def phase (p : Fin k) : ℂ :=
+  Complex.exp (2 * Real.pi * Complex.I * ((p : ℕ) : ℂ) / (k : ℂ))
 
-For typical (set-style) hyperedges each vertex appears in a given edge
-at most once, and the sum collapses to a single root of unity. -/
-def incidence
+theorem phase_mul_star (p : Fin k) : phase k p * star (phase k p) = 1 := by
+  have h : (2 * Real.pi * Complex.I * ((p : ℕ) : ℂ) / (k : ℂ))
+      = ((2 * Real.pi * (p : ℕ) / k : ℝ) : ℂ) * Complex.I := by
+    push_cast; ring
+  unfold phase
+  rw [h, Complex.star_def, Complex.mul_conj, Complex.normSq_eq_norm_sq,
+    Complex.norm_exp_ofReal_mul_I]
+  simp
+
+/-- The vertex–edge incidence matrix of the hyperedge family
+`edge : E → Fin k → V`: the entry `B v e` is the sum of the phases
+`exp (2π i · p / k)` over the positions `p` at which `v` sits in edge `e`.
+
+For hyperedges without repeated vertices the sum has at most one term. -/
+noncomputable def incidence
     (E : Type _) [Fintype E] [DecidableEq E]
-    (_edge : E → (Fin k → V)) :
+    (edge : E → (Fin k → V)) :
     Matrix V E ℂ :=
-  -- Placeholder body — once Tower 2 picks an explicit root of unity
-  -- formula we instantiate it here.  The Laplacian below only needs
-  -- `B * Bᴴ` to be Hermitian and positive semidefinite, which is
-  -- automatic from any `B : Matrix V E ℂ`.
-  0
+  fun v e => ∑ p : Fin k, if edge e p = v then phase k p else 0
 
-/-- The diagonal degree matrix of a hypergraph. -/
-def degreeMatrix
+/-- The diagonal degree matrix of a hypergraph: the diagonal of `B Bᴴ`,
+`D v v = ∑ e, |B v e|²`. -/
+noncomputable def degreeMatrix
     (E : Type _) [Fintype E] [DecidableEq E]
-    (_edge : E → (Fin k → V)) :
+    (edge : E → (Fin k → V)) :
     Matrix V V ℂ :=
-  0  -- concrete placeholder diagonal degree matrix (the `0` normalisation;
-     -- `Frontier/HypergraphPST.lean` depends on this `0` value)
+  Matrix.diagonal (fun v =>
+    ((incidence k V E edge) * (incidence k V E edge).conjTranspose) v v)
 
-/-- The hypergraph Laplacian `L = D - B Bᴴ`, packaged as a Tower-2
-`WeightedGraph`.
-
-The Hermitian condition follows from `(B Bᴴ)ᴴ = B Bᴴ`; looplessness
-(`L v v = 0`) requires that the diagonal of `D` exactly cancel the
-diagonal of `B Bᴴ`, which holds for the standard normalisations of the
-incidence matrix.  In this scaffold both hold trivially against the `0`
-placeholders. -/
+/-- The hypergraph Laplacian `L = D - B Bᴴ` as a `WeightedGraph`.  It is
+Hermitian because `B Bᴴ` is and its diagonal is real, and it has zero diagonal
+because `D` is the diagonal of `B Bᴴ`. -/
 noncomputable def laplacian
     (E : Type _) [Fintype E] [DecidableEq E]
     (edge : E → (Fin k → V)) :
@@ -471,46 +582,230 @@ noncomputable def laplacian
   adj := degreeMatrix k V E edge -
          (incidence k V E edge) * (incidence k V E edge).conjTranspose
   herm := by
-    -- `(D - B Bᴴ)ᴴ = Dᴴ - (Bᴴᴴ Bᴴ) = D - B Bᴴ`: `D` (the diagonal degree
-    -- matrix, here the `0` placeholder) is Hermitian, and `B Bᴴ` is Hermitian
-    -- for any `B` since `(B Bᴴ)ᴴ = Bᴴᴴ Bᴴ = B Bᴴ`.
-    have hD : degreeMatrix k V E edge = (0 : Matrix V V ℂ) := rfl
-    have hB : incidence k V E edge = (0 : Matrix V E ℂ) := rfl
-    rw [hD, hB]
-    unfold Matrix.IsHermitian
-    simp
+    have hB : ((incidence k V E edge) * (incidence k V E edge).conjTranspose).IsHermitian :=
+      Matrix.isHermitian_mul_conjTranspose_self _
+    refine Matrix.IsHermitian.sub ?_ hB
+    unfold degreeMatrix
+    rw [Matrix.isHermitian_diagonal_iff]
+    intro v
+    exact hB.apply v v
   loopless := by
     intro v
-    -- On the diagonal: `D v v - (B Bᴴ) v v`.  With the placeholder
-    -- `degreeMatrix = 0` and `incidence = 0`, both diagonal terms vanish.
-    have hD : degreeMatrix k V E edge = (0 : Matrix V V ℂ) := rfl
-    have hB : incidence k V E edge = (0 : Matrix V E ℂ) := rfl
-    rw [hD, hB]
-    simp
+    rw [Matrix.sub_apply]
+    unfold degreeMatrix
+    rw [Matrix.diagonal_apply_eq, sub_self]
 
-/-- **Tower-2 bridge (statement).**  Every `RelEquitablePartition` on
-a k-uniform hypergraph `H` induces a Tower-2 equitable partition on
-the associated Laplacian `laplacian k V E edge`.  As a consequence,
-the spectral-lifting theorem of Tower 2 — "the quotient matrix has
-the same nonzero eigenvalues as the parent" — applies verbatim to
-hypergraph spectra.
+/-- `edge` enumerates the hyperedges of `H` without repetition. -/
+structure IsEdgeEnumeration (H : KUniform k V) {E : Type v} (edge : E → (Fin k → V)) :
+    Prop where
+  /-- Distinct indices give distinct hyperedges. -/
+  injective : Function.Injective edge
+  /-- The enumerated tuples are exactly the related ones. -/
+  rel_iff : ∀ f : Fin k → V, H.rel () f ↔ ∃ e, edge e = f
 
-The Tower-2 `EquitablePartition` type lives in `Graphplay/Weighted.lean`
-(referenced by path only here, since this scaffold is built without
-the actual Tower-2 file).  The statement is included as a `True`-valued
-placeholder so dependent files can refer to it. -/
+section Lift
+
+variable {k} {V}
+variable {E : Type v} [Fintype E] [DecidableEq E] (edge : E → (Fin k → V))
+variable {I : Type w} [Fintype I] [DecidableEq I]
+
+omit [DecidableEq E] [Fintype I] in
+/-- For an edge enumeration, the number of hyperedges through `x` at position
+`p` with cell pattern `c` is the relational extension count. -/
+theorem card_edge_filter_eq_countExt {H : KUniform k V}
+    (henum : IsEdgeEnumeration k V H edge) (cells : V → I)
+    (c : Fin k → I) (p : Fin k) (x : V) :
+    (Finset.univ.filter
+        (fun e : E => edge e p = x ∧ (fun q => cells (edge e q)) = c)).card
+      = RelEquitablePartition.countExt H cells () c p x := by
+  unfold RelEquitablePartition.countExt
+  apply Finset.card_bij (fun e _ => edge e)
+  · intro e he
+    have he' := (Finset.mem_filter.mp he).2
+    exact RelEquitablePartition.mem_extSet.mpr ⟨he'.1, fun i => congrFun he'.2 i,
+      (henum.rel_iff _).mpr ⟨e, rfl⟩⟩
+  · intro a _ b _ h
+    exact henum.injective h
+  · intro (f : Fin k → V) hf
+    have hf' := RelEquitablePartition.mem_extSet.mp hf
+    obtain ⟨e, rfl⟩ := (henum.rel_iff f).mp hf'.2.2
+    exact ⟨e, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hf'.1, funext hf'.2.1⟩, rfl⟩
+
+omit [DecidableEq E] in
+/-- **Positional sums are cell-uniform.**  For a relational equitable partition
+`π` of an enumerated hypergraph and any weight `F` of the cell pattern of an
+edge, the `F`-weighted number of hyperedges through `x` at position `p` depends
+only on the cell of `x`. -/
+theorem sum_edge_pos_eq {H : KUniform k V}
+    (henum : IsEdgeEnumeration k V H edge) (π : RelEquitablePartition H I)
+    {M : Type*} [AddCommMonoid M] (F : (Fin k → I) → M) (p : Fin k) {x y : V}
+    (hxy : π.cells x = π.cells y) :
+    (∑ e, if edge e p = x then F (fun q => π.cells (edge e q)) else 0)
+      = ∑ e, if edge e p = y then F (fun q => π.cells (edge e q)) else 0 := by
+  have key : ∀ z : V,
+      (∑ e, if edge e p = z then F (fun q => π.cells (edge e q)) else 0)
+        = ∑ c : Fin k → I, (RelEquitablePartition.countExt H π.cells () c p z) • F c := by
+    intro z
+    refine (Finset.sum_fiberwise Finset.univ (fun e => (fun q => π.cells (edge e q)))
+      (fun e => if edge e p = z then F (fun q => π.cells (edge e q)) else 0)).symm.trans ?_
+    refine Finset.sum_congr rfl fun c _ => ?_
+    rw [← card_edge_filter_eq_countExt edge henum π.cells c p z, ← Finset.sum_const,
+      Finset.sum_filter, Finset.sum_filter]
+    refine Finset.sum_congr rfl fun e _ => ?_
+    by_cases h1 : (fun q => π.cells (edge e q)) = c
+    · subst h1
+      by_cases h2 : edge e p = z <;> simp [h2]
+    · simp [h1]
+  rw [key x, key y]
+  refine Finset.sum_congr rfl fun c _ => ?_
+  rw [π.countExt_eq () c p hxy]
+
+omit [Fintype I] in
+/-- Summing a column of the incidence matrix over a cell collects the phases of
+the positions landing in that cell. -/
+theorem sum_cell_incidence (cells : V → I) (j : I) (e : E) :
+    (∑ z, if cells z = j then incidence k V E edge z e else 0)
+      = ∑ p : Fin k, if cells (edge e p) = j then phase k p else 0 := by
+  unfold incidence
+  calc (∑ z, if cells z = j then (∑ p : Fin k, if edge e p = z then phase k p else 0) else 0)
+      = ∑ z, ∑ p : Fin k, if cells z = j then (if edge e p = z then phase k p else 0) else 0 := by
+        refine Finset.sum_congr rfl fun z _ => ?_
+        split_ifs <;> simp
+    _ = ∑ p : Fin k, ∑ z, if cells z = j then (if edge e p = z then phase k p else 0) else 0 :=
+        Finset.sum_comm
+    _ = ∑ p : Fin k, if cells (edge e p) = j then phase k p else 0 := by
+        refine Finset.sum_congr rfl fun p _ => ?_
+        rw [Finset.sum_eq_single (edge e p)]
+        · simp
+        · intro z _ hz
+          simp [Ne.symm hz]
+        · intro h
+          exact absurd (Finset.mem_univ _) h
+
+omit [Fintype I] in
+/-- The row sum of the Laplacian from `x` into the cell `j`. -/
+theorem laplacian_row_sum (cells : V → I) (j : I) (x : V) :
+    (∑ z, if cells z = j then (laplacian k V E edge).adj x z else 0)
+      = (if cells x = j then
+            ((incidence k V E edge) * (incidence k V E edge).conjTranspose) x x else 0)
+        - ∑ e, incidence k V E edge x e *
+            star (∑ p : Fin k, if cells (edge e p) = j then phase k p else 0) := by
+  show (∑ z, if cells z = j then
+      (degreeMatrix k V E edge
+        - (incidence k V E edge) * (incidence k V E edge).conjTranspose) x z else 0) = _
+  have h1 : ∀ z, (if cells z = j then
+      (degreeMatrix k V E edge
+        - (incidence k V E edge) * (incidence k V E edge).conjTranspose) x z else 0)
+      = (if cells z = j then degreeMatrix k V E edge x z else 0)
+        - (if cells z = j then
+            ((incidence k V E edge) * (incidence k V E edge).conjTranspose) x z else 0) := by
+    intro z
+    rw [Matrix.sub_apply]
+    split_ifs <;> simp
+  rw [Finset.sum_congr rfl (fun z _ => h1 z), Finset.sum_sub_distrib]
+  congr 1
+  · unfold degreeMatrix
+    rw [Finset.sum_eq_single x]
+    · rw [Matrix.diagonal_apply_eq]
+    · intro z _ hz
+      rw [Matrix.diagonal_apply_ne _ (Ne.symm hz)]
+      simp
+    · intro h
+      exact absurd (Finset.mem_univ _) h
+  · calc (∑ z, if cells z = j then
+            ((incidence k V E edge) * (incidence k V E edge).conjTranspose) x z else 0)
+        = ∑ z, ∑ e, incidence k V E edge x e *
+            star (if cells z = j then incidence k V E edge z e else 0) := by
+          refine Finset.sum_congr rfl fun z _ => ?_
+          rw [Matrix.mul_apply]
+          split_ifs
+          · rfl
+          · simp
+      _ = ∑ e, ∑ z, incidence k V E edge x e *
+            star (if cells z = j then incidence k V E edge z e else 0) := Finset.sum_comm
+      _ = ∑ e, incidence k V E edge x e *
+            star (∑ p : Fin k, if cells (edge e p) = j then phase k p else 0) := by
+          refine Finset.sum_congr rfl fun e _ => ?_
+          rw [← sum_cell_incidence edge cells j e, star_sum, Finset.mul_sum]
+
+omit [Fintype V] in
+/-- Expanding the incidence entry: an `incidence`-weighted edge sum is a sum over
+positions of sums over the hyperedges through `x` at that position. -/
+theorem sum_incidence_mul (G : E → ℂ) (x : V) :
+    (∑ e, incidence k V E edge x e * G e)
+      = ∑ p : Fin k, ∑ e, if edge e p = x then phase k p * G e else 0 := by
+  unfold incidence
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun e _ => ?_
+  rw [Finset.sum_mul]
+  refine Finset.sum_congr rfl fun p _ => ?_
+  split_ifs <;> simp
+
+omit [Fintype V] in
+/-- For hyperedges without repeated vertices, `|B x e|²` is the indicator of
+`x ∈ e`, so the diagonal of `B Bᴴ` counts incidences. -/
+theorem incidence_mul_conjTranspose_diag (hsimple : ∀ e, Function.Injective (edge e)) (x : V) :
+    ((incidence k V E edge) * (incidence k V E edge).conjTranspose) x x
+      = ∑ p : Fin k, ∑ e, if edge e p = x then (1 : ℂ) else 0 := by
+  rw [Matrix.mul_apply, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun e _ => ?_
+  rw [Matrix.conjTranspose_apply]
+  show (∑ p : Fin k, if edge e p = x then phase k p else 0)
+      * star (∑ p : Fin k, if edge e p = x then phase k p else 0) = _
+  by_cases h : ∃ p₀, edge e p₀ = x
+  · obtain ⟨p₀, hp₀⟩ := h
+    have huniq : ∀ p, p ≠ p₀ → ¬ edge e p = x :=
+      fun p hp hpx => hp (hsimple e (hpx.trans hp₀.symm))
+    have h1 : (∑ p : Fin k, if edge e p = x then phase k p else 0) = phase k p₀ := by
+      rw [Finset.sum_eq_single p₀ (fun p _ hp => ite_eq_right (huniq p hp))
+        (fun h => absurd (Finset.mem_univ _) h), ite_eq_left hp₀]
+    have h2 : (∑ p : Fin k, if edge e p = x then (1 : ℂ) else 0) = 1 := by
+      rw [Finset.sum_eq_single p₀ (fun p _ hp => ite_eq_right (huniq p hp))
+        (fun h => absurd (Finset.mem_univ _) h), ite_eq_left hp₀]
+    rw [h1, h2, phase_mul_star]
+  · have h0 : ∀ p, ¬ edge e p = x := fun p hp => h ⟨p, hp⟩
+    simp [h0]
+
+/-- **Tower-2 bridge.**  Let `edge` enumerate, without repetition, the hyperedges
+of a `k`-uniform hypergraph `H` whose hyperedges have no repeated vertices.  Then
+the cells of every relational equitable partition of `H` are equitable for the
+hypergraph Laplacian: the Laplacian row sum from a vertex into a cell depends
+only on the cell of the vertex. -/
 theorem equitable_partition_lifts
-    (H : KUniform k V)
-    (E : Type _) [Fintype E] [DecidableEq E]
-    (edge : E → (Fin k → V))
-    (_compat : ∀ e, H.rel () (edge e))
-    {I : Type w} [DecidableEq I]
+    {H : KUniform k V}
+    (henum : IsEdgeEnumeration k V H edge)
+    (hsimple : ∀ e, Function.Injective (edge e))
     (π : RelEquitablePartition H I) :
     ∀ (i j : I) (x y : V), π.cells x = i → π.cells y = i →
       (∑ z : V, if π.cells z = j then (laplacian k V E edge).adj x z else 0) =
       (∑ z : V, if π.cells z = j then (laplacian k V E edge).adj y z else 0) := by
-  intro _ _ _ _ _ _
-  simp [laplacian, degreeMatrix, incidence]
+  intro i j x y hx hy
+  have hxy : π.cells x = π.cells y := hx.trans hy.symm
+  have hdeg : ((incidence k V E edge) * (incidence k V E edge).conjTranspose) x x
+      = ((incidence k V E edge) * (incidence k V E edge).conjTranspose) y y := by
+    rw [incidence_mul_conjTranspose_diag edge hsimple x,
+      incidence_mul_conjTranspose_diag edge hsimple y]
+    exact Finset.sum_congr rfl fun p _ =>
+      sum_edge_pos_eq edge henum π (fun _ => (1 : ℂ)) p hxy
+  rw [laplacian_row_sum, laplacian_row_sum, hdeg, hx, hy]
+  congr 1
+  rw [sum_incidence_mul, sum_incidence_mul]
+  exact Finset.sum_congr rfl fun p _ =>
+    sum_edge_pos_eq edge henum π
+      (fun c => phase k p * star (∑ q : Fin k, if c q = j then phase k q else 0)) p hxy
+
+/-- The equitable partition of the hypergraph Laplacian induced by a relational
+equitable partition of an enumerated simple hypergraph. -/
+def laplacianPartition
+    {H : KUniform k V}
+    (henum : IsEdgeEnumeration k V H edge)
+    (hsimple : ∀ e, Function.Injective (edge e))
+    (π : RelEquitablePartition H I) :
+    EquitablePartition (laplacian k V E edge) I where
+  cells := π.cells
+  uniform := equitable_partition_lifts edge henum hsimple π
+
+end Lift
 
 end Hypergraph
 
@@ -521,13 +816,12 @@ relational structures: a *template* is a relational structure on a
 finite alphabet, and a CSP instance asks whether an input structure
 admits a homomorphism into the template.
 
-This section provides the two stub-free CSP primitives:
+This section provides the two CSP primitives:
 
 * the (classical) homomorphism-CSP (`Solvable`),
 * the relational `Coloring` (homomorphism into the complete structure).
 
-Stub chromatic invariants are not defined here (see the note at the end
-of this section); the real invariants live in `Graphplay.LovaszTheta` and the
+The chromatic invariants live in `Graphplay.LovaszTheta` and the
 nonlocal-game development of `Graphplay.QuantumCSP`. -/
 
 namespace CSP
@@ -551,24 +845,6 @@ respects the (trivial) template.  More interesting templates yield
 more interesting "colorings". -/
 def Coloring {V : Type v} (A : RelStructure σ V) (C : Type w) : Type _ :=
   RelStructure.Hom A (RelStructure.complete σ C)
-
-/-! **Chromatic invariants and the hierarchy theorem are not stated here.**
-
-Against `0`-stub invariants the relational Lovász sandwich
-
-    fractionalChromaticNumber A ≤ lovaszTheta A
-      ≤ quantumChromaticNumber A ≤ chromaticNumber A
-
-would be literally `0 ≤ 0 ∧ 0 ≤ 0 ∧ 0 ≤ 0`, asserting nothing about the real
-sandwich.
-
-What lives here is the stub-free relational CSP content `Solvable` and
-`Coloring` above.  The stub-independent fragment of the sandwich — a
-colouring forces the quantum game value to `1` — is
-`Graphplay.QuantumCSP.quantumColorable_imp_one_le_quantumValue`.  The real
-invariants live in `Graphplay.LovaszTheta` (the SDP
-`lovaszTheta`, `chromaticNumber`, `quantumChromaticNumber`) and the nonlocal-game
-development of `Graphplay.QuantumCSP`. -/
 
 end CSP
 
@@ -744,6 +1020,136 @@ theorem ofSimpleGraph_toSimpleGraph {V : Type v} (G : SimpleGraph V) :
 
 end RelStructure
 
+/-! ### Binary reduction of relational equitable partitions
+
+For a simple graph, viewed as a relational structure over `Signature.graph`,
+the extension count at either position is a neighbour count in a cell, and a
+relational equitable partition is the same thing as an `EquitablePartition` of
+the associated `WeightedGraph`. -/
+
+namespace RelEquitablePartition
+
+variable {V : Type v} [Fintype V] [DecidableEq V] {I : Type w} [DecidableEq I]
+
+/-- Anchored at position `0`, the extension count of a simple graph is the number
+of neighbours of `v` in the cell `idx 1`. -/
+theorem countExt_ofSimpleGraph_zero (G : SimpleGraph V) [DecidableRel G.Adj]
+    (cells : V → I) (idx : Fin 2 → I) (v : V) (hv : cells v = idx 0) :
+    countExt (RelStructure.ofSimpleGraph G) cells () idx (0 : Fin 2) v
+      = (Finset.univ.filter (fun z => cells z = idx 1 ∧ G.Adj v z)).card := by
+  unfold countExt
+  apply Finset.card_bij (fun (f : Fin 2 → V) _ => f 1)
+  · intro (f : Fin 2 → V) hf
+    obtain ⟨hf0, hc, hr⟩ := mem_extSet.mp hf
+    have hadj : G.Adj (f 0) (f 1) := hr
+    rw [hf0] at hadj
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hc (1 : Fin 2), hadj⟩
+  · intro (f : Fin 2 → V) hf (g : Fin 2 → V) hg h
+    have hf0 : f 0 = v := (mem_extSet.mp hf).1
+    have hg0 : g 0 = v := (mem_extSet.mp hg).1
+    funext (i : Fin 2)
+    fin_cases i
+    · exact hf0.trans hg0.symm
+    · exact h
+  · intro z hz
+    have hz' := (Finset.mem_filter.mp hz).2
+    have hc : ∀ i : Fin 2, cells ((![v, z] : Fin 2 → V) i) = idx i := by
+      intro i
+      fin_cases i
+      · exact hv
+      · exact hz'.1
+    exact ⟨![v, z], mem_extSet.mpr ⟨rfl, hc, hz'.2⟩, rfl⟩
+
+/-- Anchored at position `1`, the extension count of a simple graph is the number
+of neighbours of `v` in the cell `idx 0`. -/
+theorem countExt_ofSimpleGraph_one (G : SimpleGraph V) [DecidableRel G.Adj]
+    (cells : V → I) (idx : Fin 2 → I) (v : V) (hv : cells v = idx 1) :
+    countExt (RelStructure.ofSimpleGraph G) cells () idx (1 : Fin 2) v
+      = (Finset.univ.filter (fun z => cells z = idx 0 ∧ G.Adj v z)).card := by
+  unfold countExt
+  apply Finset.card_bij (fun (f : Fin 2 → V) _ => f 0)
+  · intro (f : Fin 2 → V) hf
+    obtain ⟨hf1, hc, hr⟩ := mem_extSet.mp hf
+    have hadj : G.Adj (f 0) (f 1) := hr
+    rw [hf1] at hadj
+    exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hc (0 : Fin 2), hadj.symm⟩
+  · intro (f : Fin 2 → V) hf (g : Fin 2 → V) hg h
+    have hf1 : f 1 = v := (mem_extSet.mp hf).1
+    have hg1 : g 1 = v := (mem_extSet.mp hg).1
+    funext (i : Fin 2)
+    fin_cases i
+    · exact h
+    · exact hf1.trans hg1.symm
+  · intro z hz
+    have hz' := (Finset.mem_filter.mp hz).2
+    have hc : ∀ i : Fin 2, cells ((![z, v] : Fin 2 → V) i) = idx i := by
+      intro i
+      fin_cases i
+      · exact hz'.1
+      · exact hv
+    exact ⟨![z, v], mem_extSet.mpr ⟨rfl, hc, hz'.2.symm⟩, rfl⟩
+
+/-- The weighted row sum of a simple graph from `x` into the cell `j` is the
+number of neighbours of `x` in that cell. -/
+theorem sum_cell_adj_toWeighted (G : SimpleGraph V) [DecidableRel G.Adj]
+    (cells : V → I) (j : I) (x : V) :
+    (∑ z, if cells z = j then (SimpleGraph.toWeighted G).adj x z else 0)
+      = ((Finset.univ.filter (fun z => cells z = j ∧ G.Adj x z)).card : ℂ) := by
+  rw [Finset.card_filter]
+  push_cast
+  refine Finset.sum_congr rfl fun z _ => ?_
+  show (if cells z = j then G.adjMatrix ℂ x z else 0) = _
+  rw [SimpleGraph.adjMatrix_apply]
+  by_cases h1 : cells z = j <;> by_cases h2 : G.Adj x z <;> simp [h1, h2]
+
+variable [Fintype I]
+
+/-- **Binary reduction, forward.**  A relational equitable partition of a simple
+graph is an equitable partition of its weighted graph. -/
+def toEquitablePartition (G : SimpleGraph V) [DecidableRel G.Adj]
+    (π : RelEquitablePartition (RelStructure.ofSimpleGraph G) I) :
+    EquitablePartition (SimpleGraph.toWeighted G) I where
+  cells := π.cells
+  uniform := by
+    intro i j x y hx hy
+    rw [sum_cell_adj_toWeighted, sum_cell_adj_toWeighted]
+    have hx0 : π.cells x = (![i, j] : Fin 2 → I) 0 := hx
+    have hy0 : π.cells y = (![i, j] : Fin 2 → I) 0 := hy
+    have h := π.uniform () ![i, j] (0 : Fin 2) x y (hx.trans hy.symm) hx0
+    rw [countExt_ofSimpleGraph_zero G π.cells ![i, j] x hx0,
+      countExt_ofSimpleGraph_zero G π.cells ![i, j] y hy0] at h
+    exact congrArg (Nat.cast : ℕ → ℂ) h
+
+/-- **Binary reduction, backward.**  An equitable partition of the weighted graph
+of a simple graph is a relational equitable partition. -/
+def ofEquitablePartition (G : SimpleGraph V) [DecidableRel G.Adj]
+    (P : EquitablePartition (SimpleGraph.toWeighted G) I) :
+    RelEquitablePartition (RelStructure.ofSimpleGraph G) I where
+  cells := P.cells
+  uniform := by
+    intro s (idx : Fin 2 → I) (pos : Fin 2) v w hvw hv
+    have hw : P.cells w = idx pos := hvw.symm.trans hv
+    have hpos : pos = 0 ∨ pos = 1 := by fin_cases pos <;> simp
+    rcases hpos with rfl | rfl
+    · have h := P.uniform (idx 0) (idx 1) v w hv hw
+      rw [sum_cell_adj_toWeighted, sum_cell_adj_toWeighted] at h
+      exact (countExt_ofSimpleGraph_zero G P.cells idx v hv).trans
+        ((Nat.cast_injective h).trans (countExt_ofSimpleGraph_zero G P.cells idx w hw).symm)
+    · have h := P.uniform (idx 1) (idx 0) v w hv hw
+      rw [sum_cell_adj_toWeighted, sum_cell_adj_toWeighted] at h
+      exact (countExt_ofSimpleGraph_one G P.cells idx v hv).trans
+        ((Nat.cast_injective h).trans (countExt_ofSimpleGraph_one G P.cells idx w hw).symm)
+
+/-- **Binary reduction.**  For a simple graph, a cell map carries a relational
+equitable partition iff it carries an equitable partition of the weighted
+graph. -/
+theorem exists_ofSimpleGraph_iff (G : SimpleGraph V) [DecidableRel G.Adj] (cells : V → I) :
+    (∃ π : RelEquitablePartition (RelStructure.ofSimpleGraph G) I, π.cells = cells)
+      ↔ ∃ P : EquitablePartition (SimpleGraph.toWeighted G) I, P.cells = cells :=
+  ⟨fun ⟨π, h⟩ => ⟨π.toEquitablePartition G, h⟩,
+   fun ⟨P, h⟩ => ⟨ofEquitablePartition G P, h⟩⟩
+
+end RelEquitablePartition
 /-! ### Sanity examples
 
 Two small examples that exercise the layer without claiming any deep

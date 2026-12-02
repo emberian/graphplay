@@ -70,7 +70,8 @@ are **the same theorem applied to two functionals**.  The decoherence-free
   here, the `exp` limit is the standard analytic closure.
 * `AlonBoppanaFloor` — the asymptotic expander bound `λ₁ ≥ 2√(k−1) − o(1)`
   (Alon, *Combinatorica* 6 (1986); Nilli, *Discrete Math.* 91 (1991)) — is a
-  cited typeclass: Mathlib lacks it and it is genuinely deep.
+  hypothesis record, passed explicitly: Mathlib lacks the bound, and
+  `adjSpectralGap_le_ramanujan` is conditional on it.
 * Invertibility of `L − a·I` for the sub-critical `a < 0` (true: `L` is PSD so
   `L + |a|·I` is positive definite) is carried as an `IsUnit … .det` hypothesis;
   it is discharged for real graphs in `resolvent_isUnit_of_neg`.
@@ -958,29 +959,33 @@ theorem algConn_prune_le (G : WeightedGraph V) (keep : V → V → Prop)
 
 end Gap
 
-/-! ## 5.  Alon–Boppana (cited honest floor)
+/-! ## 5.  Alon–Boppana (a hypothesis)
 
 The asymptotic expander bound that pins the QL spectral gap: for a `k`-regular
 graph the second eigenvalue satisfies `λ₁ ≥ 2√(k−1) − o(1)` (Alon 1986; Nilli
 1991), so no `k`-regular graph beats the Ramanujan gap `k − 2√(k−1)`.  Mathlib
-lacks this; we carry it as a cited typeclass. -/
+lacks this, so the bound enters as the explicit hypothesis `AlonBoppanaFloor`;
+the gap cap below is conditional on it. -/
 
 section AlonBoppana
 
 variable {V : Type uV} [Fintype V] [DecidableEq V]
 
-/-- The **Alon–Boppana floor**: a certified lower bound `λ₁ ≥ bound` on the
-second adjacency eigenvalue of a `k`-regular graph (Alon, *Combinatorica* 6
-(1986); Nilli, *Discrete Math.* 91 (1991)).  Non-vacuous content lives in the
-provider of the instance. -/
-class AlonBoppanaFloor (G : WeightedGraph V) (k : ℝ) (bound : ℝ) : Prop where
+/-- The **Alon–Boppana floor**, as a hypothesis: `G` is `k`-regular and its
+second adjacency eigenvalue satisfies `λ₁ ≥ bound`.  The Alon–Boppana theorem
+(Alon, *Combinatorica* 6 (1986); Nilli, *Discrete Math.* 91 (1991)) supplies
+such a bound with `bound = 2√(k−1) − o(1)`; it is not proved here, and this
+structure is the assumption a caller must provide. -/
+structure AlonBoppanaFloor (G : WeightedGraph V) (k : ℝ) (bound : ℝ) : Prop where
   regular     : G.isRegular (k : ℂ)
   second_ge   : ∀ h : 2 ≤ Fintype.card V, bound ≤ G.herm.eigenvalues₀ ⟨1, by omega⟩
 
-/-- Under an Alon–Boppana floor, the QL spectral gap is capped by the Ramanujan
-value `k − bound` (so the "best expander" gap is `k − 2√(k−1)`). -/
+/-- Assuming a lower bound `hab : AlonBoppanaFloor G k bound` on the second
+eigenvalue and top eigenvalue `k`, the QL spectral gap is at most `k − bound`.
+With the Alon–Boppana value of `bound` this is the Ramanujan cap
+`k − 2√(k−1) + o(1)`. -/
 theorem adjSpectralGap_le_ramanujan (G : WeightedGraph V) (k bound : ℝ)
-    [hab : AlonBoppanaFloor G k bound] (h : 2 ≤ Fintype.card V)
+    (hab : AlonBoppanaFloor G k bound) (h : 2 ≤ Fintype.card V)
     (htop : G.herm.eigenvalues₀ ⟨0, by omega⟩ = k) :
     adjSpectralGap G h ≤ k - bound := by
   unfold adjSpectralGap

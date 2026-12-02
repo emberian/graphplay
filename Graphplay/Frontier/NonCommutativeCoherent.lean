@@ -39,12 +39,12 @@ The Tower 3 statements collected here are:
   quantum Hamming graphs as tensor powers, quantum Cayley graphs for
   non-abelian groups.
 
-* The non-commutative WL refinement chain and its connection to the quantum
-  chromatic number `χ_q` (proved below).
+* The non-commutative coherent closure `WLRefine`, its (constant) iteration
+  chain, and the connection to the quantum chromatic number `χ_q`.
 
 * Speculation on graphon limits of quantum graphs (Anantharaman–Sabri, etc.).
 
-* Three open directions, including the formalization of the GNW chain
+* Open directions, including the formalization of the GNW chain
   `χ_f ≤ θ ≤ χ_q ≤ χ`.
 
 -/
@@ -1252,13 +1252,12 @@ noncomputable def ncCoherentGraph {n : ℕ} (S : QuantumGraph n) : QuantumGraph 
   one_mem := (ncCoherentAlgebra_isCoherentAlgebra S).one_mem
   star_mem := (ncCoherentAlgebra_isCoherentAlgebra S).star_mem
 
-/-- The **non-commutative WL refinement step** applied to an operator system
-inside `M_n(ℂ)`.  One step adjoins all matrix products of pairs of operators
-already in the system and the (standard-basis) Schur products, then takes the
-unital ∗-closure: this is exactly the passage to the non-commutative coherent
-algebra `ncCoherentGraph`.  (The coherent closure already absorbs *all* finite
-iterations of products/Schur-products, so a single non-commutative WL step
-reaches the fixed point — the analogue of the classical coherent closure.) -/
+/-- The **non-commutative coherent closure** of an operator system inside
+`M_n(ℂ)`: the smallest coherent algebra containing it, `ncCoherentGraph S`.
+This is the fixed point that an iterative Weisfeiler–Leman refinement (adjoin
+pairwise matrix and Schur products, one round at a time) converges to; it is
+the closure itself, not a single round of that iteration, so it carries no
+information about the number of rounds the iteration needs. -/
 noncomputable def WLRefine {n : ℕ} (S : QuantumGraph n) : QuantumGraph n :=
   ncCoherentGraph S
 
@@ -1270,7 +1269,8 @@ theorem WLRefine_carrier_idem {n : ℕ} (S : QuantumGraph n) :
   exact ncCoherentAlgebra_eq_self_of_isCoherentAlgebra (ncCoherentGraph S)
     (ncCoherentAlgebra_isCoherentAlgebra S)
 
-/-- The WL refinement forms an increasing chain of operator systems. -/
+/-- Iterating the coherent closure.  Since `WLRefine` is idempotent, the chain
+is constant from round `1` on (`WLChain_carrier_eq_of_one_le`). -/
 noncomputable def WLChain {n : ℕ} (S : QuantumGraph n) : ℕ → QuantumGraph n
   | 0 => S
   | k + 1 => WLRefine (WLChain S k)
@@ -1292,7 +1292,7 @@ theorem WLChain_carrier_eq_of_one_le {n : ℕ} (S : QuantumGraph n) :
     show ncCoherentAlgebra (WLChain S j) = (WLRefine S).carrier
     rw [ncCoherentAlgebra_eq_self_of_isCoherentAlgebra _ hcoh, ih]
 
-/-- **WL termination.**  The chain stabilizes by round `1`: `WLRefine` reaches
+/-- **The closure chain is eventually constant.**  It stabilizes by round `1`: `WLRefine` reaches
 the non-commutative coherent algebra of `S` — the smallest unital ∗-subalgebra
 of `M_n(ℂ)` containing `S` and closed under matrix/Schur products — in a single
 step, and is idempotent thereafter. -/
@@ -1304,7 +1304,7 @@ theorem WLChain.terminates {n : ℕ} (S : QuantumGraph n) :
   intro k hk
   rw [WLChain_carrier_eq_of_one_le S k hk, WLChain_carrier_eq_of_one_le S 1 (le_refl 1)]
 
-/-- **WL fixed point.**  The stable value of the WL chain. -/
+/-- The stable value of the closure chain. -/
 noncomputable def WLFix {n : ℕ} (S : QuantumGraph n) :
     Submodule ℂ (Matrix (Fin n) (Fin n) ℂ) :=
   let k₀ := (WLChain.terminates S).choose
@@ -1329,6 +1329,25 @@ theorem WLFix_isCoherentAlgebra {n : ℕ} (S : QuantumGraph n) :
     · exact WLChain_carrier_eq_of_one_le S k₀ hpos
   rw [hcarrier]
   exact ncCoherentAlgebra_isCoherentAlgebra S
+
+/-- The stable value of the closure chain is the coherent closure of `S`. -/
+theorem WLFix_eq_WLRefine_carrier {n : ℕ} (S : QuantumGraph n) :
+    WLFix S = (WLRefine S).carrier := by
+  unfold WLFix
+  set k₀ := (WLChain.terminates S).choose
+  have hspec := (WLChain.terminates S).choose_spec
+  rcases Nat.eq_zero_or_pos k₀ with h0 | hpos
+  · have h1 : (WLChain S 1).carrier = (WLChain S k₀).carrier := hspec 1 (by omega)
+    rw [← h1, WLChain_carrier_eq_of_one_le S 1 (le_refl 1)]
+  · exact WLChain_carrier_eq_of_one_le S k₀ hpos
+
+/-- **The closure chain stabilizes at round `1`.**  For every `k ≥ 1` the
+`k`-th iterate of the coherent closure equals the fixed point `WLFix S`.  This
+is idempotence of the closure operator `WLRefine`; it says nothing about the
+depth of round-by-round Weisfeiler–Leman refinement. -/
+theorem WLClosure_stabilizes {n : ℕ} (S : QuantumGraph n) (k : ℕ) (hk : 1 ≤ k) :
+    (WLChain S k).carrier = WLFix S := by
+  rw [WLChain_carrier_eq_of_one_le S k hk, WLFix_eq_WLRefine_carrier]
 
 /-- The **quantum chromatic number** of a quantum graph `S`, defined as the
 least `q` admitting a quantum homomorphism `S → quantumKn q` (the
@@ -1419,7 +1438,10 @@ def OpenQuestion.quantumGraphonLimits : Prop :=
 
 /-! ## 8. Open directions
 
-Three open directions tied to the present scaffold.
+Two directions tied to the present scaffold.  A third natural question, the
+number of rounds needed by an iterative one-round non-commutative
+Weisfeiler–Leman refinement, cannot be posed with `WLRefine`, which is already
+the full closure (`WLClosure_stabilizes`).
 -/
 
 /-- **Open 1.**  Formalize the **GNW chain** of bounds (Gribling–Mancinska,
@@ -1453,52 +1475,7 @@ homomorphism `S → quantumKn q` forces `χ_q(S) ≤ q`.  (This is the genuine
 theorem openDirection_GNW_chain : OpenDirection.GNW_chain :=
   fun _ q S h => QuantumChromaticHom_le_of_hom S q h
 
-/-- **Open 2.**  Determine the **non-commutative depth** of the WL refinement
-chain: for a fixed `n`, is `min{k : WLChain S k = WLFix S}` polynomial in `n`?
-The classical analogue is `O(n)` (Cai–Fürer–Immerman); the non-commutative
-case is open and would settle the *quantum graph isomorphism problem* in
-operator-system formulation.
-
-We state the conjecture concretely: there is a polynomial bound `p` such that
-for every `n` and every quantum graph `S ⊆ M_n(ℂ)`, the WL refinement chain
-stabilizes (`WLChain S k` has reached the fixed-point carrier `WLFix S`) by
-step `p n`. -/
-def OpenDirection.WL_depth : Prop :=
-  ∃ p : ℕ → ℕ,
-    (∀ n, p n ≤ n ^ 4) ∧
-    ∀ (n : ℕ) (S : QuantumGraph n),
-      ∀ k ≥ p n, (WLChain S k).carrier = WLFix S
-
-/-- The one-step coherent closure `WLRefine` stabilizes by round `1` (and at round
-`0` when `n = 0`), establishing `OpenDirection.WL_depth` with `p n ≤ n ^ 4`. -/
-theorem openDirection_WL_depth : OpenDirection.WL_depth := by
-  refine ⟨fun n => if n = 0 then 0 else 1, ?_, ?_⟩
-  · intro n
-    by_cases hn : n = 0
-    · simp [hn]
-    · have h1 : 1 ≤ n := Nat.pos_of_ne_zero hn
-      have hpow : 1 ≤ n ^ 4 := Nat.one_le_pow 4 n h1
-      simp [hn, hpow]
-  · intro n S k hk
-    by_cases hn : n = 0
-    · subst hn
-      have : Subsingleton (Matrix (Fin 0) (Fin 0) ℂ) := inferInstance
-      ext A
-      have hA : A = 0 := Subsingleton.elim A 0
-      subst hA
-      exact ⟨fun _ => (WLFix S).zero_mem, fun _ => (WLChain S k).carrier.zero_mem⟩
-    · simp only [hn, ↓reduceIte] at hk
-      unfold WLFix
-      set k₀ := (WLChain.terminates S).choose
-      have hspec := (WLChain.terminates S).choose_spec
-      have hcarrier : (WLChain S k₀).carrier = (WLRefine S).carrier := by
-        rcases Nat.eq_zero_or_pos k₀ with h0 | hpos
-        · have h1 : (WLChain S 1).carrier = (WLChain S k₀).carrier := hspec 1 (by omega)
-          rw [← h1, WLChain_carrier_eq_of_one_le S 1 (le_refl 1)]
-        · exact WLChain_carrier_eq_of_one_le S k₀ hpos
-      rw [WLChain_carrier_eq_of_one_le S k hk, hcarrier]
-
-/-- **Open 3.**  Identify the **operator-system analogue of the Hamming
+/-- **Open 2.**  Identify the **operator-system analogue of the Hamming
 scheme**: a one-parameter family of quantum graphs interpolating between the
 non-commutative `K_n` and its quotient quantum-Hamming graphs.  Conjecturally
 this is the family of *quantum Johnson schemes* of Krein–Banica

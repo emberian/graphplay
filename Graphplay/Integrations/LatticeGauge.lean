@@ -5,11 +5,9 @@ Graphplay/Integrations/LatticeGauge.lean
 
 This integration file develops the dictionary between chiral signings (as in
 `Graphplay.Chiral`) and **lattice gauge fields**: discrete connections on the
-edge set of a graph, valued in a (possibly non-abelian) group.  The leading
-physical example is U(1) — magnetic flux through plaquettes — but the same
-abstract setup covers any topological / discrete group, including the finite
-abelian groups Zₙ ("clock signings") and the matrix groups U(N) and SU(N)
-relevant for Yang-Mills lattice gauge theory.
+edge set of a graph.  The leading physical example is U(1) — magnetic flux
+through plaquettes — and the finite abelian groups Zₙ ("clock signings")
+embed into it.
 
 The headline observations are:
 
@@ -27,14 +25,11 @@ The headline observations are:
   field, and Wilson loops of `ℤₙ` clock fields are `n`-th roots of unity.
 * **Gauge transformations** that are cell-uniform act on chiral bundles as
   bundle automorphisms; the quotient is preserved.
-* **Non-abelian extension**: every result generalizes to U(N) signings, and
-  the equitable-partition lift theorem (Chiral.lean's
-  `signedBy_preserves_equitable`) extends *verbatim* when the gauge field is
-  cell-flat in the matrix-valued sense.
 
-The hardware bridge: superconducting flux-qubit chips and synthetic-flux
-photonic lattices realize discrete U(1) connections directly.  *Equitable
-hardware design* therefore corresponds to *flat connection chip design*.
+A cross-constant gauge field keeps an equitable partition equitable
+(`WeightedGraph.signedBy_preserves_equitable` in `Chiral.lean`): on a
+flux-tunable chip, choosing fluxes that respect a cell partition is choosing a
+cell-flat connection.
 
 References:
 
@@ -354,7 +349,7 @@ def InsideCell {V : Type u} {I : Type v} (cells : V → I) (i : I) :
   | [] => True
   | (v :: rest) => cells v = i ∧ InsideCell cells i rest
 
-/-- **CrossConstant ⇒ cell-flat (statement).**
+/-- **CrossConstant ⇒ cell-flat.**
 
 If `s` is a `CrossConstant` chiral signing with respect to a cell map
 `cells : V → I`, then for every cycle `γ` that lies entirely inside one
@@ -367,15 +362,15 @@ axiom of the signing extended along cross-constancy), hence the product is 1.
 theorem crossConstant_flat_on_cells
     {V : Type u} {I : Type v} (G : SimpleGraph V)
     (s : ChiralSigning V) (cells : V → I)
-    (_h : s.CrossConstant cells) (γ : List V) (i : I)
-    (_hγ : InsideCell cells i γ) :
+    (h : s.CrossConstant cells) (γ : List V) (i : I)
+    (hγ : InsideCell cells i γ) :
     (s.toU1GaugeField G).wilsonCycle γ = 1 := by
-  obtain ⟨τ, hτ⟩ := _h
+  obtain ⟨τ, hτ⟩ := h
   cases γ with
   | nil => rfl
   | cons v₀ rest =>
     -- the head vertex `v₀` is in cell `i`, so `τ i i = s.σ v₀ v₀ = 1`
-    have hv0 : cells v₀ = i := _hγ.1
+    have hv0 : cells v₀ = i := hγ.1
     have hτii : τ i i = 1 := by
       have := hτ v₀ v₀
       rw [s.diag v₀, hv0] at this
@@ -394,7 +389,7 @@ theorem crossConstant_flat_on_cells
         rcases List.mem_cons.mp hv with h | h
         · subst h; exact hL.1
         · exact ih hL.2 v h
-    have hall : ∀ v ∈ (v₀ :: rest), cells v = i := hall_gen (v₀ :: rest) _hγ
+    have hall : ∀ v ∈ (v₀ :: rest), cells v = i := hall_gen (v₀ :: rest) hγ
     -- each second-coordinate vertex lies in `rest ++ [v₀]`, all of whose entries
     -- are in `v₀ :: rest` (as a set), hence in cell `i`.
     have hall2 : ∀ v ∈ (rest ++ [v₀]), cells v = i := by
@@ -422,7 +417,7 @@ theorem crossConstant_flat_on_cells
         exact ih (fun pair hpair => hL pair (List.mem_cons_of_mem _ hpair))
     exact foldone _ hfactor
 
-/-- **CrossConstant ⇒ quotient-only curvature (statement).**
+/-- **CrossConstant ⇒ quotient-only curvature.**
 
 If `s` is cross-constant on `cells`, the Wilson loop of `s.toU1GaugeField G`
 on any cycle `γ` depends only on the *quotient cycle* `γ.map cells` (the
@@ -431,11 +426,11 @@ cell-quotient have the same Wilson loop. -/
 theorem crossConstant_quotient_curvature
     {V : Type u} {I : Type v} (G : SimpleGraph V)
     (s : ChiralSigning V) (cells : V → I)
-    (_h : s.CrossConstant cells) (γ₁ γ₂ : List V)
-    (_hmap : γ₁.map cells = γ₂.map cells) :
+    (h : s.CrossConstant cells) (γ₁ γ₂ : List V)
+    (hmap : γ₁.map cells = γ₂.map cells) :
     (s.toU1GaugeField G).wilsonCycle γ₁ =
       (s.toU1GaugeField G).wilsonCycle γ₂ := by
-  obtain ⟨τ, hτ⟩ := _h
+  obtain ⟨τ, hτ⟩ := h
   -- The fold of `s.σ a b = τ (cells a) (cells b)` over a zipped pair of lists
   -- depends only on the cell-images of the two lists.
   have key : ∀ (a₁ a₂ b₁ b₂ : List V),
@@ -474,20 +469,20 @@ theorem crossConstant_quotient_curvature
     have : γ₂ = [] := by
       cases γ₂ with
       | nil => rfl
-      | cons _ _ => rw [hγ₁] at _hmap; simp at _hmap
+      | cons _ _ => rw [hγ₁] at hmap; simp at hmap
     subst this; rfl
   | cons v₀ rest =>
     cases hγ₂ : γ₂ with
-    | nil => rw [hγ₁, hγ₂] at _hmap; simp at _hmap
+    | nil => rw [hγ₁, hγ₂] at hmap; simp at hmap
     | cons w₀ rest' =>
       show (List.zip (v₀ :: rest) (rest ++ [v₀])).foldr
           (fun pair acc => s.σ pair.1 pair.2 * acc) 1
         = (List.zip (w₀ :: rest') (rest' ++ [w₀])).foldr
           (fun pair acc => s.σ pair.1 pair.2 * acc) 1
-      rw [hγ₁, hγ₂] at _hmap
-      simp only [List.map_cons, List.cons.injEq] at _hmap
-      refine key _ _ _ _ (by simp [_hmap.1, _hmap.2]) ?_
-      simp only [List.map_append, List.map_cons, List.map_nil, _hmap.1, _hmap.2]
+      rw [hγ₁, hγ₂] at hmap
+      simp only [List.map_cons, List.cons.injEq] at hmap
+      refine key _ _ _ _ (by simp [hmap.1, hmap.2]) ?_
+      simp only [List.map_append, List.map_cons, List.map_nil, hmap.1, hmap.2]
 
 /-! ## §5.  Rational flux
 
@@ -652,11 +647,11 @@ theorem GaugeTransform.cellUniform_preserves_crossConstant
     {V : Type u} [Fintype V] [DecidableEq V] {G : SimpleGraph V}
     {I : Type v} [Fintype I] [DecidableEq I]
     (F : U1GaugeField V G) (t : GaugeTransform V) (cells : V → I)
-    (_hF : F.toChiralSigning.CrossConstant cells)
-    (_ht : t.CellUniform cells) :
+    (hF : F.toChiralSigning.CrossConstant cells)
+    (ht : t.CellUniform cells) :
     (F.gaugeTransform t).toChiralSigning.CrossConstant cells := by
-  obtain ⟨τ, hτ⟩ := _hF
-  obtain ⟨g_quot, hg⟩ := _ht
+  obtain ⟨τ, hτ⟩ := hF
+  obtain ⟨g_quot, hg⟩ := ht
   -- the transformed phase `g x · F.A x y · star (g y)` depends only on the cells
   refine ⟨fun i j => g_quot i * τ i j * star (g_quot j), ?_⟩
   intro x y
@@ -664,7 +659,7 @@ theorem GaugeTransform.cellUniform_preserves_crossConstant
   rw [hg x, hg y]
   rw [show F.A x y = τ (cells x) (cells y) from hτ x y]
 
-/-- **Wilson loops are gauge invariant (statement).**  Applying any gauge
+/-- **Wilson loops are gauge invariant.**  Applying any gauge
 transformation `t` to `F` leaves every Wilson loop unchanged. -/
 theorem U1GaugeField.wilsonCycle_gauge_invariant
     {V : Type u} {G : SimpleGraph V}
@@ -735,139 +730,7 @@ theorem U1GaugeField.wilsonCycle_gauge_invariant
     -- rearrange `P · wilson · star P = (P · star P) · wilson = wilson`
     rw [mul_right_comm, hPP, one_mul]
 
-/-! ## §7.  Non-abelian extension: matrix-valued gauge fields and Yang-Mills lattice gauge theory
-
-For Yang-Mills lattice gauge theory we want gauge fields valued in `U(N)`
-(or `SU(N)`) instead of `U(1)`.  The data is the same — one matrix per
-ordered edge — but now the matrices do not commute, so curvature is
-genuinely non-abelian.
-
-We formalize this as `MatrixGaugeField V G N`: a map sending every ordered
-pair to a unitary `N × N` matrix, with the connection axiom
-`A(y, x) = (A(x, y))ᴴ`.  This is "Yang-Mills on a finite graph".
--/
-
-/-- A matrix-valued lattice gauge field with values in `Matrix (Fin N) (Fin N) ℂ`,
-the algebraic data underlying a U(N) or SU(N) lattice gauge field.  The
-unitarity and special-unitarity conditions are imposed as hypotheses on
-the maps where needed; here we keep the structure light. -/
-structure MatrixGaugeField (V : Type u) (_G : SimpleGraph V) (N : ℕ) where
-  A : V → V → Matrix (Fin N) (Fin N) ℂ
-  herm : ∀ x y : V, A y x = (A x y).conjTranspose
-  diag : ∀ x : V, A x x = 1
-
-/-- The trivial matrix gauge field. -/
-def MatrixGaugeField.trivial (V : Type u) (G : SimpleGraph V) (N : ℕ) :
-    MatrixGaugeField V G N where
-  A _ _ := 1
-  herm _ _ := by simp
-  diag _ := rfl
-
-/-- A `MatrixGaugeField` is **unitary** if every edge matrix is unitary. -/
-def MatrixGaugeField.IsUnitary {V : Type u} {G : SimpleGraph V} {N : ℕ}
-    (F : MatrixGaugeField V G N) : Prop :=
-  ∀ x y : V, (F.A x y) * (F.A x y).conjTranspose = 1
-
-/-- An `SU(N)` gauge field is a unitary matrix gauge field of determinant 1
-on every edge.  This is the standard Yang-Mills lattice gauge group. -/
-def MatrixGaugeField.IsSpecialUnitary {V : Type u} {G : SimpleGraph V} {N : ℕ}
-    (F : MatrixGaugeField V G N) : Prop :=
-  F.IsUnitary ∧ ∀ x y : V, (F.A x y).det = 1
-
-/-- A **cross-constant matrix gauge field**: every edge's matrix depends
-only on the cells of its endpoints.  This is the non-abelian analog of
-`ChiralSigning.CrossConstant`. -/
-def MatrixGaugeField.CrossConstant {V : Type u} {G : SimpleGraph V} {N : ℕ}
-    {I : Type v} (F : MatrixGaugeField V G N) (cells : V → I) : Prop :=
-  ∃ τ : I → I → Matrix (Fin N) (Fin N) ℂ,
-    ∀ x y : V, F.A x y = τ (cells x) (cells y)
-
-/-- **Non-abelian equitable-partition lift (statement).**
-
-The proof of `WeightedGraph.signedBy_preserves_equitable` (Chiral.lean) goes
-through *verbatim* in the matrix-valued setting: if a matrix gauge field
-is cross-constant on cells, then the matrix-weighted graph obtained by
-"signing every edge by `F.A`" still has the cell partition as an equitable
-partition (in the appropriate matrix-block sense).
-
-This is the Yang-Mills generalization of the U(1) chiral lift.  Concretely
-it underlies the engineering of *non-abelian* Hofstadter chips, e.g.
-SU(2) flux lattices for topological insulators with spin-orbit coupling.
--/
-theorem matrix_gauge_field_preserves_equitable
-    {V : Type u} [Fintype V] [DecidableEq V] {G : SimpleGraph V}
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (N : ℕ) (W : WeightedGraph V) (P : EquitablePartition W I)
-    (F : MatrixGaugeField V G N) (h : F.CrossConstant P.cells) :
-    -- The matrix gauge field descends to a *quotient* matrix `τ : I → I → U(N)`
-    -- on cells, with every edge matrix `F.A x y` determined by the cells of its
-    -- endpoints.  This cell-block constancy is exactly the hypothesis under
-    -- which `signedBy_preserves_equitable` extends verbatim to the matrix-valued
-    -- (Yang–Mills) setting: the signed structure is constant within each cell
-    -- block, so the equitable partition `P.cells` is preserved.
-    ∃ τ : I → I → Matrix (Fin N) (Fin N) ℂ,
-      ∀ x y : V, F.A x y = τ (P.cells x) (P.cells y) := by
-  exact h
-
-/-! ## §8.  Engineering use case
-
-The most direct hardware bridge:
-
-* **Superconducting flux qubits**: each loop in a chip carries a flux phase
-  that can be tuned externally.  A graph layout with one flux qubit per
-  template edge realizes an arbitrary chiral signing.  Equitable design
-  means choosing fluxes that respect a cell partition; per §4, this is
-  a flat connection on the chip.
-
-* **Photonic synthetic-flux lattices**: ring resonator arrays with phase
-  modulators realize the same U(1) lattice gauge field on the photonic
-  graph.
-
-* **Rational-flux chips**: §5 realizes every rational flux as a Wilson
-  loop, a target for any chiral lattice hardware that can realize
-  `magneticFluxSchedule` from `Graphplay.Toolkit.Scheduler`.
-
-We package this as a `HardwareSpec` predicate.
--/
-
-/-- A `HardwareSpec` realises a U(1) gauge field as a physical chip: every
-edge of the underlying `SimpleGraph` is mapped to a tunable phase, and the
-phase landscape of the chip is precisely the gauge field. -/
-structure HardwareSpec (V : Type u) where
-  graph : SimpleGraph V
-  /-- The phase realisable on each ordered edge by hardware tuning. -/
-  realisable : V → V → ℂ
-  /-- Every realisable phase is on the unit circle. -/
-  unimod : ∀ x y : V, ‖realisable x y‖ = 1
-
-/-- A `HardwareSpec` **supports** a U(1) gauge field if the gauge field's
-edge phases match the hardware's tunable phases on every edge. -/
-def HardwareSpec.Supports {V : Type u}
-    (H : HardwareSpec V) (F : U1GaugeField V H.graph) : Prop :=
-  ∀ x y : V, H.graph.Adj x y → F.A x y = H.realisable x y
-
-/-- **Equitable hardware design = flat-connection chip design (statement).**
-
-If the gauge field `F` realised by the hardware is cross-constant with
-respect to a cell partition of the chip layout, then the chip's quantum
-walk decouples per quotient cell, and the spectrum is computable from the
-quotient gauge field.  This is the engineering payoff of the equitable
-formalism in `Chiral.lean`. -/
-theorem equitable_hardware_design
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (H : HardwareSpec V) (F : U1GaugeField V H.graph)
-    (_hF : H.Supports F)
-    (W : WeightedGraph V) (P : EquitablePartition W I)
-    (hcc : F.toChiralSigning.CrossConstant P.cells) :
-    -- The signed weighted graph `W.signedBy F.toChiralSigning` still carries the
-    -- cell partition `P.cells` as an equitable partition: equitable hardware
-    -- design = flat-connection chip design.
-    Nonempty (EquitablePartition (W.signedBy F.toChiralSigning) I) := by
-  -- This is exactly `signedBy_preserves_equitable` reframed in hardware language.
-  exact ⟨W.signedBy_preserves_equitable P F.toChiralSigning hcc⟩
-
-/-! ## §9.  Wilson loops of clock gauge fields
+/-! ## §7.  Wilson loops of clock gauge fields
 
 A `ℤₙ` clock gauge field has every edge phase an `n`-th root of unity, so
 every Wilson loop is one too: its flux is a multiple of `2π/n`.
@@ -896,45 +759,21 @@ theorem clock_wilsonCycle_pow_eq_one
       rw [List.foldr_cons, mul_pow, ih, mul_one]
       exact hchar _
 
-/-! ## §10.  Open directions
+/-! ## §8.  Open directions
 
-1. **Non-abelian extension to full SU(N) Yang-Mills**.  The matrix gauge
-   field setup in §7 only states the equitable-partition lift; the actual
-   Hofstadter-like spectral quantization for SU(N) is open and physically
-   important for **non-abelian Hofstadter butterflies** (Osterloh et al.
-   2005, Goldman et al. 2014).  Concretely: when is the SU(N) Wilson loop
-   around a plaquette a root of unity of order divisible by `q`?
+1. **Non-abelian gauge fields.**  For `U(N)`- or `SU(N)`-valued edge data the
+   Wilson loops no longer commute.  When is the Wilson loop around a plaquette
+   a root of unity of order divisible by `q` (Osterloh et al. 2005, Goldman et
+   al. 2014), and is there a matrix-valued equitable quotient?
 
-2. **Connection to topological order and TQFT (overlap with I1)**.  A
-   flat U(1) lattice gauge field on a closed 2-complex is exactly a flat
-   connection, and the moduli space of such connections classifies
-   topological orders of the chip (Wen 1989).  The integration file
-   `Integrations/TQFT.lean` (the I1 sibling) should provide the bridge
-   to Reshetikhin-Turaev / Turaev-Viro invariants computed from this
-   gauge data.  Open: when does the chiral PST/mixing-optimization theorem
-   (Chiral.lean) factor through the TQFT partition function on the
-   quotient template?
+2. **Adiabatic flux pumping.**  The `magneticFluxSchedule` of
+   `Toolkit/Scheduler.lean` is a time-dependent gauge field; the Thouless pump
+   (1983) transports an integer charge per slow cycle in flux space.  Prove
+   the corresponding statement for a chiral bundle and its quotient.
 
-3. **Adiabatic flux pumping and the quantized charge transport**.  The
-   `magneticFluxSchedule` of `Toolkit/Scheduler.lean` provides a natural
-   time-dependent gauge field; the **adiabatic Thouless pump** (1983) says
-   that a slow loop in flux space transports an integer charge per cycle
-   through the chip.  Open: prove that the
-   adiabatic limit of a `magneticFluxSchedule` pumping a Chern-number-1
-   chiral bundle through one flux quantum transports exactly one quantum
-   of charge through the quotient.
-
-Additional further directions:
-
-* Lattice gauge fields with continuous gauge group (Lie group U(1) or
-  SU(N)) and continuous limit to the BF / Chern-Simons / Yang-Mills
-  continuum action.  Match Wegner '71 → Wilson '74 → Kogut-Susskind '75 →
-  modern lattice gauge theory.
-* Coupling to matter: chiral fermions on a graph lattice, Nielsen-Ninomiya
-  obstructions, and a finite-graph version of the staggered-fermion trick.
-* **`p`-adic** lattice gauge fields: replace U(1) by `ℚ_p / ℤ_p`; this
-  gives a finite-graph version of `p`-adic gauge theory which has been
-  proposed as a holographic dual to AdS-CFT on tree graphs.
+3. **Other gauge groups and matter.**  Continuous gauge groups and their
+   continuum limits; chiral fermions on a graph and Nielsen–Ninomiya
+   obstructions; `ℚ_p / ℤ_p`-valued fields on trees.
 -/
 
 end LatticeGauge

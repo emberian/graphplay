@@ -353,9 +353,8 @@ noncomputable def emptySeqFin1 (m : ℕ → ℕ) (hmono : ∀ n, m n ≤ m (n + 
 We give precise propositional content to "(a) admits a graphon limit on the
 partition" and "(b) admits a chiral signing speedup on the partition".
 
-For (a), we take the conclusion of
-`ConsistentPartitionSequence.limit_exists`, which already lives in
-`Graphplay.Graphon.Limit`. For (b), we take the existence of a *nontrivial*
+For (a), we take the existence of a cut-norm limit graphon with an
+equitable partition on the same index type. For (b), we take the existence of a *nontrivial*
 chiral signing — `CrossConstant` on the cells of `P_n` for every `n`, with
 the signed quotient evolving strictly faster (`τ_signed < τ_unsigned`) than
 the unsigned bundle, in the sense of cell-uniform mixing.
@@ -367,9 +366,8 @@ will use this predicate via `Chiral.chiral_mixing_optimization`.
 -/
 
 /-- A `ConsistentPartitionSequence` **admits a graphon limit on its
-partition** if the limit theorem `ConsistentPartitionSequence.limit_exists`
-applies *and* the limit graphon equitable partition has the same fixed
-index type `I` (i.e. no cells merge or split in the limit). -/
+partition** if it has a cut-norm limit graphon whose equitable partition has
+the same fixed index type `I` (i.e. no cells merge or split in the limit). -/
 def admitsGraphonLimit (𝒮 : Graphon.ConsistentPartitionSequence I) : Prop :=
   ∃ (Ω : Type u) (_ : MeasurableSpace Ω) (μ : Measure Ω)
     (Wlim : Graphon Ω μ)

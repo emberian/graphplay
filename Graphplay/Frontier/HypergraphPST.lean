@@ -16,14 +16,17 @@ a cohomological chiral-incidence construction:
   the off-diagonal part of `B_φ B_φᴴ` for a unimodular incidence phase matrix
   `B_φ(v, e) = ∑_{p : edge e p = v} φ(e, p)`.
 
-This file packages these as `WeightedGraph` constructions, lifts PST, mixing,
-and optimal spatial search through relational equitable partitions
-(`pst_lift_clique`, `pst_lift_tensor`, `mixing_lift_clique`,
-`search_lift_clique`, `chiral_pst_lift_hodge`), proves that every Steiner
-triple system's clique-expansion walk equals the complete-graph walk
-(`steinerTriple_cliqueLaplacian_adj`) and refutes `K₃` PST
-(`not_completeKUniformPST_conjecture_three`), and records the `Hypergraphon`
-step-function lift (`hypergraphon_pst_lift`).
+This file packages these as `WeightedGraph` constructions and shows that a
+relational equitable partition of an enumerated hypergraph without repeated
+vertices is an equitable partition of the clique expansion
+(`relEquitable_clique`), and that position-wise cell-types are always equitable
+for the tensor walk (`tensorEquitable`).  PST, mixing and optimal spatial search
+lift through these partitions (`pst_lift_clique`, `pst_lift_tensor`,
+`mixing_lift_clique`, `search_lift_clique`, `chiral_pst_lift_hodge`).  Every
+Steiner triple system's clique-expansion walk equals the complete-graph walk
+(`steinerTriple_cliqueLaplacian_adj`), the clique expansion of `K_3^{(2)}` has no
+PST (`not_completeKUniformPST_conjecture_three`), and the last section defines
+hypergraphons and their equitable partitions.
 
 References:
 
@@ -252,48 +255,255 @@ def IsHypergraphPGST_tensor
 
 variable {I : Type w} [Fintype I] [DecidableEq I]
 
-/-- **Clique-model equitable lifting.**  A relational equitable partition of a
-hypergraph whose pair-co-occurrence counts are cell-uniform induces an
-`EquitablePartition` of `cliqueLaplacian`. -/
+omit [Fintype V] [DecidableEq V] [DecidableEq E] [Fintype E] in
+/-- In a hyperedge without repeated vertices, the pair `(x, z)` occupies at most
+one ordered pair of distinct positions. -/
+theorem exists_pair_ite_eq_sum [DecidableEq V]
+    (edge : E → (Fin k → V)) (hsimple : ∀ e, Function.Injective (edge e))
+    (e : E) (x z : V) :
+    (if ∃ i j : Fin k, edge e i = x ∧ edge e j = z ∧ i ≠ j then (1 : ℂ) else 0)
+      = ∑ p : Fin k, ∑ q : Fin k,
+          if edge e p = x ∧ edge e q = z ∧ p ≠ q then (1 : ℂ) else 0 := by
+  by_cases h : ∃ i j : Fin k, edge e i = x ∧ edge e j = z ∧ i ≠ j
+  · rw [ite_eq_left h]
+    obtain ⟨i₀, j₀, hi, hj, hij⟩ := h
+    have hin : ∀ q : Fin k,
+        (if edge e i₀ = x ∧ edge e q = z ∧ i₀ ≠ q then (1 : ℂ) else 0)
+          = if q = j₀ then 1 else 0 := by
+      intro q
+      by_cases hq : q = j₀
+      · rw [ite_eq_left hq, hq, ite_eq_left ⟨hi, hj, hij⟩]
+      · rw [ite_eq_right hq]
+        exact ite_eq_right fun hc => hq (hsimple e (hc.2.1.trans hj.symm))
+    have hout : ∀ p : Fin k,
+        (∑ q : Fin k, if edge e p = x ∧ edge e q = z ∧ p ≠ q then (1 : ℂ) else 0)
+          = if p = i₀ then 1 else 0 := by
+      intro p
+      by_cases hp : p = i₀
+      · rw [ite_eq_left hp, hp, Finset.sum_congr rfl (fun q _ => hin q)]
+        simp
+      · rw [ite_eq_right hp]
+        exact Finset.sum_eq_zero fun q _ =>
+          ite_eq_right fun hc => hp (hsimple e (hc.1.trans hi.symm))
+    rw [Finset.sum_congr rfl (fun p _ => hout p)]
+    simp
+  · rw [ite_eq_right h]
+    symm
+    exact Finset.sum_eq_zero fun p _ => Finset.sum_eq_zero fun q _ =>
+      ite_eq_right fun hc => h ⟨p, q, hc⟩
+
+omit [Fintype V] [DecidableEq E] in
+/-- For hyperedges without repeated vertices, the clique-expansion entry counts
+the triples (hyperedge, position of `x`, position of `z`). -/
+theorem cliqueAdjEntry_eq_sum
+    (edge : E → (Fin k → V)) (hsimple : ∀ e, Function.Injective (edge e)) (x z : V) :
+    cliqueAdjEntry (E := E) edge x z
+      = ∑ e, ∑ p : Fin k, ∑ q : Fin k,
+          if edge e p = x ∧ edge e q = z ∧ p ≠ q then (1 : ℂ) else 0 := by
+  refine Eq.trans ?_
+    (Finset.sum_congr rfl fun e _ => exists_pair_ite_eq_sum edge hsimple e x z)
+  unfold cliqueAdjEntry
+  by_cases hxz : x = z
+  · rw [ite_eq_left hxz]
+    symm
+    refine Finset.sum_eq_zero fun e _ => ite_eq_right ?_
+    rintro ⟨i, j, hi, hj, hij⟩
+    exact hij (hsimple e (hi.trans (hxz.trans hj.symm)))
+  · rw [ite_eq_right hxz, Finset.natCast_card_filter]
+
+omit [DecidableEq E] [Fintype I] in
+/-- The clique-expansion row sum from `x` into the cell `j`: over the hyperedges
+through `x`, the number of other positions landing in `j`. -/
+theorem sum_cell_cliqueAdj
+    (edge : E → (Fin k → V)) (hsimple : ∀ e, Function.Injective (edge e))
+    (cells : V → I) (j : I) (x : V) :
+    (∑ z, if cells z = j then (cliqueLaplacian (E := E) edge).adj x z else 0)
+      = ∑ p : Fin k, ∑ e, if edge e p = x then
+          (((Finset.univ.filter
+            (fun q : Fin k => p ≠ q ∧ cells (edge e q) = j)).card : ℕ) : ℂ) else 0 := by
+  have hz : ∀ (e : E) (p q : Fin k),
+      (∑ z, if cells z = j then
+          (if edge e p = x ∧ edge e q = z ∧ p ≠ q then (1 : ℂ) else 0) else 0)
+        = if edge e p = x ∧ p ≠ q ∧ cells (edge e q) = j then 1 else 0 := by
+    intro e p q
+    rw [Finset.sum_eq_single (edge e q)]
+    · by_cases h1 : edge e p = x <;> by_cases h2 : p = q <;>
+        by_cases h3 : cells (edge e q) = j <;> simp [h1, h2, h3]
+    · intro z _ hz
+      have hc : ¬ (edge e p = x ∧ edge e q = z ∧ p ≠ q) := fun hc => hz hc.2.1.symm
+      simp [hc]
+    · intro h
+      exact absurd (Finset.mem_univ _) h
+  calc (∑ z, if cells z = j then (cliqueLaplacian (E := E) edge).adj x z else 0)
+      = ∑ z, ∑ e, ∑ p : Fin k, ∑ q : Fin k, if cells z = j then
+          (if edge e p = x ∧ edge e q = z ∧ p ≠ q then (1 : ℂ) else 0) else 0 := by
+        refine Finset.sum_congr rfl fun z _ => ?_
+        show (if cells z = j then cliqueAdjEntry (E := E) edge x z else 0) = _
+        rw [cliqueAdjEntry_eq_sum edge hsimple x z]
+        by_cases hc : cells z = j
+        · simp only [ite_eq_left hc]
+        · simp only [ite_eq_right hc, Finset.sum_const_zero]
+    _ = ∑ e, ∑ p : Fin k, ∑ q : Fin k, ∑ z, if cells z = j then
+          (if edge e p = x ∧ edge e q = z ∧ p ≠ q then (1 : ℂ) else 0) else 0 := by
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun e _ => ?_
+        rw [Finset.sum_comm]
+        refine Finset.sum_congr rfl fun p _ => ?_
+        rw [Finset.sum_comm]
+    _ = ∑ e, ∑ p : Fin k, ∑ q : Fin k,
+          if edge e p = x ∧ p ≠ q ∧ cells (edge e q) = j then (1 : ℂ) else 0 := by
+        refine Finset.sum_congr rfl fun e _ => Finset.sum_congr rfl fun p _ =>
+          Finset.sum_congr rfl fun q _ => hz e p q
+    _ = ∑ e, ∑ p : Fin k, if edge e p = x then
+          (((Finset.univ.filter
+            (fun q : Fin k => p ≠ q ∧ cells (edge e q) = j)).card : ℕ) : ℂ) else 0 := by
+        refine Finset.sum_congr rfl fun e _ => Finset.sum_congr rfl fun p _ => ?_
+        rw [Finset.natCast_card_filter]
+        by_cases h1 : edge e p = x
+        · simp [h1]
+        · simp [h1]
+    _ = _ := Finset.sum_comm
+
+omit [DecidableEq E] in
+/-- **Clique-model equitable lifting.**  If `edge` enumerates the hyperedges of a
+hypergraph `H` without repeated vertices, every relational equitable partition
+of `H` is an `EquitablePartition` of `cliqueLaplacian`. -/
 def relEquitable_clique
     (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (_compat : ∀ e, H.rel () (edge e))
-    (π : RelEquitablePartition H I)
-    (huniform : ∀ (i j : I) (x y : V), π.cells x = i → π.cells y = i →
-      (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj x z else 0))
-      = (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj y z else 0))) :
+    (henum : IsEdgeEnumeration k V H edge)
+    (hsimple : ∀ e, Function.Injective (edge e))
+    (π : RelEquitablePartition H I) :
     EquitablePartition (cliqueLaplacian (E := E) edge) I where
   cells := π.cells
-  uniform := huniform
+  uniform := by
+    intro i j x y hx hy
+    rw [sum_cell_cliqueAdj edge hsimple, sum_cell_cliqueAdj edge hsimple]
+    exact Finset.sum_congr rfl fun p _ =>
+      sum_edge_pos_eq edge henum π
+        (fun c => (((Finset.univ.filter (fun q : Fin k => p ≠ q ∧ c q = j)).card : ℕ) : ℂ))
+        p (hx.trans hy.symm)
 
-/-- The derived cell-type of a tensor-walk vertex: the function recording the
-cell of each position `(u.perm p ↦ edge u.edgeIdx (u.perm p))`. -/
+/-- The cell-type of a tensor-walk vertex: the cell of the vertex at each
+position, `p ↦ cells (edge u.edgeIdx (u.perm p))`. -/
 def tensorCells
-    {H : KUniform k V}
     (edge : E → (Fin k → V))
-    (π : RelEquitablePartition H I)
+    (cells : V → I)
     (u : TensorVertex (E := E) edge) : Fin k → I :=
-  fun p => π.cells (edge u.edgeIdx (u.perm p))
+  fun p => cells (edge u.edgeIdx (u.perm p))
 
-/-- **Tensor-model equitable lifting.** -/
-def relEquitable_tensor
-    (H : KUniform k V)
-    (edge : E → (Fin k → V))
-    (_compat : ∀ e, H.rel () (edge e))
-    (π : RelEquitablePartition H I)
-    (huniform : ∀ (i j : Fin k → I) (x y : TensorVertex (E := E) edge),
-      tensorCells (E := E) (H := H) edge π x = i →
-      tensorCells (E := E) (H := H) edge π y = i →
-      (∑ z, (if tensorCells (E := E) (H := H) edge π z = j then
-        (tensorWalk (E := E) edge).adj x z else 0))
-      = (∑ z, (if tensorCells (E := E) (H := H) edge π z = j then
-        (tensorWalk (E := E) edge).adj y z else 0))) :
-    EquitablePartition
-      (tensorWalk (E := E) edge)
-      (Fin k → I) where
-  cells := tensorCells (E := E) (H := H) edge π
-  uniform := huniform
+omit [Fintype V] [DecidableEq V] in
+/-- The tensor-walk adjacency without the diagonal guard. -/
+theorem tensorWalk_adj_eq
+    (edge : E → (Fin k → V)) (x z : TensorVertex (E := E) edge) :
+    (tensorWalk (E := E) edge).adj x z
+      = if x.edgeIdx = z.edgeIdx ∧
+          (Finset.univ.filter (fun i : Fin k => x.perm i ≠ z.perm i)).card = 2
+        then 1 else 0 := by
+  show (if x = z then (0 : ℂ)
+      else if x.edgeIdx = z.edgeIdx ∧
+          (Finset.univ.filter (fun i : Fin k => x.perm i ≠ z.perm i)).card = 2
+        then 1 else 0) = _
+  by_cases hxz : x = z
+  · subst hxz
+    simp
+  · rw [ite_eq_right hxz]
+
+omit [Fintype V] [DecidableEq V] [Fintype I] in
+/-- Transporting the neighbours of `x` of a given cell-type to neighbours of `y`
+of the same cell-type, when `x` and `y` have the same cell-type. -/
+theorem tensorNbr_card_le
+    (edge : E → (Fin k → V)) (cells : V → I) (j : Fin k → I)
+    (x y : TensorVertex (E := E) edge)
+    (hxy : tensorCells (E := E) edge cells x = tensorCells (E := E) edge cells y) :
+    (Finset.univ.filter (fun z : TensorVertex (E := E) edge =>
+        tensorCells (E := E) edge cells z = j ∧ x.edgeIdx = z.edgeIdx ∧
+          (Finset.univ.filter (fun i : Fin k => x.perm i ≠ z.perm i)).card = 2)).card
+      ≤ (Finset.univ.filter (fun z : TensorVertex (E := E) edge =>
+        tensorCells (E := E) edge cells z = j ∧ y.edgeIdx = z.edgeIdx ∧
+          (Finset.univ.filter (fun i : Fin k => y.perm i ≠ z.perm i)).card = 2)).card := by
+  let σ : Fin k ≃ Fin k :=
+    Equiv.ofBijective x.perm (Finite.injective_iff_bijective.mp x.perm_inj)
+  let Φ : TensorVertex (E := E) edge → TensorVertex (E := E) edge := fun z =>
+    { edgeIdx := y.edgeIdx
+      perm := fun i => y.perm (σ.symm (z.perm i))
+      perm_inj := fun a b hab => z.perm_inj (σ.symm.injective (y.perm_inj hab)) }
+  apply Finset.card_le_card_of_injOn Φ
+  · intro z hz
+    obtain ⟨-, hc, he, hd⟩ := Finset.mem_filter.mp hz
+    refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_, rfl, ?_⟩
+    · rw [← hc]
+      funext p
+      show cells (edge y.edgeIdx (y.perm (σ.symm (z.perm p))))
+        = cells (edge z.edgeIdx (z.perm p))
+      have h1 : cells (edge x.edgeIdx (x.perm (σ.symm (z.perm p))))
+          = cells (edge y.edgeIdx (y.perm (σ.symm (z.perm p)))) := congrFun hxy _
+      have h2 : x.perm (σ.symm (z.perm p)) = z.perm p := σ.apply_symm_apply _
+      rw [h2] at h1
+      rw [← he]
+      exact h1.symm
+    · have hset : (Finset.univ.filter
+            (fun i : Fin k => y.perm i ≠ y.perm (σ.symm (z.perm i))))
+          = Finset.univ.filter (fun i : Fin k => x.perm i ≠ z.perm i) := by
+        ext i
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+        constructor
+        · intro h hc
+          apply h
+          rw [← hc]
+          show y.perm i = y.perm (σ.symm (σ i))
+          rw [σ.symm_apply_apply]
+        · intro h hc
+          apply h
+          have h3 : σ i = σ (σ.symm (z.perm i)) := congrArg σ (y.perm_inj hc)
+          rw [σ.apply_symm_apply] at h3
+          exact h3
+      show (Finset.univ.filter
+        (fun i : Fin k => y.perm i ≠ y.perm (σ.symm (z.perm i)))).card = 2
+      rw [hset]
+      exact hd
+  · intro a ha b hb hab
+    have hea := (Finset.mem_filter.mp ha).2.2.1
+    have heb := (Finset.mem_filter.mp hb).2.2.1
+    have hperm : ∀ i, a.perm i = b.perm i := by
+      intro i
+      have h : y.perm (σ.symm (a.perm i)) = y.perm (σ.symm (b.perm i)) :=
+        congrFun (congrArg TensorVertex.perm hab) i
+      exact σ.symm.injective (y.perm_inj h)
+    have hedge : a.edgeIdx = b.edgeIdx := hea.symm.trans heb
+    cases a
+    cases b
+    simp only [TensorVertex.mk.injEq]
+    exact ⟨hedge, funext hperm⟩
+
+/-- **Tensor-model equitable partition.**  For any cell map on the vertices, the
+position-wise cell-types form an equitable partition of the tensor walk: the
+neighbours of a tuple are its transposition images, and their cell-types are
+the transposition images of its own. -/
+def tensorEquitable
+    (edge : E → (Fin k → V)) (cells : V → I) :
+    EquitablePartition (tensorWalk (E := E) edge) (Fin k → I) where
+  cells := tensorCells (E := E) edge cells
+  uniform := by
+    intro i j x y hx hy
+    have hsum : ∀ w : TensorVertex (E := E) edge,
+        (∑ z, if tensorCells (E := E) edge cells z = j then
+            (tensorWalk (E := E) edge).adj w z else 0)
+          = (((Finset.univ.filter (fun z : TensorVertex (E := E) edge =>
+              tensorCells (E := E) edge cells z = j ∧ w.edgeIdx = z.edgeIdx ∧
+                (Finset.univ.filter (fun i : Fin k => w.perm i ≠ z.perm i)).card = 2)).card
+              : ℕ) : ℂ) := by
+      intro w
+      rw [Finset.natCast_card_filter]
+      refine Finset.sum_congr rfl fun z _ => ?_
+      rw [tensorWalk_adj_eq]
+      by_cases h1 : tensorCells (E := E) edge cells z = j
+      · simp [h1]
+      · simp [h1]
+    rw [hsum x, hsum y]
+    exact congrArg (Nat.cast : ℕ → ℂ)
+      (le_antisymm (tensorNbr_card_le edge cells j x y (hx.trans hy.symm))
+        (tensorNbr_card_le edge cells j y x (hy.trans hx.symm)))
 
 omit [DecidableEq E] in
 /-- **PST lift, clique model.**  PST on the `symmQuotient` of the clique
@@ -301,42 +511,32 @@ equitable partition lifts to cell-uniform PST on `cliqueLaplacian`. -/
 theorem pst_lift_clique
     (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (compat : ∀ e, H.rel () (edge e))
+    (henum : IsEdgeEnumeration k V H edge)
+    (hsimple : ∀ e, Function.Injective (edge e))
     (π : RelEquitablePartition H I)
-    (huniform : ∀ (i j : I) (x y : V), π.cells x = i → π.cells y = i →
-      (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj x z else 0))
-      = (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj y z else 0)))
-    (hne : ∀ c, (relEquitable_clique (E := E) H edge compat π huniform).cellCard c ≠ 0)
+    (hne : ∀ c, (relEquitable_clique (E := E) H edge henum hsimple π).cellCard c ≠ 0)
     (i j : I) (τ : ℝ)
     (hq : Graphon.IsPST_finite
-      (relEquitable_clique (E := E) H edge compat π huniform).symmQuotient i j τ) :
+      (relEquitable_clique (E := E) H edge henum hsimple π).symmQuotient i j τ) :
     IsCellUniformPST
       (cliqueLaplacian (E := E) edge)
-      (relEquitable_clique (E := E) H edge compat π huniform) i j τ :=
-  ((relEquitable_clique (E := E) H edge compat π huniform).cellUniformPST_iff_quotientPST
+      (relEquitable_clique (E := E) H edge henum hsimple π) i j τ :=
+  ((relEquitable_clique (E := E) H edge henum hsimple π).cellUniformPST_iff_quotientPST
     hne i j τ).mpr hq
 
-/-- **PST lift, tensor model.**  Indexed by the derived cell type `Fin k → I`. -/
+omit [Fintype V] [DecidableEq V] in
+/-- **PST lift, tensor model.**  Indexed by the cell-type `Fin k → I`. -/
 theorem pst_lift_tensor
-    (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (compat : ∀ e, H.rel () (edge e))
-    (π : RelEquitablePartition H I)
-    (huniform : ∀ (i j : Fin k → I) (x y : TensorVertex (E := E) edge),
-      tensorCells (E := E) (H := H) edge π x = i →
-      tensorCells (E := E) (H := H) edge π y = i →
-      (∑ z, (if tensorCells (E := E) (H := H) edge π z = j then
-        (tensorWalk (E := E) edge).adj x z else 0))
-      = (∑ z, (if tensorCells (E := E) (H := H) edge π z = j then
-        (tensorWalk (E := E) edge).adj y z else 0)))
-    (hne : ∀ c, (relEquitable_tensor (E := E) H edge compat π huniform).cellCard c ≠ 0)
+    (cells : V → I)
+    (hne : ∀ c, (tensorEquitable (E := E) edge cells).cellCard c ≠ 0)
     (i j : Fin k → I) (τ : ℝ)
     (hq : Graphon.IsPST_finite
-      (relEquitable_tensor (E := E) H edge compat π huniform).symmQuotient i j τ) :
+      (tensorEquitable (E := E) edge cells).symmQuotient i j τ) :
     IsCellUniformPST
       (tensorWalk (E := E) edge)
-      (relEquitable_tensor (E := E) H edge compat π huniform) i j τ :=
-  ((relEquitable_tensor (E := E) H edge compat π huniform).cellUniformPST_iff_quotientPST
+      (tensorEquitable (E := E) edge cells) i j τ :=
+  ((tensorEquitable (E := E) edge cells).cellUniformPST_iff_quotientPST
     hne i j τ).mpr hq
 
 /-! ### Mixing and search liftings in the clique model. -/
@@ -350,50 +550,43 @@ def trivialMixingSigning (G : WeightedGraph V) : Graphplay.ChiralMixingSigning G
 @[simp] theorem trivialMixingSigning_evolve (G : WeightedGraph V) (t : ℝ) :
     (trivialMixingSigning G).evolve t = G.evolve' t := rfl
 
-theorem trivialMixingSigning_reducesToQuotient
-    (G : WeightedGraph V) (P : EquitablePartition G I)
-    (hred : ∀ (x x' y y' : V), P.cells x = P.cells x' → P.cells y = P.cells y' →
-      G.adj x y = G.adj x' y') :
-    (trivialMixingSigning G).ReducesToQuotient P := hred
-
 omit [DecidableEq E] in
-/-- **Mixing lift, clique model.** -/
+/-- **Mixing lift, clique model.**  When the clique-expansion adjacency is
+constant on pairs of cells, cell-uniform mixing of the quotient block amplitudes
+lifts to `cliqueLaplacian`. -/
 theorem mixing_lift_clique
     (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (compat : ∀ e, H.rel () (edge e))
+    (henum : IsEdgeEnumeration k V H edge)
+    (hsimple : ∀ e, Function.Injective (edge e))
     (π : RelEquitablePartition H I)
-    (huniform : ∀ (i j : I) (x y : V), π.cells x = i → π.cells y = i →
-      (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj x z else 0))
-      = (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj y z else 0)))
     (hcu : ∀ (x x' y y' : V),
-        (relEquitable_clique (E := E) H edge compat π huniform).cells x
-          = (relEquitable_clique (E := E) H edge compat π huniform).cells x' →
-        (relEquitable_clique (E := E) H edge compat π huniform).cells y
-          = (relEquitable_clique (E := E) H edge compat π huniform).cells y' →
+        (relEquitable_clique (E := E) H edge henum hsimple π).cells x
+          = (relEquitable_clique (E := E) H edge henum hsimple π).cells x' →
+        (relEquitable_clique (E := E) H edge henum hsimple π).cells y
+          = (relEquitable_clique (E := E) H edge henum hsimple π).cells y' →
         (cliqueLaplacian (E := E) edge).adj x y = (cliqueLaplacian (E := E) edge).adj x' y')
     (t : ℝ)
     (hmix : ∀ W : Matrix I I ℂ,
       (∀ i j : I,
-        Graphplay.cellBlockAmp (relEquitable_clique (E := E) H edge compat π huniform)
+        Graphplay.cellBlockAmp (relEquitable_clique (E := E) H edge henum hsimple π)
           ((cliqueLaplacian (E := E) edge).evolve' t) i j
           = Graphplay.quotientCellBlockAmp
-              (relEquitable_clique (E := E) H edge compat π huniform) W i j) →
+              (relEquitable_clique (E := E) H edge henum hsimple π) W i j) →
       ∀ i j : I,
         ‖Graphplay.quotientCellBlockAmp
-            (relEquitable_clique (E := E) H edge compat π huniform) W i j‖ ^ 2 =
+            (relEquitable_clique (E := E) H edge henum hsimple π) W i j‖ ^ 2 =
           ((Finset.univ.filter fun z =>
-              (relEquitable_clique (E := E) H edge compat π huniform).cells z = i).card *
+              (relEquitable_clique (E := E) H edge henum hsimple π).cells z = i).card *
             (Finset.univ.filter fun z =>
-              (relEquitable_clique (E := E) H edge compat π huniform).cells z = j).card : ℝ) /
+              (relEquitable_clique (E := E) H edge henum hsimple π).cells z = j).card : ℝ) /
             (Fintype.card V : ℝ) ^ 2) :
     IsCellUniformMixing
       (cliqueLaplacian (E := E) edge)
-      (relEquitable_clique (E := E) H edge compat π huniform) t := by
-  set P := relEquitable_clique (E := E) H edge compat π huniform
+      (relEquitable_clique (E := E) H edge henum hsimple π) t := by
+  set P := relEquitable_clique (E := E) H edge henum hsimple π
   set σ := trivialMixingSigning (cliqueLaplacian (E := E) edge)
-  have hred : σ.ReducesToQuotient P :=
-    trivialMixingSigning_reducesToQuotient (cliqueLaplacian (E := E) edge) P hcu
+  have hred : σ.ReducesToQuotient P := hcu
   show Graphplay.IsCellUniformMixingOf P ((cliqueLaplacian (E := E) edge).evolve' t)
   have hev : σ.evolve t = (cliqueLaplacian (E := E) edge).evolve' t := rfl
   rw [← hev]
@@ -406,37 +599,34 @@ quotient of the clique-expansion equitable partition lifts to optimal search on
 theorem search_lift_clique
     (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (compat : ∀ e, H.rel () (edge e))
+    (henum : IsEdgeEnumeration k V H edge)
+    (hsimple : ∀ e, Function.Injective (edge e))
     (π : RelEquitablePartition H I)
-    (huniform : ∀ (i j : I) (x y : V), π.cells x = i → π.cells y = i →
-      (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj x z else 0))
-      = (∑ z, (if π.cells z = j then (cliqueLaplacian (E := E) edge).adj y z else 0)))
     (M : Finset V) (γ τ : ℝ)
     (hM : ∀ x y : V,
-        (relEquitable_clique (E := E) H edge compat π huniform).cells x
-          = (relEquitable_clique (E := E) H edge compat π huniform).cells y →
+        (relEquitable_clique (E := E) H edge henum hsimple π).cells x
+          = (relEquitable_clique (E := E) H edge henum hsimple π).cells y →
         (x ∈ M ↔ y ∈ M))
-    (hne : ∀ i, 0 < ((relEquitable_clique (E := E) H edge compat π huniform).refineByMarked
+    (hne : ∀ i, 0 < ((relEquitable_clique (E := E) H edge henum hsimple π).refineByMarked
         M hM).cellCard i)
     (hquot : IsRefinedQuotientOptimalSearch
-        (relEquitable_clique (E := E) H edge compat π huniform) M hM γ τ) :
+        (relEquitable_clique (E := E) H edge henum hsimple π) M hM γ τ) :
     IsOptimalSearch (cliqueLaplacian (E := E) edge) M γ τ :=
-  optimal_search_lift (relEquitable_clique (E := E) H edge compat π huniform) M hM hne γ τ hquot
+  optimal_search_lift (relEquitable_clique (E := E) H edge henum hsimple π) M hM hne γ τ hquot
 
 /-! ## 4. Doubly-equitable hypergraphs -/
 
-/-- The doubly-equitable condition: the relational partition `π` paired with an
+/-- The doubly-equitable condition: a vertex-cell map `cells` paired with an
 edge-cell map `edgeCells` is equitable on both sides of the vertex–edge
 incidence bipartite graph. -/
 structure IsDoublyEquitable
-    (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (π : RelEquitablePartition H I)
+    (cells : V → I)
     (J : Type w) [Fintype J] [DecidableEq J]
     (edgeCells : E → J) : Prop where
-  /-- Cell-uniformity of `#{e ∈ C_J(j) : v ∈ e}` across `v` in each `π`-cell. -/
+  /-- Cell-uniformity of `#{e ∈ C_J(j) : v ∈ e}` across `v` in each vertex cell. -/
   vertex_uniform :
-    ∀ (i : I) (j : J) (x y : V), π.cells x = i → π.cells y = i →
+    ∀ (i : I) (j : J) (x y : V), cells x = i → cells y = i →
       (Finset.univ.filter
         (fun e : E => edgeCells e = j ∧ ∃ p : Fin k, edge e p = x)).card
       = (Finset.univ.filter
@@ -445,9 +635,9 @@ structure IsDoublyEquitable
   edge_uniform :
     ∀ (i : I) (j : J) (e₁ e₂ : E), edgeCells e₁ = j → edgeCells e₂ = j →
       (Finset.univ.filter
-        (fun p : Fin k => π.cells (edge e₁ p) = i)).card
+        (fun p : Fin k => cells (edge e₁ p) = i)).card
       = (Finset.univ.filter
-        (fun p : Fin k => π.cells (edge e₂ p) = i)).card
+        (fun p : Fin k => cells (edge e₂ p) = i)).card
 
 /-! ## 5. Concrete families -/
 
@@ -499,20 +689,26 @@ theorem steinerTriple_cliqueLaplacian_adj
 
 /-! ### 5b. Complete `k`-uniform hypergraphs `K_n^{(k)}` -/
 
-/-- Existence of PST in the clique model on `K_n^{(k)}` (whose clique expansion
-is a positive scalar multiple of `K_n`). -/
-def completeKUniformPST_conjecture (n _k : ℕ) : Prop :=
-  ∃ u v : Fin n, u ≠ v ∧ ∃ τ : ℝ,
-    IsPST (SimpleGraph.toWeighted (V := Fin n) (⊤ : SimpleGraph (Fin n))) u v τ
+/-- The hyperedges of the complete `k`-uniform hypergraph `K_n^{(k)}`: the
+injective `k`-tuples of `Fin n`. -/
+abbrev CompleteEdge (n k : ℕ) : Type := {f : Fin k → Fin n // Function.Injective f}
 
-/-- **Refutation at `(n, k) = (3, 2)` (Coutinho / Godsil obstruction on `K₃`).**
-The complete graph `K₃` has no perfect state transfer between any distinct vertices
-at any time `τ`: writing `A_{K₃} = -I + 3 P` where `P = (1/3) J₃` is idempotent,
-every off-diagonal amplitude of `U(τ) = exp(-i τ A_{K₃})` equals
-`e^{i τ} (e^{-3 i τ} - 1) / 3`, whose modulus is bounded by `2/3 < 1`. -/
-theorem not_completeKUniformPST_conjecture_three :
-    ¬ completeKUniformPST_conjecture 3 2 := by
-  rintro ⟨u, v, huv, τ, hpst⟩
+/-- Existence of PST between two distinct vertices in the clique model on the
+complete `k`-uniform hypergraph `K_n^{(k)}`. -/
+def completeKUniformPST_conjecture (n k : ℕ) : Prop :=
+  ∃ u v : Fin n, u ≠ v ∧ ∃ τ : ℝ,
+    IsHypergraphPST_clique (E := CompleteEdge n k) (fun e => e.1) u v τ
+
+/-- **No PST on real multiples of `K₃`** (Coutinho / Godsil obstruction).
+Writing `A_{K₃} = -I + 3 P` where `P = (1/3) J₃` is idempotent, every
+off-diagonal amplitude of `exp(-i τ c A_{K₃})` equals
+`e^{i c τ} (e^{-3 i c τ} - 1) / 3`, whose modulus is bounded by `2/3 < 1`. -/
+theorem not_isPST_of_adj_eq_smul_K3
+    (G : WeightedGraph (Fin 3)) (c : ℝ)
+    (hG : G.adj = (c : ℂ) •
+      (SimpleGraph.toWeighted (V := Fin 3) (⊤ : _root_.SimpleGraph (Fin 3))).adj)
+    {u v : Fin 3} (huv : u ≠ v) (τ : ℝ) : ¬ IsPST G u v τ := by
+  intro hpst
   set K3 := SimpleGraph.toWeighted (V := Fin 3) (⊤ : _root_.SimpleGraph (Fin 3))
   set P : Matrix (Fin 3) (Fin 3) ℂ := Matrix.of (fun _ _ => (1 / 3 : ℂ))
   have hP_idem : P * P = P := by
@@ -522,45 +718,78 @@ theorem not_completeKUniformPST_conjecture_three :
     ext i j
     fin_cases i <;> fin_cases j <;>
       simp [K3, SimpleGraph.toWeighted, P]
-  set z : ℂ := -(Complex.I * (τ : ℂ))
-  have hsplit : z • K3.adj = (-z) • (1 : Matrix (Fin 3) (Fin 3) ℂ) + (3 * z) • P := by
-    rw [hK3_adj, smul_add, smul_smul, smul_smul]
-    ring_nf
-  have hcomm : Commute ((-z) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) ((3 * z) • P) :=
+  set z : ℂ := -(Complex.I * (τ : ℂ)) with hz
+  have hsplit : z • G.adj
+      = (-(z * c)) • (1 : Matrix (Fin 3) (Fin 3) ℂ) + (3 * z * c) • P := by
+    rw [hG, hK3_adj, smul_smul, smul_add, smul_smul, smul_smul]
+    have e1 : z * (c : ℂ) * -1 = -(z * c) := by ring
+    have e2 : z * (c : ℂ) * 3 = 3 * z * c := by ring
+    rw [e1, e2]
+  have hcomm : Commute ((-(z * c)) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) ((3 * z * c) • P) :=
     (Commute.one_left P).smul_left _ |>.smul_right _
-  have hev : K3.evolve τ =
-      (Complex.exp (-z) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) *
-        (1 + (Complex.exp (3 * z) - 1) • P) := by
+  have hev : G.evolve τ =
+      (Complex.exp (-(z * c)) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) *
+        (1 + (Complex.exp (3 * z * c) - 1) • P) := by
     unfold WeightedGraph.evolve
-    rw [show -(Complex.I * (τ : ℂ)) • K3.adj = z • K3.adj from rfl,
+    rw [show -(Complex.I * (τ : ℂ)) • G.adj = z • G.adj from rfl,
       hsplit, Matrix.exp_add_of_commute _ _ hcomm,
-      chiralExpSmulOne (-z), chiralExpSmulIdem (3 * z) P hP_idem]
-  have hentry : K3.evolve τ u v =
-      Complex.exp (-z) * ((Complex.exp (3 * z) - 1) * (1 / 3 : ℂ)) := by
+      chiralExpSmulOne (-(z * c)), chiralExpSmulIdem (3 * z * c) P hP_idem]
+  have hentry : G.evolve τ u v =
+      Complex.exp (-(z * c)) * ((Complex.exp (3 * z * c) - 1) * (1 / 3 : ℂ)) := by
     rw [hev, Matrix.smul_mul, Matrix.one_mul, Matrix.smul_apply, Matrix.add_apply,
       Matrix.one_apply_ne huv, zero_add, Matrix.smul_apply, smul_eq_mul, smul_eq_mul]
     simp [P]
-  have hnorm1 : ‖Complex.exp (-z)‖ = 1 := by
-    have hz : -z = (τ : ℂ) * Complex.I := by simp [z, mul_comm]
-    rw [hz]
-    exact Complex.norm_exp_ofReal_mul_I τ
-  have hnorm3 : ‖Complex.exp (3 * z)‖ = 1 := by
-    have hz3 : 3 * z = ((-3 * τ : ℝ) : ℂ) * Complex.I := by
-      simp [z]; ring
-    rw [hz3]
-    exact Complex.norm_exp_ofReal_mul_I (-3 * τ)
-  have hle : ‖K3.evolve τ u v‖ ≤ 2 / 3 := by
+  have hnorm1 : ‖Complex.exp (-(z * c))‖ = 1 := by
+    have h1 : -(z * (c : ℂ)) = ((τ * c : ℝ) : ℂ) * Complex.I := by
+      rw [hz]; push_cast; ring
+    rw [h1]
+    exact Complex.norm_exp_ofReal_mul_I _
+  have hnorm3 : ‖Complex.exp (3 * z * c)‖ = 1 := by
+    have h3 : 3 * z * (c : ℂ) = ((-3 * τ * c : ℝ) : ℂ) * Complex.I := by
+      rw [hz]; push_cast; ring
+    rw [h3]
+    exact Complex.norm_exp_ofReal_mul_I _
+  have hle : ‖G.evolve τ u v‖ ≤ 2 / 3 := by
     rw [hentry, norm_mul, norm_mul, hnorm1, one_mul]
     have h13 : ‖(1 / 3 : ℂ)‖ = (1 / 3 : ℝ) := by norm_num
     rw [h13]
-    have htri : ‖Complex.exp (3 * z) - 1‖ ≤ 2 := by
-      calc ‖Complex.exp (3 * z) - 1‖
-          ≤ ‖Complex.exp (3 * z)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+    have htri : ‖Complex.exp (3 * z * c) - 1‖ ≤ 2 := by
+      calc ‖Complex.exp (3 * z * c) - 1‖
+          ≤ ‖Complex.exp (3 * z * c)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
         _ = 1 + 1 := by rw [hnorm3, norm_one]
         _ = 2 := by norm_num
     linarith
   unfold IsPST at hpst
   linarith
+
+/-- In `K_3^{(2)}` every ordered pair of distinct vertices lies in exactly two
+hyperedges (the two orderings of the pair). -/
+theorem completeEdge_three_two_card :
+    ∀ u v : Fin 3, u ≠ v →
+      (Finset.univ.filter (fun e : CompleteEdge 3 2 =>
+        ∃ i j : Fin 2, e.1 i = u ∧ e.1 j = v ∧ i ≠ j)).card = 2 := by
+  decide
+
+/-- The clique expansion of `K_3^{(2)}` is `2 · K₃`. -/
+theorem cliqueLaplacian_complete_three_two :
+    (cliqueLaplacian (E := CompleteEdge 3 2) (fun e => e.1)).adj
+      = ((2 : ℝ) : ℂ) •
+        (SimpleGraph.toWeighted (V := Fin 3) (⊤ : _root_.SimpleGraph (Fin 3))).adj := by
+  ext u v
+  show cliqueAdjEntry (E := CompleteEdge 3 2) (fun e => e.1) u v = _
+  unfold cliqueAdjEntry
+  by_cases huv : u = v
+  · subst huv
+    simp [SimpleGraph.toWeighted]
+  · rw [ite_eq_right huv, completeEdge_three_two_card u v huv]
+    simp [SimpleGraph.toWeighted, huv]
+
+/-- **Refutation at `(n, k) = (3, 2)`.**  The clique expansion of `K_3^{(2)}` is
+`2 · K₃`, which has no perfect state transfer between distinct vertices. -/
+theorem not_completeKUniformPST_conjecture_three :
+    ¬ completeKUniformPST_conjecture 3 2 := by
+  rintro ⟨u, v, huv, τ, hpst⟩
+  exact not_isPST_of_adj_eq_smul_K3 _ 2 cliqueLaplacian_complete_three_two huv τ hpst
 
 /-! ### 5c. Partition designs from finite geometries -/
 
@@ -679,14 +908,6 @@ structure EquitableHypergraphonPartition (W : Hypergraphon k Ω μ) where
   quotient_tensor : (Fin k → index) → ℂ
   constant_on_cells : ∀ᵐ f ∂(MeasureTheory.Measure.pi (fun _ : Fin k => μ)),
     W.kernel f = quotient_tensor (cells ∘ f)
-
-/-- **Tower-4 step-function recovery for equitable hypergraphon partitions.** -/
-theorem hypergraphon_pst_lift (W : Hypergraphon k Ω μ)
-    (π : EquitableHypergraphonPartition W) :
-    ∃ Q : (Fin k → π.index) → ℂ,
-      ∀ᵐ f ∂(MeasureTheory.Measure.pi (fun _ : Fin k => μ)),
-        W.kernel f = Q (π.cells ∘ f) :=
-  ⟨π.quotient_tensor, π.constant_on_cells⟩
 
 end Hypergraphon
 

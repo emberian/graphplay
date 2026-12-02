@@ -124,14 +124,14 @@ theorem _root_.Graphplay.GraphonEquitablePartition.evolve_cellUniformIsometry_eq
   -- `toEuclideanLin A v = toEuclideanCLM A v` (the CLM coerces to the linear map).
   congr 1
 
-/-- **Matrix-element identity (genuine, modulo the named gap).**  The cell-uniform
+/-- **Matrix-element identity.**  The cell-uniform
 matrix element of `W.evolve τ` is exactly the `(j,i)` entry of the finite matrix
 exponential `exp(-(iτ)·symmQuotient)`:
 $$ \langle e_j,\; W.\mathrm{evolve}(\tau)\, e_i \rangle
    = \big(\exp(-(i\tau)\,\mathrm{symmQuotient})\big)_{j\,i}. $$
 
-This is derived **genuinely** from `evolve_cellUniformIsometry_eq` (the single
-named gap): `e_i = B (E_i)`, orthonormality of `{e_j}` reads off the `j`-th
+It follows from `evolve_cellUniformIsometry_eq` (itself a consequence of
+`Graphon.evolve_restrict_eq_finite_evolve`): `e_i = B (E_i)`, orthonormality of `{e_j}` reads off the `j`-th
 coefficient of `B⁻¹`-side, and `toEuclideanCLM` (a star-algebra equiv) sends the
 matrix exponential to the operator exponential entrywise. -/
 theorem _root_.Graphplay.GraphonEquitablePartition.evolve_cellIndicator_matrixElement
@@ -192,8 +192,7 @@ reading off the modulus of the `(j,i)` matrix element on each side (via
 theorem cellUniformPST_iff_quotientPST (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (i j : I) (τ : ℝ) :
     IsCellUniformPST W P i j τ ↔ IsPST_finite P.symmQuotient i j τ := by
-  -- Genuine, given the single named gap `evolve_cellUniformIsometry_eq`: by
-  -- `evolve_cellIndicator_matrixElement`, the cell-uniform matrix element
+  -- By `evolve_cellIndicator_matrixElement`, the cell-uniform matrix element
   -- `⟨e_j, W.evolve τ e_i⟩` equals the `(j,i)` entry of `exp(-(iτ)·symmQuotient)`,
   -- so the two `‖·‖ = 1` conditions are literally the same.
   unfold IsCellUniformPST IsPST_finite
@@ -241,8 +240,7 @@ theorem cellUniformGraphonMixing_iff_quotientMixing
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i : I) (τ : ℝ) :
     IsCellUniformGraphonMixing W P i τ
       ↔ IsUniformMixing_finite P.symmQuotient i τ := by
-  -- Genuine, given the single named gap `evolve_cellUniformIsometry_eq`: the
-  -- per-cell amplitudes coincide entrywise by `evolve_cellIndicator_matrixElement`,
+  -- The per-cell amplitudes coincide entrywise by `evolve_cellIndicator_matrixElement`,
   -- so the two "modulus² = 1/|I|" conditions agree term by term.
   unfold IsCellUniformGraphonMixing IsUniformMixing_finite
   refine forall_congr' (fun j => ?_)

@@ -23,7 +23,8 @@ The headline references are:
   CHSH separation, proved unconditionally here.
 
 Canonical types: `RelStructure` (Relational.lean), `QuantumGraph`
-(QuantumGraph.lean), `quantumChromaticNumber` (Relational.lean).
+(QuantumGraph.lean).  The game-based quantum chromatic number
+`quantumChromaticNumber` is defined in this file.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -50,11 +51,12 @@ namespace Graphplay
 
 /-! ## 0. Tsirelson's operator bound, optimal realization, and supremum embedding
 
-We prove Tsirelson's `2√2` C\*-algebra bound (`chshOp_norm_le`,
+We prove Tsirelson's `2√2` C\*-algebra bound for involutions (`chshOp_norm_le`,
 `CHSHRealization.le_two_sqrt_two`), construct Tsirelson's explicit 2-qubit Pauli
 realization achieving `2√2` in the Bell state (`TsirelsonOptimal.realization`),
-and record the unconditional supremum-monotonicity lemma `qVal_le_qcVal_of_embed`
-for payoff-preserving strategy embeddings.
+and prove the bound for commuting self-adjoint contractions on a finite-dimensional
+space in quadratic-form shape (`tsirelson_quadForm_le`), which is the form that
+applies to arbitrary POVM strategies.
 -/
 
 section TsirelsonOperator
@@ -217,47 +219,25 @@ theorem CHSHRealization.le_two_sqrt_two {v : ℝ} (h : CHSHRealization v) :
         chshOp_norm_le h.A₀ h.A₁ h.B₀ h.B₁ h.hsA₀ h.hsA₁ h.hsB₀ h.hsB₁
           h.hA₀ h.hA₁ h.hB₀ h.hB₁ h.h00 h.h01 h.h10 h.h11
 
-/-- Explicit `ℂ`-realization of every classical-regime CHSH value `|v| ≤ 2`. -/
-noncomputable def CHSHRealization.ofAbsLeTwo {v : ℝ} (hv : |v| ≤ 2) : CHSHRealization v where
-  E := ℂ
-  A₀ := 1
-  A₁ := 1
-  B₀ := 1
-  B₁ := 1
-  hsA₀ := IsSelfAdjoint.one (R := ℂ)
-  hsA₁ := IsSelfAdjoint.one (R := ℂ)
-  hsB₀ := IsSelfAdjoint.one (R := ℂ)
-  hsB₁ := IsSelfAdjoint.one (R := ℂ)
-  hA₀ := by ring
-  hA₁ := by ring
-  hB₀ := by ring
-  hB₁ := by ring
-  h00 := by ring
-  h01 := by ring
-  h10 := by ring
-  h11 := by ring
-  φ := fun x => (v / 2) * x.re
-  φ_le_norm := by
-    intro x
-    have hreabs : |x.re| ≤ ‖x‖ := Complex.abs_re_le_norm x
-    have hv2abs : |v / 2| ≤ 1 := by
-      rw [abs_div]; rw [div_le_one (by norm_num : (0:ℝ) < |2|)]
-      simpa using hv
-    calc (v / 2) * x.re ≤ |(v / 2) * x.re| := le_abs_self _
-      _ = |v / 2| * |x.re| := abs_mul _ _
-      _ ≤ 1 * ‖x‖ := by
-          apply mul_le_mul hv2abs hreabs (abs_nonneg _) (by norm_num)
-      _ = ‖x‖ := one_mul _
-  realizes := by
-    show v = (v / 2) * (chshOp (1 : ℂ) 1 1 1).re
-    have hc : chshOp (1 : ℂ) 1 1 1 = 2 := by simp [chshOp]; ring
-    rw [hc]; norm_num
-
-/-- Existence of a `CHSHRealization` of `2`. -/
-theorem CHSHRealization.nonempty_two : Nonempty (CHSHRealization (2 : ℝ)) :=
-  ⟨CHSHRealization.ofAbsLeTwo (by norm_num)⟩
-
 end TsirelsonOperator
+
+section KroneckerSub
+
+variable {m n : Type*}
+
+/-- The Kronecker product distributes over subtraction in the second factor. -/
+theorem kronecker_sub (A : Matrix m m ℂ) (B C : Matrix n n ℂ) :
+    A ⊗ₖ (B - C) = A ⊗ₖ B - A ⊗ₖ C := by
+  ext ⟨i, k⟩ ⟨j, l⟩
+  simp [Matrix.kroneckerMap_apply, mul_sub]
+
+/-- The Kronecker product distributes over subtraction in the first factor. -/
+theorem sub_kronecker (A B : Matrix m m ℂ) (C : Matrix n n ℂ) :
+    (A - B) ⊗ₖ C = A ⊗ₖ C - B ⊗ₖ C := by
+  ext ⟨i, k⟩ ⟨j, l⟩
+  simp [Matrix.kroneckerMap_apply, sub_mul]
+
+end KroneckerSub
 
 section TsirelsonOptimal
 
@@ -274,12 +254,6 @@ abbrev M2 : Type := Matrix (Fin 2) (Fin 2) ℂ
 
 /-- Two-qubit complex matrices, the carrier of the optimal realization. -/
 abbrev M4 : Type := Matrix Qubit2 Qubit2 ℂ
-
-/-- The `4×4` complex matrices as a C\*-algebra under the `L2` operator norm. -/
-@[implicit_reducible]
-noncomputable def matrixCStarAlgebra : CStarAlgebra M4 where
-
-attribute [local instance] matrixCStarAlgebra
 
 /-- Pauli `X` (bit flip). -/
 def pX : M2 := !![0, 1; 1, 0]
@@ -439,12 +413,6 @@ theorem phi_le_norm (x : M4) : phi x ≤ ‖x‖ := by
     _ ≤ ‖bell‖ * (‖x‖ * ‖bell‖) := mul_le_mul_of_nonneg_left h2 (norm_nonneg _)
     _ = ‖x‖ := by rw [norm_bell]; ring
 
-theorem kron_sub (A B C : M2) : A ⊗ₖ (B - C) = A ⊗ₖ B - A ⊗ₖ C := by
-  ext p q
-  obtain ⟨i, k⟩ := p
-  obtain ⟨j, l⟩ := q
-  simp [Matrix.kroneckerMap_apply, mul_sub]
-
 /-- The CHSH operator of the optimal strategy collapses to `√2·(X⊗X + Z⊗Z)`. -/
 theorem chsh_matrix :
     chshOp A0 A1 B0 B1 = (2 * c⁻¹) • (pX ⊗ₖ pX + pZ ⊗ₖ pZ) := by
@@ -458,7 +426,7 @@ theorem chsh_matrix :
     rw [A1, B1, mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul]
   change A0 * B0 + A0 * B1 + A1 * B0 - A1 * B1 = _
   rw [e00, e01, e10, e11,
-    Matrix.kronecker_add, kron_sub, Matrix.kronecker_add, kron_sub]
+    Matrix.kronecker_add, kronecker_sub, Matrix.kronecker_add, kronecker_sub]
   module
 
 theorem XX_mulVec : (pX ⊗ₖ pX) *ᵥ bellFun = bellFun := by
@@ -492,7 +460,7 @@ theorem phi_chsh : phi (chshOp A0 A1 B0 B1) = 2 * Real.sqrt 2 := by
 on `ℂ² ⊗ ℂ²` in the Bell state achieves the CHSH value `2√2` exactly. -/
 noncomputable def realization : CHSHRealization (2 * Real.sqrt 2) where
   E := M4
-  cstar := matrixCStarAlgebra
+  cstar := Matrix.instCStarAlgebra
   ntriv := inferInstance
   A₀ := A0
   A₁ := A1
@@ -525,23 +493,160 @@ theorem two_lt_two_mul_sqrt_two : (2 : ℝ) < 2 * Real.sqrt 2 := by
     exact Real.sqrt_lt_sqrt (by norm_num) (by norm_num)
   linarith
 
-/-- **Unconditional inclusion `qVal ≤ qcVal`.**  Whenever tensor-product strategies
-embed into commuting-operator strategies preserving payoff, the supremum over
-tensor-product strategies never exceeds the commuting-operator supremum. -/
-theorem qVal_le_qcVal_of_embed
-    {Γ : Type} (Q QC : Γ → Type)
-    (qPayoff : ∀ γ, Q γ → ℝ) (qcPayoff : ∀ γ, QC γ → ℝ)
-    (qVal qcVal : Γ → ℝ)
-    (embed : ∀ γ, Q γ → QC γ)
-    (hpres : ∀ γ q, qcPayoff γ (embed γ q) = qPayoff γ q)
-    (hqSup : ∀ γ, IsLUB (Set.range (qPayoff γ)) (qVal γ))
-    (hqcSup : ∀ γ, IsLUB (Set.range (qcPayoff γ)) (qcVal γ)) :
-    ∀ γ, qVal γ ≤ qcVal γ := by
-  intro γ
-  refine (hqSup γ).2 ?_
-  rintro _ ⟨q, rfl⟩
-  rw [← hpres γ q]
-  exact (hqcSup γ).1 ⟨embed γ q, rfl⟩
+/-! ### Quadratic forms and Tsirelson's bound for commuting contractions -/
+
+section QuadForm
+
+variable {n : Type*} [Fintype n]
+
+/-- The quadratic form `⟨ψ, M ψ⟩` of a square matrix in a vector. -/
+noncomputable def quadForm (ψ : n → ℂ) (M : Matrix n n ℂ) : ℂ :=
+  star ψ ⬝ᵥ (M *ᵥ ψ)
+
+theorem quadForm_add (ψ : n → ℂ) (M N : Matrix n n ℂ) :
+    quadForm ψ (M + N) = quadForm ψ M + quadForm ψ N := by
+  simp only [quadForm, Matrix.add_mulVec, dotProduct_add]
+
+theorem quadForm_sub (ψ : n → ℂ) (M N : Matrix n n ℂ) :
+    quadForm ψ (M - N) = quadForm ψ M - quadForm ψ N := by
+  simp only [quadForm, Matrix.sub_mulVec, dotProduct_sub]
+
+theorem quadForm_neg (ψ : n → ℂ) (M : Matrix n n ℂ) :
+    quadForm ψ (-M) = -quadForm ψ M := by
+  simp only [quadForm, Matrix.neg_mulVec, dotProduct_neg]
+
+theorem quadForm_smul (ψ : n → ℂ) (α : ℂ) (M : Matrix n n ℂ) :
+    quadForm ψ (α • M) = α * quadForm ψ M := by
+  simp only [quadForm, Matrix.smul_mulVec, dotProduct_smul, smul_eq_mul]
+
+theorem quadForm_zero (ψ : n → ℂ) : quadForm ψ 0 = 0 := by
+  simp only [quadForm, Matrix.zero_mulVec, dotProduct_zero]
+
+theorem quadForm_sum {ι : Type*} (ψ : n → ℂ) (s : Finset ι) (M : ι → Matrix n n ℂ) :
+    quadForm ψ (∑ i ∈ s, M i) = ∑ i ∈ s, quadForm ψ (M i) := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp only [Finset.sum_empty, quadForm_zero]
+  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, quadForm_add, ih]
+
+/-- The quadratic form of the identity is the squared norm of the vector. -/
+theorem quadForm_one [DecidableEq n] (ψ : n → ℂ) :
+    quadForm ψ 1 = ((∑ i, ‖ψ i‖ ^ 2 : ℝ) : ℂ) := by
+  simp only [quadForm, Matrix.one_mulVec, dotProduct, Pi.star_apply, RCLike.star_def]
+  rw [Complex.ofReal_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [mul_comm, Complex.mul_conj, Complex.normSq_eq_norm_sq]
+
+/-- A positive semidefinite matrix has a nonnegative quadratic form. -/
+theorem quadForm_re_nonneg {M : Matrix n n ℂ} (hM : M.PosSemidef) (ψ : n → ℂ) :
+    0 ≤ (quadForm ψ M).re :=
+  hM.re_dotProduct_nonneg ψ
+
+/-- Reindexing a matrix along an equivalence reindexes the vector of its quadratic form. -/
+theorem quadForm_submatrix_equiv {m : Type*} [Fintype m] (e : m ≃ n) (ψ : n → ℂ)
+    (M : Matrix m m ℂ) :
+    quadForm ψ (M.submatrix e.symm e.symm) = quadForm (ψ ∘ e) M := by
+  simp only [quadForm, dotProduct, Matrix.mulVec, Matrix.submatrix_apply, Pi.star_apply,
+    Function.comp_apply]
+  have hin : ∀ p : m, ∑ k, M p (e.symm k) * ψ k = ∑ p', M p p' * ψ (e p') := fun p =>
+    (Fintype.sum_equiv e (fun p' => M p p' * ψ (e p')) (fun k => M p (e.symm k) * ψ k)
+      fun p' => by simp only [Equiv.symm_apply_apply]).symm
+  exact (Fintype.sum_equiv e (fun p => star (ψ (e p)) * ∑ p', M p p' * ψ (e p'))
+    (fun i => star (ψ i) * ∑ k, M (e.symm i) (e.symm k) * ψ k)
+    fun p => by simp only [Equiv.symm_apply_apply, hin]).symm
+
+open scoped MatrixOrder Matrix.Norms.L2Operator in
+/-- The product of two commuting positive semidefinite matrices is positive semidefinite. -/
+theorem posSemidef_mul_of_commute [DecidableEq n] {A B : Matrix n n ℂ}
+    (hA : A.PosSemidef) (hB : B.PosSemidef) (h : A * B = B * A) : (A * B).PosSemidef :=
+  Matrix.nonneg_iff_posSemidef.mp (Commute.mul_nonneg hA.nonneg hB.nonneg h)
+
+/-- **Sum-of-squares certificate for Tsirelson's bound.**  With `c² = 2` and Alice's
+matrices commuting with Bob's, `8 − 2c·C` is a sum of two squares plus twice the four
+defects `1 − X²`. -/
+theorem chsh_sos_identity [DecidableEq n] (A₀ A₁ B₀ B₁ : Matrix n n ℂ) (c : ℂ)
+    (hc : c * c = 2)
+    (h00 : A₀ * B₀ = B₀ * A₀) (h01 : A₀ * B₁ = B₁ * A₀)
+    (h10 : A₁ * B₀ = B₀ * A₁) (h11 : A₁ * B₁ = B₁ * A₁) :
+    (c • A₀ - (B₀ + B₁)) * (c • A₀ - (B₀ + B₁))
+        + (c • A₁ - (B₀ - B₁)) * (c • A₁ - (B₀ - B₁))
+        + (((1 - A₀ * A₀) + (1 - A₁ * A₁) + ((1 - B₀ * B₀) + (1 - B₁ * B₁)))
+          + ((1 - A₀ * A₀) + (1 - A₁ * A₁) + ((1 - B₀ * B₀) + (1 - B₁ * B₁))))
+      = (8 : ℂ) • (1 : Matrix n n ℂ)
+          - (2 * c) • (A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁) := by
+  simp only [sub_mul, mul_sub, add_mul, mul_add, smul_mul_assoc, mul_smul_comm, smul_smul,
+    smul_sub, smul_add, ← h00, ← h01, ← h10, ← h11, hc]
+  module
+
+/-- **Tsirelson's bound for commuting contractions.**  If `A₀, A₁, B₀, B₁` are Hermitian
+matrices with `X² ≤ 1` and each `A_x` commutes with each `B_y`, then the CHSH operator
+`C = A₀B₀ + A₀B₁ + A₁B₀ − A₁B₁` satisfies `⟨ψ, C ψ⟩ ≤ 2√2 · ‖ψ‖²` for every vector `ψ`. -/
+theorem tsirelson_quadForm_le [DecidableEq n] (A₀ A₁ B₀ B₁ : Matrix n n ℂ)
+    (hA₀ : A₀ᴴ = A₀) (hA₁ : A₁ᴴ = A₁) (hB₀ : B₀ᴴ = B₀) (hB₁ : B₁ᴴ = B₁)
+    (cA₀ : (1 - A₀ * A₀).PosSemidef) (cA₁ : (1 - A₁ * A₁).PosSemidef)
+    (cB₀ : (1 - B₀ * B₀).PosSemidef) (cB₁ : (1 - B₁ * B₁).PosSemidef)
+    (h00 : A₀ * B₀ = B₀ * A₀) (h01 : A₀ * B₁ = B₁ * A₀)
+    (h10 : A₁ * B₀ = B₀ * A₁) (h11 : A₁ * B₁ = B₁ * A₁) (ψ : n → ℂ) :
+    (quadForm ψ (A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁)).re
+      ≤ 2 * Real.sqrt 2 * ∑ i, ‖ψ i‖ ^ 2 := by
+  have hY : ∀ A P : Matrix n n ℂ, Aᴴ = A → Pᴴ = P →
+      ((TsirelsonOptimal.c • A - P) * (TsirelsonOptimal.c • A - P)).PosSemidef := by
+    intro A P hA hP
+    have hH : (TsirelsonOptimal.c • A - P)ᴴ = TsirelsonOptimal.c • A - P := by
+      rw [Matrix.conjTranspose_sub, Matrix.conjTranspose_smul, hA, hP, TsirelsonOptimal.star_c]
+    have h := Matrix.posSemidef_conjTranspose_mul_self (TsirelsonOptimal.c • A - P)
+    rwa [hH] at h
+  have hP : (B₀ + B₁)ᴴ = B₀ + B₁ := by rw [Matrix.conjTranspose_add, hB₀, hB₁]
+  have hM : (B₀ - B₁)ᴴ = B₀ - B₁ := by rw [Matrix.conjTranspose_sub, hB₀, hB₁]
+  have hW := (cA₀.add cA₁).add (cB₀.add cB₁)
+  have key := quadForm_re_nonneg (((hY A₀ _ hA₀ hP).add (hY A₁ _ hA₁ hM)).add (hW.add hW)) ψ
+  have h8 : (8 : ℂ) = ((8 : ℝ) : ℂ) := by norm_num
+  have h2 : 2 * TsirelsonOptimal.c = ((2 * Real.sqrt 2 : ℝ) : ℂ) := by
+    unfold TsirelsonOptimal.c
+    push_cast
+    ring
+  rw [chsh_sos_identity A₀ A₁ B₀ B₁ _ TsirelsonOptimal.c_mul_c h00 h01 h10 h11, quadForm_sub,
+    quadForm_smul, quadForm_smul, quadForm_one, h8, h2, Complex.sub_re] at key
+  simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero] at key
+  have hs0 : (0 : ℝ) ≤ Real.sqrt 2 := Real.sqrt_nonneg 2
+  have hs : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  set q := (quadForm ψ (A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁)).re
+  set N := ∑ i, ‖ψ i‖ ^ 2
+  have hmul : Real.sqrt 2 * (2 * Real.sqrt 2 * q) ≤ Real.sqrt 2 * (8 * N) :=
+    mul_le_mul_of_nonneg_left (by linarith) hs0
+  have he : Real.sqrt 2 * (2 * Real.sqrt 2 * q) = 4 * q := by
+    rw [show Real.sqrt 2 * (2 * Real.sqrt 2 * q) = 2 * (Real.sqrt 2 * Real.sqrt 2) * q by ring,
+      hs]
+    ring
+  rw [he] at hmul
+  linarith
+
+/-- **Two-sided Tsirelson bound for commuting contractions**:
+`|⟨ψ, C ψ⟩| ≤ 2√2 · ‖ψ‖²`. -/
+theorem tsirelson_abs_quadForm_le [DecidableEq n] (A₀ A₁ B₀ B₁ : Matrix n n ℂ)
+    (hA₀ : A₀ᴴ = A₀) (hA₁ : A₁ᴴ = A₁) (hB₀ : B₀ᴴ = B₀) (hB₁ : B₁ᴴ = B₁)
+    (cA₀ : (1 - A₀ * A₀).PosSemidef) (cA₁ : (1 - A₁ * A₁).PosSemidef)
+    (cB₀ : (1 - B₀ * B₀).PosSemidef) (cB₁ : (1 - B₁ * B₁).PosSemidef)
+    (h00 : A₀ * B₀ = B₀ * A₀) (h01 : A₀ * B₁ = B₁ * A₀)
+    (h10 : A₁ * B₀ = B₀ * A₁) (h11 : A₁ * B₁ = B₁ * A₁) (ψ : n → ℂ) :
+    |(quadForm ψ (A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁)).re|
+      ≤ 2 * Real.sqrt 2 * ∑ i, ‖ψ i‖ ^ 2 := by
+  have hup := tsirelson_quadForm_le A₀ A₁ B₀ B₁ hA₀ hA₁ hB₀ hB₁ cA₀ cA₁ cB₀ cB₁
+    h00 h01 h10 h11 ψ
+  have hlo := tsirelson_quadForm_le (-A₀) (-A₁) B₀ B₁
+    (by rw [Matrix.conjTranspose_neg, hA₀]) (by rw [Matrix.conjTranspose_neg, hA₁]) hB₀ hB₁
+    (by rwa [neg_mul_neg]) (by rwa [neg_mul_neg]) cB₀ cB₁
+    (by rw [neg_mul, mul_neg, h00]) (by rw [neg_mul, mul_neg, h01])
+    (by rw [neg_mul, mul_neg, h10]) (by rw [neg_mul, mul_neg, h11]) ψ
+  have hneg : -A₀ * B₀ + -A₀ * B₁ + -A₁ * B₀ - -A₁ * B₁
+      = -(A₀ * B₀ + A₀ * B₁ + A₁ * B₀ - A₁ * B₁) := by
+    simp only [neg_mul]
+    abel
+  rw [hneg, quadForm_neg, Complex.neg_re] at hlo
+  rw [abs_le]
+  exact ⟨by linarith, hup⟩
+
+end QuadForm
 
 /-! ## 1. Non-local games as a structure
 
@@ -621,35 +726,41 @@ noncomputable def QuantumStrategy.correlation
         * ((S.bobPOVM w).effect b j j')
         * (S.state (finProdFinEquiv (i', j')))).re)
 
+/-- The shared state of a quantum strategy as a vector on the product index. -/
+def QuantumStrategy.psi (S : QuantumStrategy V O) : Fin S.nA × Fin S.nB → ℂ :=
+  S.state ∘ finProdFinEquiv
+
+theorem QuantumStrategy.sum_norm_psi (S : QuantumStrategy V O) :
+    ∑ p, ‖S.psi p‖ ^ 2 = 1 := by
+  rw [← S.state_unit]
+  exact Equiv.sum_comp finProdFinEquiv (fun k => ‖S.state k‖ ^ 2)
+
+/-- A Tsirelson correlation is the quadratic form of `E_v^a ⊗ F_w^b` in the shared state. -/
+theorem QuantumStrategy.correlation_eq_quadForm
+    (S : QuantumStrategy V O) (v w : V) (a b : O) :
+    S.correlation v w a b
+      = (quadForm S.psi ((S.alicePOVM v).effect a ⊗ₖ (S.bobPOVM w).effect b)).re := by
+  unfold QuantumStrategy.correlation quadForm
+  congr 1
+  simp only [dotProduct, Matrix.mulVec]
+  rw [Fintype.sum_prod_type]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  refine Finset.sum_congr rfl fun j _ => ?_
+  rw [Fintype.sum_prod_type, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun i' _ => ?_
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun j' _ => ?_
+  simp only [Matrix.kroneckerMap_apply, Pi.star_apply, RCLike.star_def, QuantumStrategy.psi,
+    Function.comp_apply]
+  ring
+
 /-- Every Tsirelson correlation is nonnegative (`E_v^a ⊗ F_w^b` is PSD). -/
 theorem QuantumStrategy.correlation_nonneg
     (S : QuantumStrategy V O) (v w : V) (a b : O) :
     0 ≤ S.correlation v w a b := by
-  let E : Matrix (Fin S.nA) (Fin S.nA) ℂ := (S.alicePOVM v).effect a
-  let F : Matrix (Fin S.nB) (Fin S.nB) ℂ := (S.bobPOVM w).effect b
-  have hEF : (E ⊗ₖ F).PosSemidef :=
-    ((S.alicePOVM v).posSemidef a).kronecker ((S.bobPOVM w).posSemidef b)
-  let ψ : Fin S.nA × Fin S.nB → ℂ := fun ij => S.state (finProdFinEquiv ij)
-  have hquad : S.correlation v w a b = RCLike.re (star ψ ⬝ᵥ ((E ⊗ₖ F) *ᵥ ψ)) := by
-    unfold QuantumStrategy.correlation
-    have hexp : star ψ ⬝ᵥ ((E ⊗ₖ F) *ᵥ ψ) =
-        ∑ i : Fin S.nA, ∑ j : Fin S.nB, ∑ i' : Fin S.nA, ∑ j' : Fin S.nB,
-          (starRingEnd ℂ) (S.state (finProdFinEquiv (i, j)))
-            * (E i i') * (F j j') * (S.state (finProdFinEquiv (i', j'))) := by
-      simp only [dotProduct, Matrix.mulVec]
-      rw [Fintype.sum_prod_type]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      refine Finset.sum_congr rfl fun j _ => ?_
-      rw [Fintype.sum_prod_type, Finset.mul_sum]
-      refine Finset.sum_congr rfl fun i' _ => ?_
-      rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl fun j' _ => ?_
-      simp only [Matrix.kroneckerMap_apply, Pi.star_apply, Complex.star_def, ψ]
-      ring
-    rw [hexp]
-    rfl
-  rw [hquad]
-  exact hEF.re_dotProduct_nonneg ψ
+  rw [S.correlation_eq_quadForm]
+  exact quadForm_re_nonneg
+    (((S.alicePOVM v).posSemidef a).kronecker ((S.bobPOVM w).posSemidef b)) _
 
 /-- For any question pair `(v, w)`, the Tsirelson correlations over `O × O` sum to `1`. -/
 theorem QuantumStrategy.sum_correlation_eq_one
@@ -736,27 +847,31 @@ noncomputable def quantumWin (G : NonLocalGame V O) (S : QuantumStrategy V O) :
     ∑ p : V × V, ∑ q : O × O,
       if G.verifier p q then S.correlation p.1 p.2 q.1 q.2 else 0
 
-/-- Every quantum winning probability lies in `[0, 1]`. -/
-theorem quantumWin_le_one (G : NonLocalGame V O) (S : QuantumStrategy V O) :
-    quantumWin G S ≤ 1 := by
-  unfold quantumWin
+/-- A uniformly averaged verifier-weighted sum of nonnegative correlations that sum to `1`
+on every question pair is at most `1`. -/
+private theorem win_le_one_aux (G : NonLocalGame V O) (corr : V → V → O → O → ℝ)
+    (hnn : ∀ v w a b, 0 ≤ corr v w a b)
+    (hsum : ∀ v w, ∑ q : O × O, corr v w q.1 q.2 = 1) :
+    (1 / ((Fintype.card V : ℝ) ^ 2)) *
+      ∑ p : V × V, ∑ q : O × O,
+        (if G.verifier p q then corr p.1 p.2 q.1 q.2 else 0) ≤ 1 := by
   rcases isEmpty_or_nonempty V with hV | hV
   · simp [Fintype.card_eq_zero]
   · have hcard : (0 : ℝ) < (Fintype.card V : ℝ) ^ 2 := by
       have : 0 < Fintype.card V := Fintype.card_pos
       positivity
     have hper_p : ∀ p : V × V,
-        (∑ q : O × O, if G.verifier p q then S.correlation p.1 p.2 q.1 q.2 else 0) ≤ 1 := by
+        (∑ q : O × O, if G.verifier p q then corr p.1 p.2 q.1 q.2 else 0) ≤ 1 := by
       intro p
-      calc (∑ q : O × O, if G.verifier p q then S.correlation p.1 p.2 q.1 q.2 else 0)
-          ≤ ∑ q : O × O, S.correlation p.1 p.2 q.1 q.2 := by
+      calc (∑ q : O × O, if G.verifier p q then corr p.1 p.2 q.1 q.2 else 0)
+          ≤ ∑ q : O × O, corr p.1 p.2 q.1 q.2 := by
             refine Finset.sum_le_sum fun q _ => ?_
             by_cases hv : G.verifier p q
             · simp [hv]
-            · simp [hv, S.correlation_nonneg p.1 p.2 q.1 q.2]
-        _ = 1 := S.sum_correlation_eq_one p.1 p.2
+            · simp [hv, hnn p.1 p.2 q.1 q.2]
+        _ = 1 := hsum p.1 p.2
     have hsum_le : (∑ p : V × V, ∑ q : O × O,
-        if G.verifier p q then S.correlation p.1 p.2 q.1 q.2 else 0)
+        if G.verifier p q then corr p.1 p.2 q.1 q.2 else 0)
           ≤ (Fintype.card V : ℝ) ^ 2 := by
       calc _ ≤ ∑ _p : V × V, (1 : ℝ) := Finset.sum_le_sum fun p _ => hper_p p
         _ = (Fintype.card V : ℝ) ^ 2 := by
@@ -766,7 +881,37 @@ theorem quantumWin_le_one (G : NonLocalGame V O) (S : QuantumStrategy V O) :
           mul_le_mul_of_nonneg_left hsum_le (by positivity)
       _ = 1 := one_div_mul_cancel (ne_of_gt hcard)
 
-/-- The range of `quantumWin G` is unconditionally bounded above (by `1`). -/
+/-- A uniformly averaged verifier-weighted sum of nonnegative correlations is nonnegative. -/
+private theorem win_nonneg_aux (G : NonLocalGame V O) (corr : V → V → O → O → ℝ)
+    (hnn : ∀ v w a b, 0 ≤ corr v w a b) :
+    0 ≤ (1 / ((Fintype.card V : ℝ) ^ 2)) *
+      ∑ p : V × V, ∑ q : O × O,
+        (if G.verifier p q then corr p.1 p.2 q.1 q.2 else 0) := by
+  refine mul_nonneg (by positivity) ?_
+  refine Finset.sum_nonneg fun p _ => Finset.sum_nonneg fun q _ => ?_
+  split_ifs
+  · exact hnn _ _ _ _
+  · exact le_rfl
+
+/-- Every quantum winning probability is at most `1`. -/
+theorem quantumWin_le_one (G : NonLocalGame V O) (S : QuantumStrategy V O) :
+    quantumWin G S ≤ 1 :=
+  win_le_one_aux G S.correlation S.correlation_nonneg S.sum_correlation_eq_one
+
+/-- Enlarging the set of accepted answers can only increase the winning probability. -/
+theorem quantumWin_mono {G₁ G₂ : NonLocalGame V O}
+    (h : ∀ p q, G₁.verifier p q = true → G₂.verifier p q = true) (S : QuantumStrategy V O) :
+    quantumWin G₁ S ≤ quantumWin G₂ S := by
+  unfold quantumWin
+  refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+  refine Finset.sum_le_sum fun p _ => Finset.sum_le_sum fun q _ => ?_
+  by_cases h1 : G₁.verifier p q = true
+  · simp [h1, h p q h1]
+  · by_cases h2 : G₂.verifier p q = true
+    · simp [h1, h2, S.correlation_nonneg p.1 p.2 q.1 q.2]
+    · simp [h1, h2]
+
+/-- The range of `quantumWin G` is bounded above by `1`. -/
 theorem quantumWin_bddAbove (G : NonLocalGame V O) :
     BddAbove (Set.range (quantumWin G)) :=
   ⟨1, by rintro _ ⟨S, rfl⟩; exact quantumWin_le_one G S⟩
@@ -774,6 +919,18 @@ theorem quantumWin_bddAbove (G : NonLocalGame V O) :
 /-- The **quantum value** (Tsirelson, tensor-product) of a non-local game. -/
 noncomputable def QuantumValue (G : NonLocalGame V O) : ℝ :=
   ⨆ S : QuantumStrategy V O, quantumWin G S
+
+/-- The quantum value of a game is at most `1`. -/
+theorem QuantumValue_le_one (G : NonLocalGame V O) : QuantumValue G ≤ 1 := by
+  rcases isEmpty_or_nonempty (QuantumStrategy V O) with h | h
+  · simp [QuantumValue]
+  · exact ciSup_le (quantumWin_le_one G)
+
+/-- Enlarging the set of accepted answers can only increase the quantum value. -/
+theorem QuantumValue_mono {G₁ G₂ : NonLocalGame V O}
+    (h : ∀ p q, G₁.verifier p q = true → G₂.verifier p q = true) :
+    QuantumValue G₁ ≤ QuantumValue G₂ :=
+  ciSup_mono (quantumWin_bddAbove G₂) (quantumWin_mono h)
 
 /-! ### Commuting-operator value -/
 
@@ -808,6 +965,149 @@ noncomputable def commutingWin (G : NonLocalGame V O)
 /-- The **commuting-operator value** `ω^{co}` of a non-local game. -/
 noncomputable def CommutingOperatorValue (G : NonLocalGame V O) : ℝ :=
   ⨆ S : CommutingOperatorStrategy V O, commutingWin G S
+
+/-- A commuting-operator correlation is the quadratic form of `E_v^a · F_w^b` in the state. -/
+theorem CommutingOperatorStrategy.correlation_eq_quadForm
+    (T : CommutingOperatorStrategy V O) (v w : V) (a b : O) :
+    T.correlation v w a b
+      = (quadForm T.state ((T.alicePOVM v).effect a * (T.bobPOVM w).effect b)).re := by
+  unfold CommutingOperatorStrategy.correlation quadForm
+  congr 1
+  simp only [dotProduct, Matrix.mulVec, Matrix.mul_apply, Pi.star_apply, RCLike.star_def]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rw [Finset.mul_sum, Finset.sum_comm]
+  refine Finset.sum_congr rfl fun k _ => ?_
+  rw [Finset.sum_mul, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun j _ => ?_
+  ring
+
+/-- Every commuting-operator correlation is nonnegative: the product of two commuting
+positive semidefinite effects is positive semidefinite. -/
+theorem CommutingOperatorStrategy.correlation_nonneg
+    (T : CommutingOperatorStrategy V O) (v w : V) (a b : O) :
+    0 ≤ T.correlation v w a b := by
+  rw [T.correlation_eq_quadForm]
+  exact quadForm_re_nonneg
+    (posSemidef_mul_of_commute ((T.alicePOVM v).posSemidef a) ((T.bobPOVM w).posSemidef b)
+      (T.commute v w a b)) _
+
+/-- For any question pair, the commuting-operator correlations over `O × O` sum to `1`. -/
+theorem CommutingOperatorStrategy.sum_correlation_eq_one
+    (T : CommutingOperatorStrategy V O) (v w : V) :
+    (∑ q : O × O, T.correlation v w q.1 q.2) = 1 := by
+  have hM : (∑ q : O × O, (T.alicePOVM v).effect q.1 * (T.bobPOVM w).effect q.2) = 1 := by
+    rw [Fintype.sum_prod_type]
+    dsimp only
+    rw [← Finset.sum_mul_sum, (T.alicePOVM v).sum_eq_one, (T.bobPOVM w).sum_eq_one, one_mul]
+  simp_rw [T.correlation_eq_quadForm]
+  rw [← Complex.re_sum, ← quadForm_sum, hM, quadForm_one, Complex.ofReal_re]
+  exact T.state_unit
+
+/-- Every commuting-operator winning probability is at most `1`. -/
+theorem commutingWin_le_one (G : NonLocalGame V O) (T : CommutingOperatorStrategy V O) :
+    commutingWin G T ≤ 1 :=
+  win_le_one_aux G T.correlation T.correlation_nonneg T.sum_correlation_eq_one
+
+/-- Every commuting-operator winning probability is nonnegative. -/
+theorem commutingWin_nonneg (G : NonLocalGame V O) (T : CommutingOperatorStrategy V O) :
+    0 ≤ commutingWin G T :=
+  win_nonneg_aux G T.correlation T.correlation_nonneg
+
+/-- The range of `commutingWin G` is bounded above by `1`. -/
+theorem commutingWin_bddAbove (G : NonLocalGame V O) :
+    BddAbove (Set.range (commutingWin G)) :=
+  ⟨1, by rintro _ ⟨T, rfl⟩; exact commutingWin_le_one G T⟩
+
+/-- Alice's POVM `E^a` acting on the product space as `E^a ⊗ 1`. -/
+noncomputable def POVM.liftLeft {nA : ℕ} (P : POVM nA O) (nB : ℕ) : POVM (nA * nB) O where
+  effect a := (P.effect a ⊗ₖ (1 : Matrix (Fin nB) (Fin nB) ℂ)).submatrix
+    finProdFinEquiv.symm finProdFinEquiv.symm
+  herm a := ((P.posSemidef a).kronecker Matrix.PosSemidef.one).isHermitian.submatrix _
+  posSemidef a := ((P.posSemidef a).kronecker Matrix.PosSemidef.one).submatrix _
+  sum_eq_one := by
+    have h : ∑ a, (P.effect a ⊗ₖ (1 : Matrix (Fin nB) (Fin nB) ℂ)).submatrix
+          finProdFinEquiv.symm finProdFinEquiv.symm
+        = ((∑ a, P.effect a) ⊗ₖ (1 : Matrix (Fin nB) (Fin nB) ℂ)).submatrix
+          finProdFinEquiv.symm finProdFinEquiv.symm := by
+      ext i j
+      simp only [Matrix.sum_apply, Matrix.submatrix_apply, Matrix.kroneckerMap_apply,
+        Finset.sum_mul]
+    rw [h, P.sum_eq_one, Matrix.one_kronecker_one, Matrix.submatrix_one_equiv]
+
+/-- Bob's POVM `F^b` acting on the product space as `1 ⊗ F^b`. -/
+noncomputable def POVM.liftRight {nB : ℕ} (P : POVM nB O) (nA : ℕ) : POVM (nA * nB) O where
+  effect b := ((1 : Matrix (Fin nA) (Fin nA) ℂ) ⊗ₖ P.effect b).submatrix
+    finProdFinEquiv.symm finProdFinEquiv.symm
+  herm b := (Matrix.PosSemidef.one.kronecker (P.posSemidef b)).isHermitian.submatrix _
+  posSemidef b := (Matrix.PosSemidef.one.kronecker (P.posSemidef b)).submatrix _
+  sum_eq_one := by
+    have h : ∑ b, ((1 : Matrix (Fin nA) (Fin nA) ℂ) ⊗ₖ P.effect b).submatrix
+          finProdFinEquiv.symm finProdFinEquiv.symm
+        = ((1 : Matrix (Fin nA) (Fin nA) ℂ) ⊗ₖ (∑ b, P.effect b)).submatrix
+          finProdFinEquiv.symm finProdFinEquiv.symm := by
+      ext i j
+      simp only [Matrix.sum_apply, Matrix.submatrix_apply, Matrix.kroneckerMap_apply,
+        Finset.mul_sum]
+    rw [h, P.sum_eq_one, Matrix.one_kronecker_one, Matrix.submatrix_one_equiv]
+
+/-- The lifted effects multiply to the reindexed Kronecker product `E^a ⊗ F^b`. -/
+theorem POVM.liftLeft_mul_liftRight {nA nB : ℕ} (P : POVM nA O) (Q : POVM nB O) (a b : O) :
+    (P.liftLeft nB).effect a * (Q.liftRight nA).effect b
+      = (P.effect a ⊗ₖ Q.effect b).submatrix finProdFinEquiv.symm finProdFinEquiv.symm := by
+  show (P.effect a ⊗ₖ (1 : Matrix (Fin nB) (Fin nB) ℂ)).submatrix
+        finProdFinEquiv.symm finProdFinEquiv.symm
+      * ((1 : Matrix (Fin nA) (Fin nA) ℂ) ⊗ₖ Q.effect b).submatrix
+        finProdFinEquiv.symm finProdFinEquiv.symm = _
+  rw [Matrix.submatrix_mul_equiv, ← Matrix.mul_kronecker_mul, mul_one, one_mul]
+
+theorem POVM.liftRight_mul_liftLeft {nA nB : ℕ} (P : POVM nA O) (Q : POVM nB O) (a b : O) :
+    (Q.liftRight nA).effect b * (P.liftLeft nB).effect a
+      = (P.effect a ⊗ₖ Q.effect b).submatrix finProdFinEquiv.symm finProdFinEquiv.symm := by
+  show ((1 : Matrix (Fin nA) (Fin nA) ℂ) ⊗ₖ Q.effect b).submatrix
+        finProdFinEquiv.symm finProdFinEquiv.symm
+      * (P.effect a ⊗ₖ (1 : Matrix (Fin nB) (Fin nB) ℂ)).submatrix
+        finProdFinEquiv.symm finProdFinEquiv.symm = _
+  rw [Matrix.submatrix_mul_equiv, ← Matrix.mul_kronecker_mul, mul_one, one_mul]
+
+/-- **Tensor-product strategies are commuting-operator strategies**: on `ℂ^{n_A · n_B}`
+Alice measures `E_v^a ⊗ 1` and Bob measures `1 ⊗ F_w^b`, in the same shared state. -/
+noncomputable def QuantumStrategy.toCommuting (S : QuantumStrategy V O) :
+    CommutingOperatorStrategy V O where
+  n := S.nA * S.nB
+  state := S.state
+  state_unit := S.state_unit
+  alicePOVM v := (S.alicePOVM v).liftLeft S.nB
+  bobPOVM w := (S.bobPOVM w).liftRight S.nA
+  commute v w a b := by
+    rw [POVM.liftLeft_mul_liftRight, POVM.liftRight_mul_liftLeft]
+
+/-- The commuting-operator strategy of a tensor-product strategy has the same correlations. -/
+theorem QuantumStrategy.toCommuting_correlation
+    (S : QuantumStrategy V O) (v w : V) (a b : O) :
+    S.toCommuting.correlation v w a b = S.correlation v w a b := by
+  rw [CommutingOperatorStrategy.correlation_eq_quadForm, S.correlation_eq_quadForm]
+  show (quadForm S.state (((S.alicePOVM v).liftLeft S.nB).effect a
+      * ((S.bobPOVM w).liftRight S.nA).effect b)).re = _
+  rw [POVM.liftLeft_mul_liftRight, quadForm_submatrix_equiv]
+  rfl
+
+/-- The commuting-operator strategy of a tensor-product strategy wins with the same
+probability. -/
+theorem commutingWin_toCommuting (G : NonLocalGame V O) (S : QuantumStrategy V O) :
+    commutingWin G S.toCommuting = quantumWin G S := by
+  unfold commutingWin quantumWin
+  simp only [S.toCommuting_correlation]
+
+/-- **`ω^* ≤ ω^{co}`**: the tensor-product quantum value of a non-local game is at most its
+commuting-operator value. -/
+theorem QuantumValue_le_CommutingOperatorValue (G : NonLocalGame V O) :
+    QuantumValue G ≤ CommutingOperatorValue G := by
+  rcases isEmpty_or_nonempty (QuantumStrategy V O) with h | h
+  · rw [QuantumValue, Real.iSup_of_isEmpty]
+    exact Real.iSup_nonneg (commutingWin_nonneg G)
+  · refine ciSup_le fun S => ?_
+    rw [← commutingWin_toCommuting G S]
+    exact le_ciSup (commutingWin_bddAbove G) S.toCommuting
 
 /-- The 1-dimensional quantum strategy realizing a classical strategy: both
 local Hilbert spaces are `Fin 1`, the shared state is `1`, and each local POVM
@@ -894,16 +1194,14 @@ theorem quantumWin_classicalToQuantum (G : NonLocalGame V O)
   ring
 
 /-- Classical strategies embed into quantum strategies, hence `ω(G) ≤ ω^*(G)`. -/
-theorem ClassicalValue_le_QuantumValue
-    (G : NonLocalGame V O)
-    (hbdd : BddAbove (Set.range (quantumWin G)) := quantumWin_bddAbove G) :
+theorem ClassicalValue_le_QuantumValue (G : NonLocalGame V O) :
     ClassicalValue G ≤ QuantumValue G := by
   classical
   have hdom : ∀ σ : ClassicalStrategy V O,
       classicalWin G σ ≤ QuantumValue G := by
     intro σ
     rw [← quantumWin_classicalToQuantum G σ]
-    exact le_ciSup hbdd (classicalToQuantum σ)
+    exact le_ciSup (quantumWin_bddAbove G) (classicalToQuantum σ)
   by_cases hne : Nonempty (ClassicalStrategy V O)
   · exact ciSup_le hdom
   · rw [not_nonempty_iff] at hne
@@ -936,24 +1234,6 @@ theorem ClassicalValue_le_QuantumValue
       rw [Finset.univ_eq_empty (α := Fin (S.nA * S.nB)), Finset.sum_empty] at hstate
       exact zero_ne_one hstate
     simp [QuantumValue]
-
-/-- Every finite-dimensional Tsirelson-quantum strategy embeds into a
-commuting-operator strategy preserving payoff, hence `ω^* ≤ ω^{co}` via
-`qVal_le_qcVal_of_embed`. -/
-theorem QuantumValue_le_CommutingOperatorValue
-    {V O : Type} [Fintype V] [Fintype O]
-    (G : NonLocalGame V O)
-    (embed : QuantumStrategy V O → CommutingOperatorStrategy V O)
-    (hembed : ∀ S, commutingWin G (embed S) = quantumWin G S)
-    (hqLUB : IsLUB (Set.range (quantumWin G)) (QuantumValue G))
-    (hqcLUB : IsLUB (Set.range (commutingWin G)) (CommutingOperatorValue G))
-    (_hqcNe : (Set.range (commutingWin G)).Nonempty) :
-    QuantumValue G ≤ CommutingOperatorValue G :=
-  qVal_le_qcVal_of_embed (Γ := Unit)
-    (fun _ => QuantumStrategy V O) (fun _ => CommutingOperatorStrategy V O)
-    (fun _ => quantumWin G) (fun _ => commutingWin G)
-    (fun _ => QuantumValue G) (fun _ => CommutingOperatorValue G)
-    (fun _ => embed) (fun _ => hembed) (fun _ => hqLUB) (fun _ => hqcLUB) ()
 
 end NonLocalGame
 
@@ -1014,8 +1294,7 @@ theorem GraphColoringGame.classicalWin_eq_one_iff
 theorem GraphColoringGame.classical_value_eq_one
     {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) :
-    ClassicalValue (GraphColoringGame G k) = 1
-      ↔ ∃ _c : G.Coloring (Fin k), True := by
+    ClassicalValue (GraphColoringGame G k) = 1 ↔ G.Colorable k := by
   have hub : ∀ σ : ClassicalStrategy V (Fin k),
       classicalWin (GraphColoringGame G k) σ ≤ 1 := by
     intro σ
@@ -1042,7 +1321,7 @@ theorem GraphColoringGame.classical_value_eq_one
       exists_eq_ciSup_of_finite (f := classicalWin (GraphColoringGame G k))
     rw [← ClassicalValue, hval] at hσ
     have hwin := (classicalWin_eq_one_iff G k σ).mp hσ
-    refine ⟨SimpleGraph.Coloring.mk σ.alice ?_, trivial⟩
+    refine ⟨SimpleGraph.Coloring.mk σ.alice ?_⟩
     intro v w hvw
     have hdiag : σ.alice w = σ.bob w := by
       have := hwin (w, w)
@@ -1052,7 +1331,7 @@ theorem GraphColoringGame.classical_value_eq_one
     have hne : v ≠ w := G.ne_of_adj hvw
     simp only [GraphColoringGame, ite_eq_right hne, ite_eq_left hvw, decide_eq_true_eq] at hadj
     rw [hdiag]; exact hadj
-  · rintro ⟨c, -⟩
+  · rintro ⟨c⟩
     set σ : ClassicalStrategy V (Fin k) := { alice := c, bob := c }
     have : Nonempty (ClassicalStrategy V (Fin k)) := ⟨σ⟩
     have hσ : classicalWin (GraphColoringGame G k) σ = 1 := by
@@ -1071,20 +1350,72 @@ theorem GraphColoringGame.classical_value_eq_one
 
 /-! ## 3. Quantum value and the quantum chromatic number -/
 
-/-- **Mancinska-Roberson, classical-to-quantum half.**  A classical `k`-coloring
-of `G` forces `1 ≤ QuantumValue (GraphColoringGame G k)`. -/
-theorem quantumColorable_imp_one_le_quantumValue
+/-- A proper `k`-coloring wins the coloring game perfectly, so the quantum value of the
+`(G, k)`-coloring game is `1` whenever `G` is `k`-colorable. -/
+theorem GraphColoringGame.quantumValue_eq_one_of_colorable
     {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ)
-    (hbdd : BddAbove (Set.range (quantumWin (GraphColoringGame G k))) :=
-      quantumWin_bddAbove (GraphColoringGame G k))
-    (hcol : ∃ _c : G.Coloring (Fin k), True) :
-    1 ≤ QuantumValue (GraphColoringGame G k) := by
-  have hcv : ClassicalValue (GraphColoringGame G k) = 1 :=
-    (GraphColoringGame.classical_value_eq_one G k).mpr hcol
-  calc (1 : ℝ) = ClassicalValue (GraphColoringGame G k) := hcv.symm
-    _ ≤ QuantumValue (GraphColoringGame G k) :=
-        ClassicalValue_le_QuantumValue (GraphColoringGame G k) hbdd
+    (G : SimpleGraph V) [DecidableRel G.Adj] {k : ℕ} (hcol : G.Colorable k) :
+    QuantumValue (GraphColoringGame G k) = 1 := by
+  refine le_antisymm (QuantumValue_le_one _) ?_
+  rw [← (GraphColoringGame.classical_value_eq_one G k).mpr hcol]
+  exact ClassicalValue_le_QuantumValue _
+
+/-- Adding edges adds constraints: every answer pair accepted by the coloring game of `H`
+is accepted by the coloring game of any subgraph `G ≤ H`. -/
+theorem GraphColoringGame.verifier_of_le
+    {V : Type*} [Fintype V] [DecidableEq V]
+    {G H : SimpleGraph V} [DecidableRel G.Adj] [DecidableRel H.Adj] (hGH : G ≤ H) (k : ℕ)
+    (p : V × V) (q : Fin k × Fin k) :
+    (GraphColoringGame H k).verifier p q = true → (GraphColoringGame G k).verifier p q = true := by
+  obtain ⟨v, w⟩ := p
+  obtain ⟨a, b⟩ := q
+  simp only [GraphColoringGame]
+  by_cases hvw : v = w
+  · simp [hvw]
+  · by_cases hG : G.Adj v w
+    · simp [hvw, hG, hGH hG]
+    · simp [hvw, hG]
+
+/-- **The quantum value of the coloring game is antitone in the graph**: for `G ≤ H`,
+`ω^*(H, k) ≤ ω^*(G, k)`. -/
+theorem GraphColoringGame.quantumValue_anti
+    {V : Type*} [Fintype V] [DecidableEq V]
+    {G H : SimpleGraph V} [DecidableRel G.Adj] [DecidableRel H.Adj] (hGH : G ≤ H) (k : ℕ) :
+    QuantumValue (GraphColoringGame H k) ≤ QuantumValue (GraphColoringGame G k) :=
+  QuantumValue_mono (GraphColoringGame.verifier_of_le hGH k)
+
+/-- The **quantum chromatic number** `χ_q(G)` (Cameron–Montanaro–Newman–Severini–Winter;
+Mancinska–Roberson): the least `k` for which the `(G, k)`-coloring game has quantum
+value `1`. -/
+noncomputable def quantumChromaticNumber {V : Type*} [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] : ℕ :=
+  sInf {k : ℕ | QuantumValue (GraphColoringGame G k) = 1}
+
+/-- **`χ_q(G) ≤ χ(G)`**: the quantum chromatic number is at most the chromatic number. -/
+theorem quantumChromaticNumber_le_chromaticNumber
+    {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    quantumChromaticNumber G ≤ G.chromaticNumber.toNat :=
+  Nat.sInf_le
+    (GraphColoringGame.quantumValue_eq_one_of_colorable G G.colorable_chromaticNumber_of_fintype)
+
+/-- The coloring game with `χ_q(G)` colors has quantum value `1`. -/
+theorem quantumValue_quantumChromaticNumber
+    {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] :
+    QuantumValue (GraphColoringGame G (quantumChromaticNumber G)) = 1 :=
+  Nat.sInf_mem (s := {k : ℕ | QuantumValue (GraphColoringGame G k) = 1})
+    ⟨_, GraphColoringGame.quantumValue_eq_one_of_colorable G
+      G.colorable_chromaticNumber_of_fintype⟩
+
+/-- **`χ_q` is monotone in the graph**: `G ≤ H` implies `χ_q(G) ≤ χ_q(H)`. -/
+theorem quantumChromaticNumber_mono
+    {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
+    {G H : SimpleGraph V} [DecidableRel G.Adj] [DecidableRel H.Adj] (hGH : G ≤ H) :
+    quantumChromaticNumber G ≤ quantumChromaticNumber H := by
+  refine Nat.sInf_le (le_antisymm (QuantumValue_le_one _) ?_)
+  rw [← quantumValue_quantumChromaticNumber H]
+  exact GraphColoringGame.quantumValue_anti hGH _
 
 /-! ## 4. Quantum equitable partitions induce quantum strategies -/
 
@@ -1096,11 +1427,8 @@ structure PhantomSymmetry {V : Type*} [Fintype V] [DecidableEq V]
   strategy : NonLocalGame.QuantumStrategy V (Fin k)
   /-- It wins the `(G, k)`-coloring game with probability `1`. -/
   strategy_perfect : NonLocalGame.quantumWin (GraphColoringGame G k) strategy = 1
-  /-- Normalization bound (`≤ 1`). -/
-  win_le_one : ∀ S : NonLocalGame.QuantumStrategy V (Fin k),
-    NonLocalGame.quantumWin (GraphColoringGame G k) S ≤ 1
-  /-- `G` itself does *not* admit a classical `k`-coloring. -/
-  no_classical_coloring : ¬ ∃ _c : G.Coloring (Fin k), True
+  /-- `G` itself is not classically `k`-colorable. -/
+  no_classical_coloring : ¬ G.Colorable k
 
 /-- **Phantom symmetry → quantum advantage.** -/
 theorem phantomSymmetry_to_quantumStrategy
@@ -1110,13 +1438,10 @@ theorem phantomSymmetry_to_quantumStrategy
     QuantumValue (GraphColoringGame G k) = 1
       ∧ ClassicalValue (GraphColoringGame G k) < 1 := by
   classical
-  have hQne : Nonempty (QuantumStrategy V (Fin k)) := ⟨P.strategy⟩
   refine ⟨?_, ?_⟩
-  · have hbdd : BddAbove (Set.range (quantumWin (GraphColoringGame G k))) :=
-      ⟨1, by rintro _ ⟨S, rfl⟩; exact P.win_le_one S⟩
-    refine le_antisymm (ciSup_le P.win_le_one) ?_
+  · refine le_antisymm (QuantumValue_le_one _) ?_
     rw [← P.strategy_perfect]
-    exact le_ciSup hbdd P.strategy
+    exact le_ciSup (quantumWin_bddAbove _) P.strategy
   · have hne1 : ClassicalValue (GraphColoringGame G k) ≠ 1 := by
       intro hval
       exact P.no_classical_coloring
@@ -1153,6 +1478,9 @@ CHSH is the canonical two-player XOR game: questions `x, y ∈ Fin 2`, answers
   `quantumWin CHSHGame CHSHQuantumStrategy = (2 + √2) / 4`
   (`CHSH_quantumWin_optimal`), hence `(2 + √2) / 4 ≤ QuantumValue CHSHGame` and
   **`ClassicalValue CHSHGame < QuantumValue CHSHGame`** (`CHSH_classical_lt_quantum`).
+* Every strategy, of any local dimensions and with arbitrary POVMs, satisfies
+  `|8·win − 4| ≤ 2√2` (`CHSH_correlator_bound`), so
+  `QuantumValue CHSHGame = (2 + √2) / 4` (`CHSH_quantum_value`).
 -/
 
 /-- The CHSH non-local game.  Questions `x, y ∈ {0, 1}`, answers
@@ -1214,9 +1542,181 @@ theorem CHSH_classical_value : ClassicalValue CHSHGame = 3 / 4 := by
   · rw [← hwit]
     exact le_ciSup hbdd σ₀
 
+/-- The CHSH winning probability in terms of the sixteen correlations: the accepted
+answers are the agreeing pairs, except on the question pair `(1, 1)` where they are the
+disagreeing pairs. -/
+theorem CHSH_quantumWin_eq (S : QuantumStrategy (Fin 2) (Fin 2)) :
+    quantumWin CHSHGame S = (1 / 4) *
+      ((S.correlation 0 0 0 0 + S.correlation 0 0 1 1)
+        + (S.correlation 0 1 0 0 + S.correlation 0 1 1 1)
+        + ((S.correlation 1 0 0 0 + S.correlation 1 0 1 1)
+          + (S.correlation 1 1 0 1 + S.correlation 1 1 1 0))) := by
+  unfold quantumWin
+  have hcard : (Fintype.card (Fin 2) : ℝ) ^ 2 = 4 := by
+    rw [Fintype.card_fin]; norm_num
+  have h00 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (0, 0) q
+      then S.correlation 0 0 q.1 q.2 else 0) = S.correlation 0 0 0 0 + S.correlation 0 0 1 1 := by
+    rw [Fintype.sum_prod_type]
+    simp [Fin.sum_univ_two, CHSHGame]
+  have h01 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (0, 1) q
+      then S.correlation 0 1 q.1 q.2 else 0) = S.correlation 0 1 0 0 + S.correlation 0 1 1 1 := by
+    rw [Fintype.sum_prod_type]
+    simp [Fin.sum_univ_two, CHSHGame]
+  have h10 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (1, 0) q
+      then S.correlation 1 0 q.1 q.2 else 0) = S.correlation 1 0 0 0 + S.correlation 1 0 1 1 := by
+    rw [Fintype.sum_prod_type]
+    simp [Fin.sum_univ_two, CHSHGame]
+  have h11 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (1, 1) q
+      then S.correlation 1 1 q.1 q.2 else 0) = S.correlation 1 1 0 1 + S.correlation 1 1 1 0 := by
+    rw [Fintype.sum_prod_type]
+    simp [Fin.sum_univ_two, CHSHGame]
+  rw [hcard, Fintype.sum_prod_type]
+  simp only [Fin.sum_univ_two]
+  rw [h00, h01, h10, h11]
+
+/-! ### Tsirelson's bound for arbitrary strategies
+
+For a strategy with two-outcome POVMs `{E_x^0, E_x^1}`, `{F_y^0, F_y^1}` the observables
+`A_x = (E_x^0 − E_x^1) ⊗ 1` and `B_y = 1 ⊗ (F_y^0 − F_y^1)` are commuting Hermitian
+contractions, and the CHSH operator built from them has expectation `8·win − 4` in the
+shared state.  `tsirelson_abs_quadForm_le` then bounds every strategy of every dimension. -/
+
+namespace NonLocalGame
+
+/-- For a two-outcome POVM, the observable `E⁰ − E¹` is a contraction: `1 − (E⁰ − E¹)²`
+is positive semidefinite. -/
+theorem POVM.one_sub_sq_posSemidef {n : ℕ} (P : POVM n (Fin 2)) :
+    (1 - (P.effect 0 - P.effect 1) * (P.effect 0 - P.effect 1)).PosSemidef := by
+  have hs : P.effect 0 + P.effect 1 = 1 := by
+    have := P.sum_eq_one
+    rwa [Fin.sum_univ_two] at this
+  have hE1 : P.effect 1 = 1 - P.effect 0 := eq_sub_of_add_eq' hs
+  have t0 := (P.posSemidef 1).conjTranspose_mul_mul_same (P.effect 0)
+  have t1 := (P.posSemidef 0).conjTranspose_mul_mul_same (P.effect 1)
+  rw [(P.herm 0).eq] at t0
+  rw [(P.herm 1).eq] at t1
+  have key : 1 - (P.effect 0 - P.effect 1) * (P.effect 0 - P.effect 1)
+      = (P.effect 0 * P.effect 1 * P.effect 0 + P.effect 1 * P.effect 0 * P.effect 1)
+        + (P.effect 0 * P.effect 1 * P.effect 0 + P.effect 1 * P.effect 0 * P.effect 1)
+        + ((P.effect 0 * P.effect 1 * P.effect 0 + P.effect 1 * P.effect 0 * P.effect 1)
+          + (P.effect 0 * P.effect 1 * P.effect 0 + P.effect 1 * P.effect 0 * P.effect 1)) := by
+    rw [hE1]
+    noncomm_ring
+  rw [key]
+  exact ((t0.add t1).add (t0.add t1)).add ((t0.add t1).add (t0.add t1))
+
+/-- Alice's observable `E_x^0 − E_x^1` acting on the product space. -/
+noncomputable def QuantumStrategy.aliceObs {V : Type*} [Fintype V]
+    (S : QuantumStrategy V (Fin 2)) (x : V) :
+    Matrix (Fin S.nA × Fin S.nB) (Fin S.nA × Fin S.nB) ℂ :=
+  ((S.alicePOVM x).effect 0 - (S.alicePOVM x).effect 1) ⊗ₖ 1
+
+/-- Bob's observable `F_y^0 − F_y^1` acting on the product space. -/
+noncomputable def QuantumStrategy.bobObs {V : Type*} [Fintype V]
+    (S : QuantumStrategy V (Fin 2)) (y : V) :
+    Matrix (Fin S.nA × Fin S.nB) (Fin S.nA × Fin S.nB) ℂ :=
+  1 ⊗ₖ ((S.bobPOVM y).effect 0 - (S.bobPOVM y).effect 1)
+
+section StrategyObservables
+
+variable {V : Type*} [Fintype V] (S : QuantumStrategy V (Fin 2))
+
+theorem QuantumStrategy.aliceObs_conjTranspose (x : V) : (S.aliceObs x)ᴴ = S.aliceObs x := by
+  rw [QuantumStrategy.aliceObs, Matrix.conjTranspose_kronecker, Matrix.conjTranspose_sub,
+    ((S.alicePOVM x).herm 0).eq, ((S.alicePOVM x).herm 1).eq, Matrix.conjTranspose_one]
+
+theorem QuantumStrategy.bobObs_conjTranspose (y : V) : (S.bobObs y)ᴴ = S.bobObs y := by
+  rw [QuantumStrategy.bobObs, Matrix.conjTranspose_kronecker, Matrix.conjTranspose_sub,
+    ((S.bobPOVM y).herm 0).eq, ((S.bobPOVM y).herm 1).eq, Matrix.conjTranspose_one]
+
+theorem QuantumStrategy.aliceObs_contraction (x : V) :
+    (1 - S.aliceObs x * S.aliceObs x).PosSemidef := by
+  have h : 1 - S.aliceObs x * S.aliceObs x
+      = (1 - ((S.alicePOVM x).effect 0 - (S.alicePOVM x).effect 1)
+          * ((S.alicePOVM x).effect 0 - (S.alicePOVM x).effect 1)) ⊗ₖ 1 := by
+    rw [QuantumStrategy.aliceObs, ← Matrix.mul_kronecker_mul, mul_one, sub_kronecker,
+      Matrix.one_kronecker_one]
+  rw [h]
+  exact (S.alicePOVM x).one_sub_sq_posSemidef.kronecker Matrix.PosSemidef.one
+
+theorem QuantumStrategy.bobObs_contraction (y : V) :
+    (1 - S.bobObs y * S.bobObs y).PosSemidef := by
+  have h : 1 - S.bobObs y * S.bobObs y
+      = 1 ⊗ₖ (1 - ((S.bobPOVM y).effect 0 - (S.bobPOVM y).effect 1)
+          * ((S.bobPOVM y).effect 0 - (S.bobPOVM y).effect 1)) := by
+    rw [QuantumStrategy.bobObs, ← Matrix.mul_kronecker_mul, mul_one, kronecker_sub,
+      Matrix.one_kronecker_one]
+  rw [h]
+  exact Matrix.PosSemidef.one.kronecker (S.bobPOVM y).one_sub_sq_posSemidef
+
+theorem QuantumStrategy.aliceObs_mul_bobObs (x y : V) :
+    S.aliceObs x * S.bobObs y
+      = ((S.alicePOVM x).effect 0 - (S.alicePOVM x).effect 1)
+          ⊗ₖ ((S.bobPOVM y).effect 0 - (S.bobPOVM y).effect 1) := by
+  rw [QuantumStrategy.aliceObs, QuantumStrategy.bobObs, ← Matrix.mul_kronecker_mul, mul_one,
+    one_mul]
+
+/-- Alice's observables commute with Bob's. -/
+theorem QuantumStrategy.aliceObs_commute_bobObs (x y : V) :
+    S.aliceObs x * S.bobObs y = S.bobObs y * S.aliceObs x := by
+  rw [S.aliceObs_mul_bobObs, QuantumStrategy.aliceObs, QuantumStrategy.bobObs,
+    ← Matrix.mul_kronecker_mul, mul_one, one_mul]
+
+/-- The expectation of `A_x B_y` in the shared state is the correlator
+`p(0,0) − p(0,1) − p(1,0) + p(1,1)`. -/
+theorem QuantumStrategy.quadForm_aliceObs_mul_bobObs (x y : V) :
+    (quadForm S.psi (S.aliceObs x * S.bobObs y)).re
+      = S.correlation x y 0 0 - S.correlation x y 0 1
+        - (S.correlation x y 1 0 - S.correlation x y 1 1) := by
+  rw [S.aliceObs_mul_bobObs, sub_kronecker, kronecker_sub, kronecker_sub, quadForm_sub,
+    quadForm_sub, quadForm_sub, Complex.sub_re, Complex.sub_re, Complex.sub_re,
+    S.correlation_eq_quadForm, S.correlation_eq_quadForm, S.correlation_eq_quadForm,
+    S.correlation_eq_quadForm]
+
+end StrategyObservables
+
+end NonLocalGame
+
+/-- **The CHSH correlator of a strategy** is the expectation of the CHSH operator of its
+observables: `8·win − 4 = ⟨ψ, (A₀B₀ + A₀B₁ + A₁B₀ − A₁B₁) ψ⟩`. -/
+theorem CHSH_correlator_eq (S : QuantumStrategy (Fin 2) (Fin 2)) :
+    8 * quantumWin CHSHGame S - 4
+      = (quadForm S.psi (S.aliceObs 0 * S.bobObs 0 + S.aliceObs 0 * S.bobObs 1
+          + S.aliceObs 1 * S.bobObs 0 - S.aliceObs 1 * S.bobObs 1)).re := by
+  have hs : ∀ x y : Fin 2, S.correlation x y 0 0 + S.correlation x y 0 1
+      + (S.correlation x y 1 0 + S.correlation x y 1 1) = 1 := by
+    intro x y
+    have := S.sum_correlation_eq_one x y
+    rw [Fintype.sum_prod_type] at this
+    simpa only [Fin.sum_univ_two] using this
+  rw [quadForm_sub, quadForm_add, quadForm_add, Complex.sub_re, Complex.add_re, Complex.add_re,
+    S.quadForm_aliceObs_mul_bobObs, S.quadForm_aliceObs_mul_bobObs,
+    S.quadForm_aliceObs_mul_bobObs, S.quadForm_aliceObs_mul_bobObs, CHSH_quantumWin_eq]
+  linarith [hs 0 0, hs 0 1, hs 1 0, hs 1 1]
+
+/-- **Tsirelson's bound on the CHSH correlator**: `|8·win(S) − 4| ≤ 2√2` for every
+tensor-product quantum strategy `S`, of any local dimensions and with arbitrary POVMs. -/
+theorem CHSH_correlator_bound (S : QuantumStrategy (Fin 2) (Fin 2)) :
+    |8 * quantumWin CHSHGame S - 4| ≤ 2 * Real.sqrt 2 := by
+  have h := tsirelson_abs_quadForm_le (S.aliceObs 0) (S.aliceObs 1) (S.bobObs 0) (S.bobObs 1)
+    (S.aliceObs_conjTranspose 0) (S.aliceObs_conjTranspose 1)
+    (S.bobObs_conjTranspose 0) (S.bobObs_conjTranspose 1)
+    (S.aliceObs_contraction 0) (S.aliceObs_contraction 1)
+    (S.bobObs_contraction 0) (S.bobObs_contraction 1)
+    (S.aliceObs_commute_bobObs 0 0) (S.aliceObs_commute_bobObs 0 1)
+    (S.aliceObs_commute_bobObs 1 0) (S.aliceObs_commute_bobObs 1 1) S.psi
+  rwa [S.sum_norm_psi, mul_one, ← CHSH_correlator_eq] at h
+
+/-- **Tsirelson's bound on the CHSH winning probability**: every quantum strategy wins
+with probability at most `(2 + √2) / 4 = cos²(π/8)`. -/
+theorem CHSH_quantumWin_le (S : QuantumStrategy (Fin 2) (Fin 2)) :
+    quantumWin CHSHGame S ≤ (2 + Real.sqrt 2) / 4 := by
+  have h := (abs_le.mp (CHSH_correlator_bound S)).2
+  linarith
+
 section CHSHQuantumSeparation
 
-attribute [local instance] TsirelsonOptimal.matrixCStarAlgebra
+open scoped Matrix.Norms.L2Operator
 
 /-- Binary sign `+1` (`0`) / `-1` (`1`) for `Fin 2` measurement outcomes. -/
 def binarySign (a : Fin 2) : ℂ := if a = 0 then 1 else -1
@@ -1483,55 +1983,25 @@ private theorem CHSHQuantumStrategy_correlation_diff (x y : Fin 2) :
 `quantumWin CHSHGame CHSHQuantumStrategy = (2 + √2) / 4`. -/
 theorem CHSH_quantumWin_optimal :
     quantumWin CHSHGame CHSHQuantumStrategy = (2 + Real.sqrt 2) / 4 := by
-  unfold quantumWin
-  have hcard : (Fintype.card (Fin 2) : ℝ) ^ 2 = 4 := by
-    rw [Fintype.card_fin]; norm_num
-  rw [hcard]
-  -- Evaluate the verifier-weighted answer sum at each of the 4 question pairs.
   have hAB00 : chshAliceObs 0 ⊗ₖ chshBobObs 0 =
       TsirelsonOptimal.A0 * TsirelsonOptimal.B0 := by
     dsimp [chshAliceObs, chshBobObs, TsirelsonOptimal.A0, TsirelsonOptimal.B0]
     rw [mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul, Matrix.kronecker_smul]
-  have hp00 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (0, 0) q
-        then CHSHQuantumStrategy.correlation 0 0 q.1 q.2 else 0) =
-      (bellQuad ((2⁻¹ : ℂ) • ((1 : TsirelsonOptimal.M4) +
-        (TsirelsonOptimal.A0 * TsirelsonOptimal.B0)))).re := by
-    rw [← hAB00, ← CHSHQuantumStrategy_correlation_same 0 0, Fintype.sum_prod_type]
-    simp [Fin.sum_univ_two, CHSHGame]
   have hAB01 : chshAliceObs 0 ⊗ₖ chshBobObs 1 =
       TsirelsonOptimal.A0 * TsirelsonOptimal.B1 := by
     dsimp [chshAliceObs, chshBobObs, TsirelsonOptimal.A0, TsirelsonOptimal.B1]
     rw [mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul, Matrix.kronecker_smul]
-  have hp01 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (0, 1) q
-        then CHSHQuantumStrategy.correlation 0 1 q.1 q.2 else 0) =
-      (bellQuad ((2⁻¹ : ℂ) • ((1 : TsirelsonOptimal.M4) +
-        (TsirelsonOptimal.A0 * TsirelsonOptimal.B1)))).re := by
-    rw [← hAB01, ← CHSHQuantumStrategy_correlation_same 0 1, Fintype.sum_prod_type]
-    simp [Fin.sum_univ_two, CHSHGame]
   have hAB10 : chshAliceObs 1 ⊗ₖ chshBobObs 0 =
       TsirelsonOptimal.A1 * TsirelsonOptimal.B0 := by
     dsimp [chshAliceObs, chshBobObs, TsirelsonOptimal.A1, TsirelsonOptimal.B0]
     rw [mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul, Matrix.kronecker_smul]
-  have hp10 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (1, 0) q
-        then CHSHQuantumStrategy.correlation 1 0 q.1 q.2 else 0) =
-      (bellQuad ((2⁻¹ : ℂ) • ((1 : TsirelsonOptimal.M4) +
-        (TsirelsonOptimal.A1 * TsirelsonOptimal.B0)))).re := by
-    rw [← hAB10, ← CHSHQuantumStrategy_correlation_same 1 0, Fintype.sum_prod_type]
-    simp [Fin.sum_univ_two, CHSHGame]
   have hAB11 : chshAliceObs 1 ⊗ₖ chshBobObs 1 =
       TsirelsonOptimal.A1 * TsirelsonOptimal.B1 := by
     dsimp [chshAliceObs, chshBobObs, TsirelsonOptimal.A1, TsirelsonOptimal.B1]
     rw [mul_smul_comm, ← Matrix.mul_kronecker_mul, mul_one, one_mul, Matrix.kronecker_smul]
-  have hp11 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (1, 1) q
-        then CHSHQuantumStrategy.correlation 1 1 q.1 q.2 else 0) =
-      (bellQuad ((2⁻¹ : ℂ) • ((1 : TsirelsonOptimal.M4) -
-        (TsirelsonOptimal.A1 * TsirelsonOptimal.B1)))).re := by
-    rw [← hAB11, ← CHSHQuantumStrategy_correlation_diff 1 1, Fintype.sum_prod_type]
-    simp [Fin.sum_univ_two, CHSHGame]
-  -- Sum over the 4 question pairs.
-  rw [Fintype.sum_prod_type]
-  simp only [Fin.sum_univ_two]
-  rw [hp00, hp01, hp10, hp11]
+  rw [CHSH_quantumWin_eq, CHSHQuantumStrategy_correlation_same,
+    CHSHQuantumStrategy_correlation_same, CHSHQuantumStrategy_correlation_same,
+    CHSHQuantumStrategy_correlation_diff, hAB00, hAB01, hAB10, hAB11]
   have hsum_op :
       (2⁻¹ : ℂ) • ((1 : TsirelsonOptimal.M4) + TsirelsonOptimal.A0 * TsirelsonOptimal.B0) +
         (2⁻¹ : ℂ) • ((1 : TsirelsonOptimal.M4) + TsirelsonOptimal.A0 * TsirelsonOptimal.B1) +
@@ -1593,15 +2063,6 @@ theorem CHSH_quantumValue_ge :
   rw [← CHSH_quantumWin_optimal]
   exact le_ciSup (quantumWin_bddAbove CHSHGame) CHSHQuantumStrategy
 
-/-- **Unconditional tightness of the CHSH quantum value**: `CHSHQuantumStrategy`
-achieves the `2√2` signed correlator on the nose (`2√2 - (8·win - 4) = 0 < ε`). -/
-theorem CHSH_quantum_tight (ε : ℝ) (hε : 0 < ε) :
-    ∃ S : QuantumStrategy (Fin 2) (Fin 2),
-      2 * Real.sqrt 2 - (8 * quantumWin CHSHGame S - 4) < ε := by
-  refine ⟨CHSHQuantumStrategy, ?_⟩
-  rw [CHSH_quantumWin_optimal]
-  linarith
-
 /-- **Unconditional quantum-vs-classical CHSH separation** (Bell 1964 / CHSH 1969 /
 Tsirelson 1980): `ClassicalValue CHSHGame = 3/4 < (2 + √2)/4 ≤ QuantumValue CHSHGame`. -/
 theorem CHSH_classical_lt_quantum :
@@ -1620,73 +2081,14 @@ theorem exists_classical_lt_quantum :
 
 end CHSHQuantumSeparation
 
-/-- **Tsirelson's bound (`ω^*(CHSH) = (2 + √2) / 4`).**
-Given per-strategy operator realizations `hreal` (upper half via
-`CHSHRealization.le_two_sqrt_two`), combined with `CHSH_quantumValue_ge`
-(tightness proved unconditionally by `CHSHQuantumStrategy`). -/
-theorem CHSH_quantum_value
-    (hreal : ∀ S : QuantumStrategy (Fin 2) (Fin 2),
-      CHSHRealization (8 * quantumWin CHSHGame S - 4)) :
-    QuantumValue CHSHGame = (2 + Real.sqrt 2) / 4 := by
+/-- **Tsirelson's theorem for the CHSH game**: `ω^*(CHSH) = (2 + √2) / 4 = cos²(π/8)`.
+The upper bound is `CHSH_quantumWin_le`; it is attained by `CHSHQuantumStrategy`. -/
+theorem CHSH_quantum_value : QuantumValue CHSHGame = (2 + Real.sqrt 2) / 4 := by
   have hne : Nonempty (QuantumStrategy (Fin 2) (Fin 2)) := ⟨CHSHQuantumStrategy⟩
-  have hub : ∀ S : QuantumStrategy (Fin 2) (Fin 2),
-      quantumWin CHSHGame S ≤ (2 + Real.sqrt 2) / 4 := by
-    intro S
-    have hbnd : 8 * quantumWin CHSHGame S - 4 ≤ 2 * Real.sqrt 2 :=
-      CHSHRealization.le_two_sqrt_two (hreal S)
-    linarith
-  exact le_antisymm (ciSup_le hub) CHSH_quantumValue_ge
+  exact le_antisymm (ciSup_le CHSH_quantumWin_le) CHSH_quantumValue_ge
 
-/-- **Tsirelson bound on the CHSH correlator** (`|8·win(S) − 4| ≤ 2√2`), derived
-directly from `CHSHRealization.le_two_sqrt_two`. -/
-theorem CHSH_correlator_bound
-    (S : QuantumStrategy (Fin 2) (Fin 2))
-    (hpos : CHSHRealization (8 * quantumWin CHSHGame S - 4))
-    (hneg : CHSHRealization (4 - 8 * quantumWin CHSHGame S)) :
-    |8 * quantumWin CHSHGame S - 4| ≤ 2 * Real.sqrt 2 := by
-  have hup : 8 * quantumWin CHSHGame S - 4 ≤ 2 * Real.sqrt 2 :=
-    CHSHRealization.le_two_sqrt_two hpos
-  have hlo : 4 - 8 * quantumWin CHSHGame S ≤ 2 * Real.sqrt 2 :=
-    CHSHRealization.le_two_sqrt_two hneg
-  rw [abs_le]
-  exact ⟨by linarith, by linarith⟩
-
-/-! ## 6. Operator-system / coherent-algebra dictionary -/
-
-/-- Operational game ∗-algebra witness: a finite-dimensional Tsirelson-quantum
-strategy winning `G` with probability `1`. -/
-structure GameAlgebra (V O : Type*) [Fintype V] [Fintype O]
-    (G : NonLocalGame V O) where
-  rep : QuantumStrategy V O
-  rep_perfect : quantumWin G rep = 1
-
-/-- **Game-algebra representation ↔ perfect quantum strategy** (Mancinska–Roberson §4). -/
-theorem QuantumValue_eq_gameAlgebra_rep
-    {V O : Type*} [Fintype V] [Fintype O] (G : NonLocalGame V O) :
-    (∃ _A : GameAlgebra V O G, True)
-      ↔ ∃ S : QuantumStrategy V O, quantumWin G S = 1 := by
-  constructor
-  · rintro ⟨A, -⟩
-    exact ⟨A.rep, A.rep_perfect⟩
-  · rintro ⟨S, hS⟩
-    exact ⟨⟨S, hS⟩, trivial⟩
-
-/-- **Coloring game algebra = quantum-homomorphism operator system.** -/
-theorem coloringGameAlgebra_eq_quantumHom
-    {V : Type*} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) :
-    Nonempty (GameAlgebra V (Fin k) (GraphColoringGame G k)) ↔
-      ∃ S : QuantumStrategy V (Fin k), quantumWin (GraphColoringGame G k) S = 1 :=
-  ⟨fun ⟨A⟩ => ⟨A.rep, A.rep_perfect⟩, fun ⟨S, hS⟩ => ⟨⟨S, hS⟩⟩⟩
-
+/-! ## 6. Open problems and conjectures -/
 /-! ## 7. Open problems and conjectures -/
-
-/-- **Open (graphon-quantum-CSP).** -/
-def GraphonQuantumCSPConjecture : Prop :=
-  ∀ {V : Type} [Fintype V] [DecidableEq V]
-    (G H : SimpleGraph V) [DecidableRel G.Adj] [DecidableRel H.Adj] (k : ℕ),
-    G ≤ H →
-      QuantumValue (GraphColoringGame H k) ≤ QuantumValue (GraphColoringGame G k)
 
 /-- **Open conjecture (Tsirelson dimension witnesses for graph coloring).** -/
 def TsirelsonDimensionWitnessConjecture : Prop :=

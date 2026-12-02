@@ -1656,14 +1656,12 @@ theorem WLAlgebra_stabilises (G : WeightedGraph V) :
 noncomputable def stableWL (G : WeightedGraph V) : Submodule ℂ (Matrix V V ℂ) :=
   WLAlgebra G (Classical.choose (WLAlgebra_stabilises G))
 
-/-- The **orbit algebra** of a group `Γ ≤ Sym(V)` acting on `Matrix V V ℂ` by
-conjugation: matrices `A` with `σ A σ⁻¹ = A` for all `σ ∈ Γ`. This is a
-coherent subalgebra and contains `stableWL G` for `Γ = Aut(G)`. -/
-def orbitAlgebra
-    (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
-    (_hΓ_subgroup :
-        (∀ σ ∈ Γ, σ⁻¹ ∈ Γ) ∧ (1 : Equiv.Perm V) ∈ Γ ∧ ∀ σ τ, σ ∈ Γ → τ ∈ Γ → σ * τ ∈ Γ)
-    (_hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y) :
+/-- The **orbit algebra** of a set `Γ` of permutations of `V` acting on
+`Matrix V V ℂ` by conjugation: matrices `A` with `A (σ x) (σ y) = A x y` for
+all `σ ∈ Γ`.  It is a coherent algebra for every `Γ`
+(`orbitAlgebra_isCoherentAlgebra`) and contains `stableWL G` whenever `Γ`
+consists of automorphisms of `G` (`stableWL_le_orbitAlgebra`). -/
+def orbitAlgebra (Γ : Set (Equiv.Perm V)) :
     Submodule ℂ (Matrix V V ℂ) :=
   { carrier := { A | ∀ σ ∈ Γ, ∀ x y : V, A (σ x) (σ y) = A x y }
     add_mem' := by
@@ -1674,24 +1672,16 @@ def orbitAlgebra
       intros c A hA σ hσ x y
       simp [Matrix.smul_apply, hA σ hσ x y] }
 
+omit [Fintype V] [DecidableEq V] in
 /-- Membership in the orbit algebra, unfolded: `A` is `Γ`-invariant. -/
-theorem mem_orbitAlgebra_iff
-    (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
-    (hΓ_subgroup :
-        (∀ σ ∈ Γ, σ⁻¹ ∈ Γ) ∧ (1 : Equiv.Perm V) ∈ Γ ∧ ∀ σ τ, σ ∈ Γ → τ ∈ Γ → σ * τ ∈ Γ)
-    (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y)
-    (A : Matrix V V ℂ) :
-    A ∈ orbitAlgebra G Γ hΓ_subgroup hΓ_aut ↔ ∀ σ ∈ Γ, ∀ x y : V, A (σ x) (σ y) = A x y :=
+theorem mem_orbitAlgebra_iff (Γ : Set (Equiv.Perm V)) (A : Matrix V V ℂ) :
+    A ∈ orbitAlgebra Γ ↔ ∀ σ ∈ Γ, ∀ x y : V, A (σ x) (σ y) = A x y :=
   Iff.rfl
 
 /-- The orbit algebra is itself a coherent algebra (in the sense of
 `Graphplay.IsCoherentAlgebra`). -/
-theorem orbitAlgebra_isCoherentAlgebra
-    (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
-    (hΓ_subgroup :
-        (∀ σ ∈ Γ, σ⁻¹ ∈ Γ) ∧ (1 : Equiv.Perm V) ∈ Γ ∧ ∀ σ τ, σ ∈ Γ → τ ∈ Γ → σ * τ ∈ Γ)
-    (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y) :
-    Graphplay.IsCoherentAlgebra (orbitAlgebra G Γ hΓ_subgroup hΓ_aut) where
+theorem orbitAlgebra_isCoherentAlgebra (Γ : Set (Equiv.Perm V)) :
+    Graphplay.IsCoherentAlgebra (orbitAlgebra Γ) where
   one_mem := by
     intro σ _ x y
     simp only [Matrix.one_apply, EmbeddingLike.apply_eq_iff_eq]
@@ -1712,41 +1702,31 @@ theorem orbitAlgebra_isCoherentAlgebra
     simp only [Graphplay.schurProduct]
     rw [hA σ hσ x y, hB σ hσ x y]
 
-/-- `stableWL G ⊆ orbitAlgebra G (Aut G)`. -/
+/-- If every element of `Γ` is an automorphism of `G`, then
+`stableWL G ≤ orbitAlgebra Γ`. -/
 theorem stableWL_le_orbitAlgebra
     (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
-    (hΓ_subgroup :
-        (∀ σ ∈ Γ, σ⁻¹ ∈ Γ) ∧ (1 : Equiv.Perm V) ∈ Γ ∧ ∀ σ τ, σ ∈ Γ → τ ∈ Γ → σ * τ ∈ Γ)
     (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y) :
-    stableWL G ≤ orbitAlgebra G Γ hΓ_subgroup hΓ_aut := by
+    stableWL G ≤ orbitAlgebra Γ := by
   -- `stableWL G = coherentAlgebra G`, which is the infimum of all coherent
   -- algebras containing `G.adj`; the orbit algebra is one such, so the
   -- infimum is below it.
   show WLAlgebra G _ ≤ _
   rw [WLAlgebra_eq_coherentAlgebra]
-  refine sInf_le ⟨orbitAlgebra_isCoherentAlgebra G Γ hΓ_subgroup hΓ_aut, ?_⟩
+  refine sInf_le ⟨orbitAlgebra_isCoherentAlgebra Γ, ?_⟩
   -- `G.adj ∈ orbitAlgebra` by automorphism-invariance.
   intro σ hσ x y; exact hΓ_aut σ hσ x y
 
-/-- For graphs where WL is a *complete* invariant (e.g. graphs of treewidth
-≤ k for sufficiently many WL rounds), the chain reaches the orbit algebra.
-
-Formulation note: the original hypothesis `_hWL_complete : True` provided
-**no information**, and the conclusion `stableWL G = orbitAlgebra …` is FALSE in
-general (the Cai-Fürer-Immerman construction gives graphs where the `⊇`
-inclusion `orbitAlgebra ≤ stableWL` fails).  That `⊇` inclusion *is* exactly the
-content of WL-completeness, so we replace the vacuous `True` by the genuine
-hypothesis `hWL_complete : orbitAlgebra … ≤ stableWL G`.  Combined with the
-always-true `stableWL_le_orbitAlgebra`, this yields the equality by
-antisymmetry. -/
-theorem stableWL_eq_orbitAlgebra_of_WLComplete
+/-- For a set `Γ` of automorphisms of `G`, the stable WL algebra equals the
+orbit algebra exactly when the orbit algebra is contained in it.  The inclusion
+`orbitAlgebra Γ ≤ stableWL G` is WL-completeness for `Γ`; for `Γ = Aut(G)` it
+fails on the Cai–Fürer–Immerman graphs and holds for graphs of bounded
+treewidth after sufficiently many rounds. -/
+theorem stableWL_eq_orbitAlgebra_iff
     (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
-    (hΓ_subgroup :
-        (∀ σ ∈ Γ, σ⁻¹ ∈ Γ) ∧ (1 : Equiv.Perm V) ∈ Γ ∧ ∀ σ τ, σ ∈ Γ → τ ∈ Γ → σ * τ ∈ Γ)
-    (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y)
-    (hWL_complete : orbitAlgebra G Γ hΓ_subgroup hΓ_aut ≤ stableWL G) :
-    stableWL G = orbitAlgebra G Γ hΓ_subgroup hΓ_aut :=
-  le_antisymm (stableWL_le_orbitAlgebra G Γ hΓ_subgroup hΓ_aut) hWL_complete
+    (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y) :
+    stableWL G = orbitAlgebra Γ ↔ orbitAlgebra Γ ≤ stableWL G :=
+  ⟨fun h => h.ge, fun h => le_antisymm (stableWL_le_orbitAlgebra G Γ hΓ_aut) h⟩
 
 /-! ### 6a. Each WL refinement gives a finer equitable partition.
 
@@ -1809,10 +1789,10 @@ structure CoherentMorphism
 /-- The **quantum chromatic number** of a weighted graph: the smallest `n`
 such that there is a coherent morphism from `coherentAlgebra G` to the full
 matrix algebra `Matrix (Fin n) (Fin n) ℂ` (the coherent algebra of the
-non-commutative complete graph `Kₙ`).  This is the coherent-algebra avatar of
-the Mančinska–Roberson quantum colouring: a coherent (unital, ∗-, matrix- and
-Schur-product-preserving) morphism into `M_n(ℂ)` is exactly a quantum
-`n`-colouring strategy.  Realized as an infimum over `ℕ`. -/
+non-commutative complete graph `Kₙ`).  This is a coherent-algebra analogue of
+quantum colouring (Mančinska–Roberson); its relation to the game-based
+`Graphplay.quantumChromaticNumber` of `Graphplay.QuantumCSP` is not established
+here.  Realized as an infimum over `ℕ`. -/
 noncomputable def quantumChromatic (G : WeightedGraph V) : ℕ :=
   sInf {n : ℕ |
     Nonempty (CoherentMorphism (Graphplay.coherentAlgebra G)
@@ -1827,18 +1807,6 @@ theorem quantumChromatic_le_of_coherentMorphism
       (⊤ : Submodule ℂ (Matrix (Fin n) (Fin n) ℂ)))) :
     quantumChromatic G ≤ n :=
   Nat.sInf_le h
-
-/-- **Quantum vs classical:** the quantum chromatic number of a quantum
-graph (in the sense of `Graphplay.QuantumGraph`) extends the weighted
-graph one. -/
-theorem quantumChromatic_consistent
-    {n : ℕ} (S : Graphplay.QuantumGraph n) :
-    Graphplay.QuantumChromatic S ≤ 0 := by
-  -- Both sides equal `0` by the placeholder definitions; this is the
-  -- consistency check that the two `quantumChromatic` notations agree
-  -- on classical graphs.
-  unfold Graphplay.QuantumChromatic
-  exact le_refl _
 
 /-! ## 8. Open directions.
 
@@ -1879,7 +1847,7 @@ For which graphs `G` does the WL chain stabilise *exactly* at the orbit
 algebra of `Aut(G)`? The Cai-Fürer-Immerman construction gives a family of
 graphs where stability fails; for treewidth-bounded graphs it holds. A
 crisp characterisation in terms of the **quantum automorphism group**
-`Qaut(G)` is an open conjecture: `stableWL G = orbitAlgebra G (Qaut G)` for
+`Qaut(G)` is an open conjecture: `stableWL G = orbitAlgebra (Qaut G)` for
 *all* graphs.
 
 This is the "quantum WL" conjecture and the natural successor problem to

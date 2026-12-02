@@ -30,22 +30,25 @@ file formalizes that ratio condition (the high-leverage, family-covering form),
 which subsumes the entire CNO example table (complete graph, hypercube,
 strongly regular graphs, complete bipartite, 4d-lattices, …).
 
-## What is proven vs. conditional
+## Contents
 
-* `CNOSpectralRatio` is a real number computed from
-  `G.herm.eigenvalues`, and several of its basic properties (nonnegativity,
-  the value on the complete graph) are proven from the spectral API.
-* The headline `optimal_search_of_spectral_ratio_lt_one` is a
-  **conditional theorem**: the deep CTQW success-probability / perturbation
-  analysis of arXiv:2004.12686 (Theorems 1–2), which converts the spectral-gap
-  bound into the constant-amplitude statement, is named as the cited, no-instance
-  `Prop`-valued interface `[CNOOptimalSearch V]` and the theorem is derived from
-  its field.
-* The **graphplay payoff** — quotient/bundle inheritance of optimal search —
-  is stated as `optimal_search_of_quotient_ratio` using the spine's
-  `spectrum_subset` / `symmQuotient`.
-* The Childs–Goldstone **base case** (`Kₙ` is optimal) is stated as
-  `complete_graph_optimal_search` (arXiv:quant-ph/0306054).
+* `CNOSpectralRatio` is a real number computed from `G.herm.eigenvalues`; its
+  nonnegativity and the characterisation `CNOSpectralRatio_lt_one_iff` are
+  proved from the spectral API.
+* `rabi_optimal_timing`, `rabi_halfPeriod_le`, `twoLevel_optimal_timing` — the
+  two-level Rabi block reaches full transfer at a time `O(√N)`.
+* `complete_graph_optimal_search` — the Childs–Goldstone base case
+  (arXiv:quant-ph/0306054): search on `Kₙ` is optimal.  The proof is exact:
+  the search Hamiltonian preserves `span{|w⟩, |s⟩}`, and the `2×2` matrix
+  exponential is computed in closed form.
+* `optimal_search_of_chain_amplitude` — for a host with an equitable partition
+  in which the marked vertex is its own cell, optimal search follows from an
+  amplitude bound on the finite refined-quotient chain.
+
+The general CNO implication "spectral ratio `< 1` ⟹ optimal search" is not
+proved.  What is missing is the perturbative reduction of the full dynamics
+onto the effective two-level block, which is exact only for `Kₙ`; see the
+section on the two-level idealized search.
 
 Cross-references: `Graphplay/Search.lean` (search Hamiltonian on a `Finset`
 marked set, the quotient reduction `search_quotient_reduction`),
@@ -620,8 +623,6 @@ theorem CNOSpectralRatio_lt_one_iff (G : WeightedGraph V) (p : V)
     rw [hf, hP]
     exact_mod_cast h i hi
 
-/-! ## The headline CNO optimality theorem. -/
-
 /-! ## Childs–Goldstone base case: the complete graph.
 
 The original Childs–Goldstone result (arXiv:quant-ph/0306054) is the base case
@@ -982,8 +983,8 @@ private theorem cg_block_colSum (N : ℕ) (hN : 2 ≤ N) (s : ℂ) :
 graph `Kₙ` (here `G` the weighted promotion of `⊤ : SimpleGraph V` with
 `|V| = n ≥ 2`), CTQW spatial search for any marked vertex is optimal.
 
-This is the `n−1`-regular extreme of `optimal_search_of_spectral_ratio_lt_one`:
-the complete graph has spectrum `{n−1, −1, …, −1}`, all-ones principal
+This is the extreme case of the CNO spectral-ratio regime: the complete graph
+has spectrum `{n−1, −1, …, −1}`, all-ones principal
 eigenvector, and spectral ratio `1/(n−1) < 1`.
 
 For `Kₙ` the effective subspace
@@ -1106,7 +1107,7 @@ finite `cell-uniform` subspace indexed by `MarkedRefined I` (the
 **evolution** level — not just the generator level of `search_quotient_reduction`
 — by intertwining the full matrix exponential through the cell-embedding matrix
 `E`, mirroring the `K_n` flagship's `cg_exp_intertwine` but over an arbitrary
-finite quotient index.  The payoff (`IsOptimalCTQWSearch_of_chain_colSum`) is a
+finite quotient index.  The payoff (`optimal_search_of_chain_amplitude`) is a
 **finite sufficient condition**: optimal search on the host follows from an
 explicit `(refined-quotient)`-block amplitude bound — a statement entirely on the
 finite `2·|I|`-dimensional chain, with NO reference to the (possibly huge) host
@@ -1430,8 +1431,8 @@ This is the central reduction: the host optimal-search frontier collapses to an
 inequality on the `2·|I|`-dimensional refined-quotient matrix exponential — a
 *finite, explicit spectral object*, with NO reference to the host dimension `N`
 beyond the `√N` normalization.  For the hypercube `Q_d` (`I = Fin (d+1)`, the
-Hamming-distance partition) this is a `2(d+1)×2(d+1)` chain; the open
-`hypercube_search_optimal_timing` reduces *exactly* to checking this inequality.
+Hamming-distance partition) this is a `2(d+1)×2(d+1)` chain; optimal search on
+the hypercube reduces *exactly* to checking this inequality.
 -/
 theorem optimal_search_of_chain_amplitude {G : WeightedGraph V}
     (P : EquitablePartition G I) (w : V)

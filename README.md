@@ -83,8 +83,7 @@ and compact-operator approximation (`kernelIntegralCLM_isCompactOperator`).
   complete-multipartite Laplacian integrality (`completeMultipartite_laplacian_integral`),
   unconditional Bose–Mesner association scheme reconstruction
   (`BMAlgebra_characterization`), and negative-PST obstructions
-  (`dominatingVertex_no_PST`, `cone_apex_no_PST`,
-  `join_no_PST_within_G_of_not_cospectral`, `pendantCorona_no_PST`).
+  (`no_PST_of_not_cospectral`, `pendantCorona_no_PST`).
 - **A quadratic search separation on `K_n` and its quotient lift**
   (`quantum_search_quadratic_advantage`, `ml_structured_search_quantum_advantage`):
   continuous-time quantum search on an `r`-cell symmetric host costs `O(√r)` vs

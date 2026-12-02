@@ -1,11 +1,13 @@
 /-
 # Graphon/Limit.lean — quasi-infinite limit theorems
 
-This file states the **graphon limit theorem** for sequences of finite
-weighted graphs equipped with compatible equitable partitions: such a
-sequence has a graphon limit `Wlim`, the equitable partitions also limit to a
-graphon equitable partition `Plim`, the quotient matrices converge in operator
-norm, and PST / mixing / spatial-search times converge.
+This file treats sequences of finite weighted graphs equipped with compatible
+equitable partitions.  Given a limit graphon `Wlim` with an equitable partition
+`Plim` to whose quotient the finite quotient matrices converge, the PST /
+mixing / spatial-search times of the finite quotients pass to the limit.  The
+existence of such a limit for a given sequence (Lovász–Szegedy cut-norm
+compactness) is not proved here; the convergence of the quotients is a
+hypothesis of every limit theorem below.
 
 This is the quantitative bridge between Tower 4 (graphons) and the finite
 spectral graph theory of Towers 1–3.
@@ -212,49 +214,15 @@ def IsSpineStepGraphon
       -- `𝒮.quotient n`
       (∀ i j : I, ∃ a b : Fin m, Qr (i, a) (j, b) = 𝒮.quotient n i j)
 
-/-! ## **The limit theorem**
+/-! ## Limits of the finite quotients
 
-For a consistent partition sequence `𝒮`, the step graphons converge in cut
-norm to a limit graphon `Wlim`, the partitions converge to a graphon
-equitable partition `Plim : GraphonEquitablePartition Wlim`, and the finite
-quotient matrices converge in operator norm to `Plim.quotient`.
-
-Consequently, the PST / mixing / search **times** computed on the finite
-quotients converge to the analogous quantities on `Plim.quotient` — and
-hence, by the headline graphon-PST theorem, to the cell-uniform graphon
-quantities. -/
-
-/-- **Existence of a graphon limit and a limit equitable partition for a
-*convergent* consistent partition sequence.**
-
-The bare "for any `ConsistentPartitionSequence` a graphon limit exists with
-quotients converging to it" is false: an arbitrary sequence carries no
-convergence data, and adversarial oscillating cell-masses/fluxes make the
-quotient matrices `𝒮.quotient n` fail to converge to anything.  The
-Lovász–Szegedy cut-norm compactness theorem is precisely what would *supply* a
-cut-norm limit graphon `(Wlim, Plim)` whose quotient absorbs the convergence
-(after passing to a subsequence) — but that compactness is not in Mathlib.
-
-The theorem therefore takes the **cut-norm limit data as a hypothesis**:
-a limit graphon `Wlim`, a limit equitable partition `Plim`, and the convergence
-`hconv` of the finite quotients to `Plim.quotient` (the operator-norm content of
-the BCLSV limit).  The existential limit-data conclusion then holds, witnessed
-by that data; the only deferred content is the *construction* of `(Wlim, Plim)`
-from `𝒮`, i.e. the Lovász–Szegedy compactness itself. -/
-theorem ConsistentPartitionSequence.limit_exists
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (𝒮 : ConsistentPartitionSequence I)
-    {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim)
-    (hconv : Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds Plim.quotient)) :
-    ∃ (Ω : Type u) (_ : MeasurableSpace Ω) (μ : Measure Ω)
-      (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim),
-      -- the cell quotient matrices converge to `Plim.quotient` in operator norm
-      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop
-        (nhds Plim.quotient) :=
-by
-  refine ⟨Ω, inferInstance, μ, Wlim, Plim, ?_⟩
-  exact hconv
+A `ConsistentPartitionSequence` carries no convergence data: oscillating cell
+masses or fluxes make the quotient matrices `𝒮.quotient n` fail to converge.
+The theorems below therefore take a limit `(Wlim, Plim)` and the convergence
+`𝒮.quotient n → Plim.quotient` as hypotheses.  Under them, the PST / mixing /
+search **times** computed on the finite quotients converge to the analogous
+quantities on `Plim.quotient`, and hence, by the graphon-PST theorem, to the
+cell-uniform graphon quantities. -/
 
 /-- **Convergence-of-quotients ⟹ Cauchy.**  The finite quotient matrices
 `𝒮.quotient n` form a Cauchy sequence in operator norm **whenever they

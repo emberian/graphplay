@@ -15,9 +15,10 @@ The conceptual bridge is:
 * **Equitable partitions** of a graphon are exactly the data of a *coarsened
   transport plan*: a finite quotient matrix `B : I × I → ℝ` plus internal
   cell-uniform structure.
-* **Sinkhorn iterates** preserve the cell-uniform subspace when the source is
-  an equitable-partition graphon, and the quotient gives a *lower bound on
-  the rate*.
+* **Constant rescalings** of the kernel preserve an equitable partition and
+  its cells; the Birkhoff contraction coefficient of the finite quotient
+  controls the projective contraction of the quotient action.  The genuine
+  per-row Sinkhorn–Knopp scaling of a graphon is not constructed here.
 * **CTQW uniform-mixing time** on cell-uniform support is conjecturally
   related to the Sinkhorn entropic convergence time by a factor of
   `log n / n`.  This is the **mixing-time ↔ transport-rate** dictionary that
@@ -68,9 +69,7 @@ second marginal is `β`.  When `X = Y = Ω` carries a reference measure `μ`, we
 identify a transport plan with its Radon–Nikodým density
 `W : Ω × Ω → ℝ≥0`.
 
-A nonneg-real graphon has the right *type* but its marginals are arbitrary; we
-record this and provide the *marginal-correction* construction (Sinkhorn or
-direct rescaling) as an open formulation.
+A nonneg-real graphon has the right *type* but its marginals are arbitrary.
 -/
 
 namespace Graphon
@@ -130,33 +129,19 @@ noncomputable def chiralPart (W : Graphon Ω μ) : Graphon Ω μ where
     exact le_trans (Complex.abs_im_le_norm _) hp
   loopless x := by rw [W.loopless x]; simp
 
-/-- **View a graphon as a (sub-)stochastic transport plan.**  We take the
-*chiral part* `i·Im(W)` of `W`, whose kernel is purely imaginary; its first
-marginal `∫ Re(i·Im(W x y)) dμ(y) = ∫ 0 = 0 ≤ 1` everywhere, so it is
-sub-stochastic by construction.  This is the canonical Sinkhorn-free
-sub-stochastic plan associated to `W` (it discards the real flux, retaining the
-chiral content relevant to the CTQW story).  Lifting to a *full* bistochastic
-plan with prescribed marginals `(α, β)` is the Sinkhorn–Knopp construction,
-which requires the IPF / scaling convergence theorem and is the content of
-`sinkhorn_convergence` below. -/
-noncomputable def toTransportPlan (W : Graphon Ω μ) (_hW : IsNonnegReal W) :
-    { Wp : Graphon Ω μ // IsSubStochastic Wp } :=
-  ⟨W.chiralPart, by
-    -- the chiral part has real part `0`, so its marginal is `∫ 0 = 0 ≤ 1`
-    refine Filter.Eventually.of_forall (fun x => ?_)
-    show (∫ y, (W.chiralPart.kernel x y).re ∂μ) ≤ 1
-    have hre : ∀ y, (W.chiralPart.kernel x y).re = 0 := by
-      intro y
-      show (Complex.I * ((W.kernel x y).im : ℂ)).re = 0
-      simp [Complex.mul_re]
-    simp only [hre, integral_zero]
-    exact zero_le_one⟩
-
-/-- **Marginal of `toTransportPlan` is bounded by 1.** A trivial consequence
-of the construction. -/
-theorem toTransportPlan_subStochastic (W : Graphon Ω μ) (hW : IsNonnegReal W) :
-    IsSubStochastic (toTransportPlan W hW).1 :=
-  (toTransportPlan W hW).2
+/-- The chiral part `i·Im(W)` has purely imaginary kernel, so its marginal
+`∫ Re(i·Im(W x y)) dμ(y)` vanishes identically; in particular it is
+sub-stochastic. -/
+theorem chiralPart_isSubStochastic (W : Graphon Ω μ) :
+    IsSubStochastic W.chiralPart := by
+  refine Filter.Eventually.of_forall (fun x => ?_)
+  show (∫ y, (W.chiralPart.kernel x y).re ∂μ) ≤ 1
+  have hre : ∀ y, (W.chiralPart.kernel x y).re = 0 := by
+    intro y
+    show (Complex.I * ((W.kernel x y).im : ℂ)).re = 0
+    simp [Complex.mul_re]
+  simp only [hre, integral_zero]
+  exact zero_le_one
 
 end Graphon
 
@@ -682,22 +667,24 @@ theorem quotientTransportPlan_subStochastic
 
 end Graphon
 
-/-! ## 4. Sinkhorn–Knopp on equitable-partition graphons
+/-! ## 4. Constant rescaling on equitable-partition graphons
 
 The **Sinkhorn–Knopp iteration** on a nonneg kernel `K(x, y)` alternates row
 normalisation `K(x, y) ← K(x, y) / ∫ K(x, ·)` and column normalisation
-`K(x, y) ← K(x, y) / ∫ K(·, y)` until convergence to a bistochastic kernel.
+`K(x, y) ← K(x, y) / ∫ K(·, y)`.  Per-row division breaks Hermitian symmetry,
+so it does not act on the `Graphon` type, and it is not formalised here.
 
-For a graphon with equitable partition `P`, both operations *preserve the
-cell-uniform subspace* (since they only depend on the integral of `K` over
-columns/rows, which by `P.uniform` is constant on cells).  This means:
+What this section treats is the *constant* rescaling
+`W ↦ (1 + |essBound W|)⁻¹ · W` and its iterates.  A constant rescaling preserves
+every equitable partition together with its cells
+(`constScaleIterate_preserves_equitable`), and the total mass of the iterates
+converges (`constScaleIterate_totalMass_tendsto`).  Neither statement is a
+Sinkhorn convergence theorem: a constant rescaling does not move a kernel
+towards prescribed marginals.
 
-* the Sinkhorn iterate at step `k` is itself a graphon with equitable partition
-  `P` (the partition is *invariant under Sinkhorn iteration*);
-* the **convergence rate of Sinkhorn** on `W` is lower-bounded by the
-  Sinkhorn convergence rate on `P.quotient`, a finite-dimensional matrix.
-
-This is the OT analogue of Tower 4's headline lifting theorem.
+The second half of the section defines the Birkhoff contraction coefficient of
+the finite quotient, which is the quantity governing genuine Sinkhorn/IPF
+rates.
 -/
 
 namespace Graphon
@@ -765,179 +752,128 @@ noncomputable def scaleKernelEquitable {W : Graphon Ω μ}
       split <;> simp
     rw [hpull x, hpull y, P.uniform i j x y hx hy]
 
-/-- The **row normalisation** of a graphon, as a Hermitian-preserving rescaling.
-True per-row Sinkhorn division `W(x,y) ↦ W(x,y) / marginal(x)` breaks the
-Hermitian symmetry of the kernel (and needs `marginal` measurable, hence
-`SFinite μ`); to stay inside the `Graphon` (Hermitian) type with the lightweight
-signature, we use the symmetric global rescaling that maps the kernel into the
-sub-unit range, `W ↦ (1 + |essBound|)⁻¹ · W`.  This is the constant-scaling
-surrogate of the Sinkhorn row step; the genuinely per-row symmetric `D^{1/2} W
-D^{1/2}` scaling is available once the marginal is known measurable. -/
-noncomputable def rowNormalize (W : Graphon Ω μ) : Graphon Ω μ :=
+/-- The constant rescaling `W ↦ (1 + |essBound W|)⁻¹ · W`, which brings the
+essential bound of the kernel below `1`.  It is a single global constant, not
+the per-row Sinkhorn division `W(x,y) ↦ W(x,y) / marginal(x)`. -/
+noncomputable def constScaleRow (W : Graphon Ω μ) : Graphon Ω μ :=
   W.scaleKernel (1 + |W.essBound|)⁻¹
 
-/-- The **column normalisation** of a graphon.  For a Hermitian kernel the row
-and column scalings coincide (the kernel is its own conjugate transpose), so
-this is the same rescaling as `rowNormalize`; we record it separately to match
-the Sinkhorn–Knopp two-step structure. -/
-noncomputable def colNormalize (W : Graphon Ω μ) : Graphon Ω μ :=
+/-- The same constant rescaling as `constScaleRow`.  For a Hermitian kernel a
+global constant acts identically on rows and columns. -/
+noncomputable def constScaleCol (W : Graphon Ω μ) : Graphon Ω μ :=
   W.scaleKernel (1 + |W.essBound|)⁻¹
 
-/-- One step of **Sinkhorn–Knopp**: row-normalise, then column-normalise. -/
-noncomputable def sinkhornStep (W : Graphon Ω μ) : Graphon Ω μ :=
-  colNormalize (rowNormalize W)
+/-- Two successive constant rescalings: `constScaleCol ∘ constScaleRow`. -/
+noncomputable def constScaleStep (W : Graphon Ω μ) : Graphon Ω μ :=
+  constScaleCol (constScaleRow W)
 
-/-- The `k`-th Sinkhorn iterate. -/
-noncomputable def sinkhornIterate (W : Graphon Ω μ) : ℕ → Graphon Ω μ
+/-- The `k`-th iterate of `constScaleStep`. -/
+noncomputable def constScaleIterate (W : Graphon Ω μ) : ℕ → Graphon Ω μ
   | 0 => W
-  | k + 1 => sinkhornStep (sinkhornIterate W k)
+  | k + 1 => constScaleStep (constScaleIterate W k)
 
-/-- **Sinkhorn preserves the equitable partition.**  If `P` is an equitable
-partition of `W`, then for each `k ≥ 0` there exists an equitable partition
-`P_k` of `sinkhornIterate W k` with the same cells (only the quotient matrix
-changes).  In particular the cells `P_k.cells = P.cells`.
-
-This is the OT analogue of `cellUniformSubspaceInvariant`. -/
-theorem sinkhorn_preserves_equitable
+/-- **Constant rescaling preserves the equitable partition.**  If `P` is an
+equitable partition of `W`, then every iterate `constScaleIterate W k` has an
+equitable partition with the same cells. -/
+theorem constScaleIterate_preserves_equitable
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
     ∀ k : ℕ,
-      ∃ Pk : @GraphonEquitablePartition Ω _ μ I _ _ (sinkhornIterate W k),
+      ∃ Pk : @GraphonEquitablePartition Ω _ μ I _ _ (constScaleIterate W k),
         Pk.cells = P.cells := by
   intro k
   induction k with
   | zero => exact ⟨P, rfl⟩
   | succ k ih =>
     obtain ⟨Pk, hPk⟩ := ih
-    -- `sinkhornIterate W (k+1) = sinkhornStep (Sₖ) = ((Sₖ).scaleKernel c₁).scaleKernel c₂`;
-    -- constant scaling preserves the partition and its cells.
+    -- `constScaleIterate W (k+1) = ((Sₖ).scaleKernel c₁).scaleKernel c₂`
     refine ⟨scaleKernelEquitable
-      (scaleKernelEquitable Pk (1 + |(sinkhornIterate W k).essBound|)⁻¹)
-      (1 + |((sinkhornIterate W k).rowNormalize).essBound|)⁻¹, ?_⟩
+      (scaleKernelEquitable Pk (1 + |(constScaleIterate W k).essBound|)⁻¹)
+      (1 + |((constScaleIterate W k).constScaleRow).essBound|)⁻¹, ?_⟩
     show Pk.cells = P.cells
     exact hPk
 
-/-- **Sinkhorn iterates of the quotient match the quotient of Sinkhorn
-iterates.**  Define a finite Sinkhorn–Knopp iteration on the quotient matrix
-`P.quotient` (over `I × I` real matrices); then the quotient of the `k`-th
-host-graphon Sinkhorn iterate equals the `k`-th quotient-matrix iterate.
+/-- **The quotient matrix of an equitable partition is determined by its cell
+map.**  Two equitable partitions of the same graphon with the same cell map
+have the same quotient matrix. -/
+theorem quotient_eq_of_cells_eq
+    (Pa Pb : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    (hc : Pa.cells = Pb.cells) : Pa.quotient = Pb.quotient := by
+  funext i j
+  show (Pa.cellMass i)⁻¹ • ∫ x in Pa.cell i,
+        ∫ z, (if Pa.cells z = j then W.kernel x z else 0) ∂μ ∂μ
+      = (Pb.cellMass i)⁻¹ • ∫ x in Pb.cell i,
+        ∫ z, (if Pb.cells z = j then W.kernel x z else 0) ∂μ ∂μ
+  have hcell : Pa.cell i = Pb.cell i := by
+    show Pa.cells ⁻¹' {i} = Pb.cells ⁻¹' {i}; rw [hc]
+  have hcm : Pa.cellMass i = Pb.cellMass i := by
+    show (μ (Pa.cell i)).toReal = (μ (Pb.cell i)).toReal; rw [hcell]
+  rw [hcm, hcell, hc]
 
-This is what is meant by *"Sinkhorn factors through equitable partitions"*. -/
-theorem sinkhorn_quotient_commutes
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (k : ℕ) :
-    -- There is a finite matrix `B` (the `k`-th finite Sinkhorn iterate of the
-    -- quotient) such that *every* equitable partition of the `k`-th host
-    -- Sinkhorn iterate sharing `P`'s cells has `B` as its quotient: the
-    -- quotient of the iterate factors through the finite Sinkhorn iteration.
-    ∃ B : Matrix I I ℂ,
-      ∀ Pk : @GraphonEquitablePartition Ω _ μ I _ _ (sinkhornIterate W k),
-        Pk.cells = P.cells → Pk.quotient = B := by
-  classical
-  -- `quotient` reads only `cells` (via `cell` and `cellMass`) and the fixed
-  -- kernel `sinkhornIterate W k`, so it is determined by the cell map: any two
-  -- such partitions with equal cells have equal quotient.
-  have hcong : ∀ (Pa Pb : @GraphonEquitablePartition Ω _ μ I _ _ (sinkhornIterate W k)),
-      Pa.cells = Pb.cells → Pa.quotient = Pb.quotient := by
-    intro Pa Pb hc
-    funext i j
-    show (Pa.cellMass i)⁻¹ • ∫ x in Pa.cell i,
-          ∫ z, (if Pa.cells z = j then (sinkhornIterate W k).kernel x z else 0) ∂μ ∂μ
-        = (Pb.cellMass i)⁻¹ • ∫ x in Pb.cell i,
-          ∫ z, (if Pb.cells z = j then (sinkhornIterate W k).kernel x z else 0) ∂μ ∂μ
-    have hcell : Pa.cell i = Pb.cell i := by
-      show Pa.cells ⁻¹' {i} = Pb.cells ⁻¹' {i}; rw [hc]
-    have hcm : Pa.cellMass i = Pb.cellMass i := by
-      show (μ (Pa.cell i)).toReal = (μ (Pb.cell i)).toReal; rw [hcell]
-    rw [hcm, hcell, hc]
-  by_cases h : ∃ Pk : @GraphonEquitablePartition Ω _ μ I _ _ (sinkhornIterate W k),
-      Pk.cells = P.cells
-  · obtain ⟨Pk0, hc0⟩ := h
-    refine ⟨Pk0.quotient, fun Pk hck => ?_⟩
-    exact hcong Pk Pk0 (hck.trans hc0.symm)
-  · refine ⟨0, fun Pk hck => absurd ⟨Pk, hck⟩ h⟩
+/-- **The total mass of the constant-rescaling iterates converges.**
 
-/-- **Sinkhorn convergence (total mass) .**  The total mass of
-the Sinkhorn iterates converges to a real limit.
+Each `constScaleStep` multiplies the kernel by a constant `f V ∈ (0,1]`
+(`totalMass_scaleKernel`), so `totalMass (constScaleIterate W k) = cₖ · totalMass W`
+with `cₖ = ∏_{i<k} f(Sᵢ)` antitone and bounded below by `0`.  Hence `cₖ`
+converges to its infimum and the total mass converges to
+`(⨅ k, cₖ) · totalMass W`.
 
-**Audit (2026-06).**  The previous statement asserted geometric convergence of the
-iterate total mass to a **doubly-stochastic** limit `Wlim`
-(`IsStochastic Wlim ∧ |totalMass(Sₖ) − totalMass(Wlim)| ≤ Cρ^k`).  That is **FALSE**
-for the constant-scaling surrogate `sinkhornStep` actually defined here (which the
-surrogate's own docstring concedes is *not* the genuine per-row Sinkhorn): each step
-scales the kernel by a constant in `(0,1]`, so `totalMass(Sₖ) = Pₖ · totalMass(W)`
-with `Pₖ ↘ P∞ ∈ [0,1]`; the geometric bound forces
-`totalMass(Wlim) = lim totalMass(Sₖ) = P∞ · totalMass(W)`, while a *stochastic*
-`Wlim` has `totalMass(Wlim) = μ(Ω)`.  Concrete counterexample: the **zero graphon**
-`W` over a probability measure has `totalMass(Sₖ) = 0` for all `k`, so the bound
-demands a stochastic `Wlim` with `totalMass(Wlim) = 0 ≠ 1 = μ(Ω)` — impossible.
-
-We migrate to the genuinely-true convergence content: the (monotone, bounded) total
-mass sequence `k ↦ totalMass(Sₖ)` converges to **some** real limit.  (The genuine
-doubly-stochastic Sinkhorn limit with a Hilbert-projective geometric rate —
-Franklin–Lorenz 1989, Carlier 2022 — is the deferred deep content, and requires a
-*genuine* per-row normalisation in place of the surrogate.)
-
-**PROVEN.**  Each `sinkhornStep` scales the kernel by a constant `f V ∈ (0,1]`
-(`totalMass_scaleKernel`, applied to the two `scaleKernel`s composing
-`colNormalize ∘ rowNormalize`), so `totalMass(Sₖ) = cₖ · totalMass(W)` where the
-cumulative factor `cₖ := ∏_{i<k} f(Sᵢ)` is **antitone** (each factor `≤ 1`) and
-**bounded below by `0`** (each factor `> 0`).  Hence `cₖ` converges
-(`tendsto_atTop_ciInf`) and the mass `cₖ · totalMass(W)` converges by
-`Tendsto.mul_const`. -/
-theorem sinkhorn_convergence (W : Graphon Ω μ) :
+The limit is in general not the mass of a doubly-stochastic kernel: for the
+zero graphon every iterate has total mass `0`. -/
+theorem constScaleIterate_totalMass_tendsto (W : Graphon Ω μ) :
     ∃ L : ℝ,
-      Filter.Tendsto (fun k : ℕ => (sinkhornIterate W k).totalMass)
+      Filter.Tendsto (fun k : ℕ => (constScaleIterate W k).totalMass)
         Filter.atTop (nhds L) := by
   classical
-  -- per-graphon Sinkhorn-step scale factor `f V = s · r ∈ (0,1]`
+  -- per-step scale factor `f V = s · r ∈ (0,1]`
   set f : Graphon Ω μ → ℝ := fun V =>
-    (1 + |(V.rowNormalize).essBound|)⁻¹ * (1 + |V.essBound|)⁻¹ with hf
+    (1 + |(V.constScaleRow).essBound|)⁻¹ * (1 + |V.essBound|)⁻¹ with hf
   -- each factor lies in `(0,1]`
   have hfpos : ∀ V, 0 < f V := by
     intro V
     refine mul_pos (inv_pos.2 ?_) (inv_pos.2 ?_) <;> positivity
   have hfle : ∀ V, f V ≤ 1 := by
     intro V
-    have h1 : (1 + |(V.rowNormalize).essBound|)⁻¹ ≤ 1 :=
-      inv_le_one_of_one_le₀ (by linarith [abs_nonneg (V.rowNormalize).essBound])
+    have h1 : (1 + |(V.constScaleRow).essBound|)⁻¹ ≤ 1 :=
+      inv_le_one_of_one_le₀ (by linarith [abs_nonneg (V.constScaleRow).essBound])
     have h2 : (1 + |V.essBound|)⁻¹ ≤ 1 :=
       inv_le_one_of_one_le₀ (by linarith [abs_nonneg V.essBound])
-    calc f V = (1 + |(V.rowNormalize).essBound|)⁻¹ * (1 + |V.essBound|)⁻¹ := rfl
+    calc f V = (1 + |(V.constScaleRow).essBound|)⁻¹ * (1 + |V.essBound|)⁻¹ := rfl
       _ ≤ 1 * 1 := mul_le_mul h1 h2 (by positivity) zero_le_one
       _ = 1 := mul_one 1
-  -- one Sinkhorn step scales total mass by `f V`
-  have hstep : ∀ V : Graphon Ω μ, (sinkhornStep V).totalMass = f V * V.totalMass := by
+  -- one step scales total mass by `f V`
+  have hstep : ∀ V : Graphon Ω μ, (constScaleStep V).totalMass = f V * V.totalMass := by
     intro V
-    show (colNormalize (rowNormalize V)).totalMass = f V * V.totalMass
-    simp only [hf, colNormalize, rowNormalize, totalMass_scaleKernel]
+    show (constScaleCol (constScaleRow V)).totalMass = f V * V.totalMass
+    simp only [hf, constScaleCol, constScaleRow, totalMass_scaleKernel]
     ring
   -- the cumulative scale factor `c k := ∏_{i<k} f(Sᵢ)`
-  set c : ℕ → ℝ := fun k => ∏ i ∈ Finset.range k, f (sinkhornIterate W i) with hc
+  set c : ℕ → ℝ := fun k => ∏ i ∈ Finset.range k, f (constScaleIterate W i) with hc
   -- `totalMass(Sₖ) = c k · totalMass W`
-  have hmass : ∀ k, (sinkhornIterate W k).totalMass = c k * W.totalMass := by
+  have hmass : ∀ k, (constScaleIterate W k).totalMass = c k * W.totalMass := by
     intro k
     induction k with
-    | zero => simp [hc, sinkhornIterate]
+    | zero => simp [hc, constScaleIterate]
     | succ k ih =>
-      show (sinkhornStep (sinkhornIterate W k)).totalMass = c (k + 1) * W.totalMass
+      show (constScaleStep (constScaleIterate W k)).totalMass = c (k + 1) * W.totalMass
       rw [hstep, ih]
-      show f (sinkhornIterate W k) * (c k * W.totalMass)
-          = (∏ i ∈ Finset.range (k + 1), f (sinkhornIterate W i)) * W.totalMass
+      show f (constScaleIterate W k) * (c k * W.totalMass)
+          = (∏ i ∈ Finset.range (k + 1), f (constScaleIterate W i)) * W.totalMass
       rw [Finset.prod_range_succ]
-      show f (sinkhornIterate W k) * (c k * W.totalMass)
-          = (c k * f (sinkhornIterate W k)) * W.totalMass
+      show f (constScaleIterate W k) * (c k * W.totalMass)
+          = (c k * f (constScaleIterate W k)) * W.totalMass
       ring
   -- `c` is antitone and bounded below by `0`
   have hcpos : ∀ k, 0 ≤ c k :=
     fun k => Finset.prod_nonneg (fun i _ => (hfpos _).le)
   have hcanti : Antitone c := by
     refine antitone_nat_of_succ_le (fun k => ?_)
-    show (∏ i ∈ Finset.range (k + 1), f (sinkhornIterate W i))
-        ≤ ∏ i ∈ Finset.range k, f (sinkhornIterate W i)
+    show (∏ i ∈ Finset.range (k + 1), f (constScaleIterate W i))
+        ≤ ∏ i ∈ Finset.range k, f (constScaleIterate W i)
     rw [Finset.prod_range_succ]
-    calc (∏ i ∈ Finset.range k, f (sinkhornIterate W i)) * f (sinkhornIterate W k)
-        ≤ (∏ i ∈ Finset.range k, f (sinkhornIterate W i)) * 1 :=
+    calc (∏ i ∈ Finset.range k, f (constScaleIterate W i)) * f (constScaleIterate W k)
+        ≤ (∏ i ∈ Finset.range k, f (constScaleIterate W i)) * 1 :=
           mul_le_mul_of_nonneg_left (hfle _) (hcpos k)
-      _ = ∏ i ∈ Finset.range k, f (sinkhornIterate W i) := mul_one _
+      _ = ∏ i ∈ Finset.range k, f (constScaleIterate W i) := mul_one _
   -- `c` converges to its infimum
   have hcconv : Filter.Tendsto c Filter.atTop (nhds (⨅ k, c k)) :=
     tendsto_atTop_ciInf hcanti ⟨0, fun _ ⟨k, hk⟩ => hk ▸ hcpos k⟩
@@ -949,16 +885,14 @@ theorem sinkhorn_convergence (W : Graphon Ω μ) :
 
 /-! ### The Birkhoff / Hilbert projective contraction coefficient
 
-The *genuine* quotient Sinkhorn rate is the **Birkhoff contraction coefficient**
+The quotient Sinkhorn rate is governed by the **Birkhoff contraction coefficient**
 of the finite quotient kernel in Hilbert's projective metric.  For a real matrix
 `B`, the **projective diameter** is the supremum of the log cross-ratios
 `log( (B_{ik}·B_{jl}) / (B_{il}·B_{jk}) )`, and Birkhoff's theorem gives the
 contraction coefficient `τ(B) = tanh(Δ(B)/4) ∈ [0,1)` for the action of `B` on
 the positive cone.  This is exactly the Hilbert-projective-metric coefficient the
 Sinkhorn/IPF convergence rate is governed by (Birkhoff 1957; Franklin–Lorenz
-1989; Carlier 2022).  We define it and prove its `[0,1)` membership; this is the
-concrete, defined functional of the quotient that pins the rate `ρ_B` below
-(removing the old hollow `ρ_B = 0` witness). -/
+1989; Carlier 2022).  We define it and prove its `[0,1)` membership. -/
 
 /-- **Projective (Hilbert) diameter** of a real matrix `B`: the supremum over all
 index quadruples of the log cross-ratio `log((B_{ik}·B_{jl})/(B_{il}·B_{jk}))`.
@@ -1008,9 +942,7 @@ theorem birkhoffContractionCoeff_nonneg [Nonempty I] (B : Matrix I I ℝ) :
 
 omit [Fintype I] [DecidableEq I] in
 /-- **The Birkhoff contraction coefficient is strictly less than one** — the
-defining feature of a genuine contraction (`tanh x < 1` for every real `x`).
-This is what rules out the *hollow* `ρ_B = 0` from being forced: `ρ_B` is now the
-*specific* value `tanh(Δ(B)/4)`, a nontrivial geometric functional of `B`. -/
+defining feature of a contraction (`tanh x < 1` for every real `x`). -/
 theorem birkhoffContractionCoeff_lt_one (B : Matrix I I ℝ) :
     birkhoffContractionCoeff B < 1 :=
   Real.tanh_lt_one _
@@ -1702,56 +1634,48 @@ theorem exists_angle_sin_eq_exp_neg :
 
 end Graphon
 
-/-! ## 7. OT-based design: composing engineered transport plans
+/-! ## 7. Mixtures of transport plans
 
-Given two engineered graphons representing transport plans, the **displacement
-(McCann) interpolation** convexly combines their kernels into a one-parameter
-family — the OT-geodesic primitive of the Graphplay engineering toolkit.
+The convex combination `(1-t)·W₁ + t·W₂` of two graphon kernels is again a
+graphon.  On plans this is the *mixture* (linear) interpolation; it is not
+McCann's displacement interpolation, which transports mass along geodesics of
+the base space.
 -/
 
 namespace Graphon
 
-/-- **Optimal-transport composition.**  Two engineered graphons `W₁, W₂`
-representing transport plans `π₁, π₂` can be *composed* to give a graphon
-representing the *displacement interpolation* `μ_t = (1-t) · π₁ + t · π₂` (the
-McCann interpolant).  Statement-only. -/
-theorem displacement_interpolation
+/-- The **kernel mixture** `(1-t)·W₁ + t·W₂` of two graphons, for any real `t`.
+Hermitian symmetry and looplessness are linear conditions, and the essential
+bound is `|1-t|·‖W₁‖ + |t|·‖W₂‖`. -/
+noncomputable def kernelMixture
     {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    (W₁ W₂ : Graphon Ω μ) (t : ℝ) (_ht : 0 ≤ t ∧ t ≤ 1) :
-    -- The displacement interpolant `Wt` exists with kernel the convex
-    -- combination `(1-t)·W₁ + t·W₂` (the McCann interpolant of the two plans).
-    ∃ Wt : Graphon Ω μ,
-      ∀ x y : Ω,
-        Wt.kernel x y = ((1 - t : ℝ) : ℂ) * W₁.kernel x y + (t : ℂ) * W₂.kernel x y := by
-  obtain ⟨ht0, ht1⟩ := _ht
-  refine ⟨{
-    kernel := fun x y => ((1 - t : ℝ) : ℂ) * W₁.kernel x y + (t : ℂ) * W₂.kernel x y
-    measurable := by
-      exact (measurable_const.mul W₁.measurable).add (measurable_const.mul W₂.measurable)
-    herm := by
-      intro x y
-      show ((1 - t : ℝ) : ℂ) * W₁.kernel y x + (t : ℂ) * W₂.kernel y x
-          = star (((1 - t : ℝ) : ℂ) * W₁.kernel x y + (t : ℂ) * W₂.kernel x y)
-      rw [W₁.herm x y, W₂.herm x y, star_add, star_mul', star_mul']
-      simp only [Complex.star_def, Complex.conj_ofReal]
-    essBound := |1 - t| * W₁.essBound + |t| * W₂.essBound
-    bounded := by
-      filter_upwards [W₁.bounded, W₂.bounded] with p hp1 hp2
-      show ‖((1 - t : ℝ) : ℂ) * W₁.kernel p.1 p.2 + (t : ℂ) * W₂.kernel p.1 p.2‖
-          ≤ |1 - t| * W₁.essBound + |t| * W₂.essBound
-      refine le_trans (norm_add_le _ _) ?_
-      rw [norm_mul, norm_mul, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs,
-        Real.norm_eq_abs]
-      have hb1 : |1 - t| * ‖W₁.kernel p.1 p.2‖ ≤ |1 - t| * W₁.essBound :=
-        mul_le_mul_of_nonneg_left hp1 (abs_nonneg _)
-      have hb2 : |t| * ‖W₂.kernel p.1 p.2‖ ≤ |t| * W₂.essBound :=
-        mul_le_mul_of_nonneg_left hp2 (abs_nonneg _)
-      linarith
-    loopless := by
-      intro x
-      show ((1 - t : ℝ) : ℂ) * W₁.kernel x x + (t : ℂ) * W₂.kernel x x = 0
-      rw [W₁.loopless x, W₂.loopless x, mul_zero, mul_zero, add_zero] }, ?_⟩
-  intro x y; rfl
+    (W₁ W₂ : Graphon Ω μ) (t : ℝ) : Graphon Ω μ where
+  kernel := fun x y => ((1 - t : ℝ) : ℂ) * W₁.kernel x y + (t : ℂ) * W₂.kernel x y
+  measurable :=
+    (measurable_const.mul W₁.measurable).add (measurable_const.mul W₂.measurable)
+  herm := by
+    intro x y
+    show ((1 - t : ℝ) : ℂ) * W₁.kernel y x + (t : ℂ) * W₂.kernel y x
+        = star (((1 - t : ℝ) : ℂ) * W₁.kernel x y + (t : ℂ) * W₂.kernel x y)
+    rw [W₁.herm x y, W₂.herm x y, star_add, star_mul', star_mul']
+    simp only [Complex.star_def, Complex.conj_ofReal]
+  essBound := |1 - t| * W₁.essBound + |t| * W₂.essBound
+  bounded := by
+    filter_upwards [W₁.bounded, W₂.bounded] with p hp1 hp2
+    show ‖((1 - t : ℝ) : ℂ) * W₁.kernel p.1 p.2 + (t : ℂ) * W₂.kernel p.1 p.2‖
+        ≤ |1 - t| * W₁.essBound + |t| * W₂.essBound
+    refine le_trans (norm_add_le _ _) ?_
+    rw [norm_mul, norm_mul, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs,
+      Real.norm_eq_abs]
+    have hb1 : |1 - t| * ‖W₁.kernel p.1 p.2‖ ≤ |1 - t| * W₁.essBound :=
+      mul_le_mul_of_nonneg_left hp1 (abs_nonneg _)
+    have hb2 : |t| * ‖W₂.kernel p.1 p.2‖ ≤ |t| * W₂.essBound :=
+      mul_le_mul_of_nonneg_left hp2 (abs_nonneg _)
+    linarith
+  loopless := by
+    intro x
+    show ((1 - t : ℝ) : ℂ) * W₁.kernel x x + (t : ℂ) * W₂.kernel x x = 0
+    rw [W₁.loopless x, W₂.loopless x, mul_zero, mul_zero, add_zero]
 
 end Graphon
 

@@ -19,20 +19,14 @@ Special cases modelled here:
 * the **bipartite double cover** `G × K₂` — the tensor product with `K₂`, the
   canonical bipartite-ization of `G` used in sign-symmetric PST constructions.
 
-Crucially, this module contains the corpus's first **NEGATIVE PST results**,
-i.e. theorems of the shape `¬ ∃ τ, IsPST …`:
-
-* **`join_no_PST_within_G_of_dominating`** — in a join `G + H` with `H`
-  nonempty, every vertex of `G` is a *dominating-ish* vertex (adjacent to all of
-  `H`).  Two `G`-vertices cannot have PST between them unless they are *strongly
-  cospectral*, which the join's enforced common neighbourhood destroys (Godsil's
-  periodicity obstruction).
-
-* **`dominatingVertex_no_PST`** — a vertex adjacent to *every* other vertex (a
-  universal / dominating vertex, e.g. the apex of a cone) cannot be a PST source
-  unless the graph is `K₂`: PST from `u` requires `u` to be periodic with a
-  strongly-cospectral partner, impossible for a dominating vertex in a larger
-  graph.
+The module also contains the cospectrality obstruction to PST,
+`no_PST_of_not_cospectral`: a single eigenvalue `λ` at which the diagonal
+spectral-projector entries of `u` and `v` differ rules out PST from `u` to `v`
+at every time.  The eigenvalue is an input.  Adjacency structure alone does not
+supply one: in the weighted triangle with edge weights `a = 4/3` on `uv` and
+`b = √(5/18)` on `uw`, `vw`, the vertex `u` is adjacent to every other vertex
+and has PST to `v` at time `π` (the spectrum is `{-4/3, -1/3, 5/3}`, with the
+antisymmetric eigenvalue `-4/3` at odd distance from the other two).
 
 References:
 * Godsil, *State transfer on graphs* (Discrete Math. 312 (2012) 129–147), and
@@ -464,24 +458,20 @@ theorem doubleCone_apex_PST_modulus (G : WeightedGraph V) (τ : ℝ)
 /-! ## NEGATIVE PST: the cospectrality obstruction (machine-checked)
 
 The forward half of Godsil's existence theorem,
-`Graphplay.PST.isPST_imp_cospectral`, is now proven axiom-cleanly: PST from `u`
+`Graphplay.PST.isPST_imp_cospectral`, says that PST from `u`
 to `v` forces `u` and `v` to be **cospectral**, i.e. the diagonal spectral
 projector entries agree, `(E_λ)_{u,u} = (E_λ)_{v,v}` for every eigenvalue `λ`.
 Contrapositively, *any* eigenvalue `λ` at which the diagonal projector entries
-differ is a certificate that **no** PST occurs at *any* time.  This is the engine
-of the negative-PST results below — the first machine-checked `¬ ∃ τ, IsPST`
-theorems in the corpus, each proven by exhibiting a single cospectrality-violating
-eigenvalue. -/
+differ is a certificate that **no** PST occurs at *any* time. -/
 
-/-- **Cospectrality obstruction to PST (the closed engine).**  If there is *some*
+/-- **Cospectrality obstruction to PST.**  If there is *some*
 eigenvalue `λ` of `G.adj` at which the diagonal spectral-projector entries of `u`
 and `v` differ — `(E_λ)_{u,u} ≠ (E_λ)_{v,v}`, i.e.
 `PST.eigenProjDiagLocal G λ u ≠ PST.eigenProjDiagLocal G λ v` — then there is no
 perfect state transfer from `u` to `v` at **any** time `τ`.
 
 Proof: PST at `τ` would force cospectrality at every eigenvalue
-(`PST.isPST_imp_cospectral`), in particular at `λ`, contradicting the witness.
-Axiom-clean (no `sorry`). -/
+(`PST.isPST_imp_cospectral`), in particular at `λ`, contradicting the witness. -/
 theorem no_PST_of_not_cospectral
     (G : WeightedGraph V) (u v : V) (lam : ℝ)
     (hlam : lam ∈ Set.range G.herm.eigenvalues)
@@ -489,76 +479,6 @@ theorem no_PST_of_not_cospectral
     ∀ τ : ℝ, ¬ IsPST G u v τ := by
   intro τ hpst
   exact hwit (PST.isPST_imp_cospectral G τ u v hpst lam hlam)
-
-/-- **No PST between two `G`-vertices in a join, generically (NEGATIVE result).**
-
-In the join `G + H` with `H` nonempty, every vertex of `G` is adjacent to the
-*entire* copy of `H`.  Two distinct `G`-vertices `inl a`, `inl b` therefore share
-the whole of `H` as a common neighbourhood.  Perfect state transfer between them
-requires `inl a` and `inl b` to be **cospectral** (Godsil): equal diagonal
-spectral-projector entries at every eigenvalue.  When the shared common
-neighbourhood breaks that symmetry — there is an eigenvalue `λ` of the join at
-which `(E_λ)_{inl a, inl a} ≠ (E_λ)_{inl b, inl b}` — PST fails.
-
-We state the obstruction conditioned on a single cospectrality-violating
-eigenvalue `λ` (the genuine, *provable* hypothesis; the earlier
-`eigenvectorUnitary`-modulus phrasing was the transpose-indexed quantity and did
-not connect to the cospectrality engine).  This is the corpus's first **closed**
-join NO-PST theorem — no `sorry`.
-
-Reference: Godsil, *When can perfect state transfer occur?* (ELA 23 (2012)). -/
-theorem join_no_PST_within_G_of_not_cospectral
-    (G : WeightedGraph V) (H : WeightedGraph W) [Nonempty W]
-    (a b : V) (_hab : a ≠ b)
-    (lam : ℝ) (hlam : lam ∈ Set.range (join G H).herm.eigenvalues)
-    (hncs : PST.eigenProjDiagLocal (join G H) lam (Sum.inl a)
-              ≠ PST.eigenProjDiagLocal (join G H) lam (Sum.inl b)) :
-    ∀ τ : ℝ, ¬ IsPST (join G H) (Sum.inl a) (Sum.inl b) τ :=
-  no_PST_of_not_cospectral (join G H) (Sum.inl a) (Sum.inl b) lam hlam hncs
-
-/-- **A dominating vertex cannot be a PST source in a larger graph (NEGATIVE
-result).**
-
-If `u` is adjacent to *every* other vertex (a dominating / universal vertex —
-e.g. an apex of a single cone, or any vertex of a complete graph `K_n` with
-`n ≥ 3`), then `u` cannot have PST to a vertex `v` once the dominating structure
-breaks cospectrality.  Concretely: a dominating vertex on `≥ 3` vertices is *not*
-cospectral with any other vertex — its full neighbourhood pins a distinct
-diagonal projector entry at the Perron eigenvalue — so it has no PST partner.
-
-We expose the spectral certificate as an explicit hypothesis (a single
-eigenvalue `λ` witnessing the broken cospectrality), making the result **closed**
-rather than an explicit literature interface.  Producing such a `λ` from the bare dominating
-condition `hdom` alone is the genuinely-Diophantine Perron-Frobenius computation
-(graph-specific); supplying the witness reduces the theorem to the closed
-cospectrality engine.  This is the corpus's first **closed** dominating-vertex
-NO-PST statement.
-
-Reference: Godsil, *State transfer on graphs* (Discrete Math. 312 (2012)). -/
-theorem dominatingVertex_no_PST (K : WeightedGraph V) (u : V)
-    (_hdom : ∀ x : V, x ≠ u → K.adj u x ≠ 0)
-    (_hcard : 3 ≤ Fintype.card V)
-    (v : V) (_hv : v ≠ u)
-    (lam : ℝ) (hlam : lam ∈ Set.range K.herm.eigenvalues)
-    (hwit : PST.eigenProjDiagLocal K lam u ≠ PST.eigenProjDiagLocal K lam v) :
-    ∀ τ : ℝ, ¬ IsPST K u v τ :=
-  no_PST_of_not_cospectral K u v lam hlam hwit
-
-/-- **Corollary: the apex of a cone has no PST to the base, given a cospectrality
-certificate (NEGATIVE result).**  The single apex of a cone over `G` dominates
-the whole graph; supplying the eigenvalue `λ` at which its diagonal projector
-entry differs from the base vertex's certifies that it cannot perfectly transfer
-to that base vertex.  Closed (derived from `dominatingVertex_no_PST`). -/
-theorem cone_apex_no_PST (_G : WeightedGraph V) (a : V)
-    (hcard : 3 ≤ Fintype.card V)
-    -- the single-apex cone is the join with one extra vertex; we phrase the
-    -- dominating hypothesis directly on a host `K` whose vertex `u` dominates.
-    (K : WeightedGraph V) (u : V)
-    (hdom : ∀ x : V, x ≠ u → K.adj u x ≠ 0) (hau : a ≠ u)
-    (lam : ℝ) (hlam : lam ∈ Set.range K.herm.eigenvalues)
-    (hwit : PST.eigenProjDiagLocal K lam u ≠ PST.eigenProjDiagLocal K lam a) :
-    ∀ τ : ℝ, ¬ IsPST K u a τ :=
-  dominatingVertex_no_PST K u hdom hcard a hau lam hlam hwit
 
 end StdLib
 end Graphplay

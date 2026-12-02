@@ -41,11 +41,13 @@ alone does *not* imply constant search amplitude
 (`not_searchSuccess_optimal_time_of_gap_only` — witness `A = diag(0,0,2)`, whose
 search Hamiltonian is diagonal and never moves amplitude, so every `(γ, τ)`
 yields exactly `1/√3 < 1/√2`).  The CNO analysis needs the start
-state aligned with the principal eigenvector.  Second, the **CNO
-statement** — uniform principal eigenvector (= regularity) *plus* the spectral
-gap — `searchSuccess_optimal_time`, demoted to the cited interface
-`CNOLoopyOptimalSearch` (arXiv:2004.12686 Thms 1–2), with hypothesis-side
-inhabitation (`cnoLoopy_hypotheses_inhabited`) and a proven `Fin 1` instance.
+state aligned with the principal eigenvector.  Second, the hypotheses of the
+**CNO statement** (arXiv:2004.12686 Thms 1–2) — uniform principal eigenvector
+(= regularity) *plus* the spectral gap — are shown to be jointly satisfiable on
+a nontrivial host (`cnoLoopy_hypotheses_inhabited`), and optimality is proved
+in the one-vertex case (`searchSuccess_optimal_fin_one`).  The CNO implication
+itself, from these hypotheses to constant success amplitude in time `O(√N)`,
+is not proved in this file.
 
 References: Childs–Goldstone (quant-ph/0306054); CNO (arXiv:2004.12686);
 Laplacian-walk search (arXiv:1409.5840); lackadaisical walk Wong
@@ -433,7 +435,7 @@ theorem not_searchSuccess_optimal_time_of_gap_only :
 
 end GapOnlyCounterexample
 
-/-! ## 6. The optimal-search-time statement (CNO interface).
+/-! ## 6. The hypotheses of the CNO optimal-search theorem.
 
 The content of spatial-search optimality — constant success amplitude
 in time `O(√N)` — is the spectral/perturbation analysis of Chakraborty–Novo–
@@ -448,9 +450,11 @@ the analysis consumes, exactly as in `Graphplay.Search.CNO`:
    magnitude than `lam` (the `CNOSpectralRatio < 1` condition, here phrased
    choice-free via `spectrum ℝ A` rather than an eigenvalue-indexing function).
 
-Following the repo's cited-typeclass pattern (`CCTVZBoseMesnerFR`,
-`CNOOptimalSearch`), the deep dynamical bound is carried as a `Prop`-valued
-interface whose single field is the verbatim cited implication. -/
+This section proves that the two hypotheses hold together on the all-ones
+matrix on `Fin 3`, and that search is optimal on one vertex.  The implication
+from the hypotheses to optimality for general hosts is the CNO theorem and is
+not established here; the unconditional case in the corpus is the complete
+graph, `complete_graph_optimal_search` in `Graphplay/Search/CNO.lean`. -/
 
 /-- **Hypothesis-side inhabitation on a host where the conclusion is not
 free.**  The all-ones matrix `J` on `Fin 3` satisfies regularity / uniform
