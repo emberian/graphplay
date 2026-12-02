@@ -1,7 +1,7 @@
 /-
 # Graphplay.Integrations.EpsEquitable
 
-**ε-equitable attention, phase 0**: the approximate counterpart of the exact
+**ε-equitable attention**: the approximate counterpart of the exact
 block-equitable collapse.  `AttentionComplexity` proves that *exactly*
 cell-constant attention (`A i j = B (cell i) (cell j)`) admits a linear-in-`n`
 apply with zero error; real learned attention is only *approximately*
@@ -168,7 +168,7 @@ def IsEpsBlock.toEpsEquitable {A : Matrix (Fin n) (Fin n) ℝ}
           apply Finset.sum_le_sum
           intro z _
           by_cases hz : cell z = j
-          · simp only [if_pos hz]
+          · simp only [ite_eq_left hz]
             calc |A x z - A y z|
                 ≤ |A x z - B (cell x) (cell z)| + |B (cell x) (cell z) - A y z| :=
                   abs_sub_le _ _ _
@@ -176,7 +176,7 @@ def IsEpsBlock.toEpsEquitable {A : Matrix (Fin n) (Fin n) ℝ}
                   rw [hxy, abs_sub_comm (B (cell y) (cell z)) (A y z)]
               _ ≤ ε + ε := add_le_add (h x z) (h y z)
               _ = 2 * ε := by ring
-          · simp only [if_neg hz, sub_self, abs_zero]
+          · simp only [ite_eq_right hz, sub_self, abs_zero]
             linarith
       _ = 2 * ε * n := by
           rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
@@ -330,7 +330,7 @@ theorem abs_sub_le_blockOsc (A : Matrix (Fin n) (Fin n) ℝ) (cell : Fin n → F
   unfold blockOsc
   rw [Finset.le_fold_max]
   exact Or.inr ⟨((i, j), (i', j')), Finset.mem_univ _,
-    le_of_eq (if_pos ⟨h1, h2⟩).symm⟩
+    le_of_eq (ite_eq_left ⟨h1, h2⟩).symm⟩
 
 /-- `blockOsc` is the *least* such bound: any nonnegative `c` dominating all
 within-block differences dominates `blockOsc`. -/
@@ -434,7 +434,7 @@ theorem cellAverage_eps_bracket (A : Matrix (Fin n) (Fin n) ℝ)
     ∀ (B : Matrix (Fin r) (Fin r) ℝ) (ε : ℝ), 0 ≤ ε → IsEpsBlock A B cell ε →
       blockOsc A cell ≤ 2 * ε :=
   ⟨isEpsBlock_cellAverage A cell,
-   fun B ε hε h => blockOsc_le_two_mul A B cell hε h⟩
+   fun B _ε hε h => blockOsc_le_two_mul A B cell hε h⟩
 
 /-! ## §4. The tied-weight backward pass is the projected gradient
 
@@ -463,15 +463,15 @@ theorem blockGrad_eq_card_smul_cellAverage (cell : Fin n → Fin r)
           = if cell i = c then ∑ j ∈ fiber cell c', gradA i j else 0 := by
       intro i
       by_cases hi : cell i = c
-      · rw [if_pos hi]
+      · rw [ite_eq_left hi]
         unfold fiber
         rw [Finset.sum_filter]
         refine Finset.sum_congr rfl fun j _ => ?_
         by_cases hj : cell j = c'
-        · rw [if_pos ⟨hi, hj⟩, if_pos hj]
-        · rw [if_neg (fun hc => hj hc.2), if_neg hj]
-      · rw [if_neg hi]
-        exact Finset.sum_eq_zero fun j _ => if_neg (fun hc => hi hc.1)
+        · rw [ite_eq_left ⟨hi, hj⟩, ite_eq_left hj]
+        · rw [ite_eq_right (fun hc => hj hc.2), ite_eq_right hj]
+      · rw [ite_eq_right hi]
+        exact Finset.sum_eq_zero fun j _ => ite_eq_right (fun hc => hi hc.1)
     simp_rw [hsplit]
     rw [← Finset.sum_filter]
     rfl

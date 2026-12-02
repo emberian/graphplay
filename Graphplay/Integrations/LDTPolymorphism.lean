@@ -66,7 +66,7 @@ theorem chain_semilattice : IsPolymorphism chainCs 2 boolMeet := by
   intro C hC
   simp only [chainCs, Set.mem_insert_iff, Set.mem_singleton_iff] at hC
   rcases hC with rfl | rfl <;>
-    (simp only [cU0, cE01, boolMeet, Set.mem_setOf_eq]; decide)
+    (simp only [cU0, cE01, boolMeet, Set.mem_ofPred_eq]; decide)
 
 /-- **XOR is affine.**  The Maltsev operation `x ⊕ y ⊕ z` is a polymorphism of the
 XOR family — the algebraic signature of the unbounded-width / affine wall that
@@ -75,11 +75,11 @@ theorem xor_affine : IsPolymorphism xorCs 3 boolAffine := by
   intro C hC rows hrows
   simp only [xorCs, Set.mem_insert_iff, Set.mem_singleton_iff] at hC
   rcases hC with rfl | rfl | rfl
-  · simp only [xC1, Set.mem_setOf_eq, boolAffine] at hrows ⊢
+  · simp only [xC1, Set.mem_ofPred_eq, boolAffine] at hrows ⊢
     rw [hrows 0, hrows 1, hrows 2]
-  · simp only [xC2, Set.mem_setOf_eq, boolAffine] at hrows ⊢
+  · simp only [xC2, Set.mem_ofPred_eq, boolAffine] at hrows ⊢
     rw [hrows 0, hrows 1, hrows 2]
-  · simp only [xC3, Set.mem_setOf_eq, boolAffine] at hrows ⊢
+  · simp only [xC3, Set.mem_ofPred_eq, boolAffine] at hrows ⊢
     have h0 := hrows 0; have h1 := hrows 1; have h2 := hrows 2
     revert h0 h1 h2
     cases rows 0 0 <;> cases rows 0 1 <;> cases rows 0 2 <;>
@@ -96,8 +96,8 @@ theorem xor_no_majority : ¬ IsPolymorphism xorCs 3 boolMaj := by
   -- witness: three even-parity rows whose majority is odd-parity, breaking xC3.
   have key := h xC3 (by simp [xorCs])
     ![![false, false, false], ![true, true, false], ![true, false, true]]
-    (by simp only [xC3, Set.mem_setOf_eq]; decide)
-  simp only [xC3, boolMaj, Set.mem_setOf_eq] at key
+    (by simp only [xC3, Set.mem_ofPred_eq]; decide)
+  simp only [xC3, boolMaj, Set.mem_ofPred_eq] at key
   revert key
   decide
 

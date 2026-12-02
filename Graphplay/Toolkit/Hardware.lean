@@ -29,14 +29,14 @@ constraints survive the equitable-partition lift.  This says, informally,
 *"if you can build the big graph, you can build the quotient on the cell
 indices"*.  The `quotientHWGraph` construction is concrete (built from the
 Hermitian symmetric quotient); the geometric/topological *theorems* are deferred
-via honest theorem-level `sorry`, as we are primarily laying out a vocabulary.
+as explicit mathematical propositions and proved structural lemmas.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Topology.MetricSpace.Basic
 import Mathlib.Analysis.Complex.Exponential
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Set.Basic
 import Mathlib.Data.Finset.Basic
 import Graphplay.Weighted
@@ -361,7 +361,7 @@ noncomputable def EquitablePartition.quotientHWGraph
     simp only [Matrix.conjTranspose_apply, Matrix.of_apply]
     by_cases h : j = i
     · subst h; simp
-    · rw [if_neg h, if_neg (fun hc => h hc.symm)]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm)]
       -- `star (symmQuotient j i) = symmQuotient i j` from Hermiticity.
       exact congrFun (congrFun P.symmQuotient_isHermitian i) j
   loopless := by intro i; simp [Matrix.of_apply]
@@ -379,7 +379,7 @@ equitable-partition lift": if you can physically build the big walk, you can
 physically build (an at most equally constrained version of) the small
 quotient walk.
 
-⚠ LANDMINE FIXED (migrated; was previously false-as-stated).  The hypothesis-free
+**Formulation note.**  The hypothesis-free
 form was a *false* statement, defeated by two independent counterexamples:
 
 1. **Qubit-count blow-up.**  `EquitablePartition` does NOT require `cells` to be

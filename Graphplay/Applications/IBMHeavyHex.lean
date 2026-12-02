@@ -321,9 +321,9 @@ theorem data_degree_eq_honeyDegree (n m : ℕ) (u : HoneyVertex n m) :
     simp only [HeavyVertex.flag.injEq] at heq
     have e1 := congrArg Subtype.val heq
     by_cases hu : u.2.2 = false
-    · rw [flagOfHoneyNeighbor, dif_pos hu, flagOfHoneyNeighbor, dif_pos hu] at e1
+    · rw [flagOfHoneyNeighbor, dite_eq_left hu, flagOfHoneyNeighbor, dite_eq_left hu] at e1
       exact (Prod.ext_iff.mp e1).2
-    · rw [flagOfHoneyNeighbor, dif_neg hu, flagOfHoneyNeighbor, dif_neg hu] at e1
+    · rw [flagOfHoneyNeighbor, dite_eq_right hu, flagOfHoneyNeighbor, dite_eq_right hu] at e1
       exact (Prod.ext_iff.mp e1).1
   · -- surjectivity: every heavy neighbour of `data u` is hit
     intro x hx
@@ -341,7 +341,7 @@ theorem data_degree_eq_honeyDegree (n m : ℕ) (u : HoneyVertex n m) :
           = HeavyVertex.flag ⟨(u, b), hadj, hAfalse⟩
         congr 1
         apply Subtype.ext
-        simp only [flagOfHoneyNeighbor, hAfalse, dif_pos]
+        simp only [flagOfHoneyNeighbor, hAfalse, dite_eq_left]
       · subst hu2
         have hbB : u.2.2 = true := by
           rcases hadj with ⟨_, hb, _⟩ | ⟨ha, _, _⟩
@@ -354,7 +354,7 @@ theorem data_degree_eq_honeyDegree (n m : ℕ) (u : HoneyVertex n m) :
           = HeavyVertex.flag ⟨(a, u), hadj, hAfalse⟩
         congr 1
         apply Subtype.ext
-        rw [flagOfHoneyNeighbor, dif_neg hbf]
+        rw [flagOfHoneyNeighbor, dite_eq_right hbf]
 
 /-- **The honeycomb degree is at most `3`.**  Each honeycomb vertex has at most
 the three brick-wall neighbours (offsets `(0,0)`, `(0,±1)`, `(±1,0)`), with the
@@ -383,8 +383,8 @@ theorem honeyDegree_le_three (n m : ℕ) (v : HoneyVertex n m) :
       refine le_trans (Nat.succ_le_succ (Finset.card_insert_le _ _)) ?_
       simp
     by_cases h : v.2.2 = false
-    · simp only [cand, h, if_true]; exact hbound _ _ _
-    · simp only [cand, h, if_false]; exact hbound _ _ _
+    · simp only [cand, h, ite_true]; exact hbound _ _ _
+    · simp only [cand, h]; exact hbound _ _ _
   -- Each neighbour's `key` lands in `cand`.
   have hsub : ((HoneycombLattice n m).neighborFinset v).image key ⊆ cand := by
     intro p hp
@@ -393,13 +393,13 @@ theorem honeyDegree_le_three (n m : ℕ) (v : HoneyVertex n m) :
     -- the source bit `v.2.2` selects the disjunct of `HoneycombAdj v w`.
     rcases hadj with ⟨hvA, _, hpat⟩ | ⟨hvB, _, hpat⟩
     · -- `v` is A (`false`): the three A→B offset candidates.
-      simp only [key, cand, if_pos hvA, Finset.mem_insert, Finset.mem_singleton,
+      simp only [key, cand, ite_eq_left hvA, Finset.mem_insert, Finset.mem_singleton,
         Prod.mk.injEq]
       rcases hpat with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> omega
     · -- `v` is B (`true`): the three B→A offset candidates (note `v` is on the
       -- RIGHT of the equations, so coordinates differ by `−1`).
       have hvf : ¬ v.2.2 = false := by rw [hvB]; decide
-      simp only [key, cand, if_neg hvf, Finset.mem_insert, Finset.mem_singleton,
+      simp only [key, cand, ite_eq_right hvf, Finset.mem_insert, Finset.mem_singleton,
         Prod.mk.injEq]
       rcases hpat with ⟨h1, h2⟩ | ⟨h1, h2⟩ | ⟨h1, h2⟩ <;> omega
   -- `key` is injective on neighbours (the flipped sublattice bit is shared).
@@ -646,12 +646,12 @@ noncomputable def Ur : Matrix Role Role ℂ :=
 private theorem Ur_mul_half : Ur * ((1/2 : ℂ) • Ur) = 1 := by
   ext i j
   rw [Matrix.mul_apply, Role.sum_univ]
-  cases i <;> cases j <;> simp [Ur, Matrix.one_apply] <;> ring
+  cases i <;> cases j <;> simp [Ur] <;> ring
 
 private theorem Ur_isUnit : IsUnit Ur :=
   ⟨⟨Ur, (1/2 : ℂ) • Ur, Ur_mul_half, by
     ext i j; rw [Matrix.mul_apply, Role.sum_univ]
-    cases i <;> cases j <;> simp [Ur, Matrix.one_apply] <;> ring⟩, rfl⟩
+    cases i <;> cases j <;> simp [Ur] <;> ring⟩, rfl⟩
 
 private theorem Ur_inv : Ur⁻¹ = (1/2 : ℂ) • Ur := Matrix.inv_eq_right_inv Ur_mul_half
 
@@ -729,7 +729,7 @@ theorem unitCell_quotient_eigenvalues (lam : ℂ) :
   rw [spectrum.mem_iff, Matrix.algebraMap_eq_diagonal, Matrix.isUnit_iff_isUnit_det,
       isUnit_iff_ne_zero, not_not]
   rw [show ((algebraMap ℂ (Role → ℂ)) lam) = (fun _ : Role => lam) from by
-        funext r; simp [Algebra.algebraMap_eq_smul_one]]
+        funext r; simp]
   have hdet : (Matrix.diagonal (fun _ : Role => lam) - unitCellDataFlag.quotient).det
       = lam ^ 2 - 4 := by
     rw [← Matrix.det_reindex_self e, Matrix.det_fin_two]
@@ -738,7 +738,7 @@ theorem unitCell_quotient_eigenvalues (lam : ℂ) :
     have h00 : (e.symm 0) = Role.data := rfl
     have h11 : (e.symm 1) = Role.flag := rfl
     rw [h00, h11, hdd, hff, hdf, hfd]
-    simp only [reduceCtorEq, if_true, if_false]
+    simp only [reduceCtorEq, ite_true, ite_false]
     ring
   rw [hdet, sub_eq_zero]
   constructor
@@ -999,24 +999,24 @@ theorem card_darts_incident (n m : ℕ) (v₀ : HoneyVertex n m) :
           else ⟨e.val.val.1, fun hc => h hc.symm⟩),
       fun p => ⟨⟨if p.1 then (v₀, p.2.val) else (p.2.val, v₀), ?_⟩, ?_⟩,
       ?_, ?_⟩
-    · cases hb : p.1 <;> simp [hb, p.2.property, Ne.symm p.2.property]
+    · cases hb : p.1 <;> simp [p.2.property, Ne.symm p.2.property]
     · -- membership in the filter
-      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and]
-      cases hb : p.1 <;> simp [hb]
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and]
+      cases hb : p.1 <;> simp
     · -- left inverse
       rintro ⟨⟨⟨a, b⟩, hd⟩, hmem⟩
-      simp only [Finset.mem_coe, Finset.mem_filter, Finset.mem_univ, true_and] at hmem
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hmem
       simp only [ne_eq] at hd
       by_cases hc : v₀ = a
-      · simp only [hc, decide_true, if_true, ↓reduceDIte, Subtype.mk.injEq]
-      · simp only [hc, decide_false, if_neg hc, ↓reduceDIte, Subtype.mk.injEq]
+      · simp only [hc, decide_true, ite_true, ↓reduceDIte]
+      · simp only [hc, decide_false, ↓reduceDIte, Subtype.mk.injEq]
         rcases hmem with h1 | h2
         · exact absurd h1 hc
         · subst h2; simp
     · -- right inverse
       rintro ⟨b, ⟨w, hw⟩⟩
       cases b <;>
-        simp [Ne.symm hw, hw, Subtype.ext_iff]
+        simp [Ne.symm hw]
   rw [hcard, Fintype.card_prod, Fintype.card_bool,
     Fintype.card_subtype_compl, Fintype.card_subtype_eq]
 
@@ -1124,7 +1124,7 @@ theorem branching_liftPerm {n m : ℕ} (π : Equiv.Perm (HoneyVertex n m))
   intro z' _
   rw [role_liftPerm]
   by_cases hrole : role z' = j
-  · simp only [hrole, if_true]
+  · simp only [hrole, ite_true]
     -- `adj (Φ x) (Φ z') = adj x z'` by automorphism.
     show (heavyHexWeighted n m).adj (liftPerm π x) (liftPerm π z')
        = (heavyHexWeighted n m).adj x z'
@@ -1134,7 +1134,7 @@ theorem branching_liftPerm {n m : ℕ} (π : Equiv.Perm (HoneyVertex n m))
        = (if HeavyHexLattice n m |>.Adj x z' then (1:ℂ) else 0)
     rw [show (HeavyHexLattice n m).Adj = HeavyHexAdj n m from rfl,
         heavyHexAdj_liftPerm]
-  · simp only [hrole, if_false]
+  · simp only [hrole, ite_false]
 
 /-- The **data/flag role partition** of the heavy-hex lattice.
 
@@ -1245,7 +1245,7 @@ theorem branching_data (n m : ℕ) (u : HoneyVertex n m) :
           (heavyHexWeighted n m).adj (HeavyHexVertex.data u)
             (HeavyHexVertex.equivSum.symm (Sum.inl v)) else 0) = 0 := by
       apply Finset.sum_eq_zero; intro v _
-      rw [if_neg]; simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
+      rw [ite_eq_right]; simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
         dataFlagPartition, role]
     rw [hleft, zero_add]
     -- The flag summands: `adj (data u) (flag e) = 1` iff `u = e.1 ∨ u = e.2`.
@@ -1256,7 +1256,7 @@ theorem branching_data (n m : ℕ) (u : HoneyVertex n m) :
             (HeavyHexVertex.equivSum.symm (Sum.inr e)) else 0)
         = (if u = e.val.1 ∨ u = e.val.2 then (1 : ℂ) else 0) := by
       intro e
-      rw [if_pos (by simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
+      rw [ite_eq_left (by simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
         dataFlagPartition, role])]
       show (heavyHexWeighted n m).adj (HeavyHexVertex.data u) (HeavyHexVertex.flag e) = _
       unfold heavyHexWeighted Graphplay.SimpleGraph.toWeighted
@@ -1274,13 +1274,13 @@ theorem branching_data (n m : ℕ) (u : HoneyVertex n m) :
     apply Finset.sum_eq_zero; intro z _
     rcases z with v | e
     · by_cases h : (dataFlagPartition n m).cells (HeavyHexVertex.data v) = Role.data
-      · rw [if_pos h]
+      · rw [ite_eq_left h]
         show (heavyHexWeighted n m).adj (HeavyHexVertex.data u) (HeavyHexVertex.data v) = 0
         unfold heavyHexWeighted Graphplay.SimpleGraph.toWeighted
         simp only [SimpleGraph.adjMatrix_apply]
-        rw [if_neg]; rw [show (HeavyHexLattice n m).Adj = HeavyHexAdj n m from rfl]; exact id
-      · rw [if_neg h]
-    · rw [if_neg]; simp [dataFlagPartition, role]
+        rw [ite_eq_right]; rw [show (HeavyHexLattice n m).Adj = HeavyHexAdj n m from rfl]; exact id
+      · rw [ite_eq_right h]
+    · rw [ite_eq_right]; simp [dataFlagPartition, role]
 
 /-- Branching of a `flag e` vertex: into the data cell it is `2` (the two distinct
 endpoints of the dart); into the flag cell it is `0`. -/
@@ -1303,7 +1303,7 @@ theorem branching_flag (n m : ℕ) (e : HoneyDart n m) :
           (heavyHexWeighted n m).adj (HeavyHexVertex.flag e)
             (HeavyHexVertex.equivSum.symm (Sum.inr d)) else 0) = 0 := by
       apply Finset.sum_eq_zero; intro d _
-      rw [if_neg]; simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
+      rw [ite_eq_right]; simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
         dataFlagPartition, role]
     rw [hright, add_zero]
     have hleft : ∀ v : HoneyVertex n m,
@@ -1313,7 +1313,7 @@ theorem branching_flag (n m : ℕ) (e : HoneyDart n m) :
             (HeavyHexVertex.equivSum.symm (Sum.inl v)) else 0)
         = (if v = e.val.1 ∨ v = e.val.2 then (1 : ℂ) else 0) := by
       intro v
-      rw [if_pos (by simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
+      rw [ite_eq_left (by simp [HeavyHexVertex.equivSum, HeavyHexVertex.ofSum,
         dataFlagPartition, role])]
       show (heavyHexWeighted n m).adj (HeavyHexVertex.flag e) (HeavyHexVertex.data v) = _
       unfold heavyHexWeighted Graphplay.SimpleGraph.toWeighted
@@ -1335,14 +1335,14 @@ theorem branching_flag (n m : ℕ) (e : HoneyDart n m) :
     unfold EquitablePartition.branching
     apply Finset.sum_eq_zero; intro z _
     rcases z with v | d
-    · rw [if_neg]; simp [dataFlagPartition, role]
+    · rw [ite_eq_right]; simp [dataFlagPartition, role]
     · by_cases h : (dataFlagPartition n m).cells (HeavyHexVertex.flag d) = Role.flag
-      · rw [if_pos h]
+      · rw [ite_eq_left h]
         show (heavyHexWeighted n m).adj (HeavyHexVertex.flag e) (HeavyHexVertex.flag d) = 0
         unfold heavyHexWeighted Graphplay.SimpleGraph.toWeighted
         simp only [SimpleGraph.adjMatrix_apply]
-        rw [if_neg]; rw [show (HeavyHexLattice n m).Adj = HeavyHexAdj n m from rfl]; exact id
-      · rw [if_neg h]
+        rw [ite_eq_right]; rw [show (HeavyHexLattice n m).Adj = HeavyHexAdj n m from rfl]; exact id
+      · rw [ite_eq_right h]
 
 /-- The data/flag quotient matrix in concrete form.  The `(data, flag)` entry is
 the number of darts incident to a data site, `2·(N−1)` with `N = |HoneyVertex| =
@@ -1536,14 +1536,14 @@ private theorem Ur_mul_half : Ur * ((1/2 : ℂ) • Ur) = 1 := by
   ext i j
   rw [Matrix.mul_apply, Role.sum_univ]
   cases i <;> cases j <;>
-    simp [Ur, Matrix.one_apply] <;> ring
+    simp [Ur] <;> ring
 
 private theorem Ur_isUnit : IsUnit Ur := by
   refine ⟨⟨Ur, (1/2 : ℂ) • Ur, Ur_mul_half, ?_⟩, rfl⟩
   ext i j
   rw [Matrix.mul_apply, Role.sum_univ]
   cases i <;> cases j <;>
-    simp [Ur, Matrix.one_apply] <;> ring
+    simp [Ur] <;> ring
 
 private theorem Ur_inv : Ur⁻¹ = (1/2 : ℂ) • Ur :=
   Matrix.inv_eq_right_inv Ur_mul_half
@@ -1647,7 +1647,7 @@ theorem dataFlagQuotient_eigenvalues (n m : ℕ) (hn : 0 < n) (hm : 0 < m) :
   rw [spectrum.mem_iff, Matrix.algebraMap_eq_diagonal, Matrix.isUnit_iff_isUnit_det,
       isUnit_iff_ne_zero, not_not]
   rw [show ((algebraMap ℂ (Role → ℂ)) lam) = (fun _ : Role => lam) from by
-        funext r; simp [Algebra.algebraMap_eq_smul_one]]
+        funext r; simp]
   -- Compute the determinant by reindexing to `Fin 2`.
   have hdet : (Matrix.diagonal (fun _ : Role => lam) - dataFlagQuotient n m).det
       = lam ^ 2 - (4 * ((N : ℝ) - 1) : ℝ) := by
@@ -1661,8 +1661,7 @@ theorem dataFlagQuotient_eigenvalues (n m : ℕ) (hn : 0 < n) (hm : 0 < m) :
     rw [h00, h11]
     rw [hDD, hFF, hDF, hFD]
     -- diagonal indicators
-    simp only [if_pos rfl, reduceCtorEq, if_neg (by decide : ¬ Role.data = Role.flag),
-      if_neg (by decide : ¬ Role.flag = Role.data)]
+    simp only [reduceCtorEq]
     push_cast [Nat.cast_sub hNpos]
     ring
   rw [hdet]
@@ -1858,7 +1857,7 @@ theorem heavyHex_quotient_pst_time (n m : ℕ) (hn : 0 < n) (hm : 0 < m) :
     NormedSpace.exp (-(Complex.I * (heavyHexPSTTime n m : ℂ)) •
         (dataFlagPartition n m).symmQuotient) Role.flag Role.data = -Complex.I := by
   rw [exp_symmQuotient_propagator n m hn hm _ Role.flag Role.data,
-    if_neg (by decide : ¬ Role.flag = Role.data)]
+    ite_eq_right (by decide : ¬ Role.flag = Role.data)]
   have hq : dataFlagCoupling n m ≠ 0 := (dataFlagCoupling_pos n m hn hm).ne'
   rw [heavyHexPSTTime_eq,
     show Real.pi / (2 * dataFlagCoupling n m) * dataFlagCoupling n m = Real.pi / 2 by

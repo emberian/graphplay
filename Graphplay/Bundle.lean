@@ -75,7 +75,7 @@ noncomputable def total (B : GraphBundle Q V) : WeightedGraph (Σ i, V i) where
     intro v
     -- The diagonal-of-diagonal entry reduces to `(fiber v.1).adj v.2 v.2 = 0`.
     show (if hvv : v.1 = v.1 then (B.fiber v.1).adj v.2 (hvv ▸ v.2) else _) = 0
-    rw [dif_pos rfl]
+    rw [dite_eq_left rfl]
     exact (B.fiber v.1).loopless v.2
 
 /-- Convenience constructor: a bundle with empty fibers and constant coupling
@@ -106,13 +106,13 @@ theorem ofTemplateJoin_total_eq_templateJoin
   show (if hxy : x.1 = y.1 then _ else _) = _
   by_cases hxy : x.1 = y.1
   · -- Intra-fiber: the `ofTemplateJoin` fiber is the zero matrix.
-    rw [dif_pos hxy, if_pos hxy]
+    rw [dite_eq_left hxy, ite_eq_left hxy]
     rfl
-  · rw [dif_neg hxy, if_neg hxy]
+  · rw [dite_eq_right hxy, ite_eq_right hxy]
     by_cases hadj : Q.Adj x.1 y.1
-    · rw [dif_pos hadj, if_pos hadj]
+    · rw [dite_eq_left hadj, ite_eq_left hadj]
       simp [ofTemplateJoin]
-    · rw [dif_neg hadj, if_neg hadj]
+    · rw [dite_eq_right hadj, ite_eq_right hadj]
 
 /-- Cartesian product `G □ H` as a bundle over the template graph that is the
 host graph `(SimpleGraph V).Cart H` (informally: index by vertices of `G`, each
@@ -132,11 +132,11 @@ noncomputable def cartesianProduct {V W : Type*}
     simp only [Matrix.conjTranspose_apply, Matrix.of_apply, star_add]
     congr 1
     · by_cases h : qv = pv
-      · subst h; rw [if_pos rfl, if_pos rfl]; exact H.herm.apply pw qw
-      · rw [if_neg h, if_neg (fun hc => h hc.symm), star_zero]
+      · subst h; rw [ite_eq_left rfl, ite_eq_left rfl]; exact H.herm.apply pw qw
+      · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
     · by_cases h : qw = pw
-      · subst h; rw [if_pos rfl, if_pos rfl]; exact G.herm.apply pv qv
-      · rw [if_neg h, if_neg (fun hc => h hc.symm), star_zero]
+      · subst h; rw [ite_eq_left rfl, ite_eq_left rfl]; exact G.herm.apply pv qv
+      · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
   loopless := by intro v; simp [G.loopless, H.loopless]
 
 /-- Lexicographic (composition) product `G ∘ H`: index by `V`, each fiber a copy
@@ -153,8 +153,8 @@ noncomputable def lexProduct {V W : Type*}
     obtain ⟨pv, pw⟩ := p; obtain ⟨qv, qw⟩ := q
     simp only [Matrix.conjTranspose_apply, Matrix.of_apply]
     by_cases h : qv = pv
-    · subst h; rw [if_pos rfl, if_pos rfl]; exact H.herm.apply pw qw
-    · rw [if_neg h, if_neg (fun hc => h hc.symm)]; exact G.herm.apply pv qv
+    · subst h; rw [ite_eq_left rfl, ite_eq_left rfl]; exact H.herm.apply pw qw
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm)]; exact G.herm.apply pv qv
   loopless := by intro v; simp [H.loopless]
 
 /-- Strong product `G ⊠ H`: index by `V`, fibers a copy of `H`, coupling on a
@@ -174,13 +174,13 @@ noncomputable def strongProduct {V W : Type*}
     simp only [Matrix.conjTranspose_apply, Matrix.of_apply]
     by_cases h : qv = pv
     · have h' : pv = qv := h.symm
-      subst h'; rw [if_pos rfl, if_pos rfl]; exact H.herm.apply pw qw
+      subst h'; rw [ite_eq_left rfl, ite_eq_left rfl]; exact H.herm.apply pw qw
     · have h' : ¬ pv = qv := fun hc => h hc.symm
-      rw [if_neg h, if_neg h', star_mul', G.herm.apply pv qv, star_add, H.herm.apply pw qw]
+      rw [ite_eq_right h, ite_eq_right h', star_mul', G.herm.apply pv qv, star_add, H.herm.apply pw qw]
       congr 2
       by_cases hw : qw = pw
       · have hw' : pw = qw := hw.symm; subst hw'; simp
-      · rw [if_neg hw, if_neg (show ¬ pw = qw from fun hc => hw hc.symm), star_zero]
+      · rw [ite_eq_right hw, ite_eq_right (show ¬ pw = qw from fun hc => hw hc.symm), star_zero]
   loopless := by intro v; simp [H.loopless]
 
 /-- The complete-multipartite color completion of `color : V → I` as a bundle
@@ -195,8 +195,8 @@ noncomputable def colorCompletion {V : Type u} [Fintype V] [DecidableEq V]
     ext u v
     simp only [Matrix.conjTranspose_apply, Matrix.of_apply]
     by_cases h : color v = color u
-    · rw [if_pos h, if_pos h.symm, star_zero]
-    · rw [if_neg h, if_neg (fun hc => h hc.symm), star_one]
+    · rw [ite_eq_left h, ite_eq_left h.symm, star_zero]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_one]
   loopless := by intro v; simp [Matrix.of_apply]
 
 /-- The Heawood-type bound: for orientable genus `g`, the chromatic number of
@@ -256,41 +256,41 @@ def fiberPartition (B : GraphBundle Q V)
       -- `B.total.adj x ⟨j, w⟩` reduces by cases on `x.1 = j`.
       by_cases hij : x.1 = j
       · -- `i = j`: fiber row sum equals `d x.1` by regularity.
-        rw [dif_pos hij]
+        rw [dite_eq_left hij]
         -- Reduce each entry to the fiber adjacency.
         have hsum : (∑ w : V j, B.total.adj x ⟨j, w⟩)
             = ∑ w : V j, (B.fiber x.1).adj x.2 (hij ▸ w) := by
           apply Finset.sum_congr rfl
           intro w _
           show (if hxy : x.1 = j then (B.fiber x.1).adj x.2 (hxy ▸ w) else _) = _
-          rw [dif_pos hij]
+          rw [dite_eq_left hij]
         rw [hsum]
         -- Now reindex `∑ w : V j, (B.fiber x.1).adj x.2 (hij ▸ w)` to a sum over
         -- `V x.1`, then apply regularity.
         subst hij
         simpa using hfib x.1 x.2
       · -- `i ≠ j`: off-diagonal, governed by the coupling.
-        rw [dif_neg hij]
+        rw [dite_eq_right hij]
         have hsum : (∑ w : V j, B.total.adj x ⟨j, w⟩)
             = ∑ w : V j, (if hadj : Q.Adj x.1 j then B.coupling hadj x.2 w else 0) := by
           apply Finset.sum_congr rfl
           intro w _
           show (if hxy : x.1 = j then _ else
             (if hadj : Q.Adj x.1 j then B.coupling hadj x.2 w else 0)) = _
-          rw [dif_neg hij]
+          rw [dite_eq_right hij]
         rw [hsum]
         by_cases hadj : Q.Adj x.1 j
-        · rw [dif_pos hadj]
+        · rw [dite_eq_left hadj]
           -- The coupling row sum is the biregularity constant `α hadj`.
           have hb := (hcouple hadj).1 x.2
           rw [show (∑ w : V j, (if h : Q.Adj x.1 j then B.coupling h x.2 w else 0))
                 = ∑ w : V j, B.coupling hadj x.2 w from by
-                apply Finset.sum_congr rfl; intro w _; rw [dif_pos hadj]]
+                apply Finset.sum_congr rfl; intro w _; rw [dite_eq_left hadj]]
           exact hb
-        · rw [dif_neg hadj]
+        · rw [dite_eq_right hadj]
           apply Finset.sum_eq_zero
           intro w _
-          rw [dif_neg hadj]
+          rw [dite_eq_right hadj]
     · -- Off-`j` fibers contribute nothing thanks to the indicator.
       intro k _ hk
       apply Finset.sum_eq_zero

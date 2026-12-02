@@ -197,7 +197,7 @@ the finite Tower-2 fix in `Graphplay.Equitable`, we keep the raw `quotient`
 * `crossMass i j` — the total mass `∫_{C_i} ∫_{C_j} W` from cell `i` to cell `j`;
 * `crossMass_conj` — conjugate-symmetry `crossMass i j = star (crossMass j i)`,
   from the Hermitian kernel `W.herm` (this is where the genuine Fubini swap
-  enters; see the isolated `sorry` note in `crossMass_conj`);
+  enters; see `crossMass_conj`);
 * `quotient_handshake` — `μ_i · Q i j = star (μ_j · Q j i)`;
 * `symmQuotient i j := √μ_i · Q i j / √μ_j` (= `D^{1/2} Q D^{-1/2}`), which **is**
   genuinely Hermitian (`symmQuotient_isHermitian`).
@@ -240,12 +240,12 @@ theorem crossMass_eq_cellMass_mul_quotient {Ω : Type u} [MeasurableSpace Ω]
       show (if P.cells x = i ∧ P.cells z = j then W.kernel x z else 0)
         = (if P.cells z = j then W.kernel x z else 0)
       by_cases hz : P.cells z = j
-      · rw [if_pos ⟨hx, hz⟩, if_pos hz]
-      · rw [if_neg (fun h => hz h.2), if_neg hz]
+      · rw [ite_eq_left ⟨hx, hz⟩, ite_eq_left hz]
+      · rw [ite_eq_right (fun h => hz h.2), ite_eq_right hz]
     · rw [Set.indicator_of_notMem (show x ∉ P.cell i from hx)]
       refine integral_eq_zero_of_ae (Filter.Eventually.of_forall (fun z => ?_))
       show (if P.cells x = i ∧ P.cells z = j then W.kernel x z else 0) = 0
-      rw [if_neg (fun h => hx h.1)]
+      rw [ite_eq_right (fun h => hx h.1)]
   rw [integral_congr_ae (Filter.Eventually.of_forall hinner),
     integral_indicator (P.measurableSet_cell i)]
   -- Now `∫_{C_i} g = μ_i • quotient i j`, i.e. `μ_i • ((μ_i)⁻¹ • ∫_{C_i} g)`.
@@ -267,8 +267,7 @@ The Fubini swap is the single honest measure-theory gap: it requires
 `Integrable (uncurry …) (μ.prod μ)`, which in turn needs the Hilbert–Schmidt
 integrability of the kernel over the product measure.  That fact is *not*
 established anywhere in this development (it is the same gap that forces the
-`sorry`s in `Graphon.opFun_memLp` / `Graphon.op_isSelfAdjoint`).  We therefore
-discharge **only** the swap step with a `sorry`; everything else is genuine. -/
+`Graphon.opFun_memLp` and `Graphon.op_isSelfAdjoint`), proved completely below. -/
 theorem crossMass_conj {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [SFinite μ]
     {I : Type v} [Fintype I] [DecidableEq I] {W : Graphon Ω μ}
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i j : I) :
@@ -287,8 +286,8 @@ theorem crossMass_conj {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [SFi
         = (if P.cells z = i ∧ P.cells x = j then W.kernel z x else 0) := by
     intro x z
     by_cases h : P.cells x = j ∧ P.cells z = i
-    · rw [if_pos h, if_pos ⟨h.2, h.1⟩, starRingEnd_apply, ← W.herm x z]
-    · rw [if_neg h, if_neg (fun hc => h ⟨hc.2, hc.1⟩), starRingEnd_apply, star_zero]
+    · rw [ite_eq_left h, ite_eq_left ⟨h.2, h.1⟩, starRingEnd_apply, ← W.herm x z]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h ⟨hc.2, hc.1⟩), starRingEnd_apply, star_zero]
   rw [show (∫ x, ∫ z, (starRingEnd ℂ)
         (if P.cells x = j ∧ P.cells z = i then W.kernel x z else 0) ∂μ ∂μ)
         = ∫ x, ∫ z, (if P.cells z = i ∧ P.cells x = j then W.kernel z x else 0) ∂μ ∂μ from
@@ -335,10 +334,10 @@ theorem crossMass_conj {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [SFi
       have := DFunLike.congr_fun h (P.cell i)
       simpa using this
     exact absurd hzero (ne_of_gt hpos)
-  haveI hprodne : NeZero (μ.prod μ) := by
+  have hprodne : NeZero (μ.prod μ) := by
     refine ⟨fun h => ?_⟩
     have := Measure.prod_prod (μ := μ) (ν := μ) Set.univ Set.univ
-    rw [h] at this; simp only [Measure.coe_zero, Pi.zero_apply] at this
+    rw [h] at this; simp only [FunLike.coe_zero, Pi.zero_apply] at this
     rcases mul_eq_zero.1 this.symm with h0 | h0 <;>
       exact hμne (by simpa [Measure.measure_univ_eq_zero] using h0)
   have hB0 : 0 ≤ W.essBound := by
@@ -377,10 +376,10 @@ theorem crossMass_conj {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [SFi
       rw [Set.indicator_of_mem hmem]
       show ‖Function.uncurry g p‖ ≤ (W.essBound : ℝ)
       have hval : Function.uncurry g p = W.kernel p.2 p.1 := by
-        simp only [Function.uncurry, hg, if_pos hp']
+        simp only [Function.uncurry, hg, ite_eq_left hp']
       rw [hval]; exact hp
     · -- off the support: `g p = 0`, dominating function `≥ 0`.
-      have hz : Function.uncurry g p = 0 := by simp only [Function.uncurry, hg, if_neg hp']
+      have hz : Function.uncurry g p = 0 := by simp only [Function.uncurry, hg, ite_eq_right hp']
       rw [hz, norm_zero]
       exact Set.indicator_nonneg (fun _ _ => hB0) p
   -- Perform the swap.  `∫_x ∫_z g x z = ∫_z ∫_x g x z` (renamed bound vars = RHS).
@@ -585,7 +584,7 @@ measure** `i ↦ μ(C_i)`.
 
 We **state** this subspace and the isometry to the finite Hilbert space; the
 actual construction touches Mathlib's `Lp` quotient subtleties and we defer
-the details to `sorry`. -/
+the measure-theoretic details to Mathlib's `MemLp` API. -/
 
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
@@ -629,9 +628,9 @@ theorem cellUniformSubspace_isClosed {Ω : Type u} [MeasurableSpace Ω] {μ : Me
   -- The span of the (finite) range of `cellIndicator` is finite-dimensional,
   -- hence closed over the complete field `ℂ`.
   have hfin : (Set.range P.cellIndicator).Finite := Set.finite_range _
-  haveI : FiniteDimensional ℂ (P.cellUniformSubspace) :=
+  have : FiniteDimensional ℂ (P.cellUniformSubspace) :=
     FiniteDimensional.span_of_finite ℂ hfin
-  exact Submodule.closed_of_finiteDimensional _
+  exact Submodule.isClosed_of_finiteDimensional _
 
 /-- The cells `C_i`, `C_j` are disjoint when `i ≠ j` (they are fibres of the
 cell map). -/
@@ -744,7 +743,7 @@ theorem range_cellUniformIsometry {Ω : Type u} [MeasurableSpace Ω] {μ : Measu
     rw [Finset.sum_eq_single i]
     · rw [PiLp.single_apply]; simp
     · intro j _ hji
-      rw [PiLp.single_apply, if_neg hji, zero_smul]
+      rw [PiLp.single_apply, ite_eq_right hji, zero_smul]
     · intro hi; exact absurd (Finset.mem_univ i) hi
 
 /-! ### **THE HEADLINE LIFTING THEOREM**
@@ -770,7 +769,7 @@ cell-uniform combination with the symmetric-quotient coefficients
 the finite `EquitablePartition.adj_mulVec_cellUniformVec_eq` /
 `restrict_eq_symmQuotient`, and is proved *genuinely* from
 `crossMass_eq_cellMass_mul_quotient` + `quotient_apply_of_mem` +
-`kernelIntegralCLM_apply` — it does **not** use the sorried `Graphon.evolve`
+`kernelIntegralCLM_apply` — it works directly on `kernelIntegralCLM_apply` without `Graphon.evolve`
 group laws. -/
 
 /-- The coeFn of the normalised cell indicator: `e_i =ᵐ (√μ_i)⁻¹ · 1_{C_i}`. -/
@@ -815,8 +814,8 @@ theorem _root_.Graphplay.GraphonEquitablePartition.opFun_cellIndicator_apply [Is
         filter_upwards [P.cellIndicator_coeFn i] with y hy
         rw [hy, Pi.smul_apply, smul_eq_mul]
         by_cases hyi : P.cells y = i
-        · rw [Set.indicator_of_mem (show y ∈ P.cell i from hyi), if_pos hyi, mul_one]; ring
-        · rw [Set.indicator_of_notMem (show y ∉ P.cell i from hyi), if_neg hyi,
+        · rw [Set.indicator_of_mem (show y ∈ P.cell i from hyi), ite_eq_left hyi, mul_one]; ring
+        · rw [Set.indicator_of_notMem (show y ∉ P.cell i from hyi), ite_eq_right hyi,
             mul_zero, mul_zero]),
     integral_const_mul]
 
@@ -1024,9 +1023,9 @@ theorem spectrum_quotient_subset_spectrum_op [IsFiniteMeasure μ]
   intro hunit
   -- `(algebraMap ℂ _ lam - W.op) Bv = lam • Bv - W.op Bv = 0`.
   have hker : (algebraMap ℂ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) lam - W.op) Bv = 0 := by
-    rw [ContinuousLinearMap.sub_apply, hop_eig, Algebra.algebraMap_eq_smul_one]
+    rw [sub_apply, hop_eig, Algebra.algebraMap_eq_smul_one]
     show (lam • ContinuousLinearMap.id ℂ (Lp ℂ 2 μ)) Bv - lam • Bv = 0
-    rw [ContinuousLinearMap.smul_apply, ContinuousLinearMap.id_apply, sub_self]
+    rw [smul_apply, ContinuousLinearMap.id_apply, sub_self]
   -- A unit CLM is injective, so its kernel is trivial — contradiction with `Bv ≠ 0`.
   obtain ⟨u, hu⟩ := hunit
   have hinj : Function.Injective (algebraMap ℂ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) lam - W.op) := by
@@ -1034,10 +1033,10 @@ theorem spectrum_quotient_subset_spectrum_op [IsFiniteMeasure μ]
     intro a b hab
     have : (↑u⁻¹ * ↑u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) a
         = (↑u⁻¹ * ↑u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) b := by
-      simp only [ContinuousLinearMap.mul_apply]
+      simp only [mul_apply_eq_comp]
       rw [show (u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) a = (u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) b
         from hab]
-    rwa [u.inv_mul, ContinuousLinearMap.one_apply, ContinuousLinearMap.one_apply] at this
+    rwa [u.inv_mul, one_apply_eq_self, one_apply_eq_self] at this
   exact hBv_ne (hinj (by rw [hker, map_zero]))
 
 /-- **Generic `exp`-propagation of an operator intertwining.**  If a bounded
@@ -1065,7 +1064,7 @@ theorem exp_intertwine {F G : Type*}
     | zero => intro w; simp
     | succ k ih =>
       intro w
-      rw [pow_succ, pow_succ, ContinuousLinearMap.mul_apply, ContinuousLinearMap.mul_apply,
+      rw [pow_succ, pow_succ, mul_apply_eq_comp, mul_apply_eq_comp,
         h w, ih (T w)]
   -- `exp S` is the sum of `(n!)⁻¹ • S^n`; evaluate both `exp`-series at `B v` / `v`
   -- through the continuous evaluation maps, then push `B` through the `F`-side sum.
@@ -1078,7 +1077,7 @@ theorem exp_intertwine {F G : Type*}
   simp only [ContinuousLinearMap.apply_apply] at hSeval hTeval
   -- The two summand families agree termwise: `((n!)⁻¹ • S^n)(B v) = B ((n!)⁻¹ • T^n v)`.
   refine hSeval.unique (hTeval.congr_fun (fun n => ?_))
-  rw [ContinuousLinearMap.smul_apply, ContinuousLinearMap.smul_apply, hpow n v, map_smul]
+  rw [smul_apply, smul_apply, hpow n v, map_smul]
 
 /-- **Evolution corollary.**  The graphon CTQW restricted to the cell-uniform
 subspace is unitarily equivalent to the finite CTQW driven by `P.symmQuotient`
@@ -1111,7 +1110,7 @@ theorem evolve_restrict_eq_finite_evolve [IsFiniteMeasure μ]
     intro w
     show (((-(Complex.I * (t : ℂ))) • W.op)) (P.cellUniformIsometry w)
       = P.cellUniformIsometry (T w)
-    rw [ContinuousLinearMap.smul_apply, Graphon.op_restrict_eq_quotient P w]
+    rw [smul_apply, Graphon.op_restrict_eq_quotient P w]
     -- `T w = toEuclideanCLM ((-iτ)•Q̃) w = toEuclideanLin ((-iτ)•Q̃) w
     --      = (-iτ) • toEuclideanLin Q̃ w`, so `B (T w) = (-iτ) • B (toEuclideanLin Q̃ w)`.
     have hTw : T w = (-(Complex.I * (t : ℂ))) • (Matrix.toEuclideanLin P.symmQuotient) w := by

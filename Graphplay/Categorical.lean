@@ -83,7 +83,7 @@ noncomputable def quotientGraph
         = (if i = j then 0 else P.symmQuotient i j)
     by_cases h : i = j
     · subst h; simp
-    · rw [if_neg h, if_neg (fun hc => h hc.symm)]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm)]
       exact congrFun (congrFun hsymm i) j
   loopless := by
     intro i
@@ -357,8 +357,8 @@ theorem cellMap_adj_preserving {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y)
   have hiff : (f.cellMap i = f.cellMap j) ↔ (i = j) :=
     ⟨fun h => hf.cell_inj h, fun h => by rw [h]⟩
   by_cases hij : i = j
-  · rw [if_pos hij, if_pos (hiff.mpr hij)]
-  · rw [if_neg hij, if_neg (fun h => hij (hiff.mp h))]
+  · rw [ite_eq_left hij, ite_eq_left (hiff.mpr hij)]
+  · rw [ite_eq_right hij, ite_eq_right (fun h => hij (hiff.mp h))]
     -- Off the diagonal: transport `symmQuotient` via cardinality + branching.
     unfold EquitablePartition.symmQuotient
     rw [hf.card_pres i, hf.card_pres j, hf.branch_pres i j]
@@ -470,16 +470,16 @@ noncomputable def WSigmaGraph
     obtain ⟨yi, yv⟩ := y
     by_cases h : xi = yi
     · subst h
-      rw [dif_pos rfl, dif_pos rfl]
+      rw [dite_eq_left rfl, dite_eq_left rfl]
       -- Reduce to a single component; use Hermiticity of `G xi`.
       have := (G xi).herm
       exact congrFun (congrFun this xv) yv
-    · rw [dif_neg h, dif_neg (fun hc => h hc.symm), star_zero]
+    · rw [dite_eq_right h, dite_eq_right (fun hc => h hc.symm), star_zero]
   loopless := by
     intro v
     -- Within a single component, the diagonal is zero.
     show (if h : v.1 = v.1 then (G v.1).adj v.2 (h ▸ v.2) else 0) = 0
-    rw [dif_pos rfl]
+    rw [dite_eq_left rfl]
     simp only []
     exact (G v.1).loopless v.2
 
@@ -516,7 +516,7 @@ noncomputable def sigmaInclusion
     -- component adjacency.
     show (G i).adj a b
         = (if h : i = i then (G i).adj a (h ▸ b) else 0)
-    rw [dif_pos rfl]
+    rw [dite_eq_left rfl]
 
 /-- Universal property of disjoint union: a family of strict morphisms out of
 the components assembles into one strict morphism out of the disjoint union.
@@ -549,13 +549,13 @@ noncomputable def sigmaDesc
     show (if h : a.1 = b.1 then (G a.1).adj a.2 (h ▸ b.2) else 0)
         = H.adj ((f a.1).toFun a.2) ((f b.1).toFun b.2)
     by_cases h : a.1 = b.1
-    · rw [dif_pos h]
+    · rw [dite_eq_left h]
       -- Same component: reduce to `(f a.1).adj_preserving`.
       obtain ⟨ai, av⟩ := a
       obtain ⟨bi, bv⟩ := b
       cases h
       exact (f ai).adj_preserving av bv
-    · rw [dif_neg h]
+    · rw [dite_eq_right h]
       -- Cross-component: the images carry no `H`-edge by `hindep`.
       exact (hindep a.1 b.1 h a.2 b.2).symm
 
@@ -571,7 +571,7 @@ theorem sigmaInclusion_indep
     (sigmaObj V G).adj ((sigmaInclusion V G i).toFun x)
         ((sigmaInclusion V G i').toFun y) = 0 := by
   show (if hh : i = i' then (G i).adj x (hh ▸ y) else 0) = 0
-  rw [dif_neg h]
+  rw [dite_eq_right h]
 
 /-- **Universal property of the disjoint union (factorization form).**
 
@@ -751,8 +751,8 @@ private theorem WGraphPObj.restrictCells_sum_aux (j : X.I) (hj : j ∈ U) (x : X
       = (if X.cells z.1 = j then X.base.G.adj x z.1 else 0) := by
     intro z
     by_cases h : X.cells z.1 = j
-    · rw [if_pos h, if_pos (Subtype.ext h)]
-    · rw [if_neg h, if_neg (fun hc => h (congrArg Subtype.val hc))]
+    · rw [ite_eq_left h, ite_eq_left (Subtype.ext h)]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h (congrArg Subtype.val hc))]
   calc (∑ z : {v : X.V // X.cells v ∈ U},
           (if (⟨X.cells z.1, z.2⟩ : {i : X.I // i ∈ U}) = ⟨j, hj⟩
             then X.base.G.adj x z.1 else 0))
@@ -768,7 +768,7 @@ private theorem WGraphPObj.restrictCells_sum_aux (j : X.I) (hj : j ∈ U) (x : X
         intro z _ hz
         have hzj : X.cells z ≠ j := fun hcz =>
           hz (Finset.mem_filter.mpr ⟨Finset.mem_univ z, by rw [hcz]; exact hj⟩)
-        rw [if_neg hzj]
+        rw [ite_eq_right hzj]
 
 /-- **Cell restriction.**  The partitioned weighted graph induced on the union
 of the cells of `X` indexed by `U`.  Cells are taken whole, so equitability is
@@ -847,7 +847,7 @@ theorem WGraphPObj.restrictCells_quotient (i j : X.I) (hi : i ∈ U) (hj : j ∈
       rintro ⟨xZ, hxZ⟩
       exact hex ⟨xZ.1, congrArg Subtype.val hxZ⟩
     unfold EquitablePartition.quotient
-    rw [dif_neg hexZ, dif_neg hex]
+    rw [dite_eq_right hexZ, dite_eq_right hex]
 
 end RestrictCells
 
@@ -869,7 +869,7 @@ theorem Quotient.exists_bijective_leg {J : Type u} [Category.{u} J] [IsFiltered 
     (K : Functor J WGraphPQ.{u}) (c : Cocone K) (hc : IsColimit c) :
     ∃ j₀ : J, Function.Bijective (c.ι.app j₀).1.cellMap := by
   classical
-  haveI : Nonempty J := IsFiltered.nonempty
+  have : Nonempty J := IsFiltered.nonempty
   -- A maximizer of the (bounded) cell counts.
   obtain ⟨j₀, hj₀⟩ :
       ∃ j₀ : J, ∀ j : J, Fintype.card (K.obj j).I ≤ Fintype.card (K.obj j₀).I := by
@@ -1018,7 +1018,7 @@ noncomputable def Quotient.mapCocone_isColimit
 
 instance Quotient.preservesFilteredColimits :
     Limits.PreservesFilteredColimits (Quotient.{u}) :=
-  ⟨fun J _ _ => ⟨fun {K} => ⟨fun {c} hc =>
+  ⟨fun _J _ _ => ⟨fun {K} => ⟨fun {c} hc =>
     ⟨Quotient.mapCocone_isColimit K c hc⟩⟩⟩⟩
 
 /-- **Corollary (universal form of "no infinite tail beats optimality").**
@@ -1072,7 +1072,7 @@ structure LiftablePrimitive : Type (u + 1) where
   pred : WGraphObj.{u} → Prop
   /-- Naturality: a morphism in `WGraph` preserves `pred` from target to source
     (i.e. `pred` is contravariant on isometric embeddings). -/
-  natural : ∀ {X Y : WGraphObj.{u}} (f : WGraphHom X Y),
+  natural : ∀ {X Y : WGraphObj.{u}} (_f : WGraphHom X Y),
     pred Y → pred X
   /-- The lift axiom: if `pred` holds of the quotient of a partitioned graph
     then it holds in the cell-uniform sense on the original. We leave the
@@ -1129,7 +1129,7 @@ theorem graphon_subsingleton : Subsingleton Graphon :=
 
 /-- The step-graphon associated to a finite weighted graph (statement-only,
 construction deferred — every graph maps to the single placeholder graphon). -/
-noncomputable def stepGraphon (X : WGraphObj.{u}) : Graphon := { dummy := () }
+noncomputable def stepGraphon (_X : WGraphObj.{u}) : Graphon := { dummy := () }
 
 /-- **Punctual category structure on the placeholder `Graphon`.**  Since
 `Graphon` is a subsingleton (`graphon_subsingleton`), the natural category
@@ -1190,7 +1190,7 @@ to the cut-norm *limit* of the step-graphons.  That cut-norm convergence
 requires the real graphon metric space and is deferred to a graphon library. -/
 noncomputable instance stepGraphon_preservesFilteredColimits_cutnorm :
     Limits.PreservesFilteredColimits (stepGraphonFunctor.{u}) :=
-  ⟨fun J _ _ => ⟨fun {K} => ⟨fun {c} _ => ⟨stepGraphon_punctualIsColimit K c⟩⟩⟩⟩
+  ⟨fun _J _ _ => ⟨fun {K} => ⟨fun {c} _ => ⟨stepGraphon_punctualIsColimit K c⟩⟩⟩⟩
 
 end GraphonEmbedding
 

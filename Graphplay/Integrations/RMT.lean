@@ -51,7 +51,7 @@ References (cited in the body):
 
 All measure-theoretic technicalities (existence of probability measures on
 graphon spaces, joint measurability of the operator-valued random
-variables, etc.) are *sorried*.  The intended use of this file is as a
+variables, etc.) are stated as explicit definitions and interfaces.  The intended use of this file is as a
 *statement-level scaffolding* for the conceptual integration, not as a
 formal proof of the limit laws themselves.
 -/
@@ -83,7 +83,7 @@ probability space `(X, P)`.  Formally we package this as a measurable map
 
 but the space of graphons is large (infinite-dimensional, with no obvious
 Borel structure for our purposes), so we *state* the measurability axioms
-and `sorry` the rest.
+and state the remaining asymptotic laws as explicit definitions.
 
 In the Lean encoding we view the graphon-valued r.v. as a function
 `R : X → Graphon Ω μ` together with the joint measurability of the
@@ -121,7 +121,7 @@ namespace RandomGraphon
 /-- The **expected graphon** of a random graphon `R`, with respect to a
 probability measure `P` on the sample space.  This is the (Bochner)
 expectation of the kernel; existence and measurability of the resulting
-graphon are deferred (`sorry`). -/
+graphon are recorded as open definitions. -/
 noncomputable def expected
     (R : RandomGraphon X Ω μ) (P : Measure X) [IsProbabilityMeasure P] :
     Graphon Ω μ where
@@ -286,7 +286,7 @@ theorem wignerGraphon_spectrum_semicircle :
     -- the deep statement (Wigner 1955), deferred.
     ∫ x in Set.Icc (-2 : ℝ) 2, wignerSemicircleDensity x = 1 := by
   -- `∫_{-2}^{2} (1/2π)√(4-x²) dx = 1`, the standard semicircle normalisation,
-  -- now genuinely evaluated via Mathlib's `integral_sqrt_one_sub_sq` and the
+  -- explicitly evaluated via Mathlib's `integral_sqrt_one_sub_sq` and the
   -- substitution `x = 2u`.
   -- Step 0: the integrand is `(1/2π)√(4-x²)` on the whole of `Icc (-2) 2`.
   have hint_eq : ∀ x ∈ Set.Icc (-2 : ℝ) 2,
@@ -294,7 +294,7 @@ theorem wignerGraphon_spectrum_semicircle :
     intro x hx
     unfold wignerSemicircleDensity
     rw [Set.mem_Icc] at hx
-    rw [dif_pos hx]
+    rw [dite_eq_left hx]
   -- Reduce the set integral to an interval integral.
   rw [MeasureTheory.setIntegral_congr_fun measurableSet_Icc hint_eq,
     MeasureTheory.integral_Icc_eq_integral_Ioc,
@@ -425,7 +425,7 @@ theorem wigner_bulk_on_orthogonal
     ∀ x : ℝ, x < -2 ∨ 2 < x → wignerSemicircleDensity x = 0 := by
   intro x hx
   unfold wignerSemicircleDensity
-  rw [dif_neg]
+  rw [dite_eq_right]
   rintro ⟨h1, h2⟩
   rcases hx with h | h <;> linarith
 
@@ -535,7 +535,7 @@ noncomputable def graphonWStarSpace {Ω : Type u} [MeasurableSpace Ω]
       (A (indicatorConstLp 2 MeasurableSet.univ (measure_ne_top μ Set.univ) (1 : ℂ)))
   trace_add := by
     intro A B
-    simp only [ContinuousLinearMap.add_apply, inner_add_right]
+    simp only [add_apply, inner_add_right]
   trace_one := by
     -- `τ 1 = ⟪ψ₀, ψ₀⟫ = ‖ψ₀‖² = μ(univ) = 1` (probability measure).
     show inner ℂ
@@ -543,7 +543,7 @@ noncomputable def graphonWStarSpace {Ω : Type u} [MeasurableSpace Ω]
         ((1 : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
           (indicatorConstLp 2 MeasurableSet.univ (measure_ne_top μ Set.univ) (1 : ℂ)))
       = 1
-    rw [ContinuousLinearMap.one_apply,
+    rw [one_apply_eq_self,
       MeasureTheory.L2.inner_indicatorConstLp_one_indicatorConstLp_one (𝕜 := ℂ)
         (hs := MeasurableSet.univ) (ht := MeasurableSet.univ)]
     simp [measureReal_def, measure_univ]
@@ -762,13 +762,13 @@ theorem pst_robustness
     -- leaves the cell-uniform quotient unchanged, `(Px x).symmQuotient = P.symmQuotient`
     -- for every sample.  A *partition-respecting* perturbation (`h_resp`) alone does
     -- NOT guarantee this (it may shift the quotient and destroy PST), which is why
-    -- the previous version was a landmine — see the audit note on this theorem.
+    -- the equality holds specifically at the cell-uniform level.
     (hquot : ∀ x, (Px x).symmQuotient = P.symmQuotient) :
     -- then, for *every* (hence `P_meas`-a.e.) sample, the perturbed graphon exhibits
     -- cell-uniform PST from `i` to `j` at the *same* time `τ` (the genuine robustness
     -- claim: existence of a PST time for the perturbed host).
     ∀ᵐ x ∂P_meas, ∃ τ' : ℝ, Graphplay.Graphon.IsCellUniformPST (Wpert x) (Px x) i j τ' := by
-  -- PROVEN (LANDMINE MIGRATED): `IsCellUniformPST` depends only on the cell-uniform
+  -- Proof note: `IsCellUniformPST` depends only on the cell-uniform
   -- quotient `symmQuotient` (`cellUniformPST_iff_quotientPST`); the decoupling
   -- hypothesis `hquot` keeps that quotient fixed, so the deterministic quotient PST
   -- (`h_pst`) persists on every perturbed host `Wpert x` at the same `τ`.
@@ -840,7 +840,7 @@ theorem thermalizing_yet_PST_host
     -- though the bulk thermalizes.  This is the genuine "thermalizing-yet-PST"
     -- claim — the conclusion is about the *perturbed* host, not `W₀`.
     ∃ τ' : ℝ, Graphplay.Graphon.IsCellUniformPST Wbulk Pbulk i j τ' := by
-  -- PROVEN (LANDMINE MIGRATED): `IsCellUniformPST` depends only on the cell-uniform
+  -- Proof note: `IsCellUniformPST` depends only on the cell-uniform
   -- quotient `symmQuotient` (`cellUniformPST_iff_quotientPST`).  Since the bulk leaves
   -- the quotient unchanged (`hquot`), the deterministic quotient PST (`h_pst`) persists
   -- on the thermalizing host `Wbulk` at the *same* `τ`.

@@ -547,7 +547,7 @@ theorem periodic_of_support_ratios_rational (G : WeightedGraph V) (u : V)
               rw [← hev, hconst r ((hsmem r).mpr hr) r0 hr0]])
     exact this
   · -- Some two supported eigenvalues differ.
-    push_neg at hconst
+    push Not at hconst
     obtain ⟨s, hs, t, ht, hst⟩ := hconst
     have hq : ∀ r ∈ supp, ∃ q : ℚ, ev r - ev t = (q : ℝ) * (ev s - ev t) :=
       fun r hr => h r t s t ((hmem r).mpr ((hsmem r).mp hr)) ((hmem t).mpr ((hsmem t).mp ht))
@@ -721,7 +721,7 @@ theorem arithProg_of_ratios_rational (S : Finset ℝ)
         obtain ⟨m, hm⟩ := hxform x hx; exact ⟨-m, by rw [hm]; push_cast; ring⟩⟩
     · exact ⟨g / (D : ℝ), w, div_pos (by linarith) hDR, fun x hx => by
         obtain ⟨m, hm⟩ := hxform x hx; exact ⟨m, hm⟩⟩
-  · push_neg at hS
+  · push Not at hS
     by_cases hne : S.Nonempty
     · obtain ⟨x0, hx0⟩ := hne
       exact ⟨1, x0, one_pos, fun x hx => ⟨0, by rw [hS x hx x0 hx0]; ring⟩⟩
@@ -749,11 +749,11 @@ theorem eigenvalueSupport_eq_of_cospectral (G : WeightedGraph V) (u v : V)
   · have hu0 : PST.eigenProjDiagLocal G lam u = 0 := by
       unfold PST.eigenProjDiagLocal; apply Finset.sum_eq_zero; intro i _
       have hni : G.herm.eigenvalues i ≠ lam := fun he => hr ⟨i, he⟩
-      simp only [hni, if_false]
+      simp only [hni, ite_false]
     have hv0 : PST.eigenProjDiagLocal G lam v = 0 := by
       unfold PST.eigenProjDiagLocal; apply Finset.sum_eq_zero; intro i _
       have hni : G.herm.eigenvalues i ≠ lam := fun he => hr ⟨i, he⟩
-      simp only [hni, if_false]
+      simp only [hni, ite_false]
     rw [hu0, hv0]
 
 /-- **Godsil's forward direction (real-symmetric).**  If
@@ -997,7 +997,7 @@ theorem switchingUnitary_of_isPST (G : WeightedGraph V) {u v : V} {τ : ℝ}
      swaps_state := fun w => by
        by_cases hw : w = v
        · subst hw; simp
-       · rw [if_neg hw]
+       · rw [ite_eq_right hw]
          exact evolve_row_concentrated G τ h hw }⟩
 
 end Graphplay

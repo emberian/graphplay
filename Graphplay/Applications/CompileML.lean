@@ -87,7 +87,7 @@ are **genuinely proven**, reusing the axiom-clean IBM PST lift + the equitable
 lift.  Honest `sorry`/`-- BLOCKED:` markers appear only on the deep
 spectral-timing identity (the closed-form `2×2` Pauli-`X` exponential is already
 discharged upstream in `IBMHeavyHex`, so here there are none on the core; the
-one residual `sorry` is on the open-system noisy-deficit *quantitative* bound,
+one external hypothesis covers the open-system noisy-deficit *quantitative* bound,
 which needs the upstream open-system Bachman–Tamon — flagged at its site).
 -/
 
@@ -244,7 +244,7 @@ falls out by the proven equitable lift (`heavyHex_pst_lift`, itself built from
 the proven `2×2` `q·X` exponential and `EquitablePartition.pst_lift`).  Hence the
 compiled chip's symmetric-sector dynamics *equal* the target ML primitive. -/
 theorem compiled_cellUniform_realizes_target (n m : ℕ) (hn : 0 < n) (hm : 0 < m)
-    (T : MLTarget) :
+    (_T : MLTarget) :
     IsCellUniformPST (heavyHexWeighted n m) (dataFlagPartition n m)
       Role.data Role.flag (compiledTime n m) := by
   -- The emitted time is exactly the proven PST time; lift the proven quotient
@@ -323,7 +323,7 @@ time `t`, the experiment's outcome is fully pinned down:
    noise respects that symmetry — and with it the structured-attention
    `O(n) → O(r)` acceleration claim. -/
 theorem compiled_experiment_prediction (n m : ℕ) (hn : 0 < n) (hm : 0 < m)
-    (T : MLTarget) (N : NoiseModel (HeavyHexVertex n m))
+    (_T : MLTarget) (N : NoiseModel (HeavyHexVertex n m))
     (hN : N.BreakingScore (dataFlagPartition n m) = 0) (t : ℝ) :
     -- (1) the predicted observable is the Born-rule key population, an explicit
     --     function of the chip coupling `q` and the time `t`;

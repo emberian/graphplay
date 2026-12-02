@@ -107,7 +107,7 @@ theorem realPart_symm (W : Graphon Ω μ) (x y : Ω) :
   -- h : W y x = star (W x y)
   unfold realPart
   rw [h]
-  simp [Complex.star_def, Complex.conj_re]
+  simp [Complex.conj_re]
 
 /-- `imagPart W` is antisymmetric. -/
 theorem imagPart_antisymm (W : Graphon Ω μ) (x y : Ω) :
@@ -116,7 +116,7 @@ theorem imagPart_antisymm (W : Graphon Ω μ) (x y : Ω) :
   -- h : W x y = star (W y x)
   unfold imagPart
   rw [h]
-  simp [Complex.star_def, Complex.conj_im]
+  simp [Complex.conj_im]
 
 /-- A graphon is **chiral** if its kernel has a non-zero imaginary part on
 a `μ ⊗ μ`-positive-measure subset of `Ω × Ω`.  Equivalently the
@@ -319,6 +319,7 @@ def EverywhereCellCrossConstant (s : GraphonSigning Ω μ)
     (cells : Ω → I) : Prop :=
   ∃ τ : I → I → ℂ, ∀ x y : Ω, s.σ x y = τ (cells x) (cells y)
 
+omit [Fintype I] [DecidableEq I] in
 theorem EverywhereCellCrossConstant.toCellCrossConstant
     {s : GraphonSigning Ω μ} {cells : Ω → I}
     (h : s.EverywhereCellCrossConstant cells) : s.CellCrossConstant cells := by
@@ -332,12 +333,14 @@ noncomputable def quotientPhase (s : GraphonSigning Ω μ)
     {cells : Ω → I} (h : s.CellCrossConstant cells) : I → I → ℂ :=
   Classical.choose h
 
+omit [Fintype I] [DecidableEq I] in
 theorem quotientPhase_spec (s : GraphonSigning Ω μ)
     {cells : Ω → I} (h : s.CellCrossConstant cells) :
     ∀ᵐ p ∂(μ.prod μ),
       s.σ p.1 p.2 = s.quotientPhase h (cells p.1) (cells p.2) :=
   Classical.choose_spec h
 
+omit [Fintype I] [DecidableEq I] in
 /-- **Cell-pair representative extraction.**  The positive-measure
 hypotheses are necessary: for a bare `cells : Ω → I` with no measure
 hypothesis the cell-level conclusions below are false (e.g. `μ = 0` leaves
@@ -366,6 +369,7 @@ theorem CellCrossConstant.exists_rep [SFinite μ] (s : GraphonSigning Ω μ)
     ((hfreq.and_eventually (s.quotientPhase_spec h)).and_eventually hQ).exists
   exact ⟨p, hmem.1, hmem.2, hspec, hQp⟩
 
+omit [Fintype I] [DecidableEq I] in
 /-- The quotient phase is Hermitian: `τ j i = star (τ i j)` — the cell-level
 shadow of `s.herm`.  The positive-measure-cell hypotheses are necessary (the
 bare form is false; see `CellCrossConstant.exists_rep`). -/
@@ -394,6 +398,7 @@ theorem quotientPhase_herm [SFinite μ] (s : GraphonSigning Ω μ)
   rw [hp1, hp2] at hQ
   rw [← hQ, s.herm p.1 p.2, hspec]
 
+omit [Fintype I] [DecidableEq I] in
 /-- The quotient phase is unimodular: `|τ i j| = 1` — the cell-level shadow
 of `s.unimod`.  The positive-measure-cell hypotheses are necessary (the bare
 form is false; see `CellCrossConstant.exists_rep`). -/
@@ -414,6 +419,7 @@ namespace Graphon
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
+omit [Fintype I] in
 /-- **Cell-`j` flux of a signed kernel factors the cross-constant phase.**
 For `x ∈ C_i` and an *everywhere* cross-constant signing `σ = τ ∘ cells`,
 $$ \int_z [\mathrm{cells}\,z = j]\, \sigma(x,z)\,W(x,z)\,d\mu
@@ -429,8 +435,8 @@ theorem signed_flux_factor {W : Graphon Ω μ} {cells : Ω → I}
   rw [← integral_const_mul]
   refine integral_congr_ae (Filter.Eventually.of_forall fun z => ?_)
   by_cases hz : cells z = j
-  · simp only [hz, if_true, Graphon.signedBy_kernel, hτ x z, hx]
-  · simp only [hz, if_false, mul_zero]
+  · simp only [hz, ite_true, Graphon.signedBy_kernel, hτ x z, hx]
+  · simp only [hz, ite_false, mul_zero]
 
 /-- **Chiral signing preserves a graphon equitable partition.**
 Stated for an **everywhere** cross-constant signing
@@ -711,15 +717,15 @@ theorem exists_optimal_chiral_phasing
   have hFclosed : IsClosed F := by
     rw [hF]
     have h1 : IsClosed {p : (I → I → ℂ) × ℝ | ∀ a b : I, p.1 b a = star (p.1 a b)} := by
-      rw [Set.setOf_forall]
+      rw [Set.ofPred_forall]
       refine isClosed_iInter fun a => ?_
-      rw [Set.setOf_forall]
+      rw [Set.ofPred_forall]
       exact isClosed_iInter fun b =>
         isClosed_eq (hev b a) (continuous_star.comp (hev a b))
     have h2 : IsClosed {p : (I → I → ℂ) × ℝ | ∀ a b : I, ‖p.1 a b‖ = 1} := by
-      rw [Set.setOf_forall]
+      rw [Set.ofPred_forall]
       refine isClosed_iInter fun a => ?_
-      rw [Set.setOf_forall]
+      rw [Set.ofPred_forall]
       exact isClosed_iInter fun b => isClosed_eq (hev a b).norm continuous_const
     have h3 : IsClosed {p : (I → I → ℂ) × ℝ | 0 ≤ p.2} :=
       isClosed_le continuous_const continuous_snd
@@ -735,12 +741,12 @@ theorem exists_optimal_chiral_phasing
                 : Matrix I I ℂ) j i‖ ^ 2
                 = (1 : ℝ) / Fintype.card I} := by
         ext p
-        simp only [Set.mem_iInter, Set.mem_setOf_eq]
+        simp only [Set.mem_iInter, Set.mem_ofPred_eq]
         unfold IsUniformMixing_finite
         rfl
       rw [hrw]
       exact isClosed_iInter fun j => isClosed_eq (hamp j) continuous_const
-    simp only [Set.setOf_and]
+    simp only [Set.ofPred_and]
     exact h1.inter (h2.inter (h3.inter (h4.inter h5)))
   -- `F` sits inside the compact set (unit polydisc) × `[0, t₀]`
   have hFsub : F ⊆ (Set.pi Set.univ fun _ : I => Set.pi Set.univ fun _ : I =>
@@ -821,14 +827,14 @@ noncomputable def constantChiral :
     simp only [gt_iff_lt]
     rcases lt_trichotomy (x.val : ℝ) y.val with h | h | h
     · -- x < y : W y x = i, star (W x y) = star (-i) = i
-      rw [if_neg (not_lt.mpr (le_of_lt h)), if_pos h, if_pos h]
+      rw [ite_eq_right (not_lt.mpr (le_of_lt h)), ite_eq_left h, ite_eq_left h]
       simp
     · -- x = y : both kernels are 0
-      rw [if_neg (not_lt.mpr (le_of_eq h.symm)), if_neg (not_lt.mpr (le_of_eq h)),
-        if_neg (not_lt.mpr (le_of_eq h)), if_neg (not_lt.mpr (le_of_eq h.symm))]
+      rw [ite_eq_right (not_lt.mpr (le_of_eq h.symm)), ite_eq_right (not_lt.mpr (le_of_eq h)),
+        ite_eq_right (not_lt.mpr (le_of_eq h)), ite_eq_right (not_lt.mpr (le_of_eq h.symm))]
       simp
     · -- y < x : W y x = -i, star (W x y) = star (i) = -i
-      rw [if_pos h, if_neg (not_lt.mpr (le_of_lt h)), if_pos h]
+      rw [ite_eq_left h, ite_eq_right (not_lt.mpr (le_of_lt h)), ite_eq_left h]
       simp
   essBound := 1
   bounded := by
@@ -947,7 +953,7 @@ noncomputable def iteratedHammingChiral :
     show ‖(if p.1 = p.2 then (0 : ℂ) else unitaryHammingChiralK4Signing.σ p.1 p.2)‖ ≤ 1
     by_cases h : p.1 = p.2
     · simp [h]
-    · rw [if_neg h]
+    · rw [ite_eq_right h]
       exact le_of_eq (unitaryHammingChiralK4Signing.unimod p.1 p.2)
   loopless x := unitaryHammingChiralK4.loopless x
 
@@ -1031,6 +1037,7 @@ noncomputable def IsFlat (s : GraphonSigning Ω μ) {cells : Ω → I}
     (h : s.CellCrossConstant cells) : Prop :=
   ∀ (p : List I), p.head? = p.getLast? → holonomy s h p = 1
 
+omit [Fintype I] [DecidableEq I] in
 /-- **Coboundary telescoping of holonomy.**  If the quotient phase is a
 *coboundary* `τ i j = star (φ i) · φ j` with `φ` unimodular, then the
 holonomy of any non-empty path `a :: l` collapses to the boundary term
@@ -1059,6 +1066,7 @@ theorem holonomy_coboundary
       rw [← starRingEnd_apply, RCLike.mul_conj (K := ℂ), hu b]; norm_num
     linear_combination (star (φ a) * φ (t.getLastD b)) * hb
 
+omit [Fintype I] [DecidableEq I] in
 /-- **Flat U(1) signings are gauge-equivalent to the trivial signing.**
 
 If a cell-cross-constant signing `s` is flat, then there exists a phase
@@ -1453,8 +1461,8 @@ theorem exists_nondegenerate_cdf :
     intro a b hab
     simp only
     by_cases hb : b < 0
-    · rw [if_pos (lt_of_le_of_lt hab hb), if_pos hb]
-    · rw [if_neg hb]
+    · rw [ite_eq_left (lt_of_le_of_lt hab hb), ite_eq_left hb]
+    · rw [ite_eq_right hb]
       split_ifs <;> norm_num
   · -- Valued in `[0,1]`.
     intro x; simp only; split_ifs <;> norm_num

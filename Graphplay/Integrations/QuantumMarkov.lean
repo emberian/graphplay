@@ -445,6 +445,7 @@ and therefore — when the QOMDP carries an equitable symmetry — *every* polic
 run-state is cell-constant.  This is what makes the dynamics descend to the
 cell-index quotient `I`. -/
 
+omit [DecidableEq d] in
 /-- The product of two cell-constant matrices is cell-constant.  (Summand-wise:
 `A v z = A v' z` and `B z w = B z w'` by cell-constancy, so the matrix-product
 sums agree term by term.) -/
@@ -456,6 +457,7 @@ theorem CellConstant.mul {I : Type u} [Fintype I] [DecidableEq I]
   simp only [Matrix.mul_apply]
   exact Finset.sum_congr rfl (fun z _ => by rw [hA v z v' z hv rfl, hB z w z w' rfl hw])
 
+omit [Fintype d] [DecidableEq d] in
 /-- The conjugate transpose of a cell-constant matrix is cell-constant. -/
 theorem CellConstant.conjTranspose {I : Type u} [Fintype I] [DecidableEq I]
     {cells : d → I} {A : Matrix d d ℂ} (hA : CellConstant cells A) :
@@ -464,11 +466,13 @@ theorem CellConstant.conjTranspose {I : Type u} [Fintype I] [DecidableEq I]
   show star (A w v) = star (A w' v')
   rw [hA w v w' v' hw hv]
 
+omit [Fintype d] [DecidableEq d] in
 /-- The zero matrix is cell-constant. -/
 theorem CellConstant.zero {I : Type u} [Fintype I] [DecidableEq I]
     (cells : d → I) : CellConstant cells (0 : Matrix d d ℂ) :=
   fun _ _ _ _ _ _ => rfl
 
+omit [Fintype d] [DecidableEq d] in
 /-- The sum of two cell-constant matrices is cell-constant. -/
 theorem CellConstant.add {I : Type u} [Fintype I] [DecidableEq I]
     {cells : d → I} {A B : Matrix d d ℂ}
@@ -478,6 +482,7 @@ theorem CellConstant.add {I : Type u} [Fintype I] [DecidableEq I]
   show A v w + B v w = A v' w' + B v' w'
   rw [hA v w v' w' hv hw, hB v w v' w' hv hw]
 
+omit [Fintype d] [DecidableEq d] in
 /-- The sum of a list of cell-constant matrices is cell-constant. -/
 theorem CellConstant.listSum {I : Type u} [Fintype I] [DecidableEq I]
     {cells : d → I} {L : List (Matrix d d ℂ)}
@@ -563,6 +568,7 @@ Representatives are used *only on occupied cells*
 exhibits the trace as living on the `|I| × |I|` quotient — exactly the descent
 that makes the cell-uniform reachability computation an `|I|`-state object. -/
 
+omit [DecidableEq d] in
 /-- **Trace descent for cell-constant matrices.**  For cell-constant `A`, `B` and
 any cell-representative function `rep` (with `rep i` in cell `i` whenever cell `i`
 is occupied), the trace of the product factors through the cell index:
@@ -706,6 +712,7 @@ namespace Equivariant
 
 variable {I : Type u} [Fintype I] [DecidableEq I] {cells : d → I}
 
+omit [Fintype d] in
 /-- The identity matrix is equivariant for **every** cell labelling — the
 exact point where equivariance beats cell-constancy (cf.
 `EquitableSymmetry.cells_injective`). -/
@@ -713,16 +720,19 @@ theorem one : Equivariant cells (1 : Matrix d d ℂ) := by
   intro σ _ v w
   simp [Matrix.one_apply]
 
+omit [Fintype d] [DecidableEq d] in
 /-- The zero matrix is equivariant. -/
 theorem zero : Equivariant cells (0 : Matrix d d ℂ) :=
   fun _ _ _ _ => rfl
 
+omit [Fintype d] in
 /-- A constant-diagonal matrix is equivariant for every cell labelling. -/
 theorem diagonal_const (c : ℂ) :
     Equivariant cells (Matrix.diagonal fun _ => c) := by
   intro σ _ v w
   simp [Matrix.diagonal_apply]
 
+omit [Fintype d] [DecidableEq d] in
 /-- Equivariant matrices are closed under addition. -/
 theorem add {B C : Matrix d d ℂ}
     (hB : Equivariant cells B) (hC : Equivariant cells C) :
@@ -730,6 +740,7 @@ theorem add {B C : Matrix d d ℂ}
   intro σ hσ v w
   rw [Matrix.add_apply, Matrix.add_apply, hB σ hσ v w, hC σ hσ v w]
 
+omit [DecidableEq d] in
 /-- Equivariant matrices are closed under matrix product (reindex the
 matrix-product sum along `σ`). -/
 theorem mul {B C : Matrix d d ℂ}
@@ -740,6 +751,7 @@ theorem mul {B C : Matrix d d ℂ}
     ← Equiv.sum_comp σ (fun z => B (σ v) z * C z (σ w))]
   exact Finset.sum_congr rfl fun z _ => by rw [hB σ hσ v z, hC σ hσ z w]
 
+omit [Fintype d] [DecidableEq d] in
 /-- Equivariant matrices are closed under conjugate transpose. -/
 theorem conjTranspose {B : Matrix d d ℂ} (hB : Equivariant cells B) :
     Equivariant cells Bᴴ := by
@@ -747,6 +759,7 @@ theorem conjTranspose {B : Matrix d d ℂ} (hB : Equivariant cells B) :
   show star (B (σ w) (σ v)) = star (B w v)
   rw [hB σ hσ w v]
 
+omit [Fintype d] [DecidableEq d] in
 /-- Equivariant matrices are closed under list sums. -/
 theorem listSum {L : List (Matrix d d ℂ)}
     (hL : ∀ N ∈ L, Equivariant cells N) : Equivariant cells L.sum := by
@@ -767,6 +780,7 @@ theorem krausApply (C : KrausChannel d) {ρ : Matrix d d ℂ}
   obtain ⟨K, hK, rfl⟩ := hN
   exact ((hC K hK).mul hρ).mul (hC K hK).conjTranspose
 
+omit [Fintype d] in
 /-- **The diagonal of an equivariant matrix is constant on cells**: swapping
 two states of the same cell is a cell-preserving permutation. -/
 theorem diag_cellConstant {B : Matrix d d ℂ} (hB : Equivariant cells B)

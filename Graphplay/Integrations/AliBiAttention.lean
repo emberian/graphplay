@@ -62,7 +62,7 @@ the restriction of this symmetric bias to the lower triangle; see
 * **Banded locality.**  `aliBiBandedCost` reuses `StructuredAttention.bandedCost`
   — a strong linear bias makes attention effectively local (`O(n·w)`).
 
-## Honest `sorry`
+## External & Open Directions
 
 * **None.**  Neither at the `def` level nor on the theorems: the structural facts
   are elementary, and the quantitative softmax-localization claim
@@ -132,7 +132,7 @@ translation-equitable structure — exactly the property that makes the cyclic
 shift a graph automorphism (§3) and the additive characters the eigenvectors.
 All proven axiom-clean (elementary `abs`-algebra). -/
 
-/-- **Toeplitz property (PROVEN, axiom-clean).**  The ALiBi bias depends only on
+/-- **Toeplitz property.**  The ALiBi bias depends only on
 the *signed* index difference `i − j`: if `(i:ℤ) − j = (i':ℤ) − j'` then the
 two entries agree.  This is the matrix-Toeplitz statement (constant along
 diagonals) and the translation-equitable signature of relative-position bias. -/
@@ -149,7 +149,7 @@ theorem aliBiBias_toeplitz (m : ℝ) (n : ℕ) (i j i' j' : Fin n)
     push_cast; ring
   rw [hcast, hcast', h]
 
-/-- **Symmetry (PROVEN, axiom-clean).**  The bidirectional ALiBi bias is
+/-- **Symmetry.**  The bidirectional ALiBi bias is
 symmetric: `aliBiBias m n i j = aliBiBias m n j i`, because `|i−j| = |j−i|`.
 This is what makes the symmetrized score graph real-symmetric (a genuine
 Hermitian walk Hamiltonian). -/
@@ -192,7 +192,7 @@ theorem cyclicDist_neg (n : ℕ) [NeZero n] (d : ZMod n) :
   unfold cyclicDist
   rcases eq_or_ne d 0 with hd | hd
   · subst hd; simp
-  · haveI : NeZero d := ⟨hd⟩
+  · have : NeZero d := ⟨hd⟩
     have hval : (-d).val = n - d.val := ZMod.val_neg_of_ne_zero d
     rw [hval]
     -- `min (n − v) (n − (n − v)) = min (n − v) v = min v (n − v)`.
@@ -212,7 +212,7 @@ pure-positional ALiBi head. -/
 noncomputable def cyclicAliBiAttention (m : ℝ) (n : ℕ) : Matrix (ZMod n) (ZMod n) ℝ :=
   StructuredAttention.circulantAttention n (aliBiKernel m n)
 
-/-- **Translation invariance of cyclic ALiBi (PROVEN, axiom-clean).**  The cyclic
+/-- **Translation invariance of cyclic ALiBi.**  The cyclic
 ALiBi score is invariant under simultaneous shift `A[i+k][j+k] = A[i][j]`:
 directly `StructuredAttention.circulantAttention_translation_invariant` for the
 ALiBi kernel.  This is the translation-equitable property — ALiBi's
@@ -221,8 +221,7 @@ theorem cyclicAliBiAttention_translation_invariant (m : ℝ) (n : ℕ) (i j k : 
     cyclicAliBiAttention m n (i + k) (j + k) = cyclicAliBiAttention m n i j :=
   StructuredAttention.circulantAttention_translation_invariant n (aliBiKernel m n) i j k
 
-/-- **The translation automorphism of the ALiBi score graph (PROVEN,
-axiom-clean).**  For an `AttentionMatrix` over `ZMod n` whose score is the cyclic
+/-- **The translation automorphism of the ALiBi score graph.**  For an `AttentionMatrix` over `ZMod n` whose score is the cyclic
 ALiBi bias (`hbias : A.score i j = aliBiKernel m n (i − j)`), the shift
 `t ↦ t + k` is a genuine `GraphAut` of the symmetrized token graph: the
 linear-distance bias is translation-equitable, so the shift preserves the
@@ -260,7 +259,7 @@ theorem pathDistance_symm (n : ℕ) (i j : Fin n) :
 theorem pathDistance_nonneg (n : ℕ) (i j : Fin n) : 0 ≤ pathDistance n i j :=
   abs_nonneg _
 
-/-- **ALiBi IS a path-distance bias (PROVEN, axiom-clean).**  The ALiBi bias is
+/-- **ALiBi IS a path-distance bias.**  The ALiBi bias is
 *exactly* `−m · pathDistance i j` for the path-graph (line) metric `|i−j|`:
 
   `aliBiBias m n i j = −m · pathDistance n i j`.
@@ -271,7 +270,7 @@ positional path-walk the circuit-atlas finds positional heads learning. -/
 theorem aliBiBias_eq_neg_pathDistance (m : ℝ) (n : ℕ) (i j : Fin n) :
     aliBiBias m n i j = -m * pathDistance n i j := rfl
 
-/-- **The path-distance bias is monotone in distance (PROVEN, axiom-clean).**
+/-- **The path-distance bias is monotone in distance.**
 For positive slope `m`, the ALiBi bias is *more negative* (penalizes more) the
 farther apart the tokens are: if `pathDistance i j ≤ pathDistance i' j'` then
 `aliBiBias m n i' j' ≤ aliBiBias m n i j`.  This is the qualitative
@@ -295,7 +294,7 @@ distance `|i−j|`, **never on `n`**.  There is no per-length learned table to
 extrapolate; the relative-position law is `n`-independent by construction.  We
 prove the precise statement. -/
 
-/-- **The slope-`m` bias law is length-independent (PROVEN, axiom-clean).**  The
+/-- **The slope-`m` bias law is length-independent.**  The
 ALiBi bias entry depends on `i, j` only through the distance `|i − j|`, via the
 single `n`-independent function `biasOfDist m d = −m·d`: for any two lengths
 `n, n'` and index pairs with the *same real distance*, the bias entries agree.
@@ -314,8 +313,7 @@ at any length is the composition of this single function with the path distance:
 `aliBiBias m n i j = biasOfDist m (pathDistance n i j)`. -/
 def biasOfDist (m d : ℝ) : ℝ := -m * d
 
-/-- **The bias factors through the `n`-free `biasOfDist ∘ pathDistance` (PROVEN,
-axiom-clean).**  At every length `n`, `aliBiBias m n` is `biasOfDist m` composed
+/-- **The bias factors through the `n`-free `biasOfDist ∘ pathDistance`.**  At every length `n`, `aliBiBias m n` is `biasOfDist m` composed
 with the path distance — the bias matrix carries *no* `n`-dependent data beyond
 the index set itself; the law is the fixed function `biasOfDist m`.  This is the
 cleanest "scale-free" statement: the entire family `{aliBiBias m n}_n` is
@@ -339,7 +337,7 @@ linear in `n`.  (The *exact* truncation error is the deep softmax-localization
 claim `aliBiBias_softmax_localizes` below.) -/
 def aliBiBandedCost (n w d : ℕ) : ℕ := StructuredAttention.bandedCost n w d
 
-/-- **ALiBi effective cost is `O(n·w)` (PROVEN, `ℕ`-arithmetic).**  Reusing the
+/-- **ALiBi effective cost is `O(n·w)`.**  Reusing the
 banded-cost theorem: `aliBiBandedCost n w d = n·((2w+1)·d)`, linear in `n` for a
 fixed effective window `w`.  This is the structural-locality consequence of the
 linear bias, at the operation-count level. -/
@@ -347,14 +345,14 @@ theorem aliBiBandedCost_eq (n w d : ℕ) :
     aliBiBandedCost n w d = n * ((2 * w + 1) * d) :=
   StructuredAttention.circulant_banded_cost n w d
 
-/-- **ALiBi banded beats dense for sub-sequence windows (PROVEN).**  When the
+/-- **ALiBi banded beats dense for sub-sequence windows.**  When the
 effective window `2w+1 ≤ n`, the banded ALiBi apply does no more mul-adds than
 the dense `O(n²)` apply.  Directly `StructuredAttention.banded_le_full`. -/
 theorem aliBiBandedCost_le_full (n w d : ℕ) (hw : 2 * w + 1 ≤ n) :
     aliBiBandedCost n w d ≤ AttentionComplexity.fullCost n d :=
   StructuredAttention.banded_le_full n w d hw
 
-/-! ### The quantitative localization claim (PROVEN, geometric tail)
+/-! ### The quantitative localization claim
 
 The genuine *quantitative* localization — that the ALiBi slope `m` makes the
 softmax over biased scores concentrate its mass on near-diagonal keys, with the
@@ -365,8 +363,7 @@ elementary tail bound on `e^{−m·d}`.  We state and *prove* it precisely below
 automorphism, path-distance, scale-free, banded count) and this tail estimate are
 the fully-proven deliverable. -/
 
-/-- **Softmax localization under ALiBi slope — geometric out-of-band decay
-(PROVEN).**
+/-- **Softmax localization under ALiBi slope — geometric out-of-band decay.**
 
 The genuine localization claim: the *un-normalized softmax mass outside* a band of
 half-width `w` decays **geometrically in `w`**.  For a fixed positive slope `m`,

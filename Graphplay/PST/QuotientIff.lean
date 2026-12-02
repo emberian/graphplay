@@ -1,7 +1,7 @@
 /-
 # Graphplay.PST.QuotientIff
 
-**Round-3 loop-closer for the Bachman–Tamon quotient PST characterization.**
+**the Bachman–Tamon quotient PST characterization.**
 
 `Graphplay/PST.lean` currently states only the *forward* direction of the
 Bachman–Tamon characterization (arXiv:1108.0339, "Perfect state transfer on
@@ -66,7 +66,7 @@ import Graphplay.Equitable
 import Graphplay.Spectral
 import Graphplay.PST
 import Graphplay.Chiral
--- Sibling Round-3 modules (assumed APIs):
+-- Upstream spectral and quotient modules:
 import Graphplay.PST.Cospectrality
 import Graphplay.PST.GodsilRatio
 
@@ -98,6 +98,7 @@ private noncomputable def normGen (cells : V → I) (i : I) : V → ℂ :=
               ((Finset.univ.filter (fun w : V => cells w = i)).card : ℝ) : ℝ) : ℂ)
       else 0
 
+omit [DecidableEq V] [Fintype I] in
 /-- The span of the normalized generators equals the span of the raw cell
 indicators: on a nonempty cell the normalized generator is a nonzero scalar
 multiple of the raw indicator, and on an empty cell both vanish. -/
@@ -119,7 +120,7 @@ private theorem span_normGen_eq_span_rawInd (cells : V → I) :
     · -- empty cell: `rawInd i = 0`.
       have hzero : rawInd (V := V) cells i = 0 := by
         funext x; simp only [rawInd, Pi.zero_apply]
-        rw [if_neg]
+        rw [ite_eq_right]
         intro hx
         rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff] at hcard
         exact hcard (Finset.mem_univ x) hx
@@ -133,11 +134,12 @@ private theorem span_normGen_eq_span_rawInd (cells : V → I) :
           rw [Ne, Complex.ofReal_eq_zero]; exact ne_of_gt (Real.sqrt_pos.mpr hpos)
         funext x; simp only [normGen, rawInd, Pi.smul_apply, smul_eq_mul]
         by_cases hx : cells x = i
-        · simp only [if_pos hx, mul_one_div, div_self hsq]
-        · simp only [if_neg hx, mul_zero]
+        · simp only [ite_eq_left hx, mul_one_div, div_self hsq]
+        · simp only [ite_eq_right hx, mul_zero]
       rw [heq]
       exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
 
+omit [DecidableEq V] in
 /-- Membership criterion for the raw-indicator span: a vector lies in the span
 of the cell indicators iff it is **constant on each cell**. -/
 private theorem mem_span_rawInd_iff (cells : V → I) (v : V → ℂ) :
@@ -161,12 +163,12 @@ private theorem mem_span_rawInd_iff (cells : V → I) (v : V → ℂ) :
       rw [Finset.sum_apply]
       rw [Finset.sum_eq_single (cells x)]
       · have hex : ∃ z, cells z = cells x := ⟨x, rfl⟩
-        rw [dif_pos hex, Pi.smul_apply, smul_eq_mul]
-        simp only [rawInd, if_true, mul_one, eq_self_iff_true]
+        rw [dite_eq_left hex, Pi.smul_apply, smul_eq_mul]
+        simp only [rawInd, ite_true, mul_one]
         exact hconst _ _ hex.choose_spec.symm
       · intro i _ hi
         rw [Pi.smul_apply, smul_eq_mul]
-        simp only [rawInd, if_neg (fun (h : cells x = i) => hi h.symm), mul_zero]
+        simp only [rawInd, ite_eq_right (fun (h : cells x = i) => hi h.symm), mul_zero]
       · intro h; exact absurd (Finset.mem_univ _) h
     rw [hrep]
     exact Submodule.sum_mem _ (fun i _ => Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩))
@@ -283,13 +285,13 @@ theorem cellUniform_invariant_iff_equitable
       intro z _
       -- Inner sum over `i` collapses to `i = cells z`.
       rw [Finset.sum_eq_single (P.cells z)]
-      · rw [if_pos rfl]
+      · rw [ite_eq_left rfl]
         have hex : ∃ u, P.cells u = P.cells z := ⟨z, rfl⟩
-        rw [dif_pos hex]
+        rw [dite_eq_left hex]
         have hvz : v z = v hex.choose := hvconst z hex.choose hex.choose_spec.symm
         rw [hvz]
       · intro i _ hi
-        rw [if_neg (fun h => hi h.symm), zero_mul]
+        rw [ite_eq_right (fun h => hi h.symm), zero_mul]
       · intro h; exact absurd (Finset.mem_univ _) h
     rw [key x, key y]
     apply Finset.sum_congr rfl
@@ -364,7 +366,7 @@ theorem noLeakage_of_equitable (P : EquitablePartition G I) :
       · intro b _ hb; rw [Pi.single_eq_of_ne hb, zero_mul]
       · intro h; exact absurd (Finset.mem_univ i) h
     rw [this]; exact key _
-  · simpa using Submodule.zero_mem _
+  · simp
   · intro x y _ _ hx hy
     rw [Matrix.mulVec_add]; exact Submodule.add_mem _ hx hy
   · intro a x _ hx
@@ -492,7 +494,7 @@ theorem cfc_indicator_eq_proj {n : Type*} [Fintype n] [DecidableEq n]
         = star ((hA.eigenvectorUnitary : Matrix n n ℂ) x a) from rfl,
       Matrix.IsHermitian.eigenvectorUnitary_apply]
     by_cases h : hA.eigenvalues a = lam
-    · simp [h, mul_comm, mul_assoc, mul_left_comm]
+    · simp [h]
     · simp [h]
   · intro b _ hb
     rw [Matrix.diagonal_apply_ne _ (fun h => hb h.symm), zero_mul]
@@ -620,14 +622,14 @@ theorem host_cross_eq_matrixElement (P : EquitablePartition G I) (lam : ℝ) (i 
       apply Finset.sum_congr rfl
       intro k _
       by_cases h : G.herm.eigenvalues k = lam
-      · simp only [if_pos h]
+      · simp only [ite_eq_left h]
         rw [star_sum, Finset.sum_mul_sum]
         apply Finset.sum_congr rfl
         intro x _
         apply Finset.sum_congr rfl
         intro y _
         rw [star_mul', star_star]; ring
-      · simp only [if_neg h, Finset.sum_const, smul_zero]]
+      · simp only [ite_eq_right h, Finset.sum_const, smul_zero]]
     rw [Finset.sum_comm (γ := V)]
     apply Finset.sum_congr rfl
     intro x _
@@ -700,7 +702,7 @@ theorem quotProj_eq_zero_of_not_mem (P : EquitablePartition G I) (lam : ℝ)
   rw [quotProj]
   apply Finset.sum_eq_zero
   intro k _
-  rw [if_neg]
+  rw [ite_eq_right]
   intro h
   exact hlam ⟨k, h⟩
 
@@ -943,10 +945,10 @@ noncomputable def Pw : EquitablePartition P3 (Fin 2) where
           = (if cellMap z = (0 : Fin 2) then (if k = 0 then 0 else 1)
              else (if k = 0 then 2 else 0)) := by
       intro z k
-      fin_cases z <;> fin_cases k <;>
+      (fin_cases z <;> fin_cases k <;>
         simp [cellMap, Fin.sum_univ_three, P3_adj,
           Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val_two,
-          Matrix.head_cons] <;> norm_num
+          Matrix.head_cons]); norm_num
     rw [hbranch x j, hbranch y j, hy]
 
 /-- The Nat-level cell-0 filter cardinality is 2. -/
@@ -1126,9 +1128,9 @@ theorem isCellUniformPST_witness : IsCellUniformPST P3 Pw 0 1 tau := by
 /-- Row sums of `P3.adj`: endpoints have row sum 1, the centre has row sum 2. -/
 theorem rowSum_P3 (z : Fin 3) :
     (∑ w, P3.adj z w) = (if z = 1 then 2 else 1) := by
-  fin_cases z <;>
+  (fin_cases z <;>
     simp [Fin.sum_univ_three, P3_adj, Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.cons_val_two, Matrix.head_cons] <;> norm_num
+      Matrix.cons_val_two, Matrix.head_cons]); norm_num
 
 /-- **Phantom clause.**  No adjacency-preserving permutation of `P_3` maps a
 cell-0 vertex (an endpoint `{0,2}`) to the cell-1 vertex (the centre `{1}`):
@@ -1149,7 +1151,7 @@ theorem no_automorphism_swaps :
   rw [rowSum_P3, rowSum_P3, hφx1] at hsum
   have hxne : x ≠ 1 := by
     intro h; rw [h] at hx; exact absurd hx (by decide)
-  rw [if_neg hxne, if_pos rfl] at hsum
+  rw [ite_eq_right hxne, ite_eq_left rfl] at hsum
   norm_num at hsum
 
 end BachmanTamonWitness

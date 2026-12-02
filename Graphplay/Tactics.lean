@@ -147,7 +147,7 @@ theorem isHermitian_diagMask {M : Matrix n n ℂ} (hM : M.IsHermitian) :
   show star (if j = i then 0 else M j i) = if i = j then 0 else M i j
   by_cases h : i = j
   · subst h; simp
-  · rw [if_neg h, if_neg (fun e => h e.symm)]; exact hM.apply i j
+  · rw [ite_eq_right h, ite_eq_right (fun e => h e.symm)]; exact hM.apply i j
 
 omit [DecidableEq n] in
 /-- An entrywise-`ite` matrix whose `then` branches are Hermitian-symmetric and
@@ -162,8 +162,8 @@ theorem isHermitian_ite_symm {M : Matrix n n ℂ}
   intro i j
   show star (if guard j i then M j i else 0) = if guard i j then M i j else 0
   by_cases h : guard i j
-  · rw [if_pos h, if_pos ((hsymm i j).mp h), hstar i j h]
-  · rw [if_neg h, if_neg (fun hc => h ((hsymm j i).mp hc)), star_zero]
+  · rw [ite_eq_left h, ite_eq_left ((hsymm i j).mp h), hstar i j h]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h ((hsymm j i).mp hc)), star_zero]
 
 end Hermitian
 
@@ -256,8 +256,8 @@ theorem uniform_of_comp_injective
       intro u
       refine Finset.sum_congr rfl (fun z _ => ?_)
       by_cases hz : P.cells z = j
-      · rw [if_pos hz, if_pos (by rw [hz])]
-      · rw [if_neg hz, if_neg (fun hc => hz (hf hc))]
+      · rw [ite_eq_left hz, ite_eq_left (by rw [hz])]
+      · rw [ite_eq_right hz, ite_eq_right (fun hc => hz (hf hc))]
     rw [key x, key y]
     exact P.uniform (P.cells x) j x y rfl hxy.symm
   · -- `j'` is not in the range of `f`: every guard is false, both sums vanish.
@@ -265,7 +265,7 @@ theorem uniform_of_comp_injective
     have hzero : ∀ (u : V), (∑ z, (if f (P.cells z) = j' then G.adj u z else 0)) = 0 := by
       intro u
       refine Finset.sum_eq_zero (fun z _ => ?_)
-      rw [if_neg (hj (P.cells z))]
+      rw [ite_eq_right (hj (P.cells z))]
     rw [hzero x, hzero y]
 
 omit [Fintype I] in
@@ -281,8 +281,8 @@ theorem signed_cell_sum_factor (G : WeightedGraph V) (cells : V → I) (j : I)
   rw [Finset.mul_sum]
   refine Finset.sum_congr rfl (fun z _ => ?_)
   by_cases hz : cells z = j
-  · rw [if_pos hz, if_pos hz, hc z hz]
-  · rw [if_neg hz, if_neg hz, mul_zero]
+  · rw [ite_eq_left hz, ite_eq_left hz, hc z hz]
+  · rw [ite_eq_right hz, ite_eq_right hz, mul_zero]
 
 omit [Fintype I] in
 /-- **Constant-degree ⇒ uniform.**  If for every vertex `x` and every cell `j`

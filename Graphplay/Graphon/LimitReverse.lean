@@ -184,6 +184,7 @@ Reference: Janson, *Graphons, cut norm and distance, couplings and
 rearrangements*, NYJM Monograph Series 4 (2013) — the equivalence
 `W ∼ W'` iff there is a measure-preserving coupling identifying them. -/
 
+omit [IsFiniteMeasure μ] in
 /-- **Uniqueness modulo measure-preserving rearrangements.**
 
 If `𝒮` and `𝒮'` are two consistent partition sequences both approximating
@@ -249,6 +250,7 @@ like the *random graphon* with a kernel of full functional rank has no
 nontrivial equitable partition, and the only consistent partition
 sequence approximating it would have `I = Unit`. -/
 
+omit [IsFiniteMeasure μ] in
 /-- **No equitable partition ⇒ no consistent partition sequence with
 fixed `I` can be certified as converging to `W`.**
 
@@ -258,7 +260,7 @@ approximating `W` in the sense of `arises_from_consistent_sequence`:
 there is no limit equitable partition `Plim : GraphonEquitablePartition W`
 for the quotient matrices to converge to.
 
-**False→true migration (LANDMINE fixed).**  The old conclusion was the
+**Formulation note.**  The old conclusion was the
 double-negation shape `∀ 𝒮, ¬(Tendsto (𝒮.quotient) (nhds 0) → False)`,
 which is definitionally `∀ 𝒮, ¬¬(Tendsto (𝒮.quotient) atTop (nhds 0))`,
 i.e. (classically) the assertion that *every* consistent partition

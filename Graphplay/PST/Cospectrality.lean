@@ -123,9 +123,9 @@ theorem eigenProjEntry_conj_symm (G : WeightedGraph V) (lam : ℝ) (u v : V) :
   rw [star_sum]
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]
+  · simp only [h, ite_true]
     rw [star_mul', star_star, mul_comm]
-  · simp only [h, if_false, star_zero]
+  · simp only [h, ite_false, star_zero]
 
 /-- The diagonal projector entry is its own real part as a complex number:
 `(E_λ)_{u,u} = ((E_λ)_{u,u}.re : ℂ)`, because `(E_λ)_{u,u} = ∑_i |ψ_i(u)|²` is
@@ -154,12 +154,12 @@ theorem eigenProjDiag_nonneg (G : WeightedGraph V) (lam : ℝ) (u : V) :
   apply Finset.sum_nonneg
   intro i _
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]
+  · simp only [h, ite_true]
     -- `ψ_i(u) * conj (ψ_i(u)) = |ψ_i(u)|² ≥ 0`
     rw [Complex.star_def, Complex.mul_conj]
     simp only [Complex.ofReal_re]
     exact Complex.normSq_nonneg _
-  · simp only [h, if_false, Complex.zero_re, le_refl]
+  · simp only [h, ite_false, Complex.zero_re, le_refl]
 
 /-! ## Strong cospectrality
 
@@ -409,7 +409,7 @@ theorem eigenProjDiag_eq_zero_of_not_mem_range (G : WeightedGraph V) (lam : ℝ)
   intro i _
   have : G.herm.eigenvalues i ≠ lam := by
     intro he; exact h ⟨i, he⟩
-  simp only [this, if_false, Complex.zero_re]
+  simp only [this, ite_false, Complex.zero_re]
 
 /-- **Support spellings agree.**  This module's `eigenSupport` (defined via the
 `eigenvectorBasis` projector mass `eigenProjDiag G lam u ≠ 0`) coincides
@@ -423,32 +423,32 @@ theorem eigenSupport_eq_eigenvalueSupport (G : WeightedGraph V) (u : V) :
     eigenSupport G u = Graphplay.PST.EigenvalueSupport G u := by
   ext lam
   unfold eigenSupport Graphplay.PST.EigenvalueSupport
-  simp only [Set.mem_setOf_eq]
+  simp only [Set.mem_ofPred_eq]
   rw [eigenProjDiag_eq_local]
   unfold Graphplay.PST.eigenProjDiagLocal
   constructor
   · rintro ⟨_, hne⟩
     -- nonzero sum of nonneg terms ⇒ some term nonzero
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     apply hne
     apply Finset.sum_eq_zero
     intro i _
     by_cases h : G.herm.eigenvalues i = lam
-    · simp only [h, if_true]
+    · simp only [h, ite_true]
       have := hcon i h
       rw [this]; simp
-    · simp only [h, if_false]
+    · simp only [h, ite_false]
   · rintro ⟨i, hi, hui⟩
     refine ⟨⟨i, hi⟩, ?_⟩
     -- the `i`-th term is strictly positive, all terms nonneg ⇒ sum ≠ 0
     intro hsum
     have hnn : ∀ j ∈ Finset.univ, 0 ≤ (if G.herm.eigenvalues j = lam then ‖Graphplay.PST.eigU G u j‖ ^ 2 else 0) := by
       intro j _; by_cases h : G.herm.eigenvalues j = lam
-      · simp only [h, if_true]; positivity
-      · simp only [h, if_false, le_refl]
+      · simp only [h, ite_true]; positivity
+      · simp only [h, ite_false, le_refl]
     have hpos : 0 < (if G.herm.eigenvalues i = lam then ‖Graphplay.PST.eigU G u i‖ ^ 2 else 0) := by
-      simp only [hi, if_true]; positivity
+      simp only [hi, ite_true]; positivity
     have hlt := (Finset.sum_pos' hnn ⟨i, Finset.mem_univ i, hpos⟩)
     rw [hsum] at hlt
     exact lt_irrefl 0 hlt
@@ -699,7 +699,7 @@ theorem irrational_cos_pi_div (N : ℕ) (hN : 4 ≤ N) :
 `θ_{k+1} + θ_{k-1} = 2cos(π/(n+1)) · θ_k` for `k ≥ 1`.  (Indices over `ℕ`; the
 `pathEigenvalue` indices `k+1` are shifted by one.)  Pure trig:
 `cos(α+β) + cos(α-β) = 2cosα cosβ`. -/
-theorem pathEigenvalue_rec (n : ℕ) (k : ℕ) (hk : 1 ≤ k) :
+theorem pathEigenvalue_rec (n : ℕ) (k : ℕ) (_hk : 1 ≤ k) :
     2 * Real.cos (((k : ℝ)+1+1) * Real.pi / ((n:ℝ)+1))
       + 2 * Real.cos (((k : ℝ)-1+1) * Real.pi / ((n:ℝ)+1))
       = 2 * Real.cos (Real.pi / ((n:ℝ)+1))
@@ -934,7 +934,7 @@ lemma pathCharM_sub01_det (n : ℕ) :
       rw [hM, Matrix.submatrix_apply, Fin.one_succAbove_zero,
         pathCharM_val (n+2) (Fin.succ i'.succ) 0 (i'.val + 2) 0
           (by rw [Fin.val_succ, Fin.val_succ]) rfl]
-      rw [if_neg (by omega), if_neg (by omega)]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     rw [hzero]; ring
   · intro h; exact absurd (Finset.mem_univ _) h
 
@@ -955,7 +955,7 @@ theorem pathCharM_det_rec (n : ℕ) :
     have hz : (pathCharM (n + 2)) 0 j.succ.succ = 0 := by
       rw [pathCharM_val (n+2) 0 j.succ.succ 0 (j.val + 2) rfl
         (by rw [Fin.val_succ, Fin.val_succ])]
-      rw [if_neg (by omega), if_neg (by omega)]
+      rw [ite_eq_right (by omega), ite_eq_right (by omega)]
     rw [hz]; ring
   rw [Finset.sum_eq_zero (fun j _ => htail j), add_zero]
   -- column-0 term: `(+1)·X·det(pathCharM (n+1))`
@@ -1159,19 +1159,19 @@ theorem charmatrix_pathGraph_adjMatrix (n : ℕ) :
   by_cases hij : i = j
   · subst hij
     rw [charmatrix_apply_eq, SimpleGraph.adjMatrix_apply, pathCharM_diag,
-      if_neg (SimpleGraph.irrefl _)]
+      ite_eq_right (SimpleGraph.irrefl _)]
     simp
   · rw [charmatrix_apply_ne _ _ _ hij, SimpleGraph.adjMatrix_apply, pathCharM_apply,
-      if_neg (fun h => hij (Fin.ext h))]
+      ite_eq_right (fun h => hij (Fin.ext h))]
     by_cases hadj : i.val + 1 = j.val ∨ j.val + 1 = i.val
-    · rw [if_pos hadj]
+    · rw [ite_eq_left hadj]
       have hA : (SimpleGraph.pathGraph n).Adj i j := by
         rw [SimpleGraph.pathGraph_adj]; omega
-      rw [if_pos hA]; simp
-    · rw [if_neg hadj]
+      rw [ite_eq_left hA]; simp
+    · rw [ite_eq_right hadj]
       have hA : ¬ (SimpleGraph.pathGraph n).Adj i j := by
         rw [SimpleGraph.pathGraph_adj]; omega
-      rw [if_neg hA]; simp
+      rw [ite_eq_right hA]; simp
 
 /-- The characteristic polynomial of the path adjacency matrix equals
 `chebyScaled n = U_n(X/2)`. -/
@@ -1335,7 +1335,7 @@ noncomputable def DC4 : WeightedGraph (Fin 4) where
     ext i j
     fin_cases i <;> fin_cases j <;>
       simp [Matrix.conjTranspose_apply, Matrix.cons_val_zero, Matrix.cons_val_one,
-        Complex.conj_ofReal, r2, Complex.star_def]
+        Complex.conj_ofReal, r2]
   loopless := by intro v; fin_cases v <;> simp [Amat]
 
 @[simp] theorem DC4_adj : DC4.adj = Amat := rfl
@@ -1416,7 +1416,6 @@ private theorem U_mul_inv : U * Uinv = 1 := by
       Matrix.cons_val_two, Matrix.tail_cons, Matrix.cons_val_three,
       Matrix.of_apply, Matrix.empty_val', Matrix.cons_val_fin_one] <;>
     first
-      | rfl
       | linear_combination (1/4 : ℂ) * h2
       | linear_combination (-(1/4) : ℂ) * h2
       | linear_combination (1/2 : ℂ) * h2
@@ -1433,7 +1432,6 @@ private theorem inv_mul_U : Uinv * U = 1 := by
       Matrix.cons_val_two, Matrix.tail_cons, Matrix.cons_val_three,
       Matrix.of_apply, Matrix.empty_val', Matrix.cons_val_fin_one] <;>
     first
-      | rfl
       | linear_combination (1/4 : ℂ) * h2
       | linear_combination (-(1/4) : ℂ) * h2
       | linear_combination (1/2 : ℂ) * h2
@@ -1609,11 +1607,11 @@ instance : PhantomSymmetricPSTExists where
 /-- **Existence of phantom-symmetric PST pairs**, conditional on
 `[PhantomSymmetricPSTExists]` (GKSS PRL 109 050502 / Bachman–Tamon
 1108.0339); the instance above supplies the witness. -/
-theorem exists_phantomSymmetric_isPST [h : PhantomSymmetricPSTExists] :
+theorem exists_phantomSymmetric_isPST :
     ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
       (G : WeightedGraph V) (u v : V) (τ : ℝ),
       0 < τ ∧ IsPhantomSymmetric G u v ∧ IsPST G u v τ :=
-  h.exists_witness
+  PhantomSymmetricPSTExists.exists_witness
 
 /-! ## Convenience consequences -/
 

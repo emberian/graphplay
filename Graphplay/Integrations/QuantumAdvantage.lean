@@ -254,7 +254,7 @@ noncomputable def completeGraph (n : ℕ) : WeightedGraph (Fin n) where
     rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
     by_cases h : i = j
     · subst h; simp
-    · rw [if_neg h, if_neg (fun h' : j = i => h h'.symm)]
+    · rw [ite_eq_right h, ite_eq_right (fun h' : j = i => h h'.symm)]
   loopless := by intro v; simp
 
 @[simp] theorem completeGraph_adj (n : ℕ) (u v : Fin n) :
@@ -299,8 +299,8 @@ theorem completeGraph_adj_mulVec_u (w : Fin n) :
     · subst hzv; simp
     · by_cases hzw : z = w
       · subst hzw; simp [Finset.mem_insert, hzv]
-      · rw [if_neg (fun h : v = z => hzv h.symm), if_neg hzw, one_mul,
-          if_neg (by simp [Finset.mem_insert, hzv, hzw])]
+      · rw [ite_eq_right (fun h : v = z => hzv h.symm), ite_eq_right hzw, one_mul,
+          ite_eq_right (by simp [Finset.mem_insert, hzv, hzw])]
   rw [Finset.sum_congr rfl (fun z _ => hsummand z)]
   -- `∑ z, (if z ∈ S then 0 else 1) = card Sᶜ = n - card {v,w}`.
   have hrw : (∑ z, (if z ∈ ({v, w} : Finset (Fin n)) then (0:ℂ) else 1))
@@ -317,10 +317,10 @@ theorem completeGraph_adj_mulVec_u (w : Fin n) :
     rw [show ({v, v} : Finset (Fin n)) = {v} by simp, Finset.card_singleton]
     have h1 : 1 ≤ n := v.pos
     rw [Nat.cast_sub h1]
-    simp only [if_true]
+    simp only [ite_true]
     push_cast
     ring
-  · simp only [if_neg hvw]
+  · simp only [ite_eq_right hvw]
     rw [Finset.card_insert_of_notMem (by simp [Finset.mem_singleton, hvw]),
       Finset.card_singleton]
     have h2 : 2 ≤ n := by
@@ -440,7 +440,7 @@ private theorem searchHamiltonian_mul_reducedB (n : ℕ) (w : Fin n) :
       · by_cases hu : u = w
         · simp [hu, Finset.mem_singleton]
         · simp [hu, Finset.mem_singleton]
-      · intro v _ hv; rw [if_neg (fun h => hv h.1.symm), zero_mul]
+      · intro v _ hv; rw [ite_eq_right (fun h => hv h.1.symm), zero_mul]
       · intro h; exact absurd (Finset.mem_univ u) h
   -- column j of B as a function:  e₀ ↦ |w⟩, e₁ ↦ |u⟩.
   fin_cases j

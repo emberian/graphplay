@@ -23,7 +23,7 @@ Smoke tests live in `#eval` comments at the bottom.
 -/
 
 import Mathlib.Data.Rat.Defs
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Complex.Basic
 
 namespace Graphplay
 

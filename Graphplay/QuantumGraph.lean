@@ -88,7 +88,7 @@ theorem conjTranspose_mem_span_of_generators {ι : Type*}
     Matrix.conjTranspose A ∈ Submodule.span ℂ s := by
   induction hA using Submodule.span_induction with
   | mem x hx => exact hs x hx
-  | zero => simpa using Submodule.zero_mem _
+  | zero => simp
   | add x y _ _ hx hy =>
       rw [Matrix.conjTranspose_add]; exact Submodule.add_mem _ hx hy
   | smul a x _ hx =>
@@ -263,10 +263,10 @@ theorem EquitablePartition.projector_eq_cellEmbed_mul_conjTranspose
   have hne : (P.cellCard (P.cells x) : ℂ) ≠ 0 := by
     rw [Ne, Complex.ofReal_eq_zero]; exact ne_of_gt hcpos
   by_cases hxy : P.cells x = P.cells y
-  · rw [if_pos hxy]
+  · rw [ite_eq_left hxy]
     -- only the `i = cells x` term survives.
     rw [Finset.sum_eq_single (P.cells x)]
-    · rw [if_pos rfl, if_pos hxy.symm]
+    · rw [ite_eq_left rfl, ite_eq_left hxy.symm]
       rw [star_div₀, star_one, Complex.star_def, Complex.conj_ofReal]
       -- `(1/√c) * (1/√c) = 1/c`, with `c = cellCard (cells x)`.
       rw [div_mul_div_comm, one_mul,
@@ -280,15 +280,15 @@ theorem EquitablePartition.projector_eq_cellEmbed_mul_conjTranspose
         rfl
       rw [hcard]
     · intro i _ hi
-      rw [if_neg (fun e : P.cells x = i => hi e.symm), zero_mul]
+      rw [ite_eq_right (fun e : P.cells x = i => hi e.symm), zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [if_neg hxy]
+  · rw [ite_eq_right hxy]
     refine (Finset.sum_eq_zero ?_).symm
     intro i _
     by_cases hxi : P.cells x = i
     · have hyi : P.cells y ≠ i := fun e => hxy (hxi.trans e.symm)
-      rw [if_neg hyi, star_zero, mul_zero]
-    · rw [if_neg hxi, zero_mul]
+      rw [ite_eq_right hyi, star_zero, mul_zero]
+    · rw [ite_eq_right hxi, zero_mul]
 
 /--
 **Tower 3 equitable-partition projector properties (the forward map's image,
@@ -361,7 +361,7 @@ theorem tower3_equitable_partition_projector
         exact_mod_cast hpos.ne'
       exact this
     by_cases hxy : P.cells x = P.cells y
-    · rw [if_pos hxy]
+    · rw [ite_eq_left hxy]
       -- only `z` with `cells z = cells x` contribute; there are `|cell x|` of
       -- them, each contributing `(1/cx)(1/cx)`.
       have hsum : (∑ z : V, (if P.cells x = P.cells z then (1:ℂ)/c x else 0)
@@ -370,11 +370,11 @@ theorem tower3_equitable_partition_projector
         apply Finset.sum_congr rfl
         intro z _
         by_cases hz : P.cells z = P.cells x
-        · rw [if_pos hz.symm, if_pos (hz.trans hxy)]
+        · rw [ite_eq_left hz.symm, ite_eq_left (hz.trans hxy)]
           -- `c z = c x` since cells equal.
           have hcz : c z = c x := by rw [hc]; simp only [hz]
-          rw [hcz, if_pos hz]
-        · rw [if_neg (fun e => hz e.symm), zero_mul, if_neg hz]
+          rw [hcz, ite_eq_left hz]
+        · rw [ite_eq_right (fun e => hz e.symm), zero_mul, ite_eq_right hz]
       rw [hsum, ← Finset.sum_filter, Finset.sum_const]
       -- `|cell x|` copies of `(1/cx)^2`; card-of-subtype = c x.
       have hcardeq : ((Finset.univ.filter (fun z : V => P.cells z = P.cells x)).card : ℂ)
@@ -386,13 +386,13 @@ theorem tower3_equitable_partition_projector
       -- goal: `c x * (1/(c x * c x)) = 1 / c x`  (RHS denom is `c x` by def).
       rw [show (Fintype.card {z : V // P.cells z = P.cells x} : ℂ) = c x from rfl]
       field_simp
-    · rw [if_neg hxy]
+    · rw [ite_eq_right hxy]
       apply Finset.sum_eq_zero
       intro z _
       by_cases hz : P.cells z = P.cells y
       · have hxz : P.cells x ≠ P.cells z := fun e => hxy (e.trans hz)
-        rw [if_neg hxz, zero_mul]
-      · rw [if_neg hz, mul_zero]
+        rw [ite_eq_right hxz, zero_mul]
+      · rw [ite_eq_right hz, mul_zero]
   · -- Hermitian: `Π = B Bᴴ` and `(B Bᴴ)ᴴ = B Bᴴ`.
     rw [hfac]
     exact Matrix.isHermitian_mul_conjTranspose_self B
@@ -490,10 +490,10 @@ theorem BoseMesner.isCoherentAlgebra
         obtain ⟨i, rfl⟩ := hx
         obtain ⟨c, hc⟩ := S.closed i j
         rw [hc]; exact Submodule.sum_mem _ fun k _ => Submodule.smul_mem _ _ (hgen k)
-      | zero => simpa using Submodule.zero_mem _
+      | zero => simp
       | add x y _ _ hx hy => rw [Matrix.add_mul]; exact Submodule.add_mem _ hx hy
       | smul a x _ hx => rw [Matrix.smul_mul]; exact Submodule.smul_mem _ _ hx
-    | zero => simpa using Submodule.zero_mem _
+    | zero => simp
     | add x y _ _ hx hy => rw [Matrix.mul_add]; exact Submodule.add_mem _ hx hy
     | smul a x _ hx => rw [Matrix.mul_smul]; exact Submodule.smul_mem _ _ hx
   · -- Closed under Schur product: bilinear, generators close via `S.schur`.
@@ -506,8 +506,8 @@ theorem BoseMesner.isCoherentAlgebra
         obtain ⟨i, rfl⟩ := hx
         rw [S.schur i j]
         by_cases hij : i = j
-        · rw [if_pos hij]; exact hgen i
-        · rw [if_neg hij]; exact Submodule.zero_mem _
+        · rw [ite_eq_left hij]; exact hgen i
+        · rw [ite_eq_right hij]; exact Submodule.zero_mem _
       | zero => rw [schurProduct_zero_left]; exact Submodule.zero_mem _
       | add x y _ _ hx hy => rw [schurProduct_add_left]; exact Submodule.add_mem _ hx hy
       | smul a x _ hx => rw [schurProduct_smul_left]; exact Submodule.smul_mem _ _ hx

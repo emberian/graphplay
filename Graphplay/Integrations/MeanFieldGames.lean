@@ -38,7 +38,7 @@ This file states the connection on the quantum side as well: replacing
 LQR-style dynamics by Schrödinger dynamics (closed quantum walk) or by a
 Lindblad master equation (open quantum mean-field game), our
 cell-uniform invariance theorem and its noisy `cellUniformSymmetric`
-extension (see `Graphplay/Toolkit/Noise.lean`, D8) play exactly the same
+extension (see `Graphplay/Toolkit/Noise.lean`) play exactly the same
 role as Gao–Caines's reduction theorem.
 
 The deeper analytic results (infinite-dimensional Cauchy problems,
@@ -215,7 +215,7 @@ theorem freeEvolution_hasDerivAt (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) (t : 
   have hval : (NormedSpace.exp (t • P.Aop) * P.Aop) ξ
       = P.Aop (P.freeEvolution ξ t) := by
     show (NormedSpace.exp (t • P.Aop) * P.Aop) ξ = P.Aop (NormedSpace.exp (t • P.Aop) ξ)
-    rw [← ContinuousLinearMap.mul_apply, ← hcomm.symm, ContinuousLinearMap.mul_apply]
+    rw [← mul_apply_eq_comp, ← hcomm.symm, mul_apply_eq_comp]
   rw [hval] at hev
   exact hev
 
@@ -240,7 +240,7 @@ theorem mildSolution_exists_unique (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) :
   · -- initial condition `x 0 = exp(0 • Aop) ξ = ξ`
     show (NormedSpace.exp ((0 : ℝ) • P.Aop)) ξ = ξ
     have h0 : (0 : ℝ) • P.Aop = 0 := by ext g; simp
-    rw [h0, NormedSpace.exp_zero, ContinuousLinearMap.one_apply]
+    rw [h0, NormedSpace.exp_zero, one_apply_eq_self]
   · -- derivative: `Bop 0 = 0`, so the forcing term drops and we use the free flow
     intro t _ _
     have hB0 : P.Bop (0 : Lp ℂ 2 μ) = 0 := map_zero _
@@ -344,8 +344,8 @@ theorem Aop_cellUniform_invariant [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
     ∀ f ∈ EP.cellUniformSubspace, P.Aop f ∈ EP.cellUniformSubspace := by
   intro f hf
-  rw [GraphonLQR.Aop, ContinuousLinearMap.add_apply,
-    ContinuousLinearMap.smul_apply, ContinuousLinearMap.smul_apply,
+  rw [GraphonLQR.Aop, add_apply,
+    smul_apply, smul_apply,
     ContinuousLinearMap.id_apply]
   refine Submodule.add_mem _ (Submodule.smul_mem _ _ hf) (Submodule.smul_mem _ _ ?_)
   exact Graphon.cellUniformSubspaceInvariant EP f hf
@@ -357,8 +357,8 @@ theorem Bop_cellUniform_invariant [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
     ∀ f ∈ EP.cellUniformSubspace, P.Bop f ∈ EP.cellUniformSubspace := by
   intro f hf
-  rw [GraphonLQR.Bop, ContinuousLinearMap.add_apply,
-    ContinuousLinearMap.smul_apply, ContinuousLinearMap.smul_apply,
+  rw [GraphonLQR.Bop, add_apply,
+    smul_apply, smul_apply,
     ContinuousLinearMap.id_apply]
   refine Submodule.add_mem _ (Submodule.smul_mem _ _ hf) (Submodule.smul_mem _ _ ?_)
   exact Graphon.cellUniformSubspaceInvariant EP f hf
@@ -471,8 +471,8 @@ theorem Aop_restrict_eq_quotient [IsFiniteMeasure μ]
     P.Aop (EP.cellUniformIsometry v)
       = EP.cellUniformIsometry
           (Matrix.toEuclideanLin (P.AopQuotient EP) v) := by
-  rw [GraphonLQR.Aop, ContinuousLinearMap.add_apply,
-    ContinuousLinearMap.smul_apply, ContinuousLinearMap.smul_apply,
+  rw [GraphonLQR.Aop, add_apply,
+    smul_apply, smul_apply,
     ContinuousLinearMap.id_apply, Graphon.op_restrict_eq_quotient EP v,
     GraphonLQR.AopQuotient]
   -- `toEuclideanLin (La • 1 + Da • symmQuotient) v = La • v + Da • toEuclideanLin symmQuotient v`
@@ -492,8 +492,8 @@ theorem Bop_restrict_eq_quotient [IsFiniteMeasure μ]
     P.Bop (EP.cellUniformIsometry v)
       = EP.cellUniformIsometry
           (Matrix.toEuclideanLin (P.BopQuotient EP) v) := by
-  rw [GraphonLQR.Bop, ContinuousLinearMap.add_apply,
-    ContinuousLinearMap.smul_apply, ContinuousLinearMap.smul_apply,
+  rw [GraphonLQR.Bop, add_apply,
+    smul_apply, smul_apply,
     ContinuousLinearMap.id_apply, Graphon.op_restrict_eq_quotient EP v,
     GraphonLQR.BopQuotient]
   have hone : Matrix.toEuclideanLin (1 : Matrix I I ℂ) v = v := by
@@ -520,7 +520,7 @@ cellUniformSubspace`.
 
 **Open-system version (Lindblad).**  Replace `Schedule` by a Lindblad
 generator `L` whose dissipators are `cellUniformSymmetric` (in the
-sense of `Graphplay/Toolkit/Noise.lean`, D8).  Under that symmetry the
+sense of `Graphplay/Toolkit/Noise.lean`).  Under that symmetry the
 generator preserves the cell-uniform subspace and the *open* quantum
 dynamics descends to a finite-dimensional Lindblad equation on the
 quotient `I`.
@@ -605,7 +605,7 @@ theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
   -- closed ⇒ complete ⇒ admits an orthogonal projection
   have hcl : IsClosed (K : Set (Lp ℂ 2 μ)) :=
     Graphplay.Graphon.cellUniformSubspace_isClosed EP
-  haveI : CompleteSpace K := hcl.completeSpace_coe
+  have : CompleteSpace K := hcl.completeSpace_coe
   -- `Q` = orthogonal projection onto `Sᗮ`, a CLM
   set Q : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) := Kᗮ.starProjection with hQ
   have hmemK : ∀ v : Lp ℂ 2 μ, Q v = 0 ↔ v ∈ K := by
@@ -625,7 +625,7 @@ theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
     intro v
     have hI := Kᗮ.isIdempotentElem_starProjection
     have := congrArg (fun (T : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) => T v) hI
-    simpa [hQ, ContinuousLinearMap.mul_apply] using this
+    simpa [hQ, mul_apply_eq_comp] using this
   -- `ψ t - y t` lies in `S` (it is killed by `Q`)
   have hsplit : ∀ t : ℝ, ψ t - y t ∈ K := by
     intro t

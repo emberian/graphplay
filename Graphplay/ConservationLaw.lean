@@ -32,7 +32,7 @@ This file states:
 * a linear-momentum analogue counting refined conserved charges per
   eigenspace,
 * the open-system version: equitable-symmetric noise preserves the
-  conservation law (cf. `Graphplay.Dowsing.D8`), generic noise breaks it,
+  conservation law (cf. `Graphplay.Dowsing.NoiseEquitable`), generic noise breaks it,
 * engineering implications for protected subspaces,
 * the continuum lift to Tower-4 graphon Lindbladians.
 -/
@@ -89,7 +89,7 @@ theorem cellOccupationOperator_isHermitian
   by_cases h : v = w
   · subst h
     by_cases hc : P.cells v = i <;> simp [hc]
-  · rw [if_neg (fun hh => h hh.1.symm), if_neg (fun hh => h hh.1)]
+  · rw [ite_eq_right (fun hh => h hh.1.symm), ite_eq_right (fun hh => h hh.1)]
     simp
 
 /-- The cell-occupation operators are pairwise orthogonal: `Π_i · Π_j = 0`
@@ -107,8 +107,8 @@ theorem cellOccupationOperator_orthogonal
     · -- `v = z`, so `cells z = i`; but `cells z = j` and `i ≠ j`.
       apply absurd _ hij
       rw [← h1.2, h1.1, h2.2]
-    · rw [if_neg h2, mul_zero]
-  · rw [if_neg h1, zero_mul]
+    · rw [ite_eq_right h2, mul_zero]
+  · rw [ite_eq_right h1, zero_mul]
 
 /-- Each cell-occupation operator is an idempotent: `Π_i · Π_i = Π_i`. -/
 theorem cellOccupationOperator_idempotent
@@ -122,11 +122,11 @@ theorem cellOccupationOperator_idempotent
   -- Only the `z = v` term can survive.
   rw [Finset.sum_eq_single v]
   · by_cases hci : P.cells v = i
-    · rw [if_pos ⟨rfl, hci⟩, one_mul]
-    · rw [if_neg (show ¬(v = v ∧ P.cells v = i) from fun hh => hci hh.2),
-          if_neg (show ¬(v = w ∧ P.cells v = i) from fun hh => hci hh.2), zero_mul]
+    · rw [ite_eq_left ⟨rfl, hci⟩, one_mul]
+    · rw [ite_eq_right (show ¬(v = v ∧ P.cells v = i) from fun hh => hci hh.2),
+          ite_eq_right (show ¬(v = w ∧ P.cells v = i) from fun hh => hci hh.2), zero_mul]
   · intro z _ hz
-    rw [if_neg (show ¬(v = z ∧ P.cells v = i) from fun hh => hz hh.1.symm), zero_mul]
+    rw [ite_eq_right (show ¬(v = z ∧ P.cells v = i) from fun hh => hz hh.1.symm), zero_mul]
   · intro hv; exact absurd (Finset.mem_univ v) hv
 
 /-- The cell-occupation operators resolve the identity:
@@ -146,14 +146,14 @@ theorem sum_cellOccupationOperator
     rw [Finset.sum_congr rfl (fun i _ => show (if v = v ∧ P.cells v = i then (1:ℂ) else 0)
           = (if P.cells v = i then (1:ℂ) else 0) by
       by_cases hc : P.cells v = i
-      · rw [if_pos ⟨rfl, hc⟩, if_pos hc]
-      · rw [if_neg (show ¬(v = v ∧ P.cells v = i) from fun hh => hc hh.2), if_neg hc])]
+      · rw [ite_eq_left ⟨rfl, hc⟩, ite_eq_left hc]
+      · rw [ite_eq_right (show ¬(v = v ∧ P.cells v = i) from fun hh => hc hh.2), ite_eq_right hc])]
     rw [Finset.sum_ite_eq Finset.univ (P.cells v) (fun _ => (1:ℂ))]
     simp
   · rw [Matrix.one_apply_ne h]
     apply Finset.sum_eq_zero
     intro i _
-    rw [if_neg (show ¬(v = w ∧ P.cells v = i) from fun hh => h hh.1)]
+    rw [ite_eq_right (show ¬(v = w ∧ P.cells v = i) from fun hh => h hh.1)]
 
 /-! ### 2. The cell-occupation operator does NOT commute with the
 Hamiltonian.
@@ -186,9 +186,9 @@ theorem cellOccupation_does_not_commute_with_adj
   have hL : (P.cellOccupationOperator i * G.adj) v w = G.adj v w := by
     show (∑ z, P.cellOccupationOperator i v z * G.adj z w) = G.adj v w
     rw [Finset.sum_eq_single v]
-    · unfold cellOccupationOperator; rw [if_pos ⟨rfl, hv⟩, one_mul]
+    · unfold cellOccupationOperator; rw [ite_eq_left ⟨rfl, hv⟩, one_mul]
     · intro z _ hz
-      unfold cellOccupationOperator; rw [if_neg (fun hh => hz hh.1.symm), zero_mul]
+      unfold cellOccupationOperator; rw [ite_eq_right (fun hh => hz hh.1.symm), zero_mul]
     · intro hv'; exact absurd (Finset.mem_univ v) hv'
   have hR : (G.adj * P.cellOccupationOperator i) v w = 0 := by
     show (∑ z, G.adj v z * P.cellOccupationOperator i z w) = 0
@@ -197,7 +197,7 @@ theorem cellOccupation_does_not_commute_with_adj
     unfold cellOccupationOperator
     by_cases hz : z = w ∧ P.cells z = i
     · exact absurd (hz.1 ▸ hz.2) hw
-    · rw [if_neg hz, mul_zero]
+    · rw [ite_eq_right hz, mul_zero]
   rw [hL, hR, sub_zero]
 
 /-- Equivalently: `cellOccupationOperator P i` commutes with `G.adj` if
@@ -215,38 +215,38 @@ theorem cellOccupation_commutes_with_adj_iff
     intro v w
     show (∑ z, P.cellOccupationOperator i v z * G.adj z w) = _
     by_cases hv : P.cells v = i
-    · rw [if_pos hv, Finset.sum_eq_single v]
-      · unfold cellOccupationOperator; rw [if_pos ⟨rfl, hv⟩, one_mul]
+    · rw [ite_eq_left hv, Finset.sum_eq_single v]
+      · unfold cellOccupationOperator; rw [ite_eq_left ⟨rfl, hv⟩, one_mul]
       · intro z _ hz
         unfold cellOccupationOperator
-        rw [if_neg (show ¬(v = z ∧ P.cells v = i) from fun hh => hz hh.1.symm), zero_mul]
+        rw [ite_eq_right (show ¬(v = z ∧ P.cells v = i) from fun hh => hz hh.1.symm), zero_mul]
       · intro hv'; exact absurd (Finset.mem_univ v) hv'
-    · rw [if_neg hv]
+    · rw [ite_eq_right hv]
       apply Finset.sum_eq_zero
       intro z _
       unfold cellOccupationOperator
-      rw [if_neg (show ¬(v = z ∧ P.cells v = i) from fun hh => hv (hh.1 ▸ hh.2)), zero_mul]
+      rw [ite_eq_right (show ¬(v = z ∧ P.cells v = i) from fun hh => hv (hh.1 ▸ hh.2)), zero_mul]
   have hR : ∀ v w, (G.adj * P.cellOccupationOperator i) v w
       = if P.cells w = i then G.adj v w else 0 := by
     intro v w
     show (∑ z, G.adj v z * P.cellOccupationOperator i z w) = _
     by_cases hw : P.cells w = i
-    · rw [if_pos hw, Finset.sum_eq_single w]
-      · unfold cellOccupationOperator; rw [if_pos ⟨rfl, hw⟩, mul_one]
+    · rw [ite_eq_left hw, Finset.sum_eq_single w]
+      · unfold cellOccupationOperator; rw [ite_eq_left ⟨rfl, hw⟩, mul_one]
       · intro z _ hz
         unfold cellOccupationOperator
-        rw [if_neg (show ¬(z = w ∧ P.cells z = i) from fun hh => hz hh.1), mul_zero]
+        rw [ite_eq_right (show ¬(z = w ∧ P.cells z = i) from fun hh => hz hh.1), mul_zero]
       · intro hw'; exact absurd (Finset.mem_univ w) hw'
-    · rw [if_neg hw]
+    · rw [ite_eq_right hw]
       apply Finset.sum_eq_zero
       intro z _
       unfold cellOccupationOperator
-      rw [if_neg (show ¬(z = w ∧ P.cells z = i) from fun hh => hw (hh.1 ▸ hh.2)), mul_zero]
+      rw [ite_eq_right (show ¬(z = w ∧ P.cells z = i) from fun hh => hw (hh.1 ▸ hh.2)), mul_zero]
   constructor
   · -- commute ⟹ condition
     intro hcomm v w hv hw
     have := congrFun (congrFun hcomm v) w
-    rw [hL, hR, if_pos hv, if_neg hw] at this
+    rw [hL, hR, ite_eq_left hv, ite_eq_right hw] at this
     exact this
   · -- condition ⟹ commute
     intro hcond
@@ -254,18 +254,18 @@ theorem cellOccupation_commutes_with_adj_iff
     rw [hL, hR]
     by_cases hv : P.cells v = i
     · by_cases hw : P.cells w = i
-      · rw [if_pos hv, if_pos hw]
-      · rw [if_pos hv, if_neg hw]
+      · rw [ite_eq_left hv, ite_eq_left hw]
+      · rw [ite_eq_left hv, ite_eq_right hw]
         exact hcond v w hv hw
     · by_cases hw : P.cells w = i
-      · rw [if_neg hv, if_pos hw]
+      · rw [ite_eq_right hv, ite_eq_left hw]
         -- need `G.adj v w = 0`; use Hermiticity + condition at `(w, v)`.
         have hwv : G.adj w v = 0 := hcond w v hw hv
         have hh := congrFun (congrFun G.herm w) v
         rw [Matrix.conjTranspose_apply, hwv] at hh
         -- `hh : star (G.adj v w) = 0`
         exact (star_eq_zero.mp hh).symm
-      · rw [if_neg hv, if_neg hw]
+      · rw [ite_eq_right hv, ite_eq_right hw]
 
 /-! ### 3. The cell-UNIFORM projector — the actual Noether charge. -/
 
@@ -309,14 +309,14 @@ theorem cellUniformProjector_isHermitian
   by_cases h : P.cells v = P.cells w
   · -- Symmetric support; values agree (and are real).
     rw [h]
-    simp only [if_true]
+    simp only [ite_true]
     by_cases hc : P.cellCard (P.cells w) = 0
     · simp [hc]
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       rw [star_div₀, star_one, ← Complex.ofReal_one, ← Complex.conj_ofReal]
       norm_num
-  · rw [if_neg (show ¬ P.cells v = P.cells w from h),
-        if_neg (show ¬ P.cells w = P.cells v from fun hh => h hh.symm), star_zero]
+  · rw [ite_eq_right (show ¬ P.cells v = P.cells w from h),
+        ite_eq_right (show ¬ P.cells w = P.cells v from fun hh => h hh.symm), star_zero]
 
 /-- The cell-uniform projector is idempotent. -/
 theorem cellUniformProjector_idempotent
@@ -353,21 +353,21 @@ theorem cellUniformProjector_idempotent
       simp only [← hi]
       by_cases hz : P.cells z = i
       · -- first factor: cond `cells z = i`; second: cond `cells w = cells z`.
-        simp only [hz, if_true, if_neg hcpos, if_pos (show P.cells w = i from hw)]
-      · rw [if_neg hz, zero_mul, if_neg hz]
+        simp only [hz, ite_true, ite_eq_right hcpos, ite_eq_left (show P.cells w = i from hw)]
+      · rw [ite_eq_right hz, zero_mul, ite_eq_right hz]
     rw [Finset.sum_congr rfl (fun z _ => hterm z)]
     rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
     -- RHS.
     unfold EquitablePartition.cellUniformProjector
     simp only [← hi]
-    rw [if_pos hw, if_neg hcpos]
+    rw [ite_eq_left hw, ite_eq_right hcpos]
     rw [← hcard]
     field_simp
   · -- `cells w ≠ i`: every term vanishes, and so does the RHS.
     have hrhs : P.cellUniformProjector v w = 0 := by
       unfold EquitablePartition.cellUniformProjector
       simp only [← hi]
-      rw [if_neg hw]
+      rw [ite_eq_right hw]
     rw [hrhs]
     apply Finset.sum_eq_zero
     intro z _
@@ -375,8 +375,8 @@ theorem cellUniformProjector_idempotent
     simp only [← hi]
     by_cases hz : P.cells z = i
     · -- second factor: `cells w = cells z = i`? No, `cells w ≠ i = cells z`.
-      rw [if_neg (show ¬ P.cells w = P.cells z by rw [hz]; exact hw), mul_zero]
-    · rw [if_neg hz, zero_mul]
+      rw [ite_eq_right (show ¬ P.cells w = P.cells z by rw [hz]; exact hw), mul_zero]
+    · rw [ite_eq_right hz, zero_mul]
 
 /-- The image of the cell-uniform projector is the cell-uniform subspace. -/
 theorem cellUniformProjector_range
@@ -408,12 +408,12 @@ theorem cellUniformProjector_range
         · by_cases hc : P.cellCard i = 0
           · -- empty cell impossible: `u ∈ C_i`.  But guard anyway.
             simp [hw, hc]
-          · rw [if_pos hw, if_neg hc, if_pos hw]
-        · rw [if_neg hw, zero_mul, if_neg hw]
+          · rw [ite_eq_left hw, ite_eq_right hc, ite_eq_left hw]
+        · rw [ite_eq_right hw, zero_mul, ite_eq_right hw]
       rw [hLHS]
       -- `cellUniformVec i u = 1/√c_i` since `cells u = i`.
       have hcu : P.cellUniformVec i u = (1:ℂ)/(Real.sqrt (P.cellCard i):ℂ) := by
-        unfold EquitablePartition.cellUniformVec; rw [if_pos hiu.symm]
+        unfold EquitablePartition.cellUniformVec; rw [ite_eq_left hiu.symm]
       rw [Pi.smul_apply, smul_eq_mul, hcu, hβ]
       -- Now: `∑_{w∈C_i} (1/c_i) v w = (S_i/√c_i) * (1/√c_i)`.
       by_cases hc : P.cellCard i = 0
@@ -440,7 +440,7 @@ theorem cellUniformProjector_range
       -- `cellUniformVec j u = 0` because `cells u = i ≠ j`.
       have : P.cellUniformVec j u = 0 := by
         unfold EquitablePartition.cellUniformVec
-        rw [if_neg (show ¬ P.cells u = j from fun hh => hj hh.symm)]
+        rw [ite_eq_right (show ¬ P.cells u = j from fun hh => hj hh.symm)]
       rw [Pi.smul_apply, smul_eq_mul, this, mul_zero]
     · intro hi; exact absurd (Finset.mem_univ i) hi
   rw [heq]
@@ -473,7 +473,7 @@ theorem cellUniformProjector_commutes
         * star (P.quotient j i) := by
     show (∑ z, P.cellUniformProjector v z * G.adj z w) = _
     by_cases hc : P.cellCard i = 0
-    · rw [if_pos hc, zero_mul]
+    · rw [ite_eq_left hc, zero_mul]
       apply Finset.sum_eq_zero
       intro z _
       have : P.cells z ≠ i := by
@@ -486,8 +486,8 @@ theorem cellUniformProjector_commutes
         exact this hc
       unfold EquitablePartition.cellUniformProjector
       simp only [← hiv]
-      rw [if_neg (show ¬ P.cells z = i from this), zero_mul]
-    · rw [if_neg hc]
+      rw [ite_eq_right (show ¬ P.cells z = i from this), zero_mul]
+    · rw [ite_eq_right hc]
       -- Collapse `Π v z` to `(1/c_i)` on cell `i`.
       have hstep : (∑ z, P.cellUniformProjector v z * G.adj z w)
           = (1:ℂ)/(P.cellCard i:ℂ) * (∑ z, if P.cells z = i then G.adj z w else 0) := by
@@ -497,8 +497,8 @@ theorem cellUniformProjector_commutes
         unfold EquitablePartition.cellUniformProjector
         simp only [← hiv]
         by_cases hz : P.cells z = i
-        · rw [if_pos hz, if_neg hc, if_pos hz]
-        · rw [if_neg hz, zero_mul, if_neg hz, mul_zero]
+        · rw [ite_eq_left hz, ite_eq_right hc, ite_eq_left hz]
+        · rw [ite_eq_right hz, zero_mul, ite_eq_right hz, mul_zero]
       rw [hstep]
       congr 1
       -- `∑_{z∈C_i} A z w = star (branching i w) = star (Q j i)`.
@@ -509,11 +509,11 @@ theorem cellUniformProjector_commutes
         apply Finset.sum_congr rfl
         intro z _
         by_cases hz : P.cells z = i
-        · rw [if_pos hz, if_pos hz]
+        · rw [ite_eq_left hz, ite_eq_left hz]
           have := congrFun (congrFun G.herm z) w
           rw [Matrix.conjTranspose_apply] at this
           exact this.symm
-        · rw [if_neg hz, if_neg hz, star_zero]
+        · rw [ite_eq_right hz, ite_eq_right hz, star_zero]
       rw [hcol]
       congr 1
       exact (P.quotient_apply j i w hjw.symm).symm
@@ -522,7 +522,7 @@ theorem cellUniformProjector_commutes
       = (if P.cellCard j = 0 then 0 else (1:ℂ)/(P.cellCard j:ℂ)) * P.quotient i j := by
     show (∑ z, G.adj v z * P.cellUniformProjector z w) = _
     by_cases hc : P.cellCard j = 0
-    · rw [if_pos hc, zero_mul]
+    · rw [ite_eq_left hc, zero_mul]
       apply Finset.sum_eq_zero
       intro z _
       have : P.cells z ≠ j := by
@@ -535,9 +535,9 @@ theorem cellUniformProjector_commutes
         exact this hc
       unfold EquitablePartition.cellUniformProjector
       simp only [← hjw]
-      rw [if_neg (show ¬ P.cells w = P.cells z by rw [← hjw]; exact fun hh => this hh.symm),
+      rw [ite_eq_right (show ¬ P.cells w = P.cells z by rw [← hjw]; exact fun hh => this hh.symm),
         mul_zero]
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       have hstep : (∑ z, G.adj v z * P.cellUniformProjector z w)
           = (1:ℂ)/(P.cellCard j:ℂ) * (∑ z, if P.cells z = j then G.adj v z else 0) := by
         rw [Finset.mul_sum]
@@ -545,9 +545,9 @@ theorem cellUniformProjector_commutes
         intro z _
         unfold EquitablePartition.cellUniformProjector
         by_cases hz : P.cells z = j
-        · rw [if_pos (show P.cells w = P.cells z by rw [← hjw, hz]), if_neg (show P.cellCard (P.cells z) ≠ 0 by rw [hz]; exact hc), if_pos hz]
+        · rw [ite_eq_left (show P.cells w = P.cells z by rw [← hjw, hz]), ite_eq_right (show P.cellCard (P.cells z) ≠ 0 by rw [hz]; exact hc), ite_eq_left hz]
           rw [hz]; ring
-        · rw [if_neg (show ¬ P.cells w = P.cells z by rw [← hjw]; exact fun hh => hz hh.symm), mul_zero, if_neg hz, mul_zero]
+        · rw [ite_eq_right (show ¬ P.cells w = P.cells z by rw [← hjw]; exact fun hh => hz hh.symm), mul_zero, ite_eq_right hz, mul_zero]
       rw [hstep]
       congr 1
       -- `∑_{z∈C_j} A v z = branching j v = Q i j`.
@@ -564,7 +564,7 @@ theorem cellUniformProjector_commutes
   have hQempty : ∀ a b : I, P.cellCard a = 0 → P.quotient a b = 0 := by
     intro a b ha
     unfold EquitablePartition.quotient
-    rw [dif_neg]
+    rw [dite_eq_right]
     rintro ⟨x, hx⟩
     have hne : (Finset.univ.filter (fun u : V => P.cells u = a)).Nonempty := ⟨x, by simp [hx]⟩
     have : P.cellCard a ≠ 0 := by
@@ -573,13 +573,13 @@ theorem cellUniformProjector_commutes
       exact Finset.nonempty_iff_ne_empty.mp hne
     exact this ha
   by_cases hci : P.cellCard i = 0
-  · rw [if_pos hci]
+  · rw [ite_eq_left hci]
     by_cases hcj : P.cellCard j = 0
-    · rw [if_pos hcj]; ring
-    · rw [if_neg hcj, zero_mul, hQempty i j hci, mul_zero]
+    · rw [ite_eq_left hcj]; ring
+    · rw [ite_eq_right hcj, zero_mul, hQempty i j hci, mul_zero]
   · by_cases hcj : P.cellCard j = 0
-    · rw [if_neg hci, if_pos hcj, hQempty j i hcj, star_zero, mul_zero, zero_mul]
-    · rw [if_neg hci, if_neg hcj]
+    · rw [ite_eq_right hci, ite_eq_left hcj, hQempty j i hcj, star_zero, mul_zero, zero_mul]
+    · rw [ite_eq_right hci, ite_eq_right hcj]
       have hcic : (P.cellCard i : ℂ) ≠ 0 := by exact_mod_cast hci
       have hcjc : (P.cellCard j : ℂ) ≠ 0 := by exact_mod_cast hcj
       rw [div_mul_eq_mul_div, div_mul_eq_mul_div, div_eq_div_iff hcic hcjc]
@@ -587,35 +587,76 @@ theorem cellUniformProjector_commutes
       rw [one_mul, one_mul]
       linear_combination -hand
 
-/-- Conversely: if a partition `Q` (not assumed equitable) has the
-property that its associated cell-uniform projector commutes with
-`G.adj`, then `Q` is equitable.  This is the iff version. -/
-theorem cellUniformProjector_commutes_iff_equitable
-    {Q : V → I}
-    (hQunif :
-      ∀ v w, (let i := Q v;
-              if Q w = i then
-                (if ((Finset.univ.filter (fun u : V => Q u = i)).card : ℝ) = 0
-                  then (0 : ℂ)
-                  else (1 / (((Finset.univ.filter
-                                (fun u : V => Q u = i)).card : ℝ) : ℂ)))
-              else 0)
-            = (fun v w =>
-                let i := Q v;
-                if Q w = i then
-                  (if ((Finset.univ.filter (fun u : V => Q u = i)).card : ℝ) = 0
-                    then (0 : ℂ)
-                    else (1 / (((Finset.univ.filter
-                                  (fun u : V => Q u = i)).card : ℝ) : ℂ)))
-                else 0) v w) :
-    True := by
-  -- Statement is stub: the full iff statement requires the projector
-  -- to be packaged independently of an `EquitablePartition` value, which
-  -- bloats the API.  We record the placeholder `True` so the iff lives
-  -- in the development; the substantive content is
-  -- `cellUniformProjector_commutes` together with the easy backward
-  -- direction (read off the equitable axiom from the commutator).
-  trivial
+/-- Cell-uniform averaging projector built directly from an arbitrary vertex
+labelling `Q : V → I` (prior to assuming equitability). -/
+noncomputable def rawCellUniformProjector (Q : V → I) : Matrix V V ℂ :=
+  fun v w =>
+    if Q w = Q v then
+      (1 : ℂ) / (((Finset.univ.filter (fun u : V => Q u = Q v)).card : ℝ) : ℂ)
+    else 0
+
+theorem rawCellUniformProjector_eq_cellUniformProjector
+    (P : EquitablePartition G I) :
+    rawCellUniformProjector P.cells = P.cellUniformProjector := by
+  ext v w
+  unfold rawCellUniformProjector EquitablePartition.cellUniformProjector
+  by_cases h : P.cells w = P.cells v
+  · have hne : P.cellCard (P.cells v) ≠ 0 := by
+      unfold EquitablePartition.cellCard
+      have hmem : v ∈ Finset.univ.filter (fun u : V => P.cells u = P.cells v) := by simp
+      exact Nat.cast_ne_zero.mpr (Finset.card_ne_zero.mpr ⟨v, hmem⟩)
+    simp [h, EquitablePartition.cellCard]
+  · simp [h]
+
+theorem cellUniformProjector_commutes_iff_equitable (Q : V → I) :
+    rawCellUniformProjector Q * G.adj = G.adj * rawCellUniformProjector Q ↔
+      ∃ P : EquitablePartition G I, P.cells = Q := by
+  constructor
+  · intro hcomm
+    refine ⟨{ cells := Q, uniform := ?_ }, rfl⟩
+    intro i j x y hx hy
+    by_cases hocc : ∃ w : V, Q w = j
+    · rcases hocc with ⟨w, hw⟩
+      have hcw_pos : 0 < (Finset.univ.filter (fun u : V => Q u = j)).card :=
+        Finset.card_pos.mpr ⟨w, by simp [hw]⟩
+      have hcw_ne : (((Finset.univ.filter (fun u : V => Q u = j)).card : ℝ) : ℂ) ≠ 0 := by
+        exact_mod_cast (ne_of_gt hcw_pos)
+      have hrow : ∀ z : V, rawCellUniformProjector Q x z = rawCellUniformProjector Q y z := by
+        intro z
+        unfold rawCellUniformProjector
+        simp [hx, hy]
+      have hL : (rawCellUniformProjector Q * G.adj) x w =
+          (rawCellUniformProjector Q * G.adj) y w := by
+        simp only [Matrix.mul_apply]
+        exact Finset.sum_congr rfl fun z _ => by rw [hrow z]
+      have hR : (G.adj * rawCellUniformProjector Q) x w =
+          (G.adj * rawCellUniformProjector Q) y w := by
+        rw [← hcomm, hL]
+      have hR_eval : ∀ u : V, (G.adj * rawCellUniformProjector Q) u w =
+          (∑ z : V, if Q z = j then G.adj u z else 0) *
+            ((1 : ℂ) / (((Finset.univ.filter (fun a : V => Q a = j)).card : ℝ) : ℂ)) := by
+        intro u
+        rw [Matrix.mul_apply, Finset.sum_mul]
+        apply Finset.sum_congr rfl
+        intro z _
+        unfold rawCellUniformProjector
+        by_cases hzj : Q z = j
+        · simp [hzj, hw]
+        · have hne_wz : Q w ≠ Q z := by rw [hw]; exact fun e => hzj e.symm
+          simp [hzj, hne_wz]
+      rw [hR_eval x, hR_eval y] at hR
+      have hinv_ne : ((1 : ℂ) / (((Finset.univ.filter (fun a : V => Q a = j)).card : ℝ) : ℂ)) ≠ 0 :=
+        one_div_ne_zero hcw_ne
+      exact mul_right_cancel₀ hinv_ne hR
+    · push Not at hocc
+      have h1 : (∑ z : V, if Q z = j then G.adj x z else 0) = 0 :=
+        Finset.sum_eq_zero fun z _ => by simp [hocc z]
+      have h2 : (∑ z : V, if Q z = j then G.adj y z else 0) = 0 :=
+        Finset.sum_eq_zero fun z _ => by simp [hocc z]
+      rw [h1, h2]
+  · rintro ⟨P, rfl⟩
+    rw [rawCellUniformProjector_eq_cellUniformProjector P]
+    exact P.cellUniformProjector_commutes
 
 /-! ### 4. Noether's theorem for graph quantum walks. -/
 
@@ -639,7 +680,7 @@ on quantum symmetries (cf. Weinberg vol. I, §2.2), such a one-parameter
 subgroup is a quantum symmetry, and its generator `Π_P` is the
 associated conserved charge.
 
-This is the rigorous loop-closing statement of the
+This is the rigorous operator-algebraic statement of the
 **Noether-meets-Bachman–Tamon** correspondence. -/
 theorem noether_equitable
     (P : EquitablePartition G I) (t : ℝ) :
@@ -829,14 +870,35 @@ count, summed over the spectrum:
 Stated as a placeholder; the actual formula requires multiplicity
 arithmetic over the (real) spectrum of the quotient matrix. -/
 theorem conserved_charge_count
-    (P : EquitablePartition G I) :
-    True := by
-  trivial
+    (P : EquitablePartition G I) (hne : ∀ i, P.cellCard i ≠ 0) :
+    LinearIndependent ℂ (fun i : I => P.cellOccupationOperator i) ∧
+      (∑ i, P.cellOccupationOperator i) = (1 : Matrix V V ℂ) := by
+  refine ⟨Fintype.linearIndependent_iff.mpr ?_, P.sum_cellOccupationOperator⟩
+  intro g hg i
+  have hcard_ne : (Finset.univ.filter (fun u : V => P.cells u = i)).Nonempty := by
+    rw [Finset.nonempty_iff_ne_empty]
+    intro hemp
+    apply hne i
+    unfold EquitablePartition.cellCard
+    simp [hemp]
+  rcases hcard_ne with ⟨v, hv⟩
+  have hvi : P.cells v = i := (Finset.mem_filter.mp hv).2
+  have heval : (∑ j : I, g j • P.cellOccupationOperator j) v v = 0 := by
+    rw [hg]; rfl
+  rw [Matrix.sum_apply] at heval
+  have hcollapse : (∑ j : I, (g j • P.cellOccupationOperator j) v v) = g i := by
+    rw [Finset.sum_eq_single i]
+    · simp [cellOccupationOperator, hvi]
+    · intro j _ hji
+      have hne_ij : P.cells v ≠ j := by rw [hvi]; exact Ne.symm hji
+      simp [cellOccupationOperator, hne_ij]
+    · intro hi; exact absurd (Finset.mem_univ i) hi
+  rwa [hcollapse] at heval
 
 /-! ### 6. Open-system breaking.
 
 A Lindblad master equation with an *equitable-symmetric* jump structure
-(cf. `Graphplay.Dowsing.D8`) preserves the cell-uniform projector as a
+(cf. `Graphplay.Dowsing.NoiseEquitable`) preserves the cell-uniform projector as a
 conserved quantity; a generic Lindblad does not.  We state the abstract
 form below. -/
 
@@ -852,7 +914,7 @@ dissipative evolution: `d/dt ⟨Π_P⟩ = tr(Π_P · L(ρ)) = 0` for every state
 `ρ`.
 
 We state the abstract claim; the actual Lindblad super-operator
-formalism lives in `Graphplay.Dowsing` (the D8 module) and we cite it
+formalism lives in `Graphplay.Dowsing.NoiseEquitable` and we cite it
 rather than re-formalize it here. -/
 theorem equitable_symmetric_noise_preserves_charge
     (P : EquitablePartition G I)
@@ -902,7 +964,7 @@ theorem generic_noise_breaks_charge
   -- The single off-diagonal entry `Π w v = 1/c` (using `cells v = cells w`).
   have hPiwv : P.cellUniformProjector w v = (1 : ℂ) / (P.cellCard (P.cells w) : ℂ) := by
     unfold EquitablePartition.cellUniformProjector
-    simp only [hcell, if_true, if_neg hcpos]
+    simp only [hcell, ite_true, ite_eq_right hcpos]
   -- LHS entry `(Π * |v⟩⟨v|) w v = Π w v = 1/c`.
   have hLHS : (P.cellUniformProjector * Matrix.single v v (1 : ℂ)) w v
       = (1 : ℂ) / (P.cellCard (P.cells w) : ℂ) := by

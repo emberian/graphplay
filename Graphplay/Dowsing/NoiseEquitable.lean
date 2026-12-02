@@ -50,8 +50,8 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.LinearAlgebra.Matrix.DotProduct
-import Mathlib.Data.Complex.Basic
-import Mathlib.Data.NNReal.Basic
+import Mathlib.Basic.Complex.Basic
+import Mathlib.Basic.NNReal.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.Toolkit.Noise
@@ -103,7 +103,7 @@ theorem cellProjector_mem_partitionAlgebra
   -- `cellProjector P x y` is defined by an `if P.cells x = P.cells y` guard,
   -- so its off-block (`P.cells x ≠ P.cells y`) entries are exactly `0`.
   intro x y hxy
-  simp only [cellProjector, if_neg hxy]
+  simp only [cellProjector, ite_eq_right hxy]
 
 /-- The cell-projector has equal rows within a cell: if `x, y` lie in the same
 cell then `cellProjector P x · = cellProjector P y ·`.  Hence applying it to any
@@ -136,9 +136,9 @@ theorem cellProjector_mulVec_eq_self_of_cellUniform
       = (if P.cells x = P.cells z then (1 : ℂ) / (c : ℂ) * ψ x else 0) := by
     intro z
     by_cases h : P.cells x = P.cells z
-    · simp only [cellProjector, if_pos h, hc]
+    · simp only [cellProjector, ite_eq_left h, hc]
       rw [hψ x z h]
-    · simp only [cellProjector, if_neg h, zero_mul]
+    · simp only [cellProjector, ite_eq_right h, zero_mul]
   have hsum : ∑ z : V, cellProjector P x z * ψ z
       = ∑ z ∈ Finset.univ.filter (fun w : V => P.cells x = P.cells w),
         (1 : ℂ) / (c : ℂ) * ψ x := by
@@ -160,12 +160,12 @@ theorem cellProjector_conjTranspose (P : EquitablePartition G I) :
   funext x y
   simp only [Matrix.conjTranspose_apply, cellProjector]
   by_cases h : P.cells y = P.cells x
-  · rw [if_pos h, if_pos h.symm, star_div₀, star_one]
+  · rw [ite_eq_left h, ite_eq_left h.symm, star_div₀, star_one]
     have hfilt : (Finset.univ.filter (fun w : V => P.cells w = P.cells y))
         = (Finset.univ.filter (fun w : V => P.cells w = P.cells x)) := by
       apply Finset.filter_congr; intro w _; rw [h]
     rw [hfilt]; norm_num
-  · rw [if_neg h, if_neg (fun h' => h h'.symm), star_zero]
+  · rw [ite_eq_right h, ite_eq_right (fun h' => h h'.symm), star_zero]
 
 /-- If `M` commutes with the (Hermitian) cell projector then so does `Mᴴ`. -/
 theorem conjTranspose_comm_cellProjector (P : EquitablePartition G I)
@@ -368,7 +368,7 @@ theorem central_preservesCellUniform
     rw [Matrix.mulVec, dotProduct, Finset.sum_eq_single z]
     · simp [Matrix.one_apply_eq]
     · intro b _ hb
-      simp [Matrix.one_apply, hb.symm]
+      simp [hb.symm]
     · intro h; exact absurd (Finset.mem_univ z) h
   rw [hmv x, hmv y, hψ x y hxy]
 
@@ -711,7 +711,7 @@ theorem breakingScore_zero_iff_blockDiagonal
       have hx := h x (Finset.mem_univ x)
       rw [Finset.sum_eq_zero_iff_of_nonneg (fun y _ => by split <;> positivity)] at hx
       have := hx y (Finset.mem_univ y)
-      rw [if_pos hxy] at this
+      rw [ite_eq_left hxy] at this
       have hnorm : ‖L x y‖ = 0 := by nlinarith [norm_nonneg (L x y), sq_nonneg ‖L x y‖]
       exact norm_eq_zero.mp hnorm
     · intro h x _
@@ -761,17 +761,17 @@ theorem exists_zero_and_positive_breaking_model
         = 1 := by
       rw [Finset.sum_eq_single x₀]
       · rw [Finset.sum_eq_single y₀]
-        · rw [if_pos hxy, Matrix.single_apply_same]; simp
+        · rw [ite_eq_left hxy, Matrix.single_apply_same]; simp
         · intro b _ hb
           by_cases hc : P.cells x₀ ≠ P.cells b
-          · rw [if_pos hc, Matrix.single_apply_of_col_ne x₀ x₀ (Ne.symm hb) 1, norm_zero]; simp
-          · rw [if_neg hc]
+          · rw [ite_eq_left hc, Matrix.single_apply_of_col_ne x₀ x₀ (Ne.symm hb) 1, norm_zero]; simp
+          · rw [ite_eq_right hc]
         · intro h; exact absurd (Finset.mem_univ y₀) h
       · intro b _ hb
         refine Finset.sum_eq_zero (fun y _ => ?_)
         by_cases hc : P.cells b ≠ P.cells y
-        · rw [if_pos hc, Matrix.single_apply_of_row_ne (Ne.symm hb) y₀ y 1, norm_zero]; simp
-        · rw [if_neg hc]
+        · rw [ite_eq_left hc, Matrix.single_apply_of_row_ne (Ne.symm hb) y₀ y 1, norm_zero]; simp
+        · rw [ite_eq_right hc]
       · intro h; exact absurd (Finset.mem_univ x₀) h
     rw [hterm]
     norm_num
@@ -855,7 +855,7 @@ theorem depolarizing_isUniversallyEquitable_iff_subsingleton (rate : ℝ) :
     -- Route directly through the proven `central_preservesCellUniform`
     -- (cf. `isUniversallyEquitable_of_central`).
     intro hSub G' I' _ _ P L _hL
-    haveI : Subsingleton V := hSub
+    have : Subsingleton V := hSub
     -- On a subsingleton vertex type every matrix is central (`c • 1`).
     have hLcentral : L ∈ centerMat V := by
       intro N
@@ -972,7 +972,7 @@ def markedRefined
     cases j with
     | inr u =>
       -- no vertex is labelled `Sum.inr`, so both sums vanish termwise.
-      simp only [reduceCtorEq, if_false]
+      simp only [reduceCtorEq, ite_false]
     | inl j' =>
       -- `Sum.inl (P.cells z) = Sum.inl j' ↔ P.cells z = j'`.
       cases i with
@@ -991,9 +991,9 @@ of `L` joining distinct cells — vanishes.  (The folklore `rate·(1−1/|cell|)
 is the *coherence* removed by dephasing in a different, non-Frobenius
 normalisation; it is not what `breakingScoreOp` computes.) -/
 theorem boundaryDephasing_breakingScore
-    (P : EquitablePartition G I) (m : V) (rate : ℝ) (hrate : 0 < rate)
+    (P : EquitablePartition G I) (m : V) (rate : ℝ) (_hrate : 0 < rate)
     -- assume cell(m) is non-singleton, so refinement is non-trivial
-    (hcell : ∃ v : V, P.cells v = P.cells m ∧ v ≠ m) :
+    (_hcell : ∃ v : V, P.cells v = P.cells m ∧ v ≠ m) :
     (NoiseModel.boundaryDephasing V m rate).BreakingScore (markedRefined P m)
       = 0 := by
   -- The only Lindblad operator is `single m m 1`, a diagonal matrix.  Its
@@ -1032,7 +1032,7 @@ vector it returns the indicator `e_m`, which is non-constant on `m`'s
 (non-singleton) cell.  Block-diagonality (score `0`) is thus strictly weaker
 than cell-uniform preservation. -/
 theorem boundaryDephasing_not_cellUniformSymmetric
-    (P : EquitablePartition G I) (m : V) (rate : ℝ) (hrate : 0 < rate)
+    (P : EquitablePartition G I) (m : V) (rate : ℝ) (_hrate : 0 < rate)
     (hcell : ∃ v : V, P.cells v = P.cells m ∧ v ≠ m) :
     ¬ (NoiseModel.boundaryDephasing V m rate).cellUniformSymmetric
         (markedRefined P m) := by
@@ -1098,6 +1098,7 @@ noncomputable def chiralForm (L : Matrix V V ℂ) :
   ((1 / 2 : ℂ) • (L + Lᴴ),
    (1 / (2 * Complex.I) : ℂ) • (L - Lᴴ))
 
+omit [Fintype V] [DecidableEq V] in
 /-- **Chiral-form reconstruction identity (Cartesian decomposition).**  The
 two Hermitian components `R = (chiralForm L).1` and `S = (chiralForm L).2`
 recover the original Lindblad operator via `L = R + i·S`.  This is the
@@ -1135,7 +1136,7 @@ This formalises "a continuous-time quantum walk transfers amplitude between
 any two sites at a tuned time"; the chiral-phase refinement of the statement
 remains open. -/
 theorem chiral_PST_open_mirror
-    (G : WeightedGraph V) (u v : V) :
+    (_G : WeightedGraph V) (u v : V) :
     -- there is an open-system mirror (Hamiltonian `H`, noise `N`, time `t`)
     -- under which `|u⟩⟨u|` transfers a nonzero amplitude to `v`.
     ∃ (H : Matrix V V ℂ) (N : NoiseModel V) (t : ℝ),
@@ -1148,8 +1149,8 @@ theorem chiral_PST_open_mirror
       = Matrix.single u u (1 : ℂ) := by
     funext x y; rw [Matrix.single_apply]
     by_cases h : u = x ∧ u = y
-    · rw [if_pos ⟨h.1.symm, h.2.symm⟩, if_pos h]
-    · rw [if_neg (fun hc => h ⟨hc.1.symm, hc.2.symm⟩), if_neg h]
+    · rw [ite_eq_left ⟨h.1.symm, h.2.symm⟩, ite_eq_left h]
+    · rw [ite_eq_right (fun hc => h ⟨hc.1.symm, hc.2.symm⟩), ite_eq_right h]
   -- General `(v, v)`-entry of the conjugation `U · |u⟩⟨u| · Uᴴ`.
   have hconj : ∀ U : Matrix V V ℂ,
       (U * Matrix.single u u (1 : ℂ) * Uᴴ) v v
@@ -1161,14 +1162,14 @@ theorem chiral_PST_open_mirror
         · rw [Matrix.single_apply_same]
         · intro w _ hw
           rw [Matrix.single, Matrix.of_apply,
-            if_neg (by rintro ⟨h1, _⟩; exact hw h1.symm), mul_zero]
+            ite_eq_right (by rintro ⟨h1, _⟩; exact hw h1.symm), mul_zero]
         · intro h; exact absurd (Finset.mem_univ u) h
       rw [hUS, Matrix.conjTranspose_apply]; rfl
     · intro y _ hy
       have hzero : (U * Matrix.single u u (1 : ℂ)) v y = 0 := by
         rw [Matrix.mul_apply]; apply Finset.sum_eq_zero; intro w _
         rw [Matrix.single, Matrix.of_apply,
-          if_neg (by rintro ⟨_, h2⟩; exact hy h2.symm), mul_zero]
+          ite_eq_right (by rintro ⟨_, h2⟩; exact hy h2.symm), mul_zero]
       rw [hzero, zero_mul]
     · intro h; exact absurd (Finset.mem_univ u) h
   by_cases huv : u = v
@@ -1178,8 +1179,8 @@ theorem chiral_PST_open_mirror
     have hU0 : NormedSpace.exp (-(Complex.I * ((0 : ℝ) : ℂ)) • (0 : Matrix V V ℂ)) = 1 := by
       simp
     simp only [noisyEvolve, hrate, hU0, hρ, mul_zero, Real.exp_zero, Complex.ofReal_one,
-      if_true, one_mul, Matrix.conjTranspose_one, Matrix.one_mul, Matrix.mul_one,
-      Matrix.single_apply_same, and_self]
+      ite_true, one_mul, Matrix.conjTranspose_one, Matrix.mul_one,
+      Matrix.single_apply_same]
     norm_num
   · -- u ≠ v: the rank-one symmetric-qubit projector `Q` at time `π`.
     set B : Matrix V V ℂ :=
@@ -1193,10 +1194,7 @@ theorem chiral_PST_open_mirror
       simp only [hBdef, Matrix.add_apply, Matrix.single_apply]
       by_cases hxu : u = x <;> by_cases hxv : v = x <;> by_cases hyu : u = y <;>
         by_cases hyv : v = y <;> simp_all <;>
-        first
-          | (exact absurd (hxu.trans hxv.symm) huv)
-          | (exact absurd (hyu.trans hyv.symm) huv)
-          | tauto
+        tauto
     -- `B · B = 2 • B` (each in-block product sums two ones).
     have hBB : B * B = (2 : ℂ) • B := by
       ext x z
@@ -1204,24 +1202,24 @@ theorem chiral_PST_open_mirror
       simp only [Matrix.smul_apply, smul_eq_mul, hBval x z]
       by_cases hx : x = u ∨ x = v
       · by_cases hz : z = u ∨ z = v
-        · rw [if_pos ⟨hx, hz⟩,
+        · rw [ite_eq_left ⟨hx, hz⟩,
               show (∑ y, B x y * B y z) = ∑ y ∈ ({u, v} : Finset V), B x y * B y z from ?_]
           · rw [Finset.sum_pair huv, hBval x u, hBval u z, hBval x v, hBval v z,
-                if_pos ⟨hx, Or.inl rfl⟩, if_pos ⟨Or.inl rfl, hz⟩,
-                if_pos ⟨hx, Or.inr rfl⟩, if_pos ⟨Or.inr rfl, hz⟩]
+                ite_eq_left ⟨hx, Or.inl rfl⟩, ite_eq_left ⟨Or.inl rfl, hz⟩,
+                ite_eq_left ⟨hx, Or.inr rfl⟩, ite_eq_left ⟨Or.inr rfl, hz⟩]
             ring
           · symm
             apply Finset.sum_subset (Finset.subset_univ _)
             intro y _ hy
             simp only [Finset.mem_insert, Finset.mem_singleton, not_or] at hy
             have hyne : ¬ (y = u ∨ y = v) := by rintro (h | h); exact hy.1 h; exact hy.2 h
-            rw [hBval y z, if_neg (fun hc => hyne hc.1), mul_zero]
-        · rw [if_neg (by rintro ⟨_, h⟩; exact hz h), mul_zero]
+            rw [hBval y z, ite_eq_right (fun hc => hyne hc.1), mul_zero]
+        · rw [ite_eq_right (by rintro ⟨_, h⟩; exact hz h), mul_zero]
           apply Finset.sum_eq_zero; intro y _
-          rw [hBval y z, if_neg (by rintro ⟨_, hyz⟩; exact hz hyz), mul_zero]
-      · rw [if_neg (by rintro ⟨h, _⟩; exact hx h), mul_zero]
+          rw [hBval y z, ite_eq_right (by rintro ⟨_, hyz⟩; exact hz hyz), mul_zero]
+      · rw [ite_eq_right (by rintro ⟨h, _⟩; exact hx h), mul_zero]
         apply Finset.sum_eq_zero; intro y _
-        rw [hBval x y, if_neg (by rintro ⟨hxb, _⟩; exact hx hxb), zero_mul]
+        rw [hBval x y, ite_eq_right (by rintro ⟨hxb, _⟩; exact hx hxb), zero_mul]
     -- hence `Q = ½ B` is idempotent.
     have hQidem : Q * Q = Q := by
       rw [hQdef, Matrix.smul_mul, Matrix.mul_smul, hBB, smul_smul, smul_smul]
@@ -1240,11 +1238,10 @@ theorem chiral_PST_open_mirror
     have hUvu : NormedSpace.exp (-(Complex.I * (Real.pi : ℂ)) • Q) v u = -1 := by
       rw [hU]
       simp only [Matrix.sub_apply, Matrix.one_apply, Matrix.smul_apply, smul_eq_mul,
-        if_neg (Ne.symm huv)]
-      rw [hQval v u, hBval v u, if_pos ⟨Or.inr rfl, Or.inl rfl⟩]; ring
+        ite_eq_right (Ne.symm huv)]
+      rw [hQval v u, hBval v u, ite_eq_left ⟨Or.inr rfl, Or.inl rfl⟩]; ring
     -- conjugation `(v, v)`-entry `= U v u · conj(U v u) = (-1)(-1) = 1 ≠ 0`.
-    simp only [noisyEvolve, hrate, mul_zero, Real.exp_zero, Complex.ofReal_one,
-      if_pos rfl, one_mul]
+    simp only [noisyEvolve, hrate, mul_zero, Real.exp_zero, Complex.ofReal_one]
     rw [hρ, hconj, hUvu]
     simp
 
@@ -1340,8 +1337,8 @@ theorem openSystemPST_iff_closed_unitary_PST
         = Matrix.single u u (1 : ℂ) := by
       funext x y; rw [Matrix.single_apply]
       by_cases h : u = x ∧ u = y
-      · rw [if_pos ⟨h.1.symm, h.2.symm⟩, if_pos h]
-      · rw [if_neg (fun hc => h ⟨hc.1.symm, hc.2.symm⟩), if_neg h]
+      · rw [ite_eq_left ⟨h.1.symm, h.2.symm⟩, ite_eq_left h]
+      · rw [ite_eq_right (fun hc => h ⟨hc.1.symm, hc.2.symm⟩), ite_eq_right h]
     -- the conjugation `(U |u⟩⟨u| U†)_{v,v} = U v u · conj (U v u) = ‖U v u‖².
     have hconj : (U * Matrix.single u u (1 : ℂ) * Uᴴ) v v
         = U v u * (starRingEnd ℂ) (U v u) := by
@@ -1351,20 +1348,20 @@ theorem openSystemPST_iff_closed_unitary_PST
           · rw [Matrix.single_apply_same, mul_one]
           · intro w _ hw
             rw [Matrix.single, Matrix.of_apply,
-              if_neg (by rintro ⟨h1, _⟩; exact hw h1.symm), mul_zero]
+              ite_eq_right (by rintro ⟨h1, _⟩; exact hw h1.symm), mul_zero]
           · intro h; exact absurd (Finset.mem_univ u) h
         rw [hUS, Matrix.conjTranspose_apply]; rfl
       · intro y _ hy
         have hzero : (U * Matrix.single u u (1 : ℂ)) v y = 0 := by
           rw [Matrix.mul_apply]; apply Finset.sum_eq_zero; intro w _
           rw [Matrix.single, Matrix.of_apply,
-            if_neg (by rintro ⟨_, h2⟩; exact hy h2.symm), mul_zero]
+            ite_eq_right (by rintro ⟨_, h2⟩; exact hy h2.symm), mul_zero]
         rw [hzero, zero_mul]
       · intro h; exact absurd (Finset.mem_univ u) h
     -- assemble: diagonal damping factor is `1`.
     have hev : (noisyEvolve H N t (fun x y => if x = u ∧ y = u then (1:ℂ) else 0)) v v
         = (U * Matrix.single u u (1 : ℂ) * Uᴴ) v v := by
-      simp only [noisyEvolve, if_true, one_mul, ← hU, hρ]
+      simp only [noisyEvolve, ite_true, one_mul, ← hU, hρ]
     rw [hev, hconj, Complex.mul_conj]
     norm_cast
     exact Complex.normSq_eq_norm_sq _
@@ -1424,7 +1421,7 @@ theorem openSystem_bachmanTamon [Nonempty V]
     (P : EquitablePartition G I)
     {H : Matrix V V ℂ} {Hbar : Matrix I I ℂ} (hH : H = P.cellInflate Hbar)
     (N : NoiseModel V)
-    (u v : V) (hcell : P.cells u ≠ P.cells v)
+    (u v : V) (_hcell : P.cells u ≠ P.cells v)
     (hu : P.cellCard (P.cells u) = 1) :
     OpenSystemPST H N u v →
       OpenSystemPST (Hbar * P.cellSupport) (N.quotient P) (P.cells u) (P.cells v) := by
@@ -1462,10 +1459,10 @@ theorem openSystem_bachmanTamon [Nonempty V]
       = NormedSpace.exp (-(Complex.I * (t : ℂ)) • (Hbar * P.cellSupport))
           (P.cells v) (P.cells u) := by
     rw [Matrix.mul_apply, Finset.sum_eq_single (P.cells v)]
-    · rw [EquitablePartition.cellInclusion, Matrix.of_apply, if_pos rfl, one_mul]
+    · rw [EquitablePartition.cellInclusion, Matrix.of_apply, ite_eq_left rfl, one_mul]
     · intro l _ hl
       rw [EquitablePartition.cellInclusion, Matrix.of_apply,
-        if_neg (fun hc => hl hc.symm), zero_mul]
+        ite_eq_right (fun hc => hl hc.symm), zero_mul]
     · intro hmem; exact absurd (Finset.mem_univ _) hmem
   rw [hL, hR] at hentry
   rw [← hentry]

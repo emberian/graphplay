@@ -41,7 +41,7 @@ We carry all four threads:
     with `4k`-dimensional fermionic Hilbert space organized as cells indexed
     by joint parity sectors (§2).
 2.  A spectral disassembly: the chip's operator system sits in the Tower-3
-    non-commutative coherent algebra of D5, the parity-sector partition is a
+    non-commutative coherent algebra of `NonCommutativeCoherent`, the parity-sector partition is a
     genuine `QuantumEquitablePartition`, and — the de-hollowed headline — the
     chip's **designated Hamiltonian** compresses onto the parity sectors to a
     genuinely **block-diagonal** effective Hamiltonian
@@ -83,7 +83,7 @@ References:
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.Combinatorics.SimpleGraph.Basic
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Complex.Basic
 import Mathlib.Data.ZMod.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
@@ -422,10 +422,10 @@ theorem parityFactor_orth (s t : ParitySector C.layout) (v : C.layout.V)
     -- `s v, t v ∈ ZMod 2` are distinct, so one is `0` and the other `1`.
     by_cases hsv : s v = 0
     · have htv : t v ≠ 0 := fun hc => hv (hsv.trans hc.symm)
-      rw [if_pos hsv, if_neg htv]
+      rw [ite_eq_left hsv, ite_eq_right htv]
     · have htv : t v = 0 := by
         revert hv hsv; generalize s v = a; generalize t v = b; revert a b; decide
-      rw [if_neg hsv, if_pos htv]; ring
+      rw [ite_eq_right hsv, ite_eq_left htv]; ring
   set c := paritySign (s v)
   set P := C.parityOp v
   rw [hsign, Matrix.smul_mul, Matrix.mul_smul, smul_smul]
@@ -450,7 +450,7 @@ theorem sectorProjector_orth (s t : ParitySector C.layout) (h : s ≠ t) :
   -- A vertex where the two sectors disagree.
   obtain ⟨v₀, hv₀⟩ : ∃ v, s v ≠ t v := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     exact h (funext hcon)
   unfold sectorProjector
   -- Peel `f_s v₀` and `f_t v₀` off the fronts of the two products.
@@ -485,7 +485,7 @@ theorem noncommProd_image {α β γ : Type*} [DecidableEq α] [Monoid γ]
     (f : β → γ) (comm) :
     (s.image g).noncommProd f comm
       = s.noncommProd (fun a => f (g a))
-          (fun x hx y hy hxy => comm (Finset.mem_image_of_mem g hx)
+          (fun _x hx _y hy hxy => comm (Finset.mem_image_of_mem g hx)
             (Finset.mem_image_of_mem g hy)
             (fun h => hxy (hg hx hy h))) := by
   classical
@@ -625,7 +625,7 @@ theorem parityFactorBit_sum (v : C.layout.V) :
     rw [Finset.sum_insert (by decide), Finset.sum_singleton]
   rw [h2]
   unfold parityFactorBit paritySign
-  simp only [if_pos rfl, if_neg (by decide : (1 : ZMod 2) ≠ 0), one_smul, neg_smul]
+  simp only [ite_eq_right (by decide : (1 : ZMod 2) ≠ 0), one_smul, neg_smul]
   match_scalars <;> norm_num
 
 /-- Any two bit-indexed parity factors commute (polynomials in commuting
@@ -738,7 +738,7 @@ parity-conserving, then the joint-parity sectors form a
 `QuantumEquitablePartition` of `C.opSystem` indexed by
 `ParitySector C.layout`.
 
-This is the Tower-3 / D5 non-commutative coherent-algebra statement applied
+This is the Tower-3 non-commutative coherent-algebra statement applied
 to the parity-conserving operator system. -/
 noncomputable def parityQuantumEquitablePartition (_ : C.IsParityConserving) :
     QuantumEquitablePartition C.n C.opSystem (ParitySector C.layout) where
@@ -1055,7 +1055,7 @@ theorem Zlog_commute_totalParity : T.Zlog * T.totalParity = T.totalParity * T.Zl
   -- `-` to the front; the cores agree by `Commute c₀₁ c₂₃` (`hC`).
   calc (Complex.I • c01) * (-(c01 * c23))
       = -(Complex.I • (c01 * (c01 * c23))) := by
-        simp only [Matrix.smul_mul, Matrix.mul_neg, smul_neg]
+        simp only [Matrix.smul_mul, Matrix.mul_neg]
     _ = -(Complex.I • ((c01 * c23) * c01)) := by
         -- `c01` commutes with `c01 * c23` (with itself and, by `hC`, with `c23`).
         rw [((Commute.refl c01).mul_right hC).eq]
@@ -1196,7 +1196,7 @@ theorem braid_lifts_to_quotient_unitary
     (BD : C.BraidData M)
     (P : EquitablePartition C.chipQuotientGraph (ParitySector C.layout))
     (hP : P.cells = BD.decoration.label)
-    -- CORRECTNESS FIX (propagated from `TQFT.braid_factors_through_cellUniform`):
+    -- Formulation note:
     -- the locality hypothesis is genuinely needed — a bare unitary braid need
     -- not preserve cell-uniformity; each elementary braid must lie in the
     -- coherent algebra of the parity-sector partition.
@@ -1222,7 +1222,7 @@ theorem braid_composition_quotient
     {M : ModularData (ParitySector C.layout)} (BD : C.BraidData M)
     (P : EquitablePartition C.chipQuotientGraph (ParitySector C.layout))
     (hP : P.cells = BD.decoration.label)
-    -- CORRECTNESS FIX (propagated from `TQFT.braid_factors_through_cellUniform`):
+    -- Formulation note:
     -- the per-braid locality hypothesis is genuinely needed (see above).
     (hLocal : ∀ (k : Fin BD.numStrands) (φ : ParitySector C.layout → ℂ),
         (∀ x y, BD.decoration.label x = BD.decoration.label y → φ x = φ y) →
@@ -1279,7 +1279,7 @@ structure ParamManifold where
 the parameter manifold, whose value at each open `U` is the chip's operator
 system at the *generic* parameter in `U`, and whose global section is the
 nominal chip Hamiltonian. -/
-def paramSheaf (PM : ParamManifold) (_hPC : C.IsParityConserving) :
+def paramSheaf (_PM : ParamManifold) (_hPC : C.IsParityConserving) :
     Type := PUnit
 
 /-- A **U(1) gauge field on the chip**: the per-trijunction-loop magnetic
@@ -1391,7 +1391,7 @@ parity-sector logical space is realized to arbitrary precision `ε > 0` by an
 *actual braid word* `w`: the word's representation is genuinely unitary and is
 within `ε` of `U` entrywise.
 
-HONEST RESTATEMENT (replaces a false `sorry`).  The previous `payoff1` asserted
+Formulation note.  The previous `payoff1` asserted
 *exact* cell-uniform PST `IsCellUniformPST … BG.τ` realized by a single
 braid-gate CTQW.  That statement is **mathematically false**: the spectrum of a
 single `exp(−iτH)` restricted to an invariant subspace lies on a one-parameter
@@ -1422,7 +1422,7 @@ theorem payoff1_braiding_realizes_logical_gate
 
 /-! ### 6.2.  Parity-uniform-symmetric noise model
 
-In our D8 vocabulary (`Graphplay/Dowsing/NoiseEquitable.lean`), the natural
+In the dissipative-partition vocabulary (`Graphplay/Dowsing/NoiseEquitable.lean`), the natural
 noise model on the chip is one whose Lindblad jump operators all *commute
 with* each parity operator `parityOp v` — that is, the jump operators
 preserve every joint-parity sector.
@@ -1497,7 +1497,7 @@ This is the Tower-6-sheaf upgrade of "topologically-protected gates require
 flat connections": drift-invisibility (the parity-sector partition is preserved
 under drift) is *exactly* flatness.
 
-CORRECTNESS FIX (replaces a *false* prior statement and its `sorry`): the prior
+Formulation note: the prior
 RHS `∃ σ, σ.CrossConstant P.cells` is **vacuously `True`** — `ChiralSigning.trivial`
 is always cross-constant — so the iff was not a theorem.  We pin the witness to the
 genuine *flux-induced* signing `F.toChiralSigning` and use the honest
@@ -1506,7 +1506,7 @@ which is genuinely equivalent to flatness.  This delegates to the proven
 `flat_iff_partition_preserved`. -/
 theorem payoff3_drift_iff_flat
     (PM : ParamManifold) (hPC : C.IsParityConserving)
-    (P : EquitablePartition C.chipQuotientGraph (ParitySector C.layout))
+    (_P : EquitablePartition C.chipQuotientGraph (ParitySector C.layout))
     (F : C.fluxField) :
     -- `F` is flat **iff** the flux-dressed walk is drift-invisible: on every loop
     -- `γ`, the drifted flux `F` has the same Wilson holonomy as the nominal flux.
@@ -1576,7 +1576,7 @@ Putting it all together, here is the honest separation.
 
 1. If a Majorana-1 chip's noise model is *not* `parityConserving`, then the
    logical error rate fails to track the operator-system breaking score
-   `BreakingScore P` of `NoiseEquitable.lean` D8.
+   `BreakingScore P` of `NoiseEquitable.lean`.
 2. If the chip exhibits PST between distant tetrons, the flux configuration
    in the intervening region must be flat in the lattice-gauge sense (§6.3).
 3. Two physically-different chip layouts whose trijunction graphs are

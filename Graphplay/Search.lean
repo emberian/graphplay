@@ -49,7 +49,7 @@ theorem WeightedGraph.searchHamiltonian_transpose_of_symm
   rw [hsymm v u]
   by_cases h : u = v
   · subst h; simp
-  · rw [if_neg (fun hc => h hc.1.symm), if_neg (fun hc => h hc.1)]
+  · rw [ite_eq_right (fun hc => h hc.1.symm), ite_eq_right (fun hc => h hc.1)]
 
 /-- **The search evolution is symmetric when the adjacency is.**  Since
 `H = -γ·A − P_M` is symmetric (`searchHamiltonian_transpose_of_symm`), and
@@ -158,11 +158,11 @@ noncomputable def EquitablePartition.refineByMarked
       apply Finset.sum_congr rfl
       intro z _
       by_cases hz : P.cells z = i'
-      · rw [if_pos hz]
+      · rw [ite_eq_left hz]
         by_cases hb : decide (z ∈ M) = b'
-        · rw [if_pos hb, if_pos (Prod.ext hz hb)]
-        · rw [if_neg hb, if_neg (fun h => hb (congrArg Prod.snd h))]
-      · rw [if_neg hz, if_neg (fun h => hz (congrArg Prod.fst h))]
+        · rw [ite_eq_left hb, ite_eq_left (Prod.ext hz hb)]
+        · rw [ite_eq_right hb, ite_eq_right (fun h => hb (congrArg Prod.snd h))]
+      · rw [ite_eq_right hz, ite_eq_right (fun h => hz (congrArg Prod.fst h))]
     rw [reduce x, reduce y]
     -- Case on whether cell `i'` is empty.
     by_cases hcell : ∃ w : V, P.cells w = i'
@@ -175,27 +175,27 @@ noncomputable def EquitablePartition.refineByMarked
                   (∑ z, (if P.cells z = i' then G.adj s z else 0)) else 0) := by
         intro s
         by_cases hbm : decide (w ∈ M) = b'
-        · rw [if_pos hbm]
+        · rw [ite_eq_left hbm]
           apply Finset.sum_congr rfl
           intro z _
           by_cases hz : P.cells z = i'
-          · rw [if_pos hz, if_pos hz]
+          · rw [ite_eq_left hz, ite_eq_left hz]
             have hiff : (z ∈ M) ↔ (w ∈ M) := hM z w (hz.trans hw.symm)
-            rw [if_pos (by rw [decide_eq_decide.mpr hiff]; exact hbm)]
-          · rw [if_neg hz, if_neg hz]
-        · rw [if_neg hbm]
+            rw [ite_eq_left (by rw [decide_eq_decide.mpr hiff]; exact hbm)]
+          · rw [ite_eq_right hz, ite_eq_right hz]
+        · rw [ite_eq_right hbm]
           apply Finset.sum_eq_zero
           intro z _
           by_cases hz : P.cells z = i'
-          · rw [if_pos hz]
+          · rw [ite_eq_left hz]
             have hiff : (z ∈ M) ↔ (w ∈ M) := hM z w (hz.trans hw.symm)
-            rw [if_neg (by rw [decide_eq_decide.mpr hiff]; exact hbm)]
-          · rw [if_neg hz]
+            rw [ite_eq_right (by rw [decide_eq_decide.mpr hiff]; exact hbm)]
+          · rw [ite_eq_right hz]
       rw [gate_const x, gate_const y]
       by_cases hbm : decide (w ∈ M) = b'
-      · rw [if_pos hbm, if_pos hbm]
+      · rw [ite_eq_left hbm, ite_eq_left hbm]
         exact P.uniform i i' x y hx1 hy1
-      · rw [if_neg hbm, if_neg hbm]
+      · rw [ite_eq_right hbm, ite_eq_right hbm]
     · -- Cell `i'` empty: both sums are zero.
       have hzero : ∀ s : V,
           (∑ z, (if P.cells z = i' then
@@ -203,7 +203,7 @@ noncomputable def EquitablePartition.refineByMarked
         intro s
         apply Finset.sum_eq_zero
         intro z _
-        rw [if_neg (fun hz => hcell ⟨z, hz⟩)]
+        rw [ite_eq_right (fun hz => hcell ⟨z, hz⟩)]
       rw [hzero x, hzero y]
 
 /-- The cell-uniform subspace of an equitable partition: vectors that are
@@ -255,23 +255,23 @@ theorem markedProjector_cellUniformCombo
     · intro ib _ hne
       have : P'.cellUniformVec ib v = 0 := by
         unfold EquitablePartition.cellUniformVec
-        rw [if_neg]; rw [hcellv]; exact fun h => hne h.symm
+        rw [ite_eq_right]; rw [hcellv]; exact fun h => hne h.symm
       rw [this, mul_zero]
     · intro h; exact absurd (Finset.mem_univ _) h
   -- LHS.
   by_cases hvM : v ∈ M
-  · rw [if_pos hvM, collapse w, collapse ((markedDiag I).mulVec w)]
+  · rw [ite_eq_left hvM, collapse w, collapse ((markedDiag I).mulVec w)]
     -- `b₀ = true` since `v ∈ M`.
     have hb : b₀ = true := by rw [hb₀]; exact decide_eq_true hvM
     -- `(markedDiag.mulVec w) (i₀,b₀) = w (i₀,b₀)`.
     have hmd : ((markedDiag I).mulVec w) (i₀, b₀) = w (i₀, b₀) := by
       simp only [Matrix.mulVec, dotProduct, markedDiag]
       rw [Finset.sum_eq_single (i₀, b₀)]
-      · rw [if_pos ⟨rfl, hb⟩, one_mul]
-      · intro jb _ hne; rw [if_neg (fun h => hne h.1.symm), zero_mul]
+      · rw [ite_eq_left ⟨rfl, hb⟩, one_mul]
+      · intro jb _ hne; rw [ite_eq_right (fun h => hne h.1.symm), zero_mul]
       · intro h; exact absurd (Finset.mem_univ _) h
     rw [hmd]
-  · rw [if_neg hvM, collapse ((markedDiag I).mulVec w)]
+  · rw [ite_eq_right hvM, collapse ((markedDiag I).mulVec w)]
     -- `b₀ = false`, so the marked diagonal kills this coefficient.
     have hb : b₀ = false := by rw [hb₀]; exact decide_eq_false hvM
     have hmd : ((markedDiag I).mulVec w) (i₀, b₀) = 0 := by
@@ -280,7 +280,7 @@ theorem markedProjector_cellUniformCombo
       intro jb _
       by_cases h : (i₀, b₀) = jb ∧ (i₀, b₀).2 = true
       · exfalso; have : b₀ = true := h.2; rw [hb] at this; exact Bool.noConfusion this
-      · rw [if_neg h, zero_mul]
+      · rw [ite_eq_right h, zero_mul]
     rw [hmd, zero_mul]
 
 /-- **Bounded-sector quotient theorem for search.**  Restricted to the cell-
@@ -334,13 +334,13 @@ theorem search_quotient_reduction
       apply Finset.sum_congr rfl; intro z _; ring
     · -- `∑ z, (if v = z ∧ v ∈ M then 1 else 0) * ψ z = if v ∈ M then ψ v else 0`.
       by_cases hvM : v ∈ M
-      · rw [if_pos hvM, Finset.sum_eq_single v]
-        · rw [if_pos ⟨rfl, hvM⟩, one_mul]
-        · intro z _ hzv; rw [if_neg (fun h => hzv h.1.symm), zero_mul]
+      · rw [ite_eq_left hvM, Finset.sum_eq_single v]
+        · rw [ite_eq_left ⟨rfl, hvM⟩, one_mul]
+        · intro z _ hzv; rw [ite_eq_right (fun h => hzv h.1.symm), zero_mul]
         · intro h; exact absurd (Finset.mem_univ v) h
-      · rw [if_neg hvM]
+      · rw [ite_eq_right hvM]
         apply Finset.sum_eq_zero; intro z _
-        rw [if_neg (fun h => hvM h.2), zero_mul]
+        rw [ite_eq_right (fun h => hvM h.2), zero_mul]
   rw [hdecomp]
   -- Step 2: adjacency part via `restrict_eq_symmQuotient` on `P'`.
   have hadj : G.adj.mulVec ψ
@@ -420,14 +420,14 @@ theorem cellEmbed_mulVec_massVec (P : EquitablePartition G I)
   simp only [massVec]
   rw [Finset.sum_eq_single (P.cells v)]
   · unfold EquitablePartition.cellUniformVec
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     have hne' : (Real.sqrt (P.cellCard (P.cells v)) : ℂ) ≠ 0 := by
       rw [Ne, Complex.ofReal_eq_zero]
       exact ne_of_gt (Real.sqrt_pos.mpr (hne (P.cells v)))
     field_simp
   · intro i _ hi
     unfold EquitablePartition.cellUniformVec
-    rw [if_neg (fun h => hi h.symm), mul_zero]
+    rw [ite_eq_right (fun h => hi h.symm), mul_zero]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- **Generator-level search intertwining through the cell-embedding.**  Packaging
@@ -524,12 +524,12 @@ theorem markedProj_cellEmbed (P : EquitablePartition G I) (M : Finset V)
     · intro ib _ hib
       have : P'.cellUniformVec ib m = 0 := by
         unfold EquitablePartition.cellUniformVec
-        rw [if_neg (fun h => hib h.symm)]
+        rw [ite_eq_right (fun h => hib h.symm)]
       rw [this, mul_zero]
     · intro h; exact absurd (Finset.mem_univ _) h
   have hev : ∀ m : V, P'.cellUniformVec (P'.cells m) m
       = (1 : ℂ) / (Real.sqrt (P'.cellCard (P'.cells m)) : ℂ) := by
-    intro m; unfold EquitablePartition.cellUniformVec; rw [if_pos rfl]
+    intro m; unfold EquitablePartition.cellUniformVec; rw [ite_eq_left rfl]
   -- Rewrite the LHS as a sum depending only on `P'.cells m`, gated by `(cells m).2`.
   rw [show (∑ m, if m ∈ M then ((cellEmbed P').mulVec z) m else 0)
         = ∑ m, (if (P'.cells m).2 = true
@@ -541,12 +541,12 @@ theorem markedProj_cellEmbed (P : EquitablePartition G I) (M : Finset V)
     apply Finset.sum_congr rfl
     intro ib _
     by_cases hb : ib.2 = true
-    · rw [if_pos hb]
+    · rw [ite_eq_left hb]
       have hconst : ∀ m ∈ Finset.univ.filter (fun m => P'.cells m = ib),
           (if (P'.cells m).2 = true
               then z (P'.cells m) * (1 / (Real.sqrt (P'.cellCard (P'.cells m)) : ℂ)) else 0)
             = z ib * (1 / (Real.sqrt (P'.cellCard ib) : ℂ)) := by
-        intro m hm; rw [Finset.mem_filter] at hm; rw [hm.2, if_pos hb]
+        intro m hm; rw [Finset.mem_filter] at hm; rw [hm.2, ite_eq_left hb]
       rw [Finset.sum_congr rfl hconst, Finset.sum_const, nsmul_eq_mul]
       have hcardeq : ((Finset.univ.filter (fun m => P'.cells m = ib)).card : ℂ)
           = (P'.cellCard ib : ℂ) := by
@@ -562,17 +562,17 @@ theorem markedProj_cellEmbed (P : EquitablePartition G I) (M : Finset V)
             = (P'.cellCard ib : ℂ) := by
           rw [← Complex.ofReal_mul, Real.mul_self_sqrt (P'.cellCard_nonneg ib)]
         rw [← hsq]; field_simp
-    · rw [if_neg hb]
+    · rw [ite_eq_right hb]
       apply Finset.sum_eq_zero
-      intro m hm; rw [Finset.mem_filter] at hm; rw [hm.2, if_neg hb]
+      intro m hm; rw [Finset.mem_filter] at hm; rw [hm.2, ite_eq_right hb]
   · apply Finset.sum_congr rfl
     intro m _
     rw [hpt m, hev m]
     have hmem : (m ∈ M) ↔ (P'.cells m).2 = true := by
       show (m ∈ M) ↔ (P.cells m, decide (m ∈ M)).2 = true; simp
     by_cases hmM : m ∈ M
-    · rw [if_pos hmM, if_pos (hmem.mp hmM)]
-    · rw [if_neg hmM, if_neg (fun h => hmM (hmem.mpr h))]
+    · rw [ite_eq_left hmM, ite_eq_left (hmem.mp hmM)]
+    · rw [ite_eq_right hmM, ite_eq_right (fun h => hmM (hmem.mpr h))]
 
 end CellEmbedLift
 
@@ -679,9 +679,9 @@ theorem optimal_search_lift
     apply Finset.sum_congr rfl
     intro m _
     by_cases h : m ∈ M
-    · rw [if_pos h, if_pos h]
+    · rw [ite_eq_left h, ite_eq_left h]
       simp only [Matrix.mulVec, dotProduct, mul_one]
-    · rw [if_neg h, if_neg h, zero_div]
+    · rw [ite_eq_right h, ite_eq_right h, zero_div]
 
 /-- The infinite-attached-tail special case (Bernard–Tamon–Vinet–Xie,
 arXiv:2211.14704): the distance-from-attachment partitions on an infinite tail

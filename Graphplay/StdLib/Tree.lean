@@ -169,7 +169,7 @@ Stated for the computable vertex count. -/
 def Tree.numEdges (d : ℕ) : ℕ := 2 ^ d - 2
 
 /-- For `d ≥ 1`, `numEdges = numVertices − 1`, the defining tree identity. -/
-theorem Tree.numEdges_eq (d : ℕ) (hd : 1 ≤ d) :
+theorem Tree.numEdges_eq (d : ℕ) (_hd : 1 ≤ d) :
     Tree.numEdges d = Tree.numVertices d - 1 := by
   unfold Tree.numEdges Tree.numVertices
   have : 1 ≤ 2 ^ d := Nat.one_le_two_pow
@@ -220,7 +220,7 @@ theorem _root_.Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh
     ∃ i, B ≤ hA.eigenvalues i := by
   classical
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   set c : W → ℝ := fun i => ‖inner ℂ (hA.eigenvectorBasis i) (toLp 2 x)‖ ^ 2 with hc
   have hcnn : ∀ i, 0 ≤ c i := fun i => by rw [hc]; positivity
   have hnum : (star x ⬝ᵥ (A *ᵥ x)).re = ∑ i, (hA.eigenvalues i) * c i :=
@@ -232,7 +232,7 @@ theorem _root_.Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh
   have hsumpos : 0 < ∑ i, c i := by rw [← hden]; exact hdenpos
   obtain ⟨j, _, hjpos⟩ : ∃ j ∈ Finset.univ, 0 < c j := by
     by_contra h
-    push_neg at h
+    push Not at h
     exact absurd hsumpos (not_lt.mpr (Finset.sum_nonpos (fun i _ => h i (Finset.mem_univ i))))
   have hlt : ∑ i, (hA.eigenvalues i) * c i < ∑ i, B * c i := by
     apply Finset.sum_lt_sum
@@ -264,7 +264,7 @@ private noncomputable def treeWitness (d : ℕ) : Fin (Tree.numVertices d) → �
 
 private theorem treeWitness_eq_zero (d : ℕ) (i : Fin (Tree.numVertices d))
     (h0 : i.val ≠ 0) (h1 : i.val ≠ 1) (h2 : i.val ≠ 2) : treeWitness d i = 0 := by
-  unfold treeWitness; rw [if_neg h0, if_neg h1, if_neg h2]
+  unfold treeWitness; rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2]
 
 private noncomputable def treeSupp (d : ℕ) (hd : 2 ≤ d) :
     Finset (Fin (Tree.numVertices d)) :=
@@ -308,7 +308,7 @@ private theorem treeSupp_expand (d : ℕ) (hd : 2 ≤ d)
 
 private theorem treeWitness_v0 (d : ℕ) (hd : 2 ≤ d) :
     treeWitness d ⟨0, by have := tree_three_le d hd; omega⟩ = (Real.sqrt 2 : ℂ) := by
-  unfold treeWitness; rw [if_pos rfl]
+  unfold treeWitness; rw [ite_eq_left rfl]
 private theorem treeWitness_v1 (d : ℕ) (hd : 2 ≤ d) :
     treeWitness d ⟨1, by have := tree_three_le d hd; omega⟩ = 1 := by
   unfold treeWitness; norm_num
@@ -320,12 +320,12 @@ private theorem star_treeWitness (d : ℕ) (i : Fin (Tree.numVertices d)) :
     star (treeWitness d i) = treeWitness d i := by
   unfold treeWitness
   by_cases h0 : i.val = 0
-  · simp only [if_pos h0, Complex.star_def, Complex.conj_ofReal]
+  · simp only [ite_eq_left h0, Complex.star_def, Complex.conj_ofReal]
   · by_cases h1 : i.val = 1
-    · simp only [if_neg h0, if_pos h1, star_one]
+    · simp only [ite_eq_right h0, ite_eq_left h1, star_one]
     · by_cases h2 : i.val = 2
-      · simp only [if_neg h0, if_neg h1, if_pos h2, star_one]
-      · simp only [if_neg h0, if_neg h1, if_neg h2, star_zero]
+      · simp only [ite_eq_right h0, ite_eq_right h1, ite_eq_left h2, star_one]
+      · simp only [ite_eq_right h0, ite_eq_right h1, ite_eq_right h2, star_zero]
 
 private theorem sum_star_treeWitness_restrict (d : ℕ) (hd : 2 ≤ d)
     (g : Fin (Tree.numVertices d) → ℂ) :
@@ -360,8 +360,8 @@ private theorem tree_numerator (d : ℕ) (hd : 2 ≤ d) :
   have a20 : Tree.AdjNat 2 0 := by unfold Tree.AdjNat; omega
   have a12 : ¬ Tree.AdjNat 1 2 := by unfold Tree.AdjNat; omega
   have a21 : ¬ Tree.AdjNat 2 1 := by unfold Tree.AdjNat; omega
-  simp only [if_neg a00, if_neg a11, if_neg a22, if_pos a01, if_pos a10, if_pos a02,
-    if_pos a20, if_neg a12, if_neg a21]
+  simp only [ite_eq_right a00, ite_eq_right a11, ite_eq_right a22, ite_eq_left a01, ite_eq_left a10, ite_eq_left a02,
+    ite_eq_left a20, ite_eq_right a12, ite_eq_right a21]
   rw [treeWitness_v0 d hd, treeWitness_v1 d hd, treeWitness_v2 d hd]
   have hcast : (↑(Real.sqrt 2) * (0 * ↑(Real.sqrt 2) + 1 * 1 + 1 * 1)
         + 1 * (1 * ↑(Real.sqrt 2) + 0 * 1 + 0 * 1)
@@ -487,9 +487,9 @@ private theorem UT2_mul_inv : UT2 * UT2inv = 1 := by
   have h2 : tr2 * tr2 = 2 := tr2_sq
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.one_apply, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+    simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
     first | linear_combination (1/2 : ℂ) * h2 | linear_combination (-1/2 : ℂ) * h2
-          | ring | norm_num
+          | ring
 
 set_option maxHeartbeats 1000000 in
 private theorem UT2_isUnit : IsUnit UT2 :=
@@ -499,9 +499,9 @@ private theorem UT2_isUnit : IsUnit UT2 :=
     have h2 : tr2 * tr2 = 2 := tr2_sq
     ext i j
     fin_cases i <;> fin_cases j <;>
-      simp [Matrix.one_apply, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
       first | linear_combination (1/4 : ℂ) * h2 | linear_combination (-1/4 : ℂ) * h2
-            | ring | norm_num⟩, rfl⟩
+            | ring⟩, rfl⟩
 
 private theorem UT2inv_eq : UT2⁻¹ = UT2inv :=
   Matrix.inv_eq_right_inv UT2_mul_inv
@@ -522,7 +522,7 @@ private theorem tree2_eq_conj_diag :
   fin_cases i <;> fin_cases j <;>
     simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
     first | linear_combination (1/2 : ℂ) * h2 | linear_combination (-1/2 : ℂ) * h2
-          | ring | norm_num
+          | ring
 
 /-- Scaled diagonalization: `s • A = U·diag(s√2, 0, -s√2)·U⁻¹`. -/
 private theorem smul_tree2_eq_conj_diag (s : ℂ) :
@@ -592,7 +592,7 @@ private theorem tree2_entry12_at_time :
     push_cast; ring
   have he2 : NormedSpace.exp (-(-(Complex.I * (Real.pi : ℂ)))) = -1 := by
     rw [neg_neg, ← Complex.exp_eq_exp_ℂ,
-      show Complex.I * (Real.pi : ℂ) = (Real.pi : ℝ) * Complex.I by push_cast; ring,
+      show Complex.I * (Real.pi : ℂ) = (Real.pi : ℝ) * Complex.I by ring,
       Complex.exp_ofReal_mul_I, Real.cos_pi, Real.sin_pi]
     push_cast; ring
   rw [he1, he2]
@@ -600,7 +600,7 @@ private theorem tree2_entry12_at_time :
 
 end Tree2PST
 
-/-- **`T₂ = K_{1,2}` leaf-to-leaf PST — PROVEN.**
+/-- **`T₂ = K_{1,2}` leaf-to-leaf PST.**
 `‖exp(-i(π/√2)·A(T₂))₁₂‖ = 1`.
 
 The depth-2 complete binary tree `T₂` (root `0`, leaves `1, 2`,

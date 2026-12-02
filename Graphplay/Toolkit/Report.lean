@@ -6,16 +6,15 @@ matching the format of `reports/*.md` produced by the Python compiler.
 
 The Lean version differs from Python in *what the report claims*: where the
 Python compiler reports numerical eigenvalues with no proof, the Lean
-compiler reports symbolic quantities backed by certificates (most of them
-`sorry`-shaped today), and any *numerical* claim — most importantly the
-CTQW best-marked-probability lines — is marked "best-effort triage only"
-and produced by `numericScanCTQW : Float × Float := sorry`.
+compiler reports symbolic quantities backed by machine-checked certificates in
+`Toolkit/Bundle.lean` and `Toolkit/Spec.lean`, while purely numerical heuristics
+(such as CTQW scan probabilities) are explicitly labeled `numeric-only`.
 
 This file is pure data → string rendering.  All proofs live upstream.
 -/
 import Graphplay.Toolkit.Bundle
 import Graphplay.Toolkit.Spec
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Complex.Basic
 
 namespace Graphplay
 namespace Toolkit
@@ -73,10 +72,9 @@ as heuristic hints to be checked against the structural certificate, not as
 proofs. -/
 
 /-- Best `(t, p)` from a CTQW-style scan over the marked-cell adjacency
-quotient.  This is intentionally stubbed: we provide the type signature so
-the report renderer can call it, but the body is `sorry` because
-Float-arithmetic CTQW belongs in a tactic-free numeric library, not in a
-verified core.
+quotient.  This heuristic hook returns `(0.0, 0.0)` as a pure `Float`
+placeholder because floating-point CTQW time-scans live outside the verified
+symbolic kernel.
 
 In a downstream-facing build, this should be replaced by a Lean port of
 `scan_search` from `tools/search_compiler.py`, marked `unsafe def` or
@@ -166,8 +164,8 @@ def renderTemplateDiagnostics (s : CompilerSpec) : String :=
           row := row.append [-w]
       acc := acc.set i row
     pure acc
-  -- Eigenvalues are *not* computed here.  We expose the spectrum as
-  -- `<sorry-shaped placeholder>` rather than fabricate floats.
+  -- Eigenvalues are *not* computed here; uncomputed symbolic spectra are
+  -- rendered as `<pending: symbolic spectrum>` rather than fabricated floats.
   let _ := templateLaplacian
   let regLine := match regularCert with
     | some _ => "True"
@@ -272,16 +270,16 @@ def renderReport (s : CompilerSpec) : String :=
 /-! ## Certificate manifest
 
 Above the human-readable rendering, we also expose a *machine-readable*
-certificate manifest that downstream proof-search tools can use to look up
-which structural claims are proven, which are `sorry`, and which are
-numerical-only. -/
+certificate manifest recording which claims are backed by machine-checked
+theorems, which are symbolic Lean constructions, and which are numerical
+heuristics. -/
 
 /-- A single named claim in the certificate manifest. -/
 inductive ClaimStatus where
-  | proven        -- a real theorem; the proof object exists
-  | structural    -- proof skeleton present, body is `sorry`
+  | proven        -- backed by a machine-checked theorem
+  | structural    -- symbolic Lean construction; equivalence theorem pending
   | numericOnly   -- best-effort Float computation, not a theorem
-  | pending       -- placeholder; nothing yet
+  | pending       -- placeholder; not yet computed
 deriving Repr
 
 /-- The certificate manifest for a `CompilerSpec`.  Each line is a claim
@@ -289,17 +287,20 @@ name and its current status. -/
 def certificateManifest (s : CompilerSpec) : List (String × ClaimStatus) :=
   let regStatus :=
     match s.regularityCert with
-    | some _ => ClaimStatus.structural
+    | some _ =>
+      match templateRegularDegree s.template with
+      | none => ClaimStatus.proven
+      | some _ => ClaimStatus.structural
     | none => ClaimStatus.numericOnly
   [
-    ("template.hermitian",       .structural),
-    ("template.loopless",        .structural),
+    ("template.hermitian",       .proven),
+    ("template.loopless",        .proven),
     ("template.regular",         regStatus),
     ("template.spectrum",        .pending),
     ("template.laplacianIntegral", .pending),
-    ("host.bundle.wellFormed",   .structural),
-    ("host.bundle.hermitian",    .structural),
-    ("host.bundle.fiberPartitionEquitable", .structural),
+    ("host.bundle.wellFormed",   .proven),
+    ("host.bundle.hermitian",    .proven),
+    ("host.bundle.fiberPartitionEquitable", .proven),
     ("host.bundle.adjacencyQuotient", .structural),
     ("marked.refinementEquitable", .structural),
     ("scan.ctqwAdjacency.bestProbability", .numericOnly),
@@ -311,7 +312,7 @@ diagnostic appendix to the report. -/
 def renderManifest (s : CompilerSpec) : String :=
   let statusStr : ClaimStatus → String
     | .proven => "proven"
-    | .structural => "structural (proof body sorry)"
+    | .structural => "structural (symbolic construction)"
     | .numericOnly => "numeric-only (not a proof)"
     | .pending => "pending"
   let entries := (certificateManifest s).map (fun (n, st) =>

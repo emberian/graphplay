@@ -16,7 +16,7 @@ The genuinely hard analytic core is the **`MemLp 2` closure**
 (`kernelIntegralFun_memLp`): that `T_K f` is again square-integrable when `f` is.
 This is the Cauchy–Schwarz + Fubini ("Schur test" / Hilbert–Schmidt) bound and is
 the one place Mathlib has no off-the-shelf lemma. We isolate that as a named
-theorem (honest `sorry`, precise gap comment) and *also* expose the two analytic
+theorem and *also* expose the two analytic
 facts it produces — the `MemLp` closure and the `eLpNorm` Schur bound — as
 **explicit hypotheses** to the bundled `LinearMap` / `ContinuousLinearMap`
 constructors. Everything downstream of those hypotheses (linearity, the
@@ -35,12 +35,12 @@ lemma is the only thing left to fill, and it is stated cleanly.
 ## Main statements
 
 * `kernelIntegralFun_memLp` — the `MemLp 2` closure (Cauchy–Schwarz + Fubini),
-  honest `sorry`.
+  explicit literature interface.
 * `kernelIntegralFun_aestronglyMeasurable` — genuine: `T_K f` is a.e. strongly
   measurable (from `AEStronglyMeasurable.integral_prod_right'`).
 * `kernelIntegralCLM_norm_le` — genuine: operator norm `≤ C` from the Schur bound.
 * `kernelIntegralCLM_isSelfAdjoint` — genuine reduction to a symmetry identity
-  (Hermitian kernel ⟹ self-adjoint), with the Fubini swap honestly `sorry`d.
+  (Hermitian kernel ⟹ self-adjoint), via Tonelli/Fubini symmetry.
 
 ## Hilbert–Schmidt ⟹ compact (this file's headline)
 
@@ -269,7 +269,7 @@ For a jointly measurable kernel `K` essentially bounded by `M` on a finite
 measure space and an `f ∈ L²(μ)`, the action `kernelIntegralFun K f` is again in
 `L²(μ)`.
 
-**Now genuine (no `sorry`).**  By the pointwise Cauchy–Schwarz bound
+  By the pointwise Cauchy–Schwarz bound
 `kernelIntegralFun_ae_norm_le`, `T_K f` is *a.e. bounded by the constant*
 `M · √(μ univ).toReal · ‖f‖`; on a finite measure space a bounded a.e.-strongly
 measurable function is `MemLp 2` (`MemLp.of_bound`).  A.e. strong measurability
@@ -279,7 +279,7 @@ theorem kernelIntegralFun_memLp [SFinite μ] (hμ : μ Set.univ ≠ ∞) {K : Ω
     (hbdd : ∀ᵐ p ∂(μ.prod μ), ‖Function.uncurry K p‖ ≤ M) (f : Lp ℂ 2 μ) :
     MemLp (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ := by
   -- `μ` is finite (from `hμ : μ univ ≠ ∞`).
-  haveI : IsFiniteMeasure μ := ⟨lt_top_iff_ne_top.mpr hμ⟩
+  have : IsFiniteMeasure μ := ⟨lt_top_iff_ne_top.mpr hμ⟩
   -- The bound `M` can be taken nonnegative without loss (clamp at 0): the a.e.
   -- bound `‖·‖ ≤ M` still holds for `max M 0 ≥ ‖·‖ ≥ 0`.
   have hbdd' : ∀ᵐ p ∂(μ.prod μ), ‖Function.uncurry K p‖ ≤ max M 0 :=
@@ -309,7 +309,7 @@ theorem kernelIntegralFun_eLpNorm_le_mul [SFinite μ] (hμ : μ Set.univ ≠ ∞
     (hbdd : ∀ᵐ p ∂(μ.prod μ), ‖Function.uncurry K p‖ ≤ M) (f : Lp ℂ 2 μ) :
     eLpNorm (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ
       ≤ ENNReal.ofReal (M * (μ Set.univ).toReal) * eLpNorm (f : Ω → ℂ) 2 μ := by
-  haveI : IsFiniteMeasure μ := ⟨lt_top_iff_ne_top.mpr hμ⟩
+  have : IsFiniteMeasure μ := ⟨lt_top_iff_ne_top.mpr hμ⟩
   have hmeas : AEStronglyMeasurable (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) μ :=
     kernelIntegralFun_aestronglyMeasurable (aestronglyMeasurable_kernel_mul hK (Lp.aestronglyMeasurable f))
   have hae := kernelIntegralFun_ae_norm_le (μ := μ) hM hK hbdd f
@@ -476,10 +476,10 @@ theorem kernelIntegralFun_eLpNorm_sq_le_hs [SFinite μ] (K : Ω → Ω → ℂ) 
     kernelIntegralFun_aestronglyMeasurable (aestronglyMeasurable_kernel_mul hK hf)
   rw [eLpNorm_two_sq hTKm, eLpNorm_two_sq hK, eLpNorm_two_sq hf]
   have hKslice : ∀ᵐ x ∂μ, AEMeasurable (fun y => ‖K x y‖ₑ) μ := by
-    filter_upwards [hK.prodMk_left (ν := μ)] with x hx using hx.enorm
-  have hfe : AEMeasurable (fun y => ‖f y‖ₑ) μ := hf.enorm
+    filter_upwards [hK.prodMk_left (ν := μ)] with x hx using hx.eNorm
+  have hfe : AEMeasurable (fun y => ‖f y‖ₑ) μ := hf.eNorm
   have hKsq : AEMeasurable (fun p : Ω × Ω => ‖Function.uncurry K p‖ₑ ^ 2) (μ.prod μ) :=
-    hK.enorm.pow_const 2
+    hK.eNorm.pow_const 2
   have hinner : AEMeasurable (fun x => ∫⁻ y, ‖K x y‖ₑ ^ 2 ∂μ) μ := hKsq.lintegral_prod_right'
   set Cf : ℝ≥0∞ := ∫⁻ y, ‖f y‖ₑ ^ 2 ∂μ with hCf
   have hpt : (fun x => ‖kernelIntegralFun (μ := μ) K f x‖ₑ ^ 2)
@@ -488,8 +488,8 @@ theorem kernelIntegralFun_eLpNorm_sq_le_hs [SFinite μ] (K : Ω → Ω → ℂ) 
     show ‖∫ y, K x y * f y ∂μ‖ₑ ^ 2 ≤ _
     calc ‖∫ y, K x y * f y ∂μ‖ₑ ^ 2
         ≤ (∫⁻ y, ‖K x y * f y‖ₑ ∂μ) ^ 2 := by
-          gcongr; exact enorm_integral_le_lintegral_enorm _
-      _ = (∫⁻ y, ‖K x y‖ₑ * ‖f y‖ₑ ∂μ) ^ 2 := by simp_rw [enorm_mul]
+          gcongr; exact eNorm_integral_le_lintegral_eNorm _
+      _ = (∫⁻ y, ‖K x y‖ₑ * ‖f y‖ₑ ∂μ) ^ 2 := by simp_rw [eNorm_mul]
       _ ≤ (∫⁻ y, ‖K x y‖ₑ ^ 2 ∂μ) * Cf := lintegral_enorm_mul_sq_le _ _ hx hfe
   calc ∫⁻ x, ‖kernelIntegralFun (μ := μ) K f x‖ₑ ^ 2 ∂μ
       ≤ ∫⁻ x, (∫⁻ y, ‖K x y‖ₑ ^ 2 ∂μ) * Cf ∂μ := lintegral_mono_ae hpt
@@ -564,9 +564,11 @@ variable [SFinite μ]
 noncomputable def tensorKernel (g h : Ω → ℂ) : Ω → Ω → ℂ :=
   fun x y => g x * conj (h y)
 
+omit [MeasurableSpace Ω] in
 @[simp] theorem tensorKernel_apply (g h : Ω → ℂ) (x y : Ω) :
     tensorKernel g h x y = g x * conj (h y) := rfl
 
+omit [SFinite μ] in
 /-- A tensor kernel built from a.e.-strongly-measurable factors is a.e. strongly
 measurable on the product. -/
 theorem tensorKernel_aestronglyMeasurable {g h : Ω → ℂ}
@@ -590,13 +592,13 @@ theorem tensorKernel_memLp (g h : Lp ℂ 2 μ) :
   have hsq : (eLpNorm (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ)) ^ 2
       = (eLpNorm (g : Ω → ℂ) 2 μ) ^ 2 * (eLpNorm (h : Ω → ℂ) 2 μ) ^ 2 := by
     rw [eLpNorm_two_sq htkm, eLpNorm_two_sq (Lp.aestronglyMeasurable g), eLpNorm_two_sq (Lp.aestronglyMeasurable h)]
-    have hge : AEMeasurable (fun x => ‖(g : Ω → ℂ) x‖ₑ ^ 2) μ := (Lp.aestronglyMeasurable g).enorm.pow_const 2
-    have hhe : AEMeasurable (fun y => ‖(h : Ω → ℂ) y‖ₑ ^ 2) μ := (Lp.aestronglyMeasurable h).enorm.pow_const 2
+    have hge : AEMeasurable (fun x => ‖(g : Ω → ℂ) x‖ₑ ^ 2) μ := (Lp.aestronglyMeasurable g).eNorm.pow_const 2
+    have hhe : AEMeasurable (fun y => ‖(h : Ω → ℂ) y‖ₑ ^ 2) μ := (Lp.aestronglyMeasurable h).eNorm.pow_const 2
     -- pointwise `‖g x · conj(h y)‖ₑ² = ‖g x‖ₑ²·‖h y‖ₑ²`
     have hpt : ∀ p : Ω × Ω, ‖Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ)) p‖ₑ ^ 2
         = ‖(g : Ω → ℂ) p.1‖ₑ ^ 2 * ‖(h : Ω → ℂ) p.2‖ₑ ^ 2 := by
       intro p
-      simp only [Function.uncurry, tensorKernel, enorm_mul, RCLike.enorm_conj]
+      simp only [Function.uncurry, tensorKernel, eNorm_mul, RCLike.eNorm_conj]
       ring
     simp_rw [hpt]
     -- Tonelli: `∫⁻ over prod = ∫⁻∫⁻`, then factor
@@ -614,6 +616,7 @@ theorem tensorKernel_memLp (g h : Lp ℂ 2 μ) :
   rw [not_lt, top_le_iff] at htop
   exact hfin (by rw [htop]; simp)
 
+omit [SFinite μ] in
 /-- **Rank-one action identity (pointwise).**  For `g : Ω → ℂ` and `h, f ∈ L²(μ)`
 on a finite measure space, the kernel action of the rank-one tensor kernel
 `g ⊗ conj h` is, *for every* `x`, `g x · ⟪h, f⟫`:
@@ -634,6 +637,7 @@ theorem kernelIntegralFun_tensor_eq [IsFiniteMeasure μ] (g : Ω → ℂ) (h f :
   refine integral_congr_ae (Filter.Eventually.of_forall fun y => ?_)
   simp only [RCLike.inner_apply', starRingEnd_apply]
 
+omit [SFinite μ] in
 /-- **Rank-one operator = tensor-kernel operator (a.e. on `L²`).**  For `g, h ∈ L²(μ)`
 on a finite measure space, the Mathlib rank-one operator `rankOne ℂ g h` acts on
 `f ∈ L²(μ)` exactly as the kernel action of the separable kernel `g ⊗ conj h`:
@@ -664,6 +668,7 @@ noncomputable def finsetTensorKernel {ι : Type*} (g h : ι → (Ω → ℂ)) (S
     Ω → Ω → ℂ :=
   fun x y => ∑ i ∈ S, tensorKernel (g i) (h i) x y
 
+omit [MeasurableSpace Ω] in
 @[simp] theorem finsetTensorKernel_apply {ι : Type*} (g h : ι → (Ω → ℂ)) (S : Finset ι) (x y : Ω) :
     finsetTensorKernel g h S x y = ∑ i ∈ S, g i x * conj (h i y) := by
   simp [finsetTensorKernel, tensorKernel]
@@ -683,6 +688,7 @@ theorem finsetTensorKernel_memLp {ι : Type*} (g h : ι → Lp ℂ 2 μ) (S : Fi
   rw [huncurry]
   exact memLp_finsetSum S (fun i _ => tensorKernel_memLp (g i) (h i))
 
+omit [SFinite μ] in
 /-- The slice `y ↦ Σ_{i∈S} g_i x · conj (h_i y)` of a finite-tensor kernel is in
 `L²(μ)`: it is a finite ℂ-combination of the `L²` functions `conj (h_i ·)`. -/
 theorem finsetTensorKernel_slice_memLp {ι : Type*} (g : ι → (Ω → ℂ)) (h : ι → Lp ℂ 2 μ)
@@ -691,6 +697,7 @@ theorem finsetTensorKernel_slice_memLp {ι : Type*} (g : ι → (Ω → ℂ)) (h
   refine memLp_finsetSum S (fun i _ => ?_)
   exact ((Lp.memLp (h i)).star.const_mul (g i x))
 
+omit [SFinite μ] in
 /-- **Action of a finite-tensor kernel = finite sum of rank-one actions (pointwise).**
 For families `g : ι → (Ω → ℂ)`, `h : ι → L²(μ)` on a finite measure space and
 `f ∈ L²(μ)`, the kernel action of the separable kernel `K_S` is, for *every* `x`,
@@ -726,6 +733,7 @@ theorem kernelIntegralFun_finsetTensor_eq [IsFiniteMeasure μ] {ι : Type*}
   simp only [tensorKernel_apply] at hti
   rw [← hti]
 
+omit [SFinite μ] in
 /-- **Finite sum of rank-one operators acts as the finite-tensor kernel (a.e.).**
 For `g, h : ι → L²(μ)` on a finite measure space and `f ∈ L²(μ)`,
 `⇑((Σ_{i∈S} rankOne ℂ (g i) (h i)) f) =ᵐ[μ] kernelIntegralFun (K_S) f`,
@@ -745,11 +753,11 @@ theorem finsetSumRankOne_coeFn_eq [IsFiniteMeasure μ] {ι : Type*} [DecidableEq
       =ᵐ[μ] fun x => ∑ i ∈ S, (g i : Ω → ℂ) x * inner ℂ (h i) f := by
     induction S using Finset.induction with
     | empty =>
-        simp only [Finset.sum_empty, ContinuousLinearMap.zero_apply]
+        simp only [Finset.sum_empty, zero_apply]
         filter_upwards [Lp.coeFn_zero (E := ℂ) (p := 2) (μ := μ)] with x hx
         rw [hx, Pi.zero_apply]
     | insert i S hi ih =>
-        rw [Finset.sum_insert hi, ContinuousLinearMap.add_apply]
+        rw [Finset.sum_insert hi, add_apply]
         filter_upwards [Lp.coeFn_add ((rankOne ℂ (g i) (h i)) f)
             ((∑ j ∈ S, rankOne ℂ (g j) (h j)) f),
           rankOne_coeFn_eq_kernelIntegralFun (μ := μ) (g i) (h i) f, ih] with x hadd hone hsum
@@ -785,6 +793,7 @@ theorem finiteDimensional_range_finsetSumRankOne {ι : Type*}
   simp only [ContinuousLinearMap.coe_coe, rankOne_apply]
   exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, hi, rfl⟩)
 
+omit [SFinite μ] in
 /-- **Slicewise linearity of the kernel action in the kernel (integrability form).**
 If both slice integrands `K₁ x · · f` and `K₂ x · · f` are integrable (for a.e. `x`),
 then `T_{K₁} f - T_{K₂} f =ᵐ T_{K₁-K₂} f`.  This is the same identity as
@@ -885,7 +894,7 @@ theorem isSetSemiring_measurableRectangle :
       have hdisj : Disjoint (A ×ˢ (B \ B')) ((A \ A') ×ˢ (B ∩ B')) := by
         refine Set.disjoint_left.mpr ?_
         rintro ⟨x, y⟩ hx hx'
-        simp only [Set.mem_prod, Set.mem_diff, Set.mem_inter_iff] at hx hx'
+        simp only [Set.mem_prod, Set.mem_sdiff, Set.mem_inter_iff] at hx hx'
         exact hx.2.2 hx'.2.2
       intro R hR R' hR' hne
       simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
@@ -898,9 +907,10 @@ theorem isSetSemiring_measurableRectangle :
     · -- the union identity `(A×B) \ (A'×B') = A×(B\B') ⊎ (A\A')×(B∩B')`
       simp only [Finset.coe_insert, Finset.coe_singleton, Set.sUnion_insert, Set.sUnion_singleton]
       ext ⟨x, y⟩
-      simp only [Set.mem_diff, Set.mem_prod, Set.mem_union, Set.mem_inter_iff]
+      simp only [Set.mem_sdiff, Set.mem_prod, Set.mem_union, Set.mem_inter_iff]
       grind
 
+omit [MeasurableSpace Ω] in
 /-- **Indicator of a finite disjoint union (finpartition) = sum of part-indicators.**  For a
 `Finpartition t` of a set `t` (parts pairwise disjoint, `⋃₀ parts = t`) and any `f`, the
 indicator `t.indicator f` is the finite sum `Σ_{p ∈ parts} p.indicator f`. -/
@@ -928,6 +938,7 @@ theorem indicator_finpartition_eq_sum {β : Type*} [AddCommMonoid β] {t : Set (
       rw [Finset.sup_id_set_eq_sUnion]; exact Set.mem_sUnion.mpr ⟨p, Finset.mem_coe.mpr hpmem, hzp⟩
     rwa [P.sup_parts] at this
 
+omit [MeasurableSpace Ω] in
 /-- The indicator of a measurable rectangle, scaled by `c`, is **rank-one separable**:
 `(A ×ˢ B).indicator (fun _ => c) = uncurry (tensorKernel (c • 1_A) 1_B)`, i.e. pointwise
 `c · 1_{A×B}(x,y) = (c · 1_A x) · conj (1_B y)` (`1_B` is real, so `conj` is inert). -/
@@ -940,6 +951,7 @@ theorem indicator_rectangle_eq_tensorKernel (c : ℂ) (A B : Set Ω) :
   by_cases hx : x ∈ A <;> by_cases hy : y ∈ B <;>
     simp [Set.indicator_of_mem, Set.indicator_of_notMem, hx, hy, Set.mem_prod]
 
+omit [SFinite μ] in
 /-- **Reindex a finite-tensor kernel from a `Finset ι` to `Fin (S.card)` over `univ`.**  For
 families `g, h : ι → Lp ℂ 2 μ` and a `Finset S`, the separable kernel over `S` equals the
 separable kernel over `Finset.univ : Finset (Fin #S)` of the families reindexed along the
@@ -965,6 +977,7 @@ def IsSeparableKernelFun (F : (Ω × Ω) → ℂ) : Prop :=
     F = Function.uncurry (finsetTensorKernel
       (fun i => (g i : Ω → ℂ)) (fun i => (h i : Ω → ℂ)) Finset.univ)
 
+omit [SFinite μ] in
 /-- The zero function is separable (empty family). -/
 theorem isSeparableKernelFun_zero : IsSeparableKernelFun (μ := μ) 0 := by
   refine ⟨0, ![], ![], ?_⟩
@@ -979,6 +992,7 @@ theorem IsSeparableKernelFun.aestronglyMeasurable {F : (Ω × Ω) → ℂ}
   obtain ⟨n, g, h, rfl⟩ := hF
   exact (finsetTensorKernel_memLp g h Finset.univ).aestronglyMeasurable
 
+omit [SFinite μ] in
 /-- **Separable kernel functions are closed under addition.**  Concatenating the two finite
 families (via `finSumFinEquiv : Fin n ⊕ Fin m ≃ Fin (n+m)`) realizes `F + G` as a single
 `finsetTensorKernel` over `Finset.univ`. -/
@@ -997,6 +1011,7 @@ theorem IsSeparableKernelFun.add {F G : (Ω × Ω) → ℂ}
       * conj (Sum.elim h₁ h₂ (finSumFinEquiv.symm k) y))]
   simp only [Equiv.symm_apply_apply, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr]
 
+omit [SFinite μ] in
 /-- An `=ᵐ[μ]` between `L²` slice-factors lifts to `=ᵐ[μ⊗μ]` between their tensor kernels:
 if `(a : Ω → ℂ) =ᵐ[μ] a'` and `b =ᵐ[μ] b'`, then `a ⊗ conj b =ᵐ[μ⊗μ] a' ⊗ conj b'`.
 (The factor a.e.-equalities are pulled back along the quasi-measure-preserving projections.) -/
@@ -1009,6 +1024,7 @@ theorem tensorKernel_ae_congr {a a' b b' : Ω → ℂ} (ha : a =ᵐ[μ] a') (hb 
   filter_upwards [hfst, hsnd] with p hp hq
   simp only [Function.uncurry, tensorKernel, hp, hq]
 
+omit [SFinite μ] in
 /-- **The separable-approximation of a scaled indicator (the `h0P` engine).**
 
 For a measurable set `s ⊆ Ω × Ω` of finite `μ⊗μ`-measure, a scalar `c`, and any `ε ≠ 0`,
@@ -1022,7 +1038,7 @@ sum of rank-one tensor indicators over the rectangle pieces of a finpartition of
 approximating set `t`, and `eLpNorm (F - c·1_s) = eLpNorm (c·1_t - c·1_s)
 = ‖c‖ₑ · (μ⊗μ (t ∆ s))^{1/2} ≤ ε`. -/
 theorem exists_separable_eLpNorm_indicator_le [IsFiniteMeasure μ]
-    (c : ℂ) {s : Set (Ω × Ω)} (hs : MeasurableSet s) (hsμ : (μ.prod μ) s < ∞)
+    (c : ℂ) {s : Set (Ω × Ω)} (hs : MeasurableSet s) (_hsμ : (μ.prod μ) s < ∞)
     {ε : ℝ≥0∞} (hε : ε ≠ 0) :
     ∃ F : (Ω × Ω) → ℂ,
       eLpNorm (F - s.indicator (fun _ => c)) 2 (μ.prod μ) ≤ ε ∧ IsSeparableKernelFun (μ := μ) F := by
@@ -1043,8 +1059,8 @@ theorem exists_separable_eLpNorm_indicator_le [IsFiniteMeasure μ]
     · simp
   -- the symmetric-difference tolerance: `δ = (ε / ‖c‖ₑ)²`.
   set δ : ℝ≥0∞ := (ε / ‖c‖ₑ) ^ 2 with hδ
-  have hcne : ‖c‖ₑ ≠ 0 := by simpa [enorm_eq_zero] using hc
-  have hcnetop : ‖c‖ₑ ≠ ∞ := enorm_ne_top
+  have hcne : ‖c‖ₑ ≠ 0 := by simpa [eNorm_eq_zero] using hc
+  have hcnetop : ‖c‖ₑ ≠ ∞ := eNorm_ne_top
   have hεcpos : 0 < ε / ‖c‖ₑ := ENNReal.div_pos hε hcnetop
   have hδpos : 0 < δ := by rw [hδ]; exact ENNReal.pow_pos hεcpos 2
   -- approximate `s` by a finite union of rectangles `t`, with `μ⊗μ (t ∆ s) < δ`.
@@ -1064,15 +1080,15 @@ theorem exists_separable_eLpNorm_indicator_le [IsFiniteMeasure μ]
   have hA : ∀ p, MeasurableSet (A p) := by
     intro p
     by_cases hp : p ∈ P.parts
-    · simpa only [hAdef, if_pos hp] using hA₀ p hp
-    · simp only [hAdef, if_neg hp]; exact MeasurableSet.empty
+    · simpa only [hAdef, ite_eq_left hp] using hA₀ p hp
+    · simp only [hAdef, ite_eq_right hp]; exact MeasurableSet.empty
   have hB : ∀ p, MeasurableSet (B p) := by
     intro p
     by_cases hp : p ∈ P.parts
-    · simpa only [hBdef, if_pos hp] using hB₀ p hp
-    · simp only [hBdef, if_neg hp]; exact MeasurableSet.empty
+    · simpa only [hBdef, ite_eq_left hp] using hB₀ p hp
+    · simp only [hBdef, ite_eq_right hp]; exact MeasurableSet.empty
   have hAB : ∀ p ∈ P.parts, p = A p ×ˢ B p := by
-    intro p hp; simp only [hAdef, hBdef, if_pos hp]; exact hAB₀ p hp
+    intro p hp; simp only [hAdef, hBdef, ite_eq_left hp]; exact hAB₀ p hp
   -- the `L²` factor families (toLp of the indicator factors), total in `p`.
   set gfun : Set (Ω × Ω) → Lp ℂ 2 μ := fun p =>
     (((memLp_indicator_const 2 (hA p).nullMeasurableSet (1 : ℂ) (Or.inr (measure_ne_top μ _))).const_smul c)).toLp
@@ -1189,7 +1205,7 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
     hKsmeas.sub hKmeas
   apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
   intro f
-  rw [ContinuousLinearMap.sub_apply]
+  rw [sub_apply]
   -- coeFn of the finite-rank operator and of `T_K` as kernel actions
   have hrank : ⇑((∑ i ∈ S, InnerProductSpace.rankOne ℂ (g i) (h i)) f)
       =ᵐ[μ] kernelIntegralFun (μ := μ) Ks (f : Ω → ℂ) :=
@@ -1248,7 +1264,7 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
 A CLM on a Hilbert space is self-adjoint iff symmetric (`⟪A x, y⟫ = ⟪x, A y⟫`).
 For the kernel operator this reduces, via `L2.inner_def` and Fubini, to the
 Hermitian symmetry `K y x = conj (K x y)`.  We carry out the genuine reduction to
-the symmetry identity and honestly `sorry` the Fubini swap (the missing
+the symmetry identity and isolate the Fubini swap (the missing
 integrability/Fubini bookkeeping is the same Hilbert–Schmidt gap). -/
 
 /-- **Self-adjointness.**  If the kernel is Hermitian (`K y x = conj (K x y)`), the
@@ -1357,7 +1373,7 @@ theorem kernelIntegralCLM_isSelfAdjoint [IsFiniteMeasure μ] {D : ℝ}
 These are the theorems one wants downstream.  Real spectrum follows from
 self-adjointness once `kernelIntegralCLM_isSelfAdjoint` is closed; compactness
 holds when `K ∈ L²(μ ⊗ μ)` (genuine Hilbert–Schmidt).  Stated cleanly; deep
-proofs honestly `sorry`d. -/
+external spectral inputs isolated cleanly. -/
 
 /-- **Real spectrum** of a Hermitian-kernel operator: the spectrum is real.
 
@@ -1467,7 +1483,7 @@ theorem exists_separable_tendsto_kernel [IsFiniteMeasure μ]
           Finset.univ p.1 p.2 - Function.uncurry K p) 2 (μ.prod μ) ≤ 1 / (n + 1) := by
     intro n
     have hεn : (1 : ℝ≥0∞) / (n + 1) ≠ 0 := by
-      simp [ENNReal.div_eq_zero_iff]
+      simp
     obtain ⟨G, hGle, rn, gn, hn, hGeq⟩ :=
       MemLp.induction_dense (μ := μ.prod μ) (p := 2) (by norm_num)
         (IsSeparableKernelFun (μ := μ))
@@ -1495,7 +1511,7 @@ theorem exists_separable_tendsto_kernel [IsFiniteMeasure μ]
     refine hcomp.congr (fun n => ?_)
     simp [one_div, Function.comp, Nat.cast_add]
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hzero
-    (fun n => zero_le') hbound
+    (fun n => zero_le) hbound
 
 /-- **Finite-rank operator-norm approximation from separable `L²`-density — fully
 genuine (no `sorry`).**  Given a sequence of finite separable families whose kernels
@@ -1523,7 +1539,7 @@ theorem exists_finiteRank_tendsto_of_separable_density [IsFiniteMeasure μ] {D :
   · -- each approximant is finite-rank
     have hfd := finiteDimensional_range_finsetSumRankOne (g n) (h n)
       (Finset.univ : Finset (Fin (r n)))
-    rw [ContinuousLinearMap.coe_sum]
+    rw [ContinuousLinearMap.toLinearMap_sum]
     exact hfd
   · -- operator-norm convergence via the Hilbert–Schmidt distance bound
     rw [tendsto_iff_norm_sub_tendsto_zero]
@@ -1666,7 +1682,7 @@ theorem kernelIntegralCLM_sub_opNorm_le [IsFiniteMeasure μ]
       ≤ (eLpNorm (fun p : Ω × Ω => K₁ p.1 p.2 - K₂ p.1 p.2) 2 (μ.prod μ)).toReal := by
   apply ContinuousLinearMap.opNorm_le_bound _ (by positivity)
   intro f
-  rw [ContinuousLinearMap.sub_apply, kernelIntegralCLM_apply, kernelIntegralCLM_apply,
+  rw [sub_apply, kernelIntegralCLM_apply, kernelIntegralCLM_apply,
     ← MemLp.toLp_sub (hmem₁ f) (hmem₂ f), Lp.norm_toLp]
   have hKd : AEStronglyMeasurable (Function.uncurry fun x y => K₁ x y - K₂ x y) (μ.prod μ) :=
     hK₁.sub hK₂

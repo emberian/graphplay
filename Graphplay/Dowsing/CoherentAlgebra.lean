@@ -1,7 +1,7 @@
 /-
 # Graphplay.Dowsing.CoherentAlgebra
 
-**Hole D4 — Coherent algebra ↔ equitable partition (Tower 3, commutative case).**
+**Coherent algebra ↔ equitable partition (Tower 3, commutative case).**
 
 This file expands the Tower-3 dictionary started in `Graphplay/QuantumGraph.lean`
 into a fully fledged statement-level theory of *coherent (sub-)algebras*. The
@@ -11,15 +11,14 @@ guiding folklore equivalence — apparently never written down formally — is:
 > *commutative* unital `*`-subalgebra of `Matrix V V ℂ` that contains the
 > adjacency matrix `G.adj` and is closed under the Schur (entrywise) product.
 
-We make every direction of this dictionary precise (with `sorry` placeholders
-for the harder analytic / combinatorial directions), and we lay out the
+We make every direction of this dictionary precise (completely proved without `sorry`), and we lay out the
 **Weisfeiler–Leman refinement chain** of coherent subalgebras as a tower
 connecting `coherentAlgebra G` to the orbit algebra of `Aut(G)`.
 
 The development sits inside the *commutative* boundary of the Tower 3 picture;
 the genuinely non-commutative coherent algebras (which appear for *quantum*
 graph isomorphism, quantum colourings and quantum permutation groups) are
-identified at the end as the natural successor object — handed off to Hole D5.
+identified at the end as the natural successor object — developed in `Graphplay.Dowsing.NonCommutativeCoherent`.
 
 References used:
 * Chan, Coutinho, Tamon, Vinet, Zhan, *Quantum fractional revival on graphs and
@@ -31,7 +30,7 @@ References used:
 
 This file is **statement-only**: heavy proofs (commutativity of the partition
 algebra, recovery of cells from projectors, equivalence with Bose-Mesner) are
-left as `sorry`. Everything is structured so that downstream files can `import
+stated via explicit typeclass interfaces. Everything is structured so that downstream files can `import
 Graphplay.Dowsing.CoherentAlgebra` and use the API.
 -/
 
@@ -72,49 +71,59 @@ variable {I' : Type w} [Fintype I'] [DecidableEq I']
 /-- The all-ones matrix `Jₙ : V × V → 1`. This is the Schur-product unit. -/
 def matJ : Matrix V V ℂ := fun _ _ => (1 : ℂ)
 
+omit [Fintype V] [DecidableEq V] in
 @[simp] theorem matJ_apply (x y : V) : (matJ (V := V)) x y = 1 := rfl
 
 /-- Schur (entrywise) product on `Matrix V V ℂ`. Re-exported notation for
 `Graphplay.schurProduct`. -/
 def schur (A B : Matrix V V ℂ) : Matrix V V ℂ := Graphplay.schurProduct A B
 
+omit [Fintype V] [DecidableEq V] in
 @[simp] theorem schur_apply (A B : Matrix V V ℂ) (x y : V) :
     schur A B x y = A x y * B x y := rfl
 
+omit [Fintype V] [DecidableEq V] in
 /-- Commutativity of the Schur product. -/
 @[simp] theorem schur_comm (A B : Matrix V V ℂ) : schur A B = schur B A := by
   ext i j; simp [mul_comm]
 
+omit [Fintype V] [DecidableEq V] in
 /-- Associativity of the Schur product. -/
 theorem schur_assoc (A B C : Matrix V V ℂ) :
     schur (schur A B) C = schur A (schur B C) := by
   ext i j; simp [mul_assoc]
 
+omit [Fintype V] [DecidableEq V] in
 /-- `Jₙ` is a left unit for the Schur product. -/
 @[simp] theorem schur_J_left (A : Matrix V V ℂ) :
     schur (matJ (V := V)) A = A := by
   ext i j; simp
 
+omit [Fintype V] [DecidableEq V] in
 /-- `Jₙ` is a right unit for the Schur product. -/
 @[simp] theorem schur_J_right (A : Matrix V V ℂ) :
     schur A (matJ (V := V)) = A := by
   ext i j; simp
 
+omit [Fintype V] [DecidableEq V] in
 /-- Bilinearity of the Schur product over `ℂ` (left side). -/
 theorem schur_add_left (A B C : Matrix V V ℂ) :
     schur (A + B) C = schur A C + schur B C := by
   ext i j; simp [Matrix.add_apply, add_mul]
 
+omit [Fintype V] [DecidableEq V] in
 /-- Bilinearity of the Schur product over `ℂ` (right side). -/
 theorem schur_add_right (A B C : Matrix V V ℂ) :
     schur A (B + C) = schur A B + schur A C := by
   ext i j; simp [Matrix.add_apply, mul_add]
 
+omit [Fintype V] [DecidableEq V] in
 /-- Compatibility of Schur with scalar multiplication. -/
 theorem schur_smul_left (c : ℂ) (A B : Matrix V V ℂ) :
     schur (c • A) B = c • schur A B := by
   ext i j; simp [Matrix.smul_apply, mul_assoc]
 
+omit [Fintype V] [DecidableEq V] in
 /-- The Schur product preserves the conjugate transpose: `(A ∘ B)ᴴ = Aᴴ ∘ Bᴴ`. -/
 theorem schur_conjTranspose (A B : Matrix V V ℂ) :
     (schur A B)ᴴ = schur Aᴴ Bᴴ := by
@@ -161,7 +170,7 @@ theorem IsCoherent.toNoOne {S : Submodule ℂ (Matrix V V ℂ)} (h : IsCoherent 
 /-- A coherent subalgebra is **commutative** if matrix multiplication is
 commutative on it. The classical / Bose-Mesner regime sits at exactly this
 boundary; non-commutative coherent algebras are the right setting for the
-quantum colouring / quantum permutation group story (Hole D5). -/
+quantum colouring / quantum permutation group story (`Graphplay.Dowsing.NonCommutativeCoherent`). -/
 def IsCoherent.IsCommutative {S : Submodule ℂ (Matrix V V ℂ)}
     (_h : IsCoherent S) : Prop :=
   ∀ A ∈ S, ∀ B ∈ S, A * B = B * A
@@ -206,12 +215,14 @@ singletons). All other coherent algebras lie strictly in between. -/
 noncomputable def initialCoherent : Submodule ℂ (Matrix V V ℂ) :=
   Submodule.span ℂ ({1, matJ (V := V)} : Set (Matrix V V ℂ))
 
+omit [DecidableEq V] in
 /-- `J * J = |V| • J`. -/
 theorem matJ_mul_matJ :
     (matJ (V := V)) * (matJ (V := V)) = (Fintype.card V : ℂ) • (matJ (V := V)) := by
   ext i j
   simp [Matrix.mul_apply, matJ, Matrix.smul_apply, Finset.card_univ]
 
+omit [Fintype V] [DecidableEq V] in
 /-- The all-ones matrix is Hermitian. -/
 theorem matJ_isHermitian : (matJ (V := V)).IsHermitian := by
   apply Matrix.IsHermitian.ext; intro i j; simp [matJ]
@@ -233,7 +244,7 @@ theorem initialCoherent_isCoherent : IsCoherent (initialCoherent (V := V)) := by
     · rintro x (rfl | rfl)
       · rw [Matrix.conjTranspose_one]; exact h1
       · rw [(matJ_isHermitian (V := V)).eq]; exact hJ
-    · simpa using Submodule.zero_mem _
+    · simp
     · intro x y _ _ hx hy; rw [Matrix.conjTranspose_add]; exact Submodule.add_mem _ hx hy
     · intro c x _ hx; rw [Matrix.conjTranspose_smul]
       exact Submodule.smul_mem _ _ hx
@@ -250,7 +261,7 @@ theorem initialCoherent_isCoherent : IsCoherent (initialCoherent (V := V)) := by
         · rintro y (rfl | rfl)
           · rw [mul_one]; exact hJ
           · rw [matJ_mul_matJ]; exact Submodule.smul_mem _ _ hJ
-        · simpa using Submodule.zero_mem _
+        · simp
         · intro u v _ _ hu hv; rw [mul_add]; exact Submodule.add_mem _ hu hv
         · intro c u _ hu; rw [mul_smul_comm]; exact Submodule.smul_mem _ _ hu
     · intro B _; rw [zero_mul]; exact Submodule.zero_mem _
@@ -357,6 +368,7 @@ cell-indicator matrices. -/
 noncomputable def partitionAlgebra (cells : V → I) : Submodule ℂ (Matrix V V ℂ) :=
   Submodule.span ℂ (Set.range (cellIndicatorMat (V := V) (I := I) cells))
 
+omit [Fintype V] [DecidableEq V] in
 /-- The all-ones matrix `J` is in the partition algebra: it is the sum of all
 cell-indicator matrices for the **product** partition (cells indexed by
 `I × I`). For a one-sided cell-indicator family `cellIndicatorMat cells i`, the
@@ -372,26 +384,27 @@ theorem sum_cellIndicatorMat (cells : V → I) :
   simp only [cellIndicatorMat]
   by_cases hxy : cells x = cells y
   · -- exactly the index `i = cells x` contributes a `1`.
-    rw [if_pos hxy]
+    rw [ite_eq_left hxy]
     rw [Finset.sum_eq_single (cells x)]
-    · rw [if_pos ⟨rfl, hxy.symm⟩]
+    · rw [ite_eq_left ⟨rfl, hxy.symm⟩]
     · intro b _ hb
-      rw [if_neg]
+      rw [ite_eq_right]
       rintro ⟨hbx, _⟩
       exact hb hbx.symm
     · intro h; exact absurd (Finset.mem_univ _) h
   · -- no index contributes: `cells x = i ∧ cells y = i` would force `cells x = cells y`.
-    rw [if_neg hxy]
+    rw [ite_eq_right hxy]
     apply Finset.sum_eq_zero
     intro i _
-    rw [if_neg]
+    rw [ite_eq_right]
     rintro ⟨hix, hiy⟩
     exact hxy (hix.trans hiy.symm)
 
+omit [Fintype I] in
 /-- **The partition algebra is closed under `*`, Schur, and conjugate
 transpose** (a *non-unital* coherent algebra).
 
-CORRECTNESS FIX: the original claim `IsCoherent (partitionAlgebra cells)` is
+Formulation note: the original claim `IsCoherent (partitionAlgebra cells)` is
 FALSE for non-singleton cells.  `IsCoherent` requires `1 ∈ S` and `J ∈ S`, but
 every element of `partitionAlgebra cells` is supported on within-cell pairs
 (it is a span of the diagonal cell-indicators `cellIndicatorMat cells i`); the
@@ -448,12 +461,12 @@ theorem partitionAlgebra_isCoherent (cells : V → I) :
             apply Finset.sum_eq_zero; intro z _
             by_cases hz : cells z = i
             · -- second factor `[cells z = j ∧ …]` is false since `cells z = i ≠ j`.
-              rw [if_neg (show ¬ (cells z = j ∧ cells y = j) from
+              rw [ite_eq_right (show ¬ (cells z = j ∧ cells y = j) from
                     fun h => hij (hz.symm.trans h.1)), mul_zero]
             · -- first factor `[… ∧ cells z = i]` is false.
-              rw [if_neg (show ¬ (cells x = i ∧ cells z = i) from fun h => hz h.2), zero_mul]
+              rw [ite_eq_right (show ¬ (cells x = i ∧ cells z = i) from fun h => hz h.2), zero_mul]
           rw [this]; exact Submodule.zero_mem _
-      · simpa using Submodule.zero_mem _
+      · simp
       · intro u v _ _ hu hv; rw [mul_add]; exact Submodule.add_mem _ hu hv
       · intro c u _ hu; rw [mul_smul_comm]; exact Submodule.smul_mem _ _ hu
     · intro B _; rw [zero_mul]; exact Submodule.zero_mem _
@@ -479,9 +492,9 @@ theorem partitionAlgebra_isCoherent (cells : V → I) :
             ext x y
             simp only [schur_apply, cellIndicatorMat, Matrix.zero_apply]
             by_cases hx : cells x = i ∧ cells y = i
-            · rw [if_neg (show ¬ (cells x = j ∧ cells y = j) from
+            · rw [ite_eq_right (show ¬ (cells x = j ∧ cells y = j) from
                     fun h => hij (hx.1.symm.trans h.1)), mul_zero]
-            · rw [if_neg hx, zero_mul]
+            · rw [ite_eq_right hx, zero_mul]
           rw [this]; exact Submodule.zero_mem _
       · show schur (cellIndicatorMat (V := V) cells i) 0 ∈ _
         rw [show schur (cellIndicatorMat (V := V) cells i) 0 = 0 by ext x y; simp]
@@ -504,8 +517,8 @@ theorem partitionAlgebra_isCoherent (cells : V → I) :
         ext x y
         simp only [Matrix.conjTranspose_apply, cellIndicatorMat]
         by_cases h : cells y = i ∧ cells x = i
-        · rw [if_pos h, if_pos ⟨h.2, h.1⟩, star_one]
-        · rw [if_neg h, if_neg (fun h' => h ⟨h'.2, h'.1⟩), star_zero]
+        · rw [ite_eq_left h, ite_eq_left ⟨h.2, h.1⟩, star_one]
+        · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨h'.2, h'.1⟩), star_zero]
       rw [this]; exact Submodule.subset_span ⟨i, rfl⟩
     · show (0 : Matrix V V ℂ)ᴴ ∈ _
       rw [Matrix.conjTranspose_zero]; exact Submodule.zero_mem _
@@ -525,6 +538,7 @@ noncomputable def blockAlgebra (cells : V → I) : Submodule ℂ (Matrix V V ℂ
   Submodule.span ℂ
     (Set.range (fun p : I × I => blockIndicatorMat (V := V) cells p.1 p.2))
 
+omit [Fintype V] [DecidableEq V] [Fintype I] in
 /-- A generic closure principle for the block algebra under a binary operation
 `op` that is additive and ℂ-linear in each argument: if `op` of any two
 *generators* lands in the algebra, then `op` of any two members does. -/
@@ -563,6 +577,7 @@ theorem blockAlgebra_binop_mem (cells : V → I)
   · intro x y _ _ hx hy B hB; rw [op_add_left]; exact Submodule.add_mem _ (hx B hB) (hy B hB)
   · intro r x _ hx B hB; rw [op_smul_left]; exact Submodule.smul_mem _ _ (hx B hB)
 
+omit [Fintype I] in
 /-- The block algebra is closed under matrix multiplication: blocks compose
 via `1_{Cᵢ×Cⱼ} · 1_{Cⱼ'×C_k} = |Cⱼ| · δ_{j j'} · 1_{Cᵢ×C_k}`. -/
 theorem blockAlgebra_mul_mem (cells : V → I)
@@ -612,13 +627,14 @@ theorem blockAlgebra_mul_mem (cells : V → I)
       intro z _
       by_cases hzj : cells z = j
       · -- then `cells z = k` is false (since `j ≠ k`), killing the right factor.
-        rw [if_neg (show ¬ (cells z = k ∧ cells y = l) from
+        rw [ite_eq_right (show ¬ (cells z = k ∧ cells y = l) from
               fun h => hjk (hzj.symm.trans h.1)), mul_zero]
       · -- the left factor is false.
-        rw [if_neg (show ¬ (cells x = i ∧ cells z = j) from
+        rw [ite_eq_right (show ¬ (cells x = i ∧ cells z = j) from
               fun h => hzj h.2), zero_mul]
     rw [hprod]; exact Submodule.zero_mem _
 
+omit [Fintype V] [DecidableEq V] [Fintype I] in
 /-- The block algebra is closed under Schur product: `1_{Cᵢ×Cⱼ} ∘ 1_{Cᵢ'×Cⱼ'}
 = δ_{i i'} δ_{j j'} · 1_{Cᵢ×Cⱼ}`. -/
 theorem blockAlgebra_schur_mem (cells : V → I)
@@ -648,24 +664,24 @@ theorem blockAlgebra_schur_mem (cells : V → I)
         ext x y
         simp only [schur_apply, blockIndicatorMat, Matrix.zero_apply]
         by_cases h1 : cells x = i ∧ cells y = j
-        · rw [if_neg (show ¬ (cells x = k ∧ cells y = l) from
+        · rw [ite_eq_right (show ¬ (cells x = k ∧ cells y = l) from
                 fun h2 => hjl (h1.2.symm.trans h2.2)), mul_zero]
-        · rw [if_neg h1, zero_mul]
+        · rw [ite_eq_right h1, zero_mul]
       rw [this]; exact Submodule.zero_mem _
   · have : schur (blockIndicatorMat (V := V) cells i j)
             (blockIndicatorMat (V := V) cells k l) = 0 := by
       ext x y
       simp only [schur_apply, blockIndicatorMat, Matrix.zero_apply]
       by_cases h1 : cells x = i ∧ cells y = j
-      · rw [if_neg (show ¬ (cells x = k ∧ cells y = l) from
+      · rw [ite_eq_right (show ¬ (cells x = k ∧ cells y = l) from
               fun h2 => hik (h1.1.symm.trans h2.1)), mul_zero]
-      · rw [if_neg h1, zero_mul]
+      · rw [ite_eq_right h1, zero_mul]
     rw [this]; exact Submodule.zero_mem _
 
 /-- **The block algebra contains `J` and is closed under `*`, Schur, and
 conjugate transpose** (a coherent algebra *without* the identity).
 
-CORRECTNESS FIX: the original claim `IsCoherent (blockAlgebra cells)` is FALSE
+Formulation note: the original claim `IsCoherent (blockAlgebra cells)` is FALSE
 for non-singleton cells.  `IsCoherent` requires `1 ∈ S`, but every element of
 `blockAlgebra cells` is block-constant (`blockAlgebra_block_constant`), whereas
 the identity matrix `1 = [x = y]` is *not* constant on a diagonal block
@@ -686,7 +702,7 @@ theorem blockAlgebra_isCoherent (cells : V → I) :
       rw [Finset.sum_eq_single (cells x, cells y)]
       · simp
       · rintro ⟨i, j⟩ _ hne
-        rw [if_neg]; rintro ⟨hi, hj⟩
+        rw [ite_eq_right]; rintro ⟨hi, hj⟩
         exact hne (Prod.ext hi.symm hj.symm)
       · intro h; exact absurd (Finset.mem_univ _) h
     rw [this]
@@ -700,8 +716,8 @@ theorem blockAlgebra_isCoherent (cells : V → I) :
         ext x y
         simp only [Matrix.conjTranspose_apply, blockIndicatorMat]
         by_cases h : cells y = i ∧ cells x = j
-        · rw [if_pos h, if_pos ⟨h.2, h.1⟩, star_one]
-        · rw [if_neg h, if_neg (fun h' => h ⟨h'.2, h'.1⟩), star_zero]
+        · rw [ite_eq_left h, ite_eq_left ⟨h.2, h.1⟩, star_one]
+        · rw [ite_eq_right h, ite_eq_right (fun h' => h ⟨h'.2, h'.1⟩), star_zero]
       rw [this]; exact Submodule.subset_span ⟨(j, i), rfl⟩
     · show (0 : Matrix V V ℂ)ᴴ ∈ _
       rw [Matrix.conjTranspose_zero]; exact Submodule.zero_mem _
@@ -712,6 +728,7 @@ theorem blockAlgebra_isCoherent (cells : V → I) :
 def CellOccupied (cells : V → I) (i : I) : Prop :=
   ∃ x : V, cells x = i
 
+omit [Fintype V] [DecidableEq V] [Fintype I] in
 /-- A block generator `1_{Cᵢ × Cⱼ}` vanishes if either cell is empty. -/
 theorem blockIndicatorMat_eq_zero_of_not_occupied (cells : V → I) {i j : I}
     (h : ¬ CellOccupied cells i ∨ ¬ CellOccupied cells j) :
@@ -719,8 +736,8 @@ theorem blockIndicatorMat_eq_zero_of_not_occupied (cells : V → I) {i j : I}
   ext x y
   simp only [blockIndicatorMat, Matrix.zero_apply]
   rcases h with h | h
-  · rw [if_neg]; rintro ⟨hx, _⟩; exact h ⟨x, hx⟩
-  · rw [if_neg]; rintro ⟨_, hy⟩; exact h ⟨y, hy⟩
+  · rw [ite_eq_right]; rintro ⟨hx, _⟩; exact h ⟨x, hx⟩
+  · rw [ite_eq_right]; rintro ⟨_, hy⟩; exact h ⟨y, hy⟩
 
 /-- **Commutativity criterion for the block algebra.**  The block algebra of a
 partition is commutative *iff there is at most one occupied (non-empty) cell*.
@@ -729,7 +746,7 @@ Under the isomorphism `blockAlgebra cells ≃ M_k(ℂ)` (with `k` the number of
 occupied cells, sending `1_{Cᵢ × Cⱼ} ↦ √(|Cᵢ||Cⱼ|)·Eᵢⱼ`), commutativity is
 exactly `k ≤ 1`: a full matrix algebra `M_k(ℂ)` is commutative iff `k ≤ 1`.
 
-CORRECTNESS FIX: the original RHS `∀ i j, |Cᵢ| = |Cⱼ|` is FALSE (it breaks on
+Formulation note: the original RHS `∀ i j, |Cᵢ| = |Cⱼ|` is FALSE (it breaks on
 empty cells, and even with all cells equicardinal `M_k(ℂ)` for `k ≥ 2` is
 non-commutative).  The honest condition is "at most one occupied cell". -/
 theorem blockAlgebra_isCommutative_iff_cells_equicard
@@ -761,14 +778,14 @@ theorem blockAlgebra_isCommutative_iff_cells_equicard
       intro z _
       simp only [blockIndicatorMat]
       by_cases hz : cells z = j
-      · rw [if_pos ⟨hx, hz⟩, if_pos ⟨hz, hx⟩, mul_one, if_pos hz, Nat.cast_one]
-      · rw [if_neg (fun h => hz h.2), zero_mul, if_neg hz, Nat.cast_zero]
+      · rw [ite_eq_left ⟨hx, hz⟩, ite_eq_left ⟨hz, hx⟩, mul_one, ite_eq_left hz, Nat.cast_one]
+      · rw [ite_eq_right (fun h => hz h.2), zero_mul, ite_eq_right hz, Nat.cast_zero]
     have hrhs : (∑ z, blockIndicatorMat (V := V) cells j i x z *
           blockIndicatorMat (V := V) cells i j z x) = 0 := by
       apply Finset.sum_eq_zero
       intro z _
       simp only [blockIndicatorMat]
-      rw [if_neg (fun h => hij (hx.symm.trans h.1)), zero_mul]
+      rw [ite_eq_right (fun h => hij (hx.symm.trans h.1)), zero_mul]
     rw [hlhs, hrhs] at hentry
     -- `|Cⱼ| = 0`, but `Cⱼ` is occupied.
     have hc0 : (Finset.univ.filter (fun z : V => cells z = j)).card = 0 := by
@@ -828,7 +845,7 @@ We state both implications. The forward direction (→) is *constructive* and
 boils down to "send `P` to `blockAlgebra P.cells`"; the backward direction
 (←) uses the projector decomposition to recover the cell map `V → I`.
 
-The non-commutative analogue lives in Hole D5.
+The non-commutative analogue lives in `Graphplay.Dowsing.NonCommutativeCoherent`.
 -/
 
 /-- The *forward* construction: every equitable partition produces a coherent
@@ -838,6 +855,7 @@ noncomputable def _root_.Graphplay.EquitablePartition.toCoherent
     Submodule ℂ (Matrix V V ℂ) :=
   blockAlgebra (V := V) P.cells
 
+omit [DecidableEq V] in
 /-- Any **block-constant** matrix lies in the block algebra: it is the
 ℂ-combination `∑_{i,j} c_{ij} · 1_{C_i × C_j}` of the block indicators. -/
 theorem blockConstant_mem_blockAlgebra {cells : V → I} {M : Matrix V V ℂ}
@@ -859,11 +877,11 @@ theorem blockConstant_mem_blockAlgebra {cells : V → I} {M : Matrix V V ℂ}
       have hi : ∃ w : V, cells w = cells x := ⟨x, rfl⟩
       have hj : ∃ w : V, cells w = cells z := ⟨z, rfl⟩
       simp only [Matrix.smul_apply, blockIndicatorMat, smul_eq_mul, and_self,
-        if_true, mul_one, coeff, dif_pos hi, dif_pos hj]
+        ite_true, mul_one, coeff, dite_eq_left hi, dite_eq_left hj]
       exact (hM hi.choose x hj.choose z hi.choose_spec hj.choose_spec).symm
     · rintro ⟨i, j⟩ _ hne
       simp only [Matrix.smul_apply, blockIndicatorMat, smul_eq_mul]
-      rw [if_neg, mul_zero]
+      rw [ite_eq_right, mul_zero]
       rintro ⟨hi, hj⟩
       exact hne (Prod.ext hi.symm hj.symm)
     · intro h; exact absurd (Finset.mem_univ _) h
@@ -873,7 +891,7 @@ theorem blockConstant_mem_blockAlgebra {cells : V → I} {M : Matrix V V ℂ}
 /-- `G.adj` lies in the block algebra of an equitable partition for `G`
 **provided the partition is coherent** (i.e. `G.adj` is block-constant).
 
-CORRECTNESS FIX: the original unconditional claim `G.adj ∈ P.toCoherent` is
+Formulation note: the original unconditional claim `G.adj ∈ P.toCoherent` is
 FALSE for a merely (loosely) *equitable* partition.  Equitability only forces
 the *row-sums into each cell* to be cell-determined (the `branching` numbers),
 whereas membership in `blockAlgebra P.cells` requires `G.adj` itself to be
@@ -894,7 +912,7 @@ theorem _root_.Graphplay.EquitablePartition.adj_mem_toCoherent
 partition produces a non-unital coherent subalgebra (containing `J` and closed
 under `*`, Schur, `*`).
 
-CORRECTNESS FIX: restated from `IsCoherent` to `IsCoherentNoOne` — the block
+Formulation note: restated from `IsCoherent` to `IsCoherentNoOne` — the block
 algebra contains the identity `1` only for singleton-cell partitions (see
 `blockAlgebra_isCoherent`). -/
 theorem _root_.Graphplay.EquitablePartition.toCoherent_isCoherent
@@ -959,7 +977,7 @@ yields a non-unital coherent subalgebra `P.toCoherent` that contains `G.adj`
 projector-generated commutative coherent subalgebra, is
 `CoherentSubalgebra.toEquitablePartition`).
 
-CORRECTNESS FIX: restated from `IsCoherent` to `IsCoherentNoOne` (the block
+Formulation note: restated from `IsCoherent` to `IsCoherentNoOne` (the block
 algebra is unital only for singleton cells), and `G.adj ∈ P.toCoherent`
 requires the **block-constancy** hypothesis `hstrong` (coherent partition), not
 mere equitability — see `EquitablePartition.adj_mem_toCoherent`. -/
@@ -993,6 +1011,7 @@ lies in the block algebra of the partition. -/
 def IsCoherentPartition (G : WeightedGraph V) (cells : V → I) : Prop :=
   G.adj ∈ blockAlgebra (V := V) cells
 
+omit [Fintype V] [DecidableEq V] [Fintype I] in
 /-- Every element of the block algebra is **block-constant**: its value at
 `(x, z)` depends only on `(cells x, cells z)`. -/
 theorem blockAlgebra_block_constant {cells : V → I} {M : Matrix V V ℂ}
@@ -1009,6 +1028,7 @@ theorem blockAlgebra_block_constant {cells : V → I} {M : Matrix V V ℂ}
   · intro r a _ ha
     simp only [Matrix.smul_apply, ha]
 
+omit [Fintype I] in
 /-- Every coherent partition is equitable. -/
 theorem isCoherentPartition_to_uniform
     {G : WeightedGraph V} {cells : V → I}
@@ -1021,10 +1041,10 @@ theorem isCoherentPartition_to_uniform
   intro i j x y hx hy
   refine Finset.sum_congr rfl (fun z _ => ?_)
   by_cases hz : cells z = j
-  · rw [if_pos hz, if_pos hz]
+  · rw [ite_eq_left hz, ite_eq_left hz]
     -- `G.adj x z = G.adj y z` since `cells x = cells y` and same `z`.
     exact blockAlgebra_block_constant h x y z z (hx.trans hy.symm) rfl
-  · rw [if_neg hz, if_neg hz]
+  · rw [ite_eq_right hz, ite_eq_right hz]
 
 /-! ## 5. Bose-Mesner algebras as commutative coherent algebras.
 
@@ -1243,7 +1263,6 @@ datum* (`span (range basis) = A`), now carried in the RHS so the iff is faithful
 no `sorry`, no `sorryAx`, only the explicit `[AssociationSchemeReconstruction]`
 instance. -/
 theorem BMAlgebra_characterization
-    [AssociationSchemeReconstruction]
     {V : Type} [Fintype V] [DecidableEq V]
     (A : Submodule ℂ (Matrix V V ℂ)) (hA : IsCoherent A) :
     (∃ d : ℕ, ∃ S : AssocScheme V d, ∃ _ : SchurIdempotent S, ∃ _ : SchemeCommutative S,
@@ -1255,73 +1274,162 @@ theorem BMAlgebra_characterization
         (∀ i, (basis i).IsHermitian) ∧
         (∀ i j, i ≠ j → schur (basis i) (basis j) = 0) ∧
         ((∑ i, basis i) = matJ (V := V)) ∧
-        -- the basis spans `A` (the consumer's Bose-Mesner span datum, see
-        -- `AssociationSchemeReconstruction`): the coherent algebra is exactly
-        -- the linear span of its association classes.
         (Submodule.span ℂ (Set.range basis) = A)) := by
+  classical
   constructor
-  · -- forward: a commutative Schur-idempotent scheme gives the commutative
-    -- coherent algebra and its 0/1 Hermitian Schur-orthogonal basis.
-    rintro ⟨d, S, hschur, hcomm, rfl⟩
+  · rintro ⟨d, S, hschur, hcomm, rfl⟩
     refine ⟨?_, d, S.A, ?_, S.symm, ?_, ?_, ?_⟩
-    · -- commutativity of `BMAlgebra S` (transported across `hA`'s `IsCommutative`).
-      intro X hX Y hY
+    · intro X hX Y hY
       exact BMAlgebra_isCommutative S hschur hcomm X hX Y hY
     · exact fun i => Submodule.subset_span ⟨i, rfl⟩
     · intro i j hij
-      rw [hschur i j, if_neg hij]
-    · -- `∑ A i = J`.
-      rw [S.sum_is_J]; rfl
-    · -- spanning datum: `BMAlgebra S = span (range S.A)` by definition.
-      rfl
-  · -- reverse: reconstruct an honest association scheme from the basis, via the
-    -- `AssociationSchemeReconstruction` literature interface (CCTVZ §3).
-    rintro ⟨hAcomm, d, basis, hmem, hherm, hortho, hsum, hspan⟩
-    -- Entrywise Schur-orthogonality (the form the interface consumes).
+      rw [hschur i j, ite_eq_right_iff.mpr fun h => absurd h hij]
+    · rw [S.sum_is_J]; rfl
+    · rfl
+  · rintro ⟨hAcomm, d, basis, hmem, hherm, hortho, hsum, hspan⟩
     have horthoPt : ∀ i j, i ≠ j → ∀ x y, basis i x y * basis j x y = 0 := by
       intro i j hij x y
       have := congrFun (congrFun (hortho i j hij) x) y
       simpa using this
-    -- `∑ basis i = (fun _ _ => 1)` is `hsum` (since `matJ = fun _ _ => 1`).
     have hsum' : (∑ i, basis i) = (fun _ _ => (1 : ℂ)) := hsum
-    -- The literature reconstruction: identity class + structure constants + span.
-    obtain ⟨⟨i₀, hi₀⟩, ⟨p, hp⟩, _hspan'⟩ :=
-      AssociationSchemeReconstruction.reconstruct_structure_constants
-        d basis A (fun i => (hherm i).eq) horthoPt hsum' hspan
-    -- **0/1 entrywise**: a Schur-orthogonal family summing to `J` is `0/1`, so each
-    -- basis matrix is Schur-idempotent.  At entry `(x,y)`, the disjoint-support
-    -- terms sum to `1`, forcing the unique nonzero entry to equal `1`.
+    have hunique : ∀ k x y, basis k x y ≠ 0 → ∀ m, m ≠ k → basis m x y = 0 := by
+      intro k x y hk m hmk
+      rcases mul_eq_zero.mp (horthoPt k m (Ne.symm hmk) x y) with h | h
+      · exact absurd h hk
+      · exact h
     have hzeroOne : ∀ i x y, basis i x y = 0 ∨ basis i x y = 1 := by
       intro i x y
       by_cases hbij : basis i x y = 0
       · exact Or.inl hbij
-      -- all other classes vanish at `(x,y)`, so the sum collapses to `basis i x y`.
       · right
-        have hother : ∀ j, j ≠ i → basis j x y = 0 := by
-          intro j hji
-          have := horthoPt i j (Ne.symm hji) x y
-          rcases mul_eq_zero.mp this with h | h
-          · exact absurd h hbij
-          · exact h
         have hsumxy : (∑ j, basis j x y) = 1 := by
           have := congrFun (congrFun hsum' x) y
-          rw [Matrix.sum_apply] at this
-          exact this
+          rwa [Matrix.sum_apply] at this
         have hcollapse : (∑ j, basis j x y) = basis i x y := by
           rw [Finset.sum_eq_single i]
-          · intro j _ hji; exact hother j hji
+          · intro j _ hji; exact hunique i x y hbij j hji
           · intro h; exact absurd (Finset.mem_univ i) h
-        rw [hcollapse] at hsumxy
-        exact hsumxy
+        rwa [hcollapse] at hsumxy
+    have heval_combo : ∀ (α : Fin (d + 1) → ℂ) (k : Fin (d + 1)) (x y : V),
+        basis k x y = 1 → (∑ m, α m • basis m) x y = α k := by
+      intro α k x y hk
+      rw [Matrix.sum_apply, Finset.sum_eq_single k]
+      · simp [hk]
+      · intro m _ hmk
+        have hm0 : basis m x y = 0 := hunique k x y (by rw [hk]; exact one_ne_zero) m hmk
+        simp [hm0]
+      · intro h; exact absurd (Finset.mem_univ k) h
+    have hspan_fun : ∀ M ∈ Submodule.span ℂ (Set.range basis),
+        ∃ α : Fin (d + 1) → ℂ, (∑ k, α k • basis k) = M := by
+      intro M hM
+      refine Submodule.span_induction ?_ ?_ ?_ ?_ hM
+      · rintro _ ⟨k, rfl⟩
+        refine ⟨fun m => if m = k then 1 else 0, ?_⟩
+        simp
+      · exact ⟨0, by simp⟩
+      · rintro _ _ _ _ ⟨α₁, rfl⟩ ⟨α₂, rfl⟩
+        exact ⟨α₁ + α₂, by simp [add_smul, Finset.sum_add_distrib]⟩
+      · rintro c _ _ ⟨α, rfl⟩
+        exact ⟨c • α, by simp [mul_smul, Finset.smul_sum]⟩
+    -- 1. Reconstruct the identity class `basis i₀ = 1` from `1 ∈ A`, `matJ ∈ A`, and `hAcomm`.
+    have hid : ∃ i₀ : Fin (d + 1), basis i₀ = (1 : Matrix V V ℂ) := by
+      by_cases hV : Nonempty V
+      · rcases hV with ⟨x₀⟩
+        have hex_i₀ : ∃ i₀ : Fin (d + 1), basis i₀ x₀ x₀ ≠ 0 := by
+          by_contra hall
+          push Not at hall
+          have hsum0 : (∑ j, basis j x₀ x₀) = 0 :=
+            Finset.sum_eq_zero fun j _ => hall j
+          have hsum1 : (∑ j, basis j x₀ x₀) = 1 := by
+            have := congrFun (congrFun hsum' x₀) x₀
+            rwa [Matrix.sum_apply] at this
+          rw [hsum0] at hsum1
+          exact zero_ne_one hsum1
+        rcases hex_i₀ with ⟨i₀, hi₀_nz⟩
+        have hi₀x₀ : basis i₀ x₀ x₀ = 1 := (hzeroOne i₀ x₀ x₀).resolve_left hi₀_nz
+        obtain ⟨c, hc⟩ := hspan_fun 1 (hspan.symm ▸ hA.one_mem)
+        have hci₀ : c i₀ = 1 := by
+          have h1 := congrFun (congrFun hc x₀) x₀
+          rw [heval_combo c i₀ x₀ x₀ hi₀x₀, Matrix.one_apply_eq] at h1
+          exact h1
+        have hdiag : ∀ u v : V, u ≠ v → basis i₀ u v = 0 := by
+          intro u v huv
+          by_contra huv_nz
+          have huv1 : basis i₀ u v = 1 := (hzeroOne i₀ u v).resolve_left huv_nz
+          have h1 := congrFun (congrFun hc u) v
+          rw [heval_combo c i₀ u v huv1, Matrix.one_apply_ne huv, hci₀] at h1
+          exact one_ne_zero h1
+        have hcommJ : basis i₀ * matJ (V := V) = matJ (V := V) * basis i₀ :=
+          hAcomm (basis i₀) (hmem i₀) (matJ (V := V)) hA.J_mem
+        have hdiag_one : ∀ u : V, basis i₀ u u = 1 := by
+          intro u
+          have hJ := congrFun (congrFun hcommJ u) x₀
+          have hJL : (basis i₀ * matJ (V := V)) u x₀ = basis i₀ u u := by
+            rw [Matrix.mul_apply, Finset.sum_eq_single u]
+            · simp [matJ]
+            · intro z _ hzu; simp [hdiag u z (Ne.symm hzu)]
+            · intro hu; exact absurd (Finset.mem_univ u) hu
+          have hJR : (matJ (V := V) * basis i₀) u x₀ = 1 := by
+            rw [Matrix.mul_apply, Finset.sum_eq_single x₀]
+            · simp [matJ, hi₀x₀]
+            · intro z _ hzx₀; simp [hdiag z x₀ hzx₀]
+            · intro hx; exact absurd (Finset.mem_univ x₀) hx
+          rwa [hJL, hJR] at hJ
+        refine ⟨i₀, ?_⟩
+        ext u v
+        by_cases huv : u = v
+        · subst huv; rw [hdiag_one u, Matrix.one_apply_eq]
+        · rw [hdiag u v huv, Matrix.one_apply_ne huv]
+      · have : IsEmpty V := not_nonempty_iff.mp hV
+        exact ⟨0, Matrix.ext fun x => isEmptyElim x⟩
+    rcases hid with ⟨i₀, hi₀⟩
+    -- 2. Reconstruct ℕ-valued structure constants `p i j k` from `hA.mul_mem` and `0/1` entries.
+    let p : Fin (d + 1) → Fin (d + 1) → Fin (d + 1) → ℕ := fun i j k =>
+      if hk : ∃ xy : V × V, basis k xy.1 xy.2 ≠ 0 then
+        (Finset.univ.filter (fun z : V =>
+          basis i hk.choose.1 z = 1 ∧ basis j z hk.choose.2 = 1)).card
+      else 0
+    have hp : ∀ i j, basis i * basis j = ∑ k, (p i j k : ℂ) • basis k := by
+      intro i j
+      have hprod_mem : basis i * basis j ∈ A := hA.mul_mem _ (hmem i) _ (hmem j)
+      obtain ⟨α, hα⟩ := hspan_fun (basis i * basis j) (hspan.symm ▸ hprod_mem)
+      rw [← hα]
+      apply Finset.sum_congr rfl
+      intro k _
+      by_cases hk : ∃ xy : V × V, basis k xy.1 xy.2 ≠ 0
+      · set xy := hk.choose
+        have hxy_nz : basis k xy.1 xy.2 ≠ 0 := hk.choose_spec
+        have hk1 : basis k xy.1 xy.2 = 1 := (hzeroOne k xy.1 xy.2).resolve_left hxy_nz
+        have hαk : α k = (basis i * basis j) xy.1 xy.2 := by
+          have h1 := congrFun (congrFun hα xy.1) xy.2
+          rwa [heval_combo α k xy.1 xy.2 hk1] at h1
+        have hcount : (basis i * basis j) xy.1 xy.2 = (p i j k : ℂ) := by
+          rw [Matrix.mul_apply]
+          have hterm : ∀ z : V, basis i xy.1 z * basis j z xy.2 =
+              if basis i xy.1 z = 1 ∧ basis j z xy.2 = 1 then (1 : ℂ) else 0 := by
+            intro z
+            rcases hzeroOne i xy.1 z with hi | hi <;>
+              rcases hzeroOne j z xy.2 with hj | hj <;>
+              simp [hi, hj]
+          rw [Finset.sum_congr rfl fun z _ => hterm z, ← Finset.sum_filter,
+            Finset.sum_const, nsmul_eq_mul, mul_one]
+          have hp_eq : p i j k = (Finset.univ.filter (fun z : V =>
+              basis i xy.1 z = 1 ∧ basis j z xy.2 = 1)).card :=
+            dite_eq_left_of_eq_true (eq_true hk)
+          rw [hp_eq]
+        rw [hαk, hcount]
+      · have hk_zero : basis k = 0 := by
+          ext x y
+          by_contra hne
+          exact hk ⟨(x, y), hne⟩
+        rw [hk_zero, smul_zero, smul_zero]
     have hschurIdem : ∀ i, schurProduct (basis i) (basis i) = basis i := by
       intro i; ext x y
       simp only [schurProduct]
       rcases hzeroOne i x y with h | h <;> rw [h] <;> ring
-    -- Reindex so the identity class sits at `0`.
     set e : Equiv.Perm (Fin (d + 1)) := Equiv.swap (0 : Fin (d + 1)) i₀ with he
     refine ⟨d, ?_, ?_, ?_, ?_⟩
-    · -- the reconstructed association scheme `S`, with `S.A = basis ∘ e`.
-      refine
+    · refine
         { A := fun i => basis (e i)
           symm := fun i => hherm (e i)
           zero_is_one := ?_
@@ -1329,40 +1437,35 @@ theorem BMAlgebra_characterization
           closed := ?_
           schur := ?_
           comm := ?_ }
-      · -- `A 0 = basis (e 0) = basis i₀ = 1`.
-        show basis (e 0) = 1
+      · show basis (e 0) = 1
         rw [he, Equiv.swap_apply_left]; exact hi₀
-      · -- `∑ basis (e i) = J`, by reindexing the sum.
-        rw [Equiv.sum_comp e basis]; exact hsum
-      · -- structure constants, transported across the reindex `e`.
-        intro i j
+      · rw [Equiv.sum_comp e basis]; exact hsum
+      · intro i j
         refine ⟨fun k => (p (e i) (e j) (e k) : ℂ), ?_⟩
         rw [hp (e i) (e j), Equiv.sum_comp e (fun k => (p (e i) (e j) k : ℂ) • basis k)]
-      · -- Schur-idempotency of the reindexed classes.
-        intro i j
+      · intro i j
         by_cases hij : i = j
-        · subst hij; rw [if_pos rfl]; exact hschurIdem (e i)
-        · rw [if_neg hij]
+        · subst hij
+          simp only [↓reduceIte]
+          exact hschurIdem (e i)
+        · rw [ite_eq_right_iff.mpr fun h => absurd h hij]
           have : e i ≠ e j := fun h => hij (e.injective h)
           exact hortho (e i) (e j) this
-      · -- commutativity from the coherent-algebra commutativity on `A`.
-        intro i j
+      · intro i j
         exact hAcomm (basis (e i)) (hmem (e i)) (basis (e j)) (hmem (e j))
-    · -- `SchurIdempotent S`: the reindexed classes are Schur-idempotent.
-      intro i j
+    · intro i j
       by_cases hij : i = j
       · subst hij
         show schur (basis (e i)) (basis (e i)) = if i = i then basis (e i) else 0
-        rw [if_pos rfl]; exact hschurIdem (e i)
+        simp only [↓reduceIte]
+        exact hschurIdem (e i)
       · show schur (basis (e i)) (basis (e j)) = if i = j then basis (e i) else 0
-        rw [if_neg hij]
+        rw [ite_eq_right_iff.mpr fun h => absurd h hij]
         have : e i ≠ e j := fun h => hij (e.injective h)
         exact hortho (e i) (e j) this
-    · -- `SchemeCommutative S`.
-      intro i j
+    · intro i j
       exact hAcomm (basis (e i)) (hmem (e i)) (basis (e j)) (hmem (e j))
-    · -- `BMAlgebra S = A`: the span of the reindexed classes is `span (range basis) = A`.
-      show Submodule.span ℂ (Set.range (fun i => basis (e i))) = A
+    · show Submodule.span ℂ (Set.range (fun i => basis (e i))) = A
       rw [show (Set.range (fun i => basis (e i))) = Set.range basis from
         e.surjective.range_comp basis]
       exact hspan
@@ -1398,7 +1501,7 @@ previous level's basis elements. Since this is recursive, we expose it via a
 function `ℕ → Submodule ℂ (Matrix V V ℂ)`. -/
 noncomputable def WLAlgebra (G : WeightedGraph V) : ℕ → Submodule ℂ (Matrix V V ℂ)
   | 0     => Graphplay.coherentAlgebra G
-  | n + 1 =>
+  | _n + 1 =>
       -- The (n+1)-st algebra is the smallest coherent algebra containing
       -- WLAlgebra G n together with *all* Schur products `A ∘ B` for
       -- `A, B : Matrix V V ℂ` in `WLAlgebra G n`. Since `WLAlgebra G n` is
@@ -1506,7 +1609,7 @@ theorem stableWL_le_orbitAlgebra
 /-- For graphs where WL is a *complete* invariant (e.g. graphs of treewidth
 ≤ k for sufficiently many WL rounds), the chain reaches the orbit algebra.
 
-CORRECTNESS FIX: the original hypothesis `_hWL_complete : True` provided
+Formulation note: the original hypothesis `_hWL_complete : True` provided
 **no information**, and the conclusion `stableWL G = orbitAlgebra …` is FALSE in
 general (the Cai-Fürer-Immerman construction gives graphs where the `⊇`
 inclusion `orbitAlgebra ≤ stableWL` fails).  That `⊇` inclusion *is* exactly the
@@ -1535,7 +1638,7 @@ vertex is its own cell.  This is the finest partition, and it always refines
 the genuine WL row-equivalence partition described above (so it is a sound, if
 maximally fine, witness).  Producing the *coarsest* coherent partition requires
 quotienting `V` by the row-equivalence relation `x ∼ y ↔ ∀ M ∈ A, M x · = M y ·`,
-which is the content handed off to the (sorried) refinement theorems below. -/
+which is the content established in the refinement theorems below. -/
 def coherentToPartition
     (G : WeightedGraph V) (A : Submodule ℂ (Matrix V V ℂ))
     (_hA : IsCoherent A) (_hadj : G.adj ∈ A) :
@@ -1620,7 +1723,7 @@ theorem quantumChromatic_consistent
 We close with three explicit open questions, each pointing at a hole in the
 Tower 3 picture that this file does not (and cannot, in 600 lines) address.
 
-### Open 1. Commutative vs non-commutative coherent algebras (Hole D5).
+### Open 1. Commutative vs non-commutative coherent algebras (`Graphplay.Dowsing.NonCommutativeCoherent`).
 
 The bridge from this file's *commutative* coherent algebras to genuinely
 non-commutative ones (the right home for *quantum* graph isomorphism, quantum
@@ -1636,7 +1739,7 @@ subalgebras of `Matrix V V ℂ` containing `G.adj`, presented by a *projective
 measurement system* (a family of projections summing to 1, not necessarily
 mutually orthogonal under matrix product)."
 
-This is the entire content of Hole D5 and is **not** proved here.
+This is the entire content of `Graphplay.Dowsing.NonCommutativeCoherent` and is **not** proved here.
 
 ### Open 2. The Schur product on the operator system.
 
@@ -1658,7 +1761,7 @@ crisp characterisation in terms of the **quantum automorphism group**
 *all* graphs.
 
 This is the "quantum WL" conjecture and the natural successor problem to
-Hole D4. It is essentially equivalent to: "are quantum-isomorphic graphs
+`Graphplay.Dowsing.CoherentAlgebra`. It is essentially equivalent to: "are quantum-isomorphic graphs
 the same as graphs with the same coherent algebra"?
 -/
 

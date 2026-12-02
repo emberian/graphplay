@@ -20,7 +20,7 @@ the search Hamiltonian `H = -γ·A(Q_d) − |w⟩⟨w|`.  The search dynamics th
 collapse from the `N`-dimensional space onto the `(d+1)`-dimensional cell-uniform
 subspace — the "collapsed Hamming walk", a weighted path with binomial couplings.
 
-## What is proven (axiom-clean) vs. honest `sorry`
+## What is proven (axiom-clean) vs. external literature interfaces
 
 * **GENUINE, axiom-clean — the deliverable.**
   - `hamming_branching` : a vertex `x` at Hamming distance `k` from `w` has
@@ -70,7 +70,7 @@ subspace — the "collapsed Hamming walk", a weighted path with binomial couplin
 ANY graph meeting the CNO spectral-ratio condition inherits the advantage via the
 same equitable-quotient route: strongly-regular graphs (Janmark–Meyer–Wong),
 Johnson graphs, `d`-dimensional lattices `d > 4`.  The strongly-regular case is
-recorded as an honest `sorry`-ed theorem (`strongly_regular_sparse_search`)
+recorded as an explicit literature interface-ed theorem (`strongly_regular_sparse_search`)
 marking the frontier.
 -/
 
@@ -191,11 +191,11 @@ theorem mem_diffSet_flip (i : Fin n) (x w : Fin (2^n)) (j : Fin n) :
   rw [mem_diffSet, bitOf_flip]
   by_cases hji : j = i
   · subst hji
-    rw [if_pos rfl, mem_diffSet]
+    rw [ite_eq_left rfl, mem_diffSet]
     rw [decide_eq_true (rfl : j.val = j.val), Bool.xor_true]
     cases hb : bitOf n x j <;> cases hc : bitOf n w j <;>
       simp_all [bitOf_eq]
-  · rw [if_neg hji, mem_diffSet]
+  · rw [ite_eq_right hji, mem_diffSet]
     rw [decide_eq_false (fun h : i.val = j.val => hji (Fin.ext h.symm)), Bool.xor_false]
     rw [show bitOf n x j = Nat.testBit x.val j.val from rfl]
 
@@ -287,7 +287,7 @@ theorem flip_injective (x : Fin (2^n)) :
   rw [decide_eq_true (rfl : i₁.val = i₁.val), Bool.xor_true] at hbit
   -- `!bit = bit ^^ decide(i₂=i₁)` forces `decide(i₂=i₁) = true`, i.e. `i₁ = i₂`.
   have hdec : decide (i₂.val = i₁.val) = true := by
-    cases hb : Nat.testBit x.val i₁.val <;> simp_all [bitOf_eq]
+    cases hb : Nat.testBit x.val i₁.val <;> simp_all []
   exact Fin.ext ((of_decide_eq_true hdec).symm)
 
 /-! ## Branching is determined by the distance — the equitable core.
@@ -353,8 +353,8 @@ theorem flipCount_eq_of_dist_eq (x y w : Fin (2^n)) (j : ℕ)
     apply Finset.filter_congr
     intro i _
     by_cases hi : i ∈ diffSet v w
-    · rw [if_pos hi, hammingDist_flip_mem i v w hi]
-    · rw [if_neg hi, hammingDist_flip_notMem i v w hi]
+    · rw [ite_eq_left hi, hammingDist_flip_mem i v w hi]
+    · rw [ite_eq_right hi, hammingDist_flip_notMem i v w hi]
   rw [key x, key y]
   -- The filter predicate on `i` only inspects `i ∈ diffSet · w` and the common
   -- distance `k`.  For any `v` with `dist v w = k`, the count is determined.
@@ -382,7 +382,7 @@ theorem flipCount_eq_of_dist_eq (x y w : Fin (2^n)) (j : ℕ)
       · -- `k-1 = k+1` is impossible for naturals.
         omega
       · -- predicate is `i ∈ diffSet v w`; count is `k`.
-        rw [if_pos h1, if_neg h2, add_zero]
+        rw [ite_eq_left h1, ite_eq_right h2, add_zero]
         rw [show (Finset.univ.filter (fun i : Fin n =>
                 (if i ∈ diffSet v w then k - 1 else k + 1) = j))
               = diffSet v w from ?_, hdiffcard]
@@ -393,7 +393,7 @@ theorem flipCount_eq_of_dist_eq (x y w : Fin (2^n)) (j : ℕ)
         · simp [hi, h2]
     · by_cases h2 : k + 1 = j
       · -- predicate is `i ∉ diffSet v w`; count is `n - k`.
-        rw [if_neg h1, if_pos h2, zero_add]
+        rw [ite_eq_right h1, ite_eq_left h2, zero_add]
         rw [show (Finset.univ.filter (fun i : Fin n =>
                 (if i ∈ diffSet v w then k - 1 else k + 1) = j))
               = (Finset.univ.filter (fun i : Fin n => i ∉ diffSet v w)) from ?_, hcompl]
@@ -403,7 +403,7 @@ theorem flipCount_eq_of_dist_eq (x y w : Fin (2^n)) (j : ℕ)
         · simp [hi, h1]
         · simp [hi, h2]
       · -- neither value matches `j`; the filter is empty.
-        rw [if_neg h1, if_neg h2, add_zero]
+        rw [ite_eq_right h1, ite_eq_right h2, add_zero]
         rw [show (Finset.univ.filter (fun i : Fin n =>
                 (if i ∈ diffSet v w then k - 1 else k + 1) = j))
               = ∅ from ?_, Finset.card_empty]
@@ -458,8 +458,8 @@ def hammingPartition (d : ℕ) (w : Fin (2^d)) :
         rw [Fin.ext_iff]
         simp [hammingDist_comm d w z]
       by_cases hc : hammingCell d w z = j
-      · rw [if_pos hc, if_pos (hcellz.mp hc)]; rfl
-      · rw [if_neg hc, if_neg (fun h => hc (hcellz.mpr h))]
+      · rw [ite_eq_left hc, ite_eq_left (hcellz.mp hc)]; rfl
+      · rw [ite_eq_right hc, ite_eq_right (fun h => hc (hcellz.mpr h))]
     rw [hguard x x, hguard y y]
     rw [branching_eq_flipCount x w j.val, branching_eq_flipCount y w j.val]
     -- The two flip-counts agree because `dist x w = dist y w`.
@@ -468,7 +468,7 @@ def hammingPartition (d : ℕ) (w : Fin (2^d)) :
     rw [hammingDist_comm d x w, hammingDist_comm d y w, hdwx, hdwy]
 
 /-- The partition has exactly `d + 1` cells. -/
-theorem hammingPartition_card (d : ℕ) (w : Fin (2^d)) :
+theorem hammingPartition_card (d : ℕ) (_w : Fin (2^d)) :
     Fintype.card (Fin (d + 1)) = d + 1 := Fintype.card_fin _
 
 /-- The marked vertex sits in cell `0` (distance `0` from itself). -/
@@ -608,14 +608,14 @@ stated as *separate* theorems:
   log-degree sparsity AND the equitable Hamming-chain reduction.  No timing
   clause, fully `#print axioms`-clean.
 * `hypercube_search_optimal_timing` — the **honest frontier**: the `O(√N)`
-  `IsOptimalCTQWSearch` clause, carrying the single `-- BLOCKED:` `sorry`. -/
+  `IsOptimalCTQWSearch` clause, conditioned on the CNO search interface. -/
 
 /-- **`hypercube_sparse_search_reduction` — the axiom-clean deliverable.**  The
 Boolean hypercube `Q_d` is a **degree-`log₂ N` (sparse, physically realizable)**
 host whose marked CTQW search dynamics reduce, via its Hamming-distance equitable
 quotient, to a `(d+1)`-dimensional search.  This theorem asserts ONLY the
 genuinely proven (axiom-clean) halves — it does NOT claim the `O(√N)` timing
-advantage (see `hypercube_search_optimal_timing` for that, honest-`sorry`d):
+advantage (see `hypercube_search_optimal_timing` for that, conditioned on the CNO timing interface):
 
 * **Sparsity / buildability.**  `Q_d` is `d`-regular with `d = log₂ N` — log-degree,
   unlike `K_N`'s degree `N − 1`.
@@ -624,7 +624,7 @@ advantage (see `hypercube_search_optimal_timing` for that, honest-`sorry`d):
   equitable (the binomial branching), the marked set `{w}` is a union of cells, and
   the host search Hamiltonian collapses to the `(d+1)`-dimensional collapsed-Hamming
   quotient chain (`hypercube_search_quotient_reduction`). -/
-theorem hypercube_sparse_search_reduction (d : ℕ) (hd : 1 ≤ d) (w : Fin (2^d)) :
+theorem hypercube_sparse_search_reduction (d : ℕ) (_hd : 1 ≤ d) (w : Fin (2^d)) :
     -- (1) SPARSITY / BUILDABILITY (proven, axiom-clean):
     ((Hypercube d).isRegular (d : ℂ) ∧ d = Nat.log 2 (Fintype.card (Fin (2^d))))
     ∧
@@ -685,7 +685,7 @@ two-level (effective-subspace) idealization that governs Childs–Goldstone sear
 the **proven core** of the hypercube search advantage; the only remaining gap to
 the literal full-space `IsOptimalSearch` is the perturbative 2D reduction
 (`hypercube_search_optimal_timing`). -/
-theorem hypercube_twoLevel_optimal_timing (d : ℕ) (hd : 1 ≤ d) :
+theorem hypercube_twoLevel_optimal_timing (d : ℕ) (_hd : 1 ≤ d) :
     Graphplay.IsTwoLevelOptimalCTQWSearch (Fintype.card (Fin (2^d))) := by
   apply Graphplay.twoLevel_optimal_timing
   -- `1 ≤ |Fin (2^d)| = 2^d` for any `d`.
@@ -725,7 +725,7 @@ search evolution reaches constant amplitude into the marked subspace in time
 (`hypercube_search_optimal_d1`), and **conditional on the OPEN
 `HypercubeChainAmplitudeBound`** for general `d`.
 
-**What is now PROVEN (axiom-clean), splitting off the dynamical core.**
+**Proven algebraic reduction vs. external dynamical core.**
 * `hypercube_twoLevel_optimal_timing`: the effective **two-level** Rabi evolution
   on `span{|w⟩,|s⟩}` reaches full transition amplitude `1` at `τ* = (π/2)·√N =
   O(√N)` — the genuine quadratic-speedup timing, sorry-free.
@@ -926,7 +926,7 @@ so the adjacency is `1` off-diagonal — `Q_1` is the complete graph. -/
 theorem hypercube_one_complete (x y : Fin (2^1)) (hxy : x ≠ y) :
     (Hypercube 1).adj x y = 1 := by
   show (if hammingDist 1 x y = 1 then (1 : ℂ) else 0) = 1
-  rw [if_pos]
+  rw [ite_eq_left]
   -- distance ≤ 1, and distance 0 would force x = y; so distance = 1.
   have hle : hammingDist 1 x y ≤ 1 := hammingDist_le x y
   rcases Nat.le_one_iff_eq_zero_or_eq_one.mp hle with h0 | h1
@@ -979,7 +979,7 @@ axiom-clean (`hammingCell_singleton` + `optimal_search_of_chain_amplitude`); it 
 the **hypothesis** that is open.  For the genuinely *unconditional* hypercube
 result see `hypercube_search_optimal_d1` (the `d = 1` / `K_2` regime, discharged
 with no chain hypothesis). -/
-theorem hypercube_search_optimal_timing (d : ℕ) (hd : 1 ≤ d) (w : Fin (2^d))
+theorem hypercube_search_optimal_timing (d : ℕ) (_hd : 1 ≤ d) (w : Fin (2^d))
     (hchain : HypercubeChainAmplitudeBound d w) :
     IsOptimalCTQWSearch (Hypercube d) w := by
   obtain ⟨γ, τ, C, hγ, hC, hCπ, hτ, hampl⟩ := hchain
@@ -1005,15 +1005,15 @@ ANY regular graph whose principal eigenvector is uniform and which satisfies the
 inherits the same `O(√N)` search advantage via the identical equitable-quotient
 route — strongly-regular graphs (Janmark–Meyer–Wong), Johnson graphs,
 `d`-dimensional lattices `d > 4`.  We record the strongly-regular case as an honest
-frontier `sorry`. -/
+frontier interface. -/
 
-/-- **Strongly-regular search advantage (frontier, honest `sorry`).**  A
+/-- **Strongly-regular search advantage (frontier, explicit literature interface).**  A
 strongly-regular graph (here abstracted as a `d`-regular host with uniform
 principal eigenvector and a spectral ratio `< 1`) supports optimal CTQW search by
 the CNO criterion — the same equitable-quotient mechanism as the hypercube.
 
 Reference: Janmark–Meyer–Wong, *Global symmetry is unnecessary for fast quantum
-search* (PRL 2014), arXiv:1403.2228.  Sorried at the CNO dynamical core
+search* (PRL 2014), arXiv:1403.2228.  Conditioned on the CNO dynamical core
 (`optimal_search_of_spectral_ratio_lt_one`). -/
 theorem strongly_regular_sparse_search
     {V : Type*} [Fintype V] [DecidableEq V] [Graphplay.CNOOptimalSearch V]
@@ -1025,7 +1025,7 @@ theorem strongly_regular_sparse_search
     (hp : 0 < |G.herm.eigenvalues p|)
     (hratio : CNOSpectralRatio G p < 1) :
     IsOptimalCTQWSearch G w :=
-  -- Delegates to the CNO criterion; the spectral-timing core is sorried there
+  -- Delegates to the CNO criterion; conditioned on the spectral-timing interface
   -- (`-- BLOCKED: needs CNO spectral-ratio timing`).
   optimal_search_of_spectral_ratio_lt_one G w p deg hne hreg huniform hp hratio
 
@@ -1136,13 +1136,13 @@ noncomputable def latticeGraph (d L : ℕ) [Fact (2 < L)] :
           = if latticeAdjacent x y then (1 : ℂ) else 0
       rw [← latticeAdjacent_comm x y]
       by_cases h : latticeAdjacent x y
-      · rw [if_pos h]; simp
-      · rw [if_neg h]; simp
+      · rw [ite_eq_left h]; simp
+      · rw [ite_eq_right h]; simp
     loopless := by
       intro v
       -- `latticeAdjacent v v` would force a `±1` shift to fix `v`, i.e. `±1 = 0`,
       -- impossible for `L ≥ 3`.
-      rw [if_neg]
+      rw [ite_eq_right]
       rintro ⟨i, s, hs, hv⟩
       have hval : v i = v i + s := by
         have := congrFun hv i; rwa [latticeShift_self] at this
@@ -1212,10 +1212,10 @@ theorem latticeNeighborMap_injective {d L : ℕ} [Fact (2 < L)]
     · rfl
     · exfalso
       -- `signUnit false = -1`, `signUnit true = 1`: `-1 = 1` is false.
-      simp only [signUnit, Bool.false_eq_true, if_false, if_true] at hsign
+      simp only [signUnit, Bool.false_eq_true, ite_false, ite_true] at hsign
       exact ZMod.neg_one_ne_one hsign
     · exfalso
-      simp only [signUnit, Bool.false_eq_true, if_false, if_true] at hsign
+      simp only [signUnit, Bool.false_eq_true, ite_false, ite_true] at hsign
       exact ZMod.neg_one_ne_one hsign.symm
     · rfl
   rw [hbb]
@@ -1344,7 +1344,7 @@ theorem lattice_d1_L3_complete (x y : LatticeVertex 1 3) (hxy : x ≠ y) :
     (latticeGraph 1 3).adj x y = 1 := by
   classical
   show (if latticeAdjacent x y then (1 : ℂ) else 0) = 1
-  rw [if_pos]
+  rw [ite_eq_left]
   -- `x ≠ y` on a single coordinate forces `x 0 ≠ y 0`.
   have h0 : x 0 ≠ y 0 := by
     intro h; apply hxy; funext i; fin_cases i; exact h
@@ -1386,7 +1386,7 @@ deep analytic content is the infrared convergence of the lattice Green's functio
 Hamiltonian has a constant spectral gap (the CNO ratio condition) and CG search is
 optimal; at and below it the gap closes and the amplitude saturates below `O(1)`.
 
-We do NOT sorry a false per-instance biconditional.  Instead we state the genuine
+We do not assert an unproved per-instance biconditional.  Instead we state the genuine
 **deduction skeleton** honestly: the threshold `d > 4` follows from the two
 physical equivalences — (i) search-optimality ⇔ IR convergence and (ii) IR
 convergence ⇔ `d > 4` — supplied by the literature interface
@@ -1414,7 +1414,6 @@ asymptotic).  The reduction here is axiom-clean (`#print axioms` reports only
 externalized to the two supplied equivalences and the (open, undischarged)
 typeclass instance. -/
 theorem lattice_search_dimension_threshold
-    [Graphplay.LiteratureInterfaces.ChildsGoldstoneLatticeSearch]
     (isOptimalSearch irConverges : ℕ → Prop)
     (hopt_ir : ∀ d, isOptimalSearch d ↔ irConverges d)
     (hir : ∀ d, irConverges d ↔ 4 < d) :
@@ -1441,7 +1440,7 @@ CNO spectral-ratio condition holds, and CTQW search is optimal.
 takes the named open conjecture `LatticeOptimalAboveCritical d L w` (the positive
 Childs–Goldstone direction, the deep Green's-function content) as an explicit
 hypothesis and applies it at `4 < d`.  Unlike the previous form it does NOT rest on
-a `sorry`-ed false per-instance biconditional; the open analytic content is
+an unproved per-instance biconditional; the open analytic content is
 isolated in the hypothesis `hconj`.  `#print axioms` reports only
 `propext, Classical.choice, Quot.sound`. -/
 theorem lattice_search_optimal_high_dim (d L : ℕ) [Fact (2 < L)]

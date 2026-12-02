@@ -1,7 +1,7 @@
 /-
 # Graphplay.CarusoSpeedup
 
-**Round-3 loop-closer: Quantitative Caruso noise-assisted speedup.**
+**Quantitative Caruso noise-assisted speedup.**
 
 ────────────────────────────────────────────────────────────────────────
 ⚠ **TOY-MODEL DISCLAIMER (read before citing anything in this file).**
@@ -23,7 +23,7 @@ Caruso–Chin–Datta–Huelga–Plenio (CDHHP) open-system result.  Specificall
   quantities.  Their formulas (`gap²/(|γ|+1)`, `+ γ²/(gap+1)`) are placeholder
   closed forms chosen only to be non-negative with a non-degenerate window; they
   carry *no* claim to reproduce the CDHHP optimal-dephasing rate.  (The input
-  `NoiseModel.BreakingScore P` from D8 — the rate-weighted L² distance to the
+  `NoiseModel.BreakingScore P` from `NoiseEquitable` — the rate-weighted L² distance to the
   partition commutant — is a real definition; only the *threshold formulas*
   built from it here are toy.)
 
@@ -44,7 +44,7 @@ open-system master equation.  Do not cite this file as a proof of the
 Caruso–Chin–Datta–Huelga–Plenio theorem.
 ────────────────────────────────────────────────────────────────────────
 
-D8 (`Graphplay.Dowsing.NoiseEquitable`) introduced
+`Graphplay.Dowsing.NoiseEquitable` introduced
 `NoiseModel.BreakingScore P` — the rate-weighted L² distance of a noise
 model's Lindblad generator from the partition algebra's commutant — and
 stated the qualitative *Caruso conjecture* that optimal noise-assisted
@@ -79,8 +79,8 @@ scalings:
   edge of the optimal window).
 
 A **cell-uniform connection theorem** ties the speedup mechanism
-explicitly to D8 (cell-uniform preservation for the unmarked dynamics)
-and L17 (symmetry breaking for marked detection).
+explicitly to `NoiseEquitable` (cell-uniform preservation for the unmarked dynamics)
+and `Graphplay.CarusoSpeedup` (symmetry breaking for marked detection).
 
 An **optimisation statement** (`caruso_optimisation_on_quotient`) packages
 the search of optimal noise as a small finite-dimensional optimisation on
@@ -115,9 +115,9 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.LinearAlgebra.Matrix.PosDef
-import Mathlib.Data.Complex.Basic
-import Mathlib.Data.Real.Archimedean
-import Mathlib.Data.NNReal.Basic
+import Mathlib.Basic.Complex.Basic
+import Mathlib.Algebra.Order.Archimedean.Real.Basic
+import Mathlib.Basic.NNReal.Basic
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
 import Mathlib.Analysis.SpecialFunctions.Pow.Real
 import Graphplay.Weighted
@@ -236,7 +236,7 @@ theorem searchHamiltonian_isHermitian
   · simp [G.herm.apply u v]
   · by_cases h : u = v
     · subst h; simp
-    · rw [if_neg (fun hc => h hc.1.symm), if_neg (fun hc => h hc.1)]; simp
+    · rw [ite_eq_right (fun hc => h hc.1.symm), ite_eq_right (fun hc => h hc.1)]; simp
 
 /-- For Hermitian `H`, the propagator `U = exp(-iτH)` is unitary: `Uᴴ U = 1`.
 (`Uᴴ = exp((-iτH)ᴴ) = exp(iτH) = exp(-(-iτH))`, and `exp(-A) exp(A) = 1`.) -/
@@ -281,15 +281,15 @@ theorem trace_mul_markedProjector (A : Matrix V V ℂ) (M : Finset V) :
   · rw [add_zero, Finset.filter_mem_eq_inter, Finset.univ_inter]
     refine Finset.sum_congr rfl (fun x hx => ?_)
     rw [Finset.sum_eq_single x]
-    · rw [if_pos ⟨rfl, hx⟩, mul_one]
-    · intro y _ hyx; rw [if_neg (fun h => hyx h.1), mul_zero]
+    · rw [ite_eq_left ⟨rfl, hx⟩, mul_one]
+    · intro y _ hyx; rw [ite_eq_right (fun h => hyx h.1), mul_zero]
     · intro h; exact absurd (Finset.mem_univ x) h
   · refine Finset.sum_eq_zero (fun x hx => ?_)
     refine Finset.sum_eq_zero (fun y _ => ?_)
     rw [Finset.mem_filter] at hx
     by_cases hy : y = x ∧ y ∈ M
     · exact absurd (hy.1 ▸ hy.2) hx.2
-    · rw [if_neg hy, mul_zero]
+    · rw [ite_eq_right hy, mul_zero]
 
 /-- **The search success probability is non-negative.**  The diagonal of the
 evolved state equals the diagonal of the PSD matrix `U ρ₀ Uᴴ`, whose entries
@@ -302,7 +302,7 @@ theorem SearchSuccessProbability_nonneg (G : WeightedGraph V) (M : Finset V)
   set U : Matrix V V ℂ := NormedSpace.exp (-(Complex.I * (τ : ℂ)) • H) with hU
   set E := noisyEvolve H N τ (uniformInitial V) with hE
   have hdiag : ∀ m : V, E m m = (U * uniformInitial V * Uᴴ) m m := by
-    intro m; rw [hE]; unfold noisyEvolve; simp only [if_true, one_mul, ← hU]
+    intro m; rw [hE]; unfold noisyEvolve; simp only [ite_true, one_mul, ← hU]
   have hB : (U * uniformInitial V * Uᴴ).PosSemidef :=
     (uniformInitial_posSemidef V).mul_mul_conjTranspose_same U
   rw [trace_mul_markedProjector, Finset.sum_congr rfl (fun m _ => hdiag m), Complex.re_sum]
@@ -319,7 +319,7 @@ theorem SearchSuccessProbability_le_one (G : WeightedGraph V) (M : Finset V)
   set U : Matrix V V ℂ := NormedSpace.exp (-(Complex.I * (τ : ℂ)) • H) with hU
   set E := noisyEvolve H N τ (uniformInitial V) with hE
   have hdiag : ∀ m : V, E m m = (U * uniformInitial V * Uᴴ) m m := by
-    intro m; rw [hE]; unfold noisyEvolve; simp only [if_true, one_mul, ← hU]
+    intro m; rw [hE]; unfold noisyEvolve; simp only [ite_true, one_mul, ← hU]
   have hB : (U * uniformInitial V * Uᴴ).PosSemidef :=
     (uniformInitial_posSemidef V).mul_mul_conjTranspose_same U
   rw [trace_mul_markedProjector, Finset.sum_congr rfl (fun m _ => hdiag m), Complex.re_sum]
@@ -423,7 +423,7 @@ degeneracies in the closed-system spectrum at coupling `γ`.
 ⚠ This is an **invented scalar closed form** `gap²/(|γ|+1)`, NOT the CDHHP
 threshold.  It is chosen only to be non-negative and to sit below
 `toyMaxBreakingScore`; it carries no claim to reproduce the physical
-optimal-dephasing onset.  (Renamed from `minBreakingScore`, audit 2026-06, to
+optimal-dephasing onset.  (Renamed from `minBreakingScore`, to
 flag the toy-model status — see the file banner.)
 
 The intended physical reading was `s_min ∼ Δ²_dark / |γ|`, with `Δ_dark =
@@ -432,7 +432,7 @@ eigenstate; below `s_min` noise is "too weak" to escape the symmetric dark
 subspace. -/
 noncomputable def toyMinBreakingScore
     (G : WeightedGraph V) (M : Finset V) (γ : ℝ)
-    (P : EquitablePartition G I) : ℝ :=
+    (_P : EquitablePartition G I) : ℝ :=
   (minSpectralGap G M γ) ^ 2 / (|γ| + 1)
 
 /-- **TOY surrogate** for the graph-dependent *maximum useful breaking score* —
@@ -443,7 +443,7 @@ initial state and the marked subspace should survive over a time `τ ≃ √|V| 
 (`toyMinBreakingScore + γ²/(gap+1)`), NOT the CDHHP decoherence threshold.  The
 added `γ²/(gap+1)` term exists only to guarantee a strictly-positive window width
 when `γ ≠ 0` (a degenerate spectrum collapses the window to a point).  (Renamed
-from `maxBreakingScore`, audit 2026-06.)
+from `maxBreakingScore`.)
 
 The intended physical reading was `s_max ∼ γ²/Δ_dark` (the inverse coherent-
 recurrence time); above it noise dephases the search amplitude faster than it
@@ -477,7 +477,7 @@ def isRegular (G : WeightedGraph V) : Prop :=
 Let `G` be a regular weighted graph with `|V| = n` vertices, marked set
 `M ⊆ V` of bounded size, coupling `γ : ℝ`, and let `P` be any equitable
 partition refined by `M` (the canonical choice being `markedRefined P m`
-from D8 for a single marker).
+from `NoiseEquitable` for a single marker).
 
 For any noise model `N`:
 
@@ -618,7 +618,7 @@ sub-dynamics lifts the closed-system accidental degeneracies that trap
 the search amplitude. -/
 
 /-- **Anti-Zeno principle.**  A noise model whose Lindblad operators
-are *cell-projectors* (in the sense of D8) broadcasts cell information
+are *cell-projectors* (in the sense of `NoiseEquitable`) broadcasts cell information
 to the environment.  When such broadcasting is at a rate matching the
 inverse spectral gap of the closed-system dark subspace, the resulting
 open-system dynamics lifts accidental degeneracies and accelerates
@@ -686,10 +686,10 @@ theorem zeno_antiZeno_boundary
     by_cases h : ((((Finset.univ ×ˢ Finset.univ).image
           (fun p : V × V => |searchEigenvalues G M γ p.1 - searchEigenvalues G M γ p.2|)).filter
           (fun g => 0 < g))).Nonempty
-    · rw [dif_pos h]
+    · rw [dite_eq_left h]
       -- `min'` of a set every element of which is `> 0`.
       exact le_of_lt ((Finset.mem_filter.mp (Finset.min'_mem _ h)).2)
-    · rw [dif_neg h]
+    · rw [dite_eq_right h]
   have hden1 : (0 : ℝ) < |γ| + 1 := by positivity
   have hden2 : (0 : ℝ) < minSpectralGap G M γ + 1 := by linarith
   refine ⟨?_, ?_⟩
@@ -726,9 +726,9 @@ noncomputable def completeWG
   loopless := by intro v; simp
 
 /-- **Single-vertex dephasing** at vertex `m`: a single Lindblad operator
-`|m⟩⟨m|` with rate `rate`.  Re-used from D8's `boundaryDephasing`.
+`|m⟩⟨m|` with rate `rate`.  Re-used from `NoiseEquitable`'s `boundaryDephasing`.
 
-⚠ NOTE: `|m⟩⟨m| = single m m 1` is **diagonal**, so by D8's
+⚠ NOTE: `|m⟩⟨m| = single m m 1` is **diagonal**, so by `NoiseEquitable`'s
 `boundaryDephasing_breakingScore` its `BreakingScore` on the marked-refined
 partition is **`0`** — it carries *no* off-block (symmetry-breaking) Frobenius
 mass.  Consequently this model does **not** drive the "noise-assisted /
@@ -819,14 +819,14 @@ noncomputable def hypercubeWG (d : ℕ) : WeightedGraph (Fin (2 ^ d)) where
       rintro ⟨i, hi⟩
       rw [Nat.xor_self] at hi
       exact absurd hi.symm (pow_pos (by norm_num : (0 : ℕ) < 2) (i : ℕ)).ne'
-    rw [if_neg hne]
+    rw [ite_eq_right hne]
 
 /-- **Random dephasing** on a marked set `M`: each `m ∈ M` carries a
 Lindblad jump operator `|m⟩⟨m|` with rate `rate_m` drawn from some
 finite distribution (treated here as an arbitrary per-vertex assignment).
 
 ⚠ NOTE: every jump operator `|m⟩⟨m| = single m m 1` is **diagonal**, so
-this whole model has zero off-block Frobenius mass and (by D8's
+this whole model has zero off-block Frobenius mass and (by `NoiseEquitable`'s
 `boundaryDephasing_breakingScore` applied per-projector) `BreakingScore = 0`.  It
 is therefore **not** a symmetry-breaking model and does **not** drive
 restoration; the `√(2^d/|M|)` bound below is a bare toy bound. -/
@@ -883,7 +883,7 @@ class CarusoHypercubeScaling : Prop where
 Discharged from the toy external `[CarusoHypercubeScaling]`.  (Toy bound, not a
 Caruso restoration result — the diagonal per-vertex dephasing has
 `BreakingScore = 0`.) -/
-theorem caruso_hypercube_multiMarked [h : CarusoHypercubeScaling] (γ : ℝ) (hγ : 0 < γ) :
+theorem caruso_hypercube_multiMarked (h : CarusoHypercubeScaling) (γ : ℝ) (hγ : 0 < γ) :
     ∃ C : ℝ, 0 < C ∧
       ∀ (d : ℕ) (M : Finset (Fin (2 ^ d))) (rates : Fin (2 ^ d) → ℝ), 1 ≤ M.card →
         OptimalSearchTimeHalf (hypercubeWG d) M
@@ -1185,7 +1185,7 @@ theorem caruso_optimal_breakingScore
 /-! ## 8. Open: graphon Caruso speedup
 
 The **finite Caruso speedup** above sits at the host-level
-(`WeightedGraph V` with `|V| < ∞`).  Combining L15 (graphon limits of
+(`WeightedGraph V` with `|V| < ∞`).  Combining `Graphon.Lindblad` (graphon limits of
 equitable partitions; `Graphplay.Graphon`) with the above quantitative
 formula suggests an *asymptotic* Caruso speedup theorem: a sequence
 `G_n` of regular graphs converging to a graphon `W` with non-trivial
@@ -1193,7 +1193,7 @@ graphon-equitable partition `𝓟` admits noise-assisted spatial search
 at the Grover rate, *uniformly in `n`*, when the noise models'
 breaking scores converge to a value in the graphon's Caruso window.
 
-This is the analogue of `ghost_symmetry_open_analogue` (D8, §8.3) for
+This is the analogue of `ghost_symmetry_open_analogue` (in `NoiseEquitable`) for
 the *Caruso quantitative formula*, and is left open. -/
 
 -- **Graphon Caruso speedup — intentionally NOT stated as a theorem.**
@@ -1283,7 +1283,7 @@ theorem caruso_trivial_eq_closed
       = G.searchEvolve M γ τ * uniformInitial V * (G.searchEvolve M γ τ)ᴴ := by
     unfold noisyEvolve
     ext x y
-    simp only [hrate, mul_zero, neg_zero, Real.exp_zero, Complex.ofReal_one]
+    simp only [hrate, mul_zero, Real.exp_zero, Complex.ofReal_one]
     rw [show (if x = y then (1 : ℂ) else 1) = 1 from by split <;> rfl, one_mul]
     rfl
   rw [hev]

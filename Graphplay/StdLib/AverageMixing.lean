@@ -34,7 +34,7 @@ This file:
    row-sum identity, and that **rows sum to 1** (doubly-stochastic);
 3. proves the correct sum-of-ranks bound on `rank M̂` (the naive
    `rank ≤ #distinct eigenvalues` is false), and states the deep
-   rationality theorem (Godsil 2013) with honest `sorry`.
+   rationality theorem (Godsil 2013) with explicit literature interface.
 
 Cross references:
 * Aharonov, Ambainis, Kempe, Vazirani, "Quantum walks on graphs",
@@ -266,7 +266,7 @@ theorem avgMixing_rational (G : WeightedGraph V) [GaloisRationalSchur G]
       if hlam : lam ∈ Finset.univ.image G.herm.eigenvalues then qfun lam hlam else 0, ?_⟩
   rw [Rat.cast_sum]
   refine Finset.sum_congr rfl (fun lam hlam => ?_)
-  rw [dif_pos hlam, hq lam hlam]
+  rw [dite_eq_left hlam, hq lam hlam]
 
 /-! ### Discharging `GaloisRationalSchur` on the integer-spectrum scope (Lagrange
 idempotent).
@@ -294,12 +294,14 @@ dependency. -/
 integer.  This is the closure class that the integer-Lagrange product lives in. -/
 def HasIntEntries (M : Matrix V V ℂ) : Prop := ∀ u v, ∃ z : ℤ, M u v = (z : ℂ)
 
+omit [Fintype V] in
 theorem HasIntEntries.one : HasIntEntries (1 : Matrix V V ℂ) := by
   intro u v; rw [Matrix.one_apply]
   by_cases h : u = v
   · exact ⟨1, by simp [h]⟩
   · exact ⟨0, by simp [h]⟩
 
+omit [DecidableEq V] in
 theorem HasIntEntries.mul {A B : Matrix V V ℂ}
     (hA : HasIntEntries A) (hB : HasIntEntries B) : HasIntEntries (A * B) := by
   intro u v; rw [Matrix.mul_apply]
@@ -310,11 +312,13 @@ theorem HasIntEntries.mul {A B : Matrix V V ℂ}
   refine ⟨∑ x, zf x, ?_⟩
   rw [Finset.sum_congr rfl (fun x _ => hzf x), ← Complex.ofReal_intCast]; push_cast; rfl
 
+omit [Fintype V] [DecidableEq V] in
 theorem HasIntEntries.intSmul {A : Matrix V V ℂ} (k : ℤ) (hA : HasIntEntries A) :
     HasIntEntries ((k : ℂ) • A) := by
   intro u v; obtain ⟨za, hza⟩ := hA u v
   exact ⟨k * za, by rw [Matrix.smul_apply, smul_eq_mul, hza]; push_cast; ring⟩
 
+omit [Fintype V] [DecidableEq V] in
 theorem HasIntEntries.sub {A B : Matrix V V ℂ}
     (hA : HasIntEntries A) (hB : HasIntEntries B) : HasIntEntries (A - B) := by
   intro u v; obtain ⟨za, hza⟩ := hA u v; obtain ⟨zb, hzb⟩ := hB u v
@@ -440,7 +444,7 @@ theorem prodFactorL_hasIntEntries (G : WeightedGraph V) (L : List ℝ)
       exact HasIntEntries.mul (matFactor_hasIntEntries G a hA (hL a (by simp)))
         (ih (fun mu hmu => hL mu (by simp [hmu])))
 
-/-- **The Schur-square rationality theorem on the integer scope (PROVEN).**
+/-- **The Schur-square rationality theorem on the integer scope.**
 If `G` has integer adjacency and integral spectrum, then every per-eigenvalue
 Schur square `‖(E_λ)_{u,v}‖²` is rational — discharging the
 `GaloisRationalSchur` field on its genuine classical hypothesis, via the
@@ -482,7 +486,7 @@ theorem schur_rational_of_integral (G : WeightedGraph V)
       rw [eigenProj_apply, eigenProjEntryLocal, Matrix.zero_apply]
       apply Finset.sum_eq_zero
       intro i _
-      apply if_neg
+      apply ite_eq_right
       intro he
       exact hlam (he ▸ Finset.mem_image_of_mem _ (Finset.mem_univ i))
     rw [hz, Matrix.zero_apply, norm_zero]

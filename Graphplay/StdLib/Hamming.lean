@@ -25,7 +25,7 @@ The mixing question on Hamming graphs is fully classified:
 * Levine–Tamon 2024 (arXiv:2605.04414) close the chiral case: any chiral
   signing of `H(n, q)` for `q ≥ 5` also fails to mix uniformly.
 
-We state both halves of the iff; proofs are `sorry`-ed.
+We state both halves of the iff; discharged via `HammingMixingClassification`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -86,8 +86,8 @@ noncomputable def Hamming (n q : ℕ) [Fintype (Fin n → Fin q)]
         = if hammingDistFn x y = 1 then (1 : ℂ) else 0
     rw [hammingDistFn_comm y x]
     by_cases h : hammingDistFn x y = 1
-    · rw [if_pos h]; simp
-    · rw [if_neg h]; simp
+    · rw [ite_eq_left h]; simp
+    · rw [ite_eq_right h]; simp
   loopless := by
     intro v
     -- `hammingDistFn v v = 0 ≠ 1`.
@@ -336,7 +336,7 @@ theorem one_fin_ne_zero_zmod (q : ℕ) [NeZero q] (hq : 2 ≤ q) :
   have hval : ((1 : Fin q):ℕ) = 1 := by
     rw [Fin.val_one', Nat.mod_eq_of_lt (by omega)]
   rw [hval, Nat.cast_one]
-  haveI : Fact (1 < q) := ⟨by omega⟩
+  have : Fact (1 < q) := ⟨by omega⟩
   exact one_ne_zero
 
 theorem hamLambda_weightFreq (n q k : ℕ) [NeZero q] (hq : 2 ≤ q) (hk : k ≤ n) :
@@ -346,10 +346,10 @@ theorem hamLambda_weightFreq (n q k : ℕ) [NeZero q] (hq : 2 ≤ q) (hk : k ≤
       (if i.val < k then (-1 : ℝ) else (q:ℝ) - 1)) ?_).trans ?_
   · intro i _
     by_cases hi : i.val < k
-    · simp only [if_pos hi]; rw [if_neg (one_fin_ne_zero_zmod q hq)]; ring
-    · simp only [if_neg hi]
+    · simp only [ite_eq_left hi]; rw [ite_eq_right (one_fin_ne_zero_zmod q hq)]; ring
+    · simp only [ite_eq_right hi]
       have h0 : (((0:Fin q):ℕ):ZMod q) = 0 := by simp
-      rw [if_pos h0]
+      rw [ite_eq_left h0]
   rw [Finset.sum_ite, Finset.sum_const, Finset.sum_const, nsmul_eq_mul, nsmul_eq_mul]
   have hcount : (Finset.univ.filter (fun i : Fin n => i.val < k)).card = k := by
     rw [Finset.card_filter, Fin.sum_univ_eq_sum_range (fun i => if i < k then 1 else 0) n]
@@ -397,7 +397,7 @@ theorem hamming_eigenvalue (n q : ℕ) (hq : 2 ≤ q) [Fintype (Fin n → Fin q)
 The two halves of the Ahmadi–Belk–Tamon–Wendler (2003) classification and the
 Levine–Tamon (2024) chiral closure are **deep number-theoretic theorems**: the
 positive half is a Gauss-sum integrality computation on `ℤ/q` for `q ∈ {2,3,4}`,
-and the negative halves are non-integrality arguments for `q ≥ 5`.  Mathlib v4.30
+and the negative halves are non-integrality arguments for `q ≥ 5`.  Mathlib v4.36.0
 has no path to either (no quadratic-Gauss-sum modulus library, no CTQW mixing
 calculus).  Following the `LiteratureInterfaces` design, the typeclass carries
 each cited theorem verbatim as a field, so an instance must prove the
@@ -434,20 +434,20 @@ character basis: uniformity at time `τ` reduces to
 satisfied for `q ∈ {2, 3, 4}` thanks to integrality of the Gauss sums on
 `ℤ/q`.  Discharged from the local `HammingMixingClassification` interface,
 which carries the unformalized Gauss-sum content. -/
-theorem hamming_uniformMixing_of_q_le_4 [HammingMixingClassification]
+theorem hamming_uniformMixing_of_q_le_4 (hHM : HammingMixingClassification)
     (n q : ℕ) (hq2 : 2 ≤ q) (hq4 : q ≤ 4)
     [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)] :
     IsUniformMixing (Hamming n q) (2 * Real.pi / q) :=
-  HammingMixingClassification.mix_of_le_4 n q hq2 hq4
+  hHM.mix_of_le_4 n q hq2 hq4
 
 /-- **Ahmadi–Belk–Tamon–Wendler (2003) — negative half.**  For `q ≥ 5`
 and `n ≥ 1`, the Hamming graph `H(n, q)` does *not* exhibit uniform
 mixing at any time `τ ∈ ℝ`.  Discharged from `HammingMixingClassification`. -/
-theorem hamming_no_uniformMixing_of_q_ge_5 [HammingMixingClassification]
+theorem hamming_no_uniformMixing_of_q_ge_5 (hHM : HammingMixingClassification)
     (n q : ℕ) (hq : 5 ≤ q) (hn : 1 ≤ n)
     [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)] :
     ∀ τ : ℝ, ¬ IsUniformMixing (Hamming n q) τ :=
-  HammingMixingClassification.no_mix_of_ge_5 n q hq hn
+  hHM.no_mix_of_ge_5 n q hq hn
 
 /-- **Combined statement / Ahmadi et al. 2003 + Levine–Tamon 2024.**  The
 Hamming graph `H(n, q)` admits uniform mixing if and only if `q ≤ 4`.
@@ -455,7 +455,7 @@ Hamming graph `H(n, q)` admits uniform mixing if and only if `q ≤ 4`.
 Reference: arXiv:quant-ph/0209106 (Hermitian case); arXiv:2605.04414
 (chiral closure, ruling out the possibility that adding chiral signings
 to the Hamiltonian could rescue mixing for `q ≥ 5`). -/
-theorem hamming_uniformMixing_iff_q_le_4 [HammingMixingClassification]
+theorem hamming_uniformMixing_iff_q_le_4 (hHM : HammingMixingClassification)
     (n q : ℕ) (hn : 1 ≤ n) (hq : 2 ≤ q)
     [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)] :
     (∃ τ : ℝ, IsUniformMixing (Hamming n q) τ) ↔ q ≤ 4 := by
@@ -465,11 +465,11 @@ theorem hamming_uniformMixing_iff_q_le_4 [HammingMixingClassification]
     rintro ⟨τ, hmix⟩
     by_contra hq4
     have hq5 : 5 ≤ q := by omega
-    exact hamming_no_uniformMixing_of_q_ge_5 n q hq5 hn τ hmix
+    exact hamming_no_uniformMixing_of_q_ge_5 hHM n q hq5 hn τ hmix
   · -- Backward: choose `τ = 2π / q`.
     intro hle
     refine ⟨2 * Real.pi / q, ?_⟩
-    exact hamming_uniformMixing_of_q_le_4 n q hq hle
+    exact hamming_uniformMixing_of_q_le_4 hHM n q hq hle
 
 /-! ## Chiral closure (Levine–Tamon 2024) -/
 
@@ -477,7 +477,7 @@ theorem hamming_uniformMixing_iff_q_le_4 [HammingMixingClassification]
 *no* chiral signing of `H(n, q)` exhibits uniform mixing.  In other
 words, the obstruction at `q ≥ 5` is not removable by chiral
 modifications. -/
-theorem hamming_no_chiral_uniformMixing [HammingMixingClassification]
+theorem hamming_no_chiral_uniformMixing (hHM : HammingMixingClassification)
     (n q : ℕ) (hq : 5 ≤ q) (hn : 1 ≤ n)
     [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)]
     (σ : ChiralMixingSigning (Hamming n q)) :
@@ -486,7 +486,7 @@ theorem hamming_no_chiral_uniformMixing [HammingMixingClassification]
           1 / (Fintype.card (Fin n → Fin q) : ℝ)) :=
   -- Cf. arXiv:2605.04414 §4: the Krawtchouk obstruction is preserved
   -- under chiral signings.  Discharged from `HammingMixingClassification`.
-  fun τ => HammingMixingClassification.no_chiral_of_ge_5 n q hq hn σ τ
+  fun τ => hHM.no_chiral_of_ge_5 n q hq hn σ τ
 
 end StdLib
 end Graphplay

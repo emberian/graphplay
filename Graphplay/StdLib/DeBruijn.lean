@@ -91,7 +91,7 @@ theorem DeBruijn.shift_appendSym {k n : ℕ} (w : DeBruijn.Window k n)
   unfold DeBruijn.appendSym
   -- `i.castSucc` has value `i.val < n`, so the `dif` takes the first branch,
   -- and `⟨i.val + 1, _⟩ = i.succ`.
-  rw [dif_pos (show (i.castSucc).val < n by simpa using i.isLt)]
+  rw [dite_eq_left (show (i.castSucc).val < n by simp)]
   congr 1
 
 /-- The appended symbol is recovered as the last coordinate: `appendSym` is
@@ -99,7 +99,7 @@ injective in `a`. -/
 theorem DeBruijn.appendSym_last {k n : ℕ} (w : DeBruijn.Window k n)
     (a : Fin k) : DeBruijn.appendSym w a (Fin.last n) = a := by
   unfold DeBruijn.appendSym
-  rw [dif_neg (by simp)]
+  rw [dite_eq_right (by simp)]
 
 /-! ## The symmetrized de Bruijn graph as a `WeightedGraph` -/
 
@@ -165,7 +165,7 @@ theorem DeBruijn.outDegree (k n : ℕ) (w : DeBruijn.Window k n) :
       by_cases hj : j.val < n
       · -- on positions `< n`, `appendSym` gives `w (j+1)`, which the shift
         -- condition equates to `w' j`.
-        rw [dif_pos hj]
+        rw [dite_eq_left hj]
         have := hshift ⟨j.val, hj⟩
         -- `w (⟨j.val,hj⟩.succ) = w' (⟨j.val,hj⟩.castSucc)` and both reindex to
         -- the desired coordinates.
@@ -173,7 +173,7 @@ theorem DeBruijn.outDegree (k n : ℕ) (w : DeBruijn.Window k n) :
             from by apply Fin.ext; simp, this]
         congr 1
       · -- on the last position, `appendSym` returns the chosen symbol `w'(last)`.
-        rw [dif_neg hj]
+        rw [dite_eq_right hj]
         congr 1
         apply Fin.ext
         have : j.val = n := by omega
@@ -208,14 +208,14 @@ theorem DeBruijn.shift_prependSym {k n : ℕ} (w : DeBruijn.Window k n)
   unfold DeBruijn.prependSym
   -- `i.succ` has value `i.val + 1 ≠ 0`, so the `dif` takes the second branch
   -- and `⟨(i.val+1)-1, _⟩ = i.castSucc`.
-  rw [dif_neg (by simp [Fin.succ])]
+  rw [dite_eq_right (by simp [Fin.succ])]
   congr 1
 
 /-- The prepended symbol is the first coordinate: `prependSym` is injective. -/
 theorem DeBruijn.prependSym_zero {k n : ℕ} (w : DeBruijn.Window k n)
     (a : Fin k) : DeBruijn.prependSym w a ⟨0, by omega⟩ = a := by
   unfold DeBruijn.prependSym
-  rw [dif_pos rfl]
+  rw [dite_eq_left rfl]
 
 /-- **In-degree `= k` (directed de Bruijn regularity).**  Every window `w` has
 exactly `k` shift-predecessors, one for each choice of prepended symbol.
@@ -236,10 +236,10 @@ theorem DeBruijn.inDegree (k n : ℕ) (w : DeBruijn.Window k n) :
       funext j
       unfold DeBruijn.prependSym
       by_cases hj : j.val = 0
-      · rw [dif_pos hj]
+      · rw [dite_eq_left hj]
         congr 1
         apply Fin.ext; simp [hj]
-      · rw [dif_neg hj]
+      · rw [dite_eq_right hj]
         -- on positions `> 0`, the shift condition `w' (i.succ) = w (i.castSucc)`
         -- (with `i = j - 1`) gives `w' j = w (j-1)`.
         have hi : (j.val - 1) < n := by omega
@@ -343,8 +343,8 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
         subst h
         rfl
     by_cases h : w = w'
-    · rw [if_pos h, if_pos (hiff.mpr h)]
-    · rw [if_neg h, if_neg (fun hc => h (hiff.mp hc))]
+    · rw [ite_eq_left h, ite_eq_left (hiff.mpr h)]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h (hiff.mp hc))]
   | succ L ih =>
     intro hL w w'
     have hLn : L ≤ n := by omega
@@ -358,7 +358,7 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
       intro i
       have hne : ((i.succ : Fin (n + 1)) : ℕ) ≠ 0 := by simp
       simp only [hg]
-      rw [if_neg hne]
+      rw [ite_eq_right hne]
       congr 1
     -- `Overlap L w g ↔ Overlap (L+1) w w'` (reindex `i ↔ i+1`).
     have hequiv : DeBruijn.Overlap k n L w g ↔ DeBruijn.Overlap k n (L + 1) w w' := by
@@ -368,7 +368,7 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
         have hb : (i' : ℕ) + 1 < n + 1 := by omega
         have hkey := hO ⟨(i' : ℕ) + 1, hb⟩ (by simp; omega)
         simp only [hg] at hkey
-        rw [if_neg (by simp)] at hkey
+        rw [ite_eq_right (by simp)] at hkey
         rw [show (⟨(i' : ℕ) + 1 - 1, by omega⟩ : Fin (n + 1)) = i' from by
           apply Fin.ext; simp] at hkey
         rw [hkey]
@@ -377,9 +377,9 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
       · intro hO i hi
         simp only [hg]
         by_cases h0 : (i : ℕ) = 0
-        · rw [if_pos h0]
+        · rw [ite_eq_left h0]
           congr 1; apply Fin.ext; simp [h0]
-        · rw [if_neg h0]
+        · rw [ite_eq_right h0]
           have hilt : (i : ℕ) < n + 1 := i.isLt
           have hb : (i : ℕ) - 1 < n + 1 := by omega
           have hkey := hO ⟨(i : ℕ) - 1, hb⟩ (by simp; omega)
@@ -391,11 +391,11 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
       funext j
       simp only [hg]
       by_cases h0 : (j : ℕ) = 0
-      · rw [if_pos h0]
+      · rw [ite_eq_left h0]
         have hkey := hOu j (by omega)
         rw [hkey]
         congr 1; apply Fin.ext; simp [h0]
-      · rw [if_neg h0]
+      · rw [ite_eq_right h0]
         have hjlt : (j : ℕ) < n + 1 := j.isLt
         have hb : (j : ℕ) - 1 < n := by omega
         have hkey := hSu ⟨(j : ℕ) - 1, hb⟩
@@ -414,7 +414,7 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
         simp [hO, hS]
     rw [Finset.sum_congr rfl (fun u _ => hsum u)]
     by_cases hQ : DeBruijn.Overlap k n (L + 1) w w'
-    · rw [if_pos hQ]
+    · rw [ite_eq_left hQ]
       have hPiff : ∀ u, (DeBruijn.Overlap k n L w u ∧ DeBruijn.Shift u w') ↔ u = g := by
         intro u
         constructor
@@ -423,10 +423,10 @@ theorem DeBruijn.Adir_pow_apply (k n : ℕ) :
       rw [Finset.sum_congr rfl (fun u _ => if_congr (hPiff u) rfl rfl)]
       rw [Finset.sum_ite_eq' Finset.univ g (fun _ => (1 : ℂ))]
       simp
-    · rw [if_neg hQ]
+    · rw [ite_eq_right hQ]
       apply Finset.sum_eq_zero
       intro u _
-      rw [if_neg]
+      rw [ite_eq_right]
       rintro hu
       have hug := huniq u hu
       subst hug
@@ -438,7 +438,7 @@ full window length, so the endpoint is unconstrained. -/
 theorem DeBruijn.Adir_pow_eq_one (k n : ℕ) (w w' : DeBruijn.Window k n) :
     (DeBruijn.Adir k n ^ (n + 1)) w w' = 1 := by
   rw [DeBruijn.Adir_pow_apply k n (n + 1) le_rfl w w',
-    if_pos (show DeBruijn.Overlap k n (n + 1) w w' from fun i hi => absurd hi (by omega))]
+    ite_eq_left (show DeBruijn.Overlap k n (n + 1) w w' from fun i hi => absurd hi (by omega))]
 
 /-- **`Adir^(n+1) = J`, the all-ones matrix.**  Matrix form of the uniform
 length-`(n+1)` path count. -/
@@ -463,7 +463,7 @@ theorem _root_.Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh'
     ∃ i, B ≤ hA.eigenvalues i := by
   classical
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   set c : W → ℝ := fun i => ‖inner ℂ (hA.eigenvectorBasis i) (toLp 2 x)‖ ^ 2 with hc
   have hcnn : ∀ i, 0 ≤ c i := fun i => by rw [hc]; positivity
   have hnum : (star x ⬝ᵥ (A *ᵥ x)).re = ∑ i, (hA.eigenvalues i) * c i :=
@@ -475,7 +475,7 @@ theorem _root_.Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh'
   have hsumpos : 0 < ∑ i, c i := by rw [← hden]; exact hdenpos
   obtain ⟨j, _, hjpos⟩ : ∃ j ∈ Finset.univ, 0 < c j := by
     by_contra h
-    push_neg at h
+    push Not at h
     exact absurd hsumpos (not_lt.mpr (Finset.sum_nonpos (fun i _ => h i (Finset.mem_univ i))))
   have hlt : ∑ i, (hA.eigenvalues i) * c i < ∑ i, B * c i := by
     apply Finset.sum_lt_sum
@@ -527,13 +527,13 @@ theorem DeBruijn.twoCycle_unique {k n : ℕ} (hn : 1 ≤ n)
             else w ⟨n - 1, by omega⟩ := by
     intro z hwz hzw j
     by_cases h : (j : ℕ) < n
-    · rw [dif_pos h]
+    · rw [dite_eq_left h]
       have hkey := hwz ⟨(j : ℕ), h⟩
       rw [show ((⟨(j : ℕ), h⟩ : Fin n).castSucc) = j from by
         apply Fin.ext; simp] at hkey
       rw [← hkey]
       congr 1
-    · rw [dif_neg h]
+    · rw [dite_eq_right h]
       have hb : n - 1 < n := by omega
       have hkey := hzw ⟨n - 1, hb⟩
       rw [show ((⟨n - 1, hb⟩ : Fin n).succ) = j from by

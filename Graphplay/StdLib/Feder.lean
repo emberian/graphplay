@@ -39,7 +39,7 @@ realise the boson / fermion statistics at the level of the **hop matrix**:
 We prove `herm` and `loopless` for both as genuine `WeightedGraph`s.  The
 single-particle-to-`k`-particle PST lift (Feder's theorem) and the
 symmetric/antisymmetric subspace projection are stated precisely with honest
-`sorry` on the deep bodies.
+explicit typeclass interface on the deep bodies.
 
 References:
 
@@ -126,11 +126,11 @@ theorem bosonicAdj_isHermitian (G : WeightedGraph V) (k : ℕ) :
   by_cases h : OneMove G y x i
   · have h' : OneMove G x y i :=
       ⟨fun j hj => (h.1 j hj).symm, fun hc => h.2 hc.symm⟩
-    rw [if_pos h, if_pos h']
+    rw [ite_eq_left h, ite_eq_left h']
     exact G.herm.apply (x i) (y i)
   · have h' : ¬ OneMove G x y i := by
       intro hc; exact h ⟨fun j hj => (hc.1 j hj).symm, fun he => hc.2 he.symm⟩
-    rw [if_neg h, if_neg h', star_zero]
+    rw [ite_eq_right h, ite_eq_right h', star_zero]
 
 /-- The bosonic `k`-particle adjacency is **loopless**: the diagonal vanishes,
 because a single move requires `x i ≠ y i` at the moving coordinate, which is
@@ -140,7 +140,7 @@ theorem bosonicAdj_loopless (G : WeightedGraph V) (k : ℕ) (x : Config V k) :
   unfold bosonicAdj
   refine Finset.sum_eq_zero (fun i _ => ?_)
   have : ¬ OneMove G x x i := fun h => h.2 rfl
-  rw [if_neg this]
+  rw [ite_eq_right this]
 
 /-- The **bosonic `k`-particle Feder walk** `G^{⊙k}` packaged as a
 `WeightedGraph` on the tuple configuration space. -/
@@ -223,7 +223,7 @@ theorem fermionicAdj_isHermitian (G : WeightedGraph V) (k : ℕ) :
   by_cases h : OneMove G y x i
   · have h' : OneMove G x y i :=
       ⟨fun j hj => (h.1 j hj).symm, fun hc => h.2 hc.symm⟩
-    rw [if_pos h, if_pos h']
+    rw [ite_eq_left h, ite_eq_left h']
     -- `star ((-1)^k * G.adj (y i) (x i)) = (-1)^k * G.adj (x i) (y i)`.
     rw [star_mul']
     have hsign : star ((signOfMove y x i : ℂ)) = (signOfMove x y i : ℂ) := by
@@ -233,7 +233,7 @@ theorem fermionicAdj_isHermitian (G : WeightedGraph V) (k : ℕ) :
     rw [hsign, G.herm.apply (x i) (y i), mul_comm]
   · have h' : ¬ OneMove G x y i := by
       intro hc; exact h ⟨fun j hj => (hc.1 j hj).symm, fun he => hc.2 he.symm⟩
-    rw [if_neg h, if_neg h', star_zero]
+    rw [ite_eq_right h, ite_eq_right h', star_zero]
 
 /-- The fermionic `k`-particle adjacency is **loopless**: a single move needs
 `x i ≠ y i`, impossible on the diagonal. -/
@@ -242,7 +242,7 @@ theorem fermionicAdj_loopless (G : WeightedGraph V) (k : ℕ) (x : Config V k) :
   unfold fermionicAdj
   refine Finset.sum_eq_zero (fun i _ => ?_)
   have : ¬ OneMove G x x i := fun h => h.2 rfl
-  rw [if_neg this]
+  rw [ite_eq_right this]
 
 /-- The **fermionic `k`-particle Feder walk** `⋀ᵏ G` packaged as a
 `WeightedGraph` on the tuple configuration space. -/
@@ -358,10 +358,10 @@ theorem signOfMove_permConfig (π : Equiv.Perm (Fin k)) (x y : Config V k)
   -- Reindex by the bijection `j ↦ π j`.
   refine Finset.card_nbij' (fun j => π j) (fun j => π⁻¹ j) ?_ ?_ ?_ ?_
   · intro j hj
-    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_setOf_eq] at hj ⊢
+    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at hj ⊢
     exact ⟨fun e => hj.1 (π.injective e), hj.2.1, hj.2.2⟩
   · intro j hj
-    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_setOf_eq] at hj ⊢
+    simp only [Finset.coe_filter, Finset.mem_univ, true_and, Set.mem_ofPred_eq] at hj ⊢
     have he : π (π⁻¹ j) = j := by simp
     refine ⟨fun e => hj.1 (by rw [← e]; simp), ?_, ?_⟩
     · rw [he]; exact hj.2.1
@@ -508,14 +508,14 @@ theorem plusState_pst_of_pair_transfer (G : WeightedGraph V) (u v p q : V) (τ :
       unfold plusState
       by_cases hwp : w = p <;> by_cases hwq : w = q
       · exact absurd (hwp.symm.trans hwq) hpq
-      · simp only [if_pos hwp, if_neg hwq, add_zero, mul_one, star_one]
-      · simp only [if_neg hwp, if_pos hwq, zero_add, one_mul, star_one]
-      · simp only [if_neg hwp, if_neg hwq, add_zero, mul_zero, star_zero]
+      · simp only [ite_eq_left hwp, ite_eq_right hwq, add_zero, mul_one, star_one]
+      · simp only [ite_eq_right hwp, ite_eq_left hwq, zero_add, one_mul, star_one]
+      · simp only [ite_eq_right hwp, ite_eq_right hwq, add_zero, mul_zero, star_zero]
     have hinner : (∑ w, star (plusState p q w) * plusState p q w) = 2 := by
       rw [Finset.sum_congr rfl (fun w _ => hval w), Finset.sum_add_distrib]
       rw [Finset.sum_ite_eq' Finset.univ p (fun _ => (1 : ℂ)),
           Finset.sum_ite_eq' Finset.univ q (fun _ => (1 : ℂ))]
-      simp only [Finset.mem_univ, if_true]; norm_num
+      simp only [Finset.mem_univ, ite_true]; norm_num
     rw [hinner]
   rw [hsum]
   rw [show φ * 2 / 2 = φ by ring, hφ]

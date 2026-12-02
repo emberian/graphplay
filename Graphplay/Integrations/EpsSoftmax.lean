@@ -94,7 +94,7 @@ theorem softmaxRow_rowSum (S : Matrix (Fin n) (Fin n) ℝ) (i : Fin n) :
 
 /-! ## 2. Block structure survives softmax -/
 
-/-- **Block logits ⇒ block attention (PROVEN).**  If the logit matrix is constant
+/-- **Block logits ⇒ block attention.**  If the logit matrix is constant
 on cell-pairs, `S i j = T (cell i) (cell j)`, then the softmax attention matrix is
 again constant on cell-pairs: `∃ T2, softmaxRow S i j = T2 (cell i) (cell j)`.
 
@@ -114,7 +114,7 @@ theorem softmaxRow_block_of_block (S : Matrix (Fin n) (Fin n) ℝ)
 
 /-! ## 3. Softmax is Lipschitz in the logits with modulus `exp(2ε) − 1` -/
 
-/-- **One-sided softmax ratio bound (PROVEN).**  If the logits agree entrywise
+/-- **One-sided softmax ratio bound.**  If the logits agree entrywise
 within `ε`, then each softmax entry of `S` is bounded by `exp(2ε)` times the
 corresponding entry of `S2`.  The factor `2`: one `ε` bounds the numerator ratio
 `exp(S i j) / exp(S2 i j) ≤ exp ε`, one bounds the row-sum ratio
@@ -145,7 +145,7 @@ theorem softmaxRow_le_softmaxRow_mul (S S2 : Matrix (Fin n) (Fin n) ℝ) (ε : �
     div_le_div_iff₀ (softmaxDenom_pos S i) (softmaxDenom_pos S2 i)]
   exact key
 
-/-- **Softmax is `exp(2ε) − 1`-Lipschitz in the sup norm of logits (PROVEN).**
+/-- **Softmax is `exp(2ε) − 1`-Lipschitz in the sup norm of logits.**
 If `|S i j − S2 i j| ≤ ε` entrywise (`0 ≤ ε`), then
 `|softmaxRow S i j − softmaxRow S2 i j| ≤ exp(2ε) − 1`.
 
@@ -173,7 +173,7 @@ theorem softmaxRow_eps_of_eps (S S2 : Matrix (Fin n) (Fin n) ℝ) (ε : ℝ) (h�
 
 /-! ## 4. ε-block logits give `(exp 2ε − 1)`-block attention -/
 
-/-- **ε-block logits ⇒ `(exp 2ε − 1)`-block attention (PROVEN).**  This is the
+/-- **ε-block logits ⇒ `(exp 2ε − 1)`-block attention.**  This is the
 result a real probe licenses.  A probe never sees an exactly-block logit matrix;
 it sees one within `ε` of a block matrix `T (cell i) (cell j)`.  Composing the
 block-preservation (§2) of the *exact* comparison `S2 i j := T (cell i) (cell j)`
@@ -199,7 +199,7 @@ theorem softmaxRow_eps_block (S : Matrix (Fin n) (Fin n) ℝ)
 
 /-! ## 5. Packaging softmax as a row-stochastic attention matrix -/
 
-/-- **`softmaxRow S` as a `MachineLearning.AttentionMatrix` (PROVEN).**  The
+/-- **`softmaxRow S` as a `MachineLearning.AttentionMatrix`.**  The
 row-wise softmax of any logit matrix is a nonnegative, row-stochastic matrix, i.e.
 exactly the data the equitable-partition / quantum-walk machinery downstream
 consumes.  This is the bridge object: feed it `S` from the QK-transpose probe and

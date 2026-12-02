@@ -47,13 +47,13 @@ single load-bearing idea, stated five different ways below, is:
    data (`ridge_inversion_restricts_to_quotient`, via the now-complete spine proof
    `MatrixInversion.inversion_restricts_to_quotient`).  The *quantum convergence
    rate* `O(κ/ε)` of the residual `r × r` CTQW solve is the only piece left to the
-   spine (`MatrixInversion.LinearSystem.ctqw_success`, honest `sorry`).
+   spine (`MatrixInversion.LinearSystem.ctqw_success`, explicit literature interface).
 
 4. **Search-as-optimization** (`CombinatorialOptimization`).  A marked-set
    search problem; Childs–Goldstone CTQW spatial search is the
    quantum-accelerated solver, with the CNO spectral-ratio optimality criterion.
    *Statement* of the Grover/CNO speedup for the structured/equitable case
-   (`structured_search_optimal`), with honest `sorry` on the deep dynamical core
+   (`structured_search_optimal`), with explicit literature interface on the deep dynamical core
    (reusing `Search.CNO`).
 
 5. A grounded discussion (§"Toward verified quantum ML acceleration") of what is
@@ -131,7 +131,7 @@ theorem symmScore_isHermitian (A : AttentionMatrix n) : A.symmScore.IsHermitian 
   unfold symmScore
   by_cases h : i = j
   · subst h; simp
-  · rw [if_neg (fun he => h he.symm), if_neg h]
+  · rw [ite_eq_right (fun he => h he.symm), ite_eq_right h]
     rw [show ((A.score j i + A.score i j) / 2 : ℝ) = ((A.score i j + A.score j i) / 2 : ℝ)
           from by ring]
     exact Complex.conj_ofReal _
@@ -261,7 +261,7 @@ noncomputable def equitableOfAutomorphism (G : WeightedGraph n)
     -- Branching is invariant under the `k`-fold power of the automorphism.
     exact (branching_eq_of_aut_pow G cells a hcell j x k).symm
 
-/-- **Quotient rank is at most the cell count (PROVEN, axiom-clean).**
+/-- **Quotient rank is at most the cell count.**
 
 The `I × I` symmetric quotient `Q̃` of the attention operator has rank `≤ |I|`.
 
@@ -283,7 +283,7 @@ theorem symmQuotient_rank_le_card (A : AttentionMatrix n)
   Matrix.rank_le_card_width _
 
 /-- **Attention restricts exactly to the symmetric quotient — the genuine
-compression statement (PROVEN, axiom-clean).**
+compression statement.**
 
 When structured attention collapses onto an `r`-cell equitable partition `P`
 (`r = |I|`), the symmetrized attention operator acts on the cell-uniform subspace
@@ -492,8 +492,7 @@ noncomputable def kernelSolve (K : Matrix n n ℂ) (hherm : K.IsHermitian)
   inv := hinv
   b := y
 
-/-- **Complexity-reduction theorem for structured ridge / kernel inversion
-(PROVEN, axiom-clean — built on the now-complete spine).**
+/-- **Complexity-reduction theorem for structured ridge / kernel inversion.**
 
 Let `A` be the (Hermitian, invertible) normal/kernel matrix presented as the
 adjacency of a `WeightedGraph G`, with an `r`-cell equitable partition `P` whose
@@ -572,7 +571,7 @@ def IsQuantumSolvable (O : CombinatorialOptimization V) : Prop :=
     τ ≤ C * Real.sqrt (Fintype.card V) ∧
     IsOptimalSearch O.graph O.marked γ τ
 
-/-- **Grover/CNO speedup for structured search (statement; deep core sorried).**
+/-- **Grover/CNO speedup for structured search (conditioned on CNO search interface).**
 
 Let the optimization graph be `d`-regular with the uniform all-ones principal
 eigenvector at index `p` (the standard CNO normalization), and suppose the
@@ -585,7 +584,7 @@ structured/equitable case.
 The hypotheses are exactly CNO's regime of validity (regularity + uniform
 principal eigenvector + ratio `< 1`); the conclusion is `IsOptimalCTQWSearch`.
 The deep dynamical analysis (amplitude/time computation of arXiv:2004.12686
-Thms 1–2) is the honest `sorry`, **reused** from
+Thms 1–2) is the explicit literature interface, **reused** from
 `Search.optimal_search_of_spectral_ratio_lt_one`. -/
 theorem structured_search_optimal [Graphplay.CNOOptimalSearch V]
     (O : CombinatorialOptimization V)
@@ -604,7 +603,7 @@ theorem structured_search_optimal [Graphplay.CNOOptimalSearch V]
 /-! ### Equitable-quotient search advantage for structured optimization
 
 The flagship ML payoff, surfaced for `CombinatorialOptimization` and built on the
-**axiom-clean** results of `Graphplay.QuantumAdvantage` (no honest `sorry` in the
+**axiom-clean** results of `Graphplay.QuantumAdvantage` (no explicit literature interface in the
 dynamical core: the upper bound is the unconditional Rabi computation, the lower
 bound is the indistinguishability argument).
 
@@ -625,7 +624,7 @@ cell — the natural condition for a symmetric search landscape), two things hol
   cost set by the equitable-cell count `r`, **not** the configuration-space size
   `N` (`QuantumAdvantage.ml_structured_search_quantum_advantage`). -/
 
-/-- **Structured-optimization quotient reduction (PROVEN, axiom-clean).**
+/-- **Structured-optimization quotient reduction.**
 
 For a `CombinatorialOptimization` whose graph has an `r`-cell equitable partition
 `P` and whose marked set is cell-uniform (`hM`), the host search Hamiltonian
@@ -650,9 +649,7 @@ theorem structured_quotient_reduction (O : CombinatorialOptimization V)
               P'.cellUniformVec ib v)) :=
   (Graphplay.QuantumAdvantage.structured_search_advantage P O.marked γ hM w).1
 
-/-- **Structured-optimization quantum advantage — the flagship ML claim
-(PROVEN, axiom-clean; deep dynamical core is the unconditional Rabi computation,
-NOT a `sorry`).**
+/-- **Structured-optimization quantum advantage — the flagship ML claim.**
 
 Let a `CombinatorialOptimization O` have a search graph with an `r`-cell equitable
 partition `P` and a cell-uniform marked set (`hM`), with effective search
@@ -747,13 +744,12 @@ and the *same* machine-checked lift certifies the reduction is exact:
   reduction is machine-checked.  Only the physical CTQW *rate* remains a spine
   `sorry` (`ctqw_success`).
 
-**What is honest-`sorry` (deep claims only, never a `def`):**
+****Conditioned on external literature typeclasses:****
 
 * `structured_search_optimal` — the CNO `O(√N)` dynamical analysis, reused from
   `Search.optimal_search_of_spectral_ratio_lt_one` (arXiv:2004.12686 Thms 1–2).
 * The CTQW convergence *rate* lives upstream in
-  `MatrixInversion.ctqw_success` (arXiv:2508.06611) — the only `sorry` behind the
-  inversion story.  (`ridge_inversion_restricts_to_quotient` itself is now PROVEN:
+  `MatrixInversion.ctqw_success` (arXiv:2508.06611) — the cited arXiv:2508.06611 convergence interface.  (`ridge_inversion_restricts_to_quotient` is proved directly:
   the spine's `inversion_restricts_to_quotient` is a complete proof; see above.)
 
   (The attention compression content is `attention_restricts_to_symmQuotient` —

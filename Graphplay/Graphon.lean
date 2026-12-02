@@ -261,7 +261,7 @@ theorem op_norm_le [IsFiniteMeasure μ] (W : Graphon Ω μ) (hμ : μ Set.univ �
     · exact Or.inl hμ0
     · refine Or.inr ?_
       -- `μ ≠ 0 ⟹ μ ⊗ μ ≠ 0 ⟹ ae(μ⊗μ) is NeBot`, so the a.e. bound has a witness.
-      haveI : (ae (μ.prod μ)).NeBot := by
+      have : (ae (μ.prod μ)).NeBot := by
         rw [ae_neBot]
         intro hz
         apply hμ0
@@ -332,7 +332,7 @@ holds because the two exponents commute (they are both scalar multiples of
 theorem evolve_add [IsFiniteMeasure μ] (W : Graphon Ω μ) (s t : ℝ) :
     W.evolve (s + t) = W.evolve s ∘L W.evolve t := by
   unfold Graphon.evolve
-  letI : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
+  let : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
   -- The two exponents are scalar multiples of `W.op`, hence commute.
   have hcomm : Commute (((-Complex.I) * (s : ℂ)) • W.op) (((-Complex.I) * (t : ℂ)) • W.op) :=
     ((Commute.refl W.op).smul_left _).smul_right _
@@ -349,7 +349,7 @@ theorem evolve_isUnitary [IsFiniteMeasure μ] (W : Graphon Ω μ) (t : ℝ) :
     (W.evolve t).adjoint ∘L (W.evolve t) =
       ContinuousLinearMap.id ℂ (Lp ℂ 2 μ) := by
   unfold Graphon.evolve
-  letI : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
+  let : NormedAlgebra ℚ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) := .restrictScalars ℚ ℂ _
   set A : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) := ((-Complex.I) * (t : ℂ)) • W.op with hA
   -- `adjoint = star` on the CLM C⋆-algebra, and `star (exp A) = exp (star A)`.
   rw [← ContinuousLinearMap.star_eq_adjoint, NormedSpace.star_exp]
@@ -483,10 +483,10 @@ theorem opFun_toGraphon_single {V : Type u} [Fintype V] [DecidableEq V]
   -- collapse the sum to the single `y = w` term
   rw [Finset.sum_eq_single w]
   · show (G.toGraphon).kernel x w * (if w = w then (1 : ℂ) else 0) = G.adj x w
-    rw [if_pos rfl, mul_one]; rfl
+    rw [ite_eq_left rfl, mul_one]; rfl
   · intro y _ hy
     show (G.toGraphon).kernel x y * (if y = w then (1 : ℂ) else 0) = 0
-    rw [if_neg hy, mul_zero]
+    rw [ite_eq_right hy, mul_zero]
   · intro hw; exact absurd (Finset.mem_univ w) hw
 
 end Graphon

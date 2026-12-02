@@ -81,8 +81,8 @@ theorem arcFlipFlop_transpose : (arcFlipFlop V)ᵀ = arcFlipFlop V := by
   ext p q
   simp only [Matrix.transpose_apply, arcFlipFlop]
   by_cases h : q.1 = p.2 ∧ q.2 = p.1
-  · rw [if_pos h, if_pos ⟨h.2.symm, h.1.symm⟩]
-  · rw [if_neg h, if_neg (fun hc => h ⟨hc.2.symm, hc.1.symm⟩)]
+  · rw [ite_eq_left h, ite_eq_left ⟨h.2.symm, h.1.symm⟩]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h ⟨hc.2.symm, hc.1.symm⟩)]
 
 /-- Entries of the flip-flop are real, so the conjugate-transpose equals the
 transpose. -/
@@ -91,8 +91,8 @@ theorem arcFlipFlop_conjTranspose :
   ext p q
   simp only [Matrix.conjTranspose_apply, arcFlipFlop]
   by_cases h : q.1 = p.2 ∧ q.2 = p.1
-  · rw [if_pos h, if_pos ⟨h.2.symm, h.1.symm⟩, star_one]
-  · rw [if_neg h, if_neg (fun hc => h ⟨hc.2.symm, hc.1.symm⟩), star_zero]
+  · rw [ite_eq_left h, ite_eq_left ⟨h.2.symm, h.1.symm⟩, star_one]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h ⟨hc.2.symm, hc.1.symm⟩), star_zero]
 
 /-- The flip-flop is **Hermitian** (packaged `IsHermitian` form). -/
 theorem arcFlipFlop_isHermitian :
@@ -108,17 +108,17 @@ theorem arcFlipFlop_mul_self :
   -- The unique nonzero term in the row is the reversal `r := (p.2, p.1)` of `p`;
   -- there `S p r = 1` and `S r q = [r reverses to q] = [q = p]`.
   rw [Finset.sum_eq_single (p.2, p.1)]
-  · simp only [arcFlipFlop, Matrix.one_apply, and_self, if_true, one_mul]
+  · simp only [arcFlipFlop, Matrix.one_apply, and_self, ite_true, one_mul]
     by_cases hq : p.2 = q.2 ∧ p.1 = q.1
     · -- `p.2 = q.2 ∧ p.1 = q.1` ⇒ `p = q`.
-      rw [if_pos hq, if_pos (Prod.ext hq.2 hq.1)]
-    · rw [if_neg hq, if_neg (fun h => hq ⟨by rw [h], by rw [h]⟩)]
+      rw [ite_eq_left hq, ite_eq_left (Prod.ext hq.2 hq.1)]
+    · rw [ite_eq_right hq, ite_eq_right (fun h => hq ⟨by rw [h], by rw [h]⟩)]
   · intro r _ hr
     -- For `r ≠ (p.2, p.1)`, the first factor `S p r` vanishes.
     have hne : ¬ (p.1 = r.2 ∧ p.2 = r.1) := by
       rintro ⟨h1, h2⟩
       exact hr (Prod.ext h2.symm h1.symm)
-    simp only [arcFlipFlop, hne, if_false, zero_mul]
+    simp only [arcFlipFlop, hne, ite_false, zero_mul]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- **The flip-flop shift is unitary**: `Sᴴ · S = I` (it is a symmetric
@@ -147,8 +147,8 @@ theorem groverCoin_conjTranspose :
       Complex.star_def, ← Complex.ofReal_natCast, Complex.conj_ofReal]
   rw [hstar2]
   by_cases h : q = p
-  · rw [if_pos h, if_pos h.symm, star_one]
-  · rw [if_neg h, if_neg (fun hc => h hc.symm), star_zero]
+  · rw [ite_eq_left h, ite_eq_left h.symm, star_one]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
 
 /-- `groverCoin · groverCoin = I` (the Grover coin is an **involution**):
 `(2/n·J − I)² = 4/n²·J² − 4/n·J + I = 4/n·J − 4/n·J + I = I`, using
@@ -167,13 +167,13 @@ theorem groverCoin_mul_self (hV : Nonempty V) :
     intro k
     simp only [groverCoin, hn]
     by_cases h1 : p = k <;> by_cases h2 : k = q
-    · rw [if_pos h1, if_pos h2, if_pos h1, if_pos h2, if_pos ⟨h1, h2⟩]; ring
-    · rw [if_pos h1, if_neg h2, if_pos h1, if_neg h2,
-        if_neg (fun hc => h2 hc.2)]; ring
-    · rw [if_neg h1, if_pos h2, if_neg h1, if_pos h2,
-        if_neg (fun hc => h1 hc.1)]; ring
-    · rw [if_neg h1, if_neg h2, if_neg h1, if_neg h2,
-        if_neg (fun hc => h1 hc.1)]; ring
+    · rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left h1, ite_eq_left h2, ite_eq_left ⟨h1, h2⟩]; ring
+    · rw [ite_eq_left h1, ite_eq_right h2, ite_eq_left h1, ite_eq_right h2,
+        ite_eq_right (fun hc => h2 hc.2)]; ring
+    · rw [ite_eq_right h1, ite_eq_left h2, ite_eq_right h1, ite_eq_left h2,
+        ite_eq_right (fun hc => h1 hc.1)]; ring
+    · rw [ite_eq_right h1, ite_eq_right h2, ite_eq_right h1, ite_eq_right h2,
+        ite_eq_right (fun hc => h1 hc.1)]; ring
   rw [Finset.sum_congr rfl (fun k _ => hexp k)]
   -- Sum the four pieces.
   rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, Finset.sum_sub_distrib]
@@ -184,22 +184,22 @@ theorem groverCoin_mul_self (hV : Nonempty V) :
   -- ∑_k [k = q] (2/n) = 2/n.
   have s2 : ∑ k : V, (if k = q then (2 / n) else 0) = (2 / n) := by
     rw [Finset.sum_ite_eq' Finset.univ q (fun _ => (2 / n))]
-    rw [if_pos (Finset.mem_univ q)]
+    rw [ite_eq_left (Finset.mem_univ q)]
   -- ∑_k [p = k] (2/n) = 2/n.
   have s3 : ∑ k : V, (if p = k then (2 / n) else 0) = (2 / n) := by
     rw [Finset.sum_ite_eq Finset.univ p (fun _ => (2 / n))]
-    rw [if_pos (Finset.mem_univ p)]
+    rw [ite_eq_left (Finset.mem_univ p)]
   -- ∑_k [p = k ∧ k = q] 1 = [p = q].
   have s4 : ∑ k : V, (if p = k ∧ k = q then (1 : ℂ) else 0)
       = (if p = q then 1 else 0) := by
     by_cases hpq : p = q
     · subst hpq
-      rw [if_pos rfl, Finset.sum_eq_single p]
-      · rw [if_pos ⟨rfl, rfl⟩]
-      · intro k _ hk; rw [if_neg (fun hc => hk hc.1.symm)]
+      rw [ite_eq_left rfl, Finset.sum_eq_single p]
+      · rw [ite_eq_left ⟨rfl, rfl⟩]
+      · intro k _ hk; rw [ite_eq_right (fun hc => hk hc.1.symm)]
       · intro h; exact absurd (Finset.mem_univ p) h
-    · rw [if_neg hpq, Finset.sum_eq_zero]
-      intro k _; rw [if_neg]; rintro ⟨h1, h2⟩; exact hpq (h1.trans h2)
+    · rw [ite_eq_right hpq, Finset.sum_eq_zero]
+      intro k _; rw [ite_eq_right]; rintro ⟨h1, h2⟩; exact hpq (h1.trans h2)
   rw [s1, s2, s3, s4, Matrix.one_apply]
   -- 4/n − 2/n − 2/n + [p=q] = [p=q].
   ring
@@ -234,8 +234,8 @@ theorem arcCoin_conjTranspose (coin : Matrix V V ℂ) :
   ext p q
   simp only [Matrix.conjTranspose_apply, arcCoin]
   by_cases h : q.1 = p.1
-  · rw [if_pos h, if_pos h.symm]
-  · rw [if_neg h, if_neg (fun hc => h hc.symm), star_zero]
+  · rw [ite_eq_left h, ite_eq_left h.symm]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
 
 /-- `arcCoin` is **multiplicative** in the per-vertex coin: `arcCoin A *
 arcCoin B = arcCoin (A * B)`.  The tail-block-diagonal structure means the
@@ -248,24 +248,24 @@ theorem arcCoin_mul (A B : Matrix V V ℂ) :
   -- Sum over `V × V` as an iterated sum over (tail x, head y).
   rw [Fintype.sum_prod_type]
   by_cases hpq : p.1 = q.1
-  · rw [if_pos hpq]
+  · rw [ite_eq_left hpq]
     -- Only the tail `x = p.1` contributes; collapse to `∑_y A_{p.2,y} B_{y,q.2}`.
     rw [Finset.sum_eq_single p.1]
     · refine Finset.sum_congr rfl (fun y _ => ?_)
-      simp only [arcCoin, if_pos hpq, if_true]
+      simp only [arcCoin, ite_eq_left hpq, ite_true]
     · intro x _ hx
       apply Finset.sum_eq_zero; intro y _
-      simp only [arcCoin]; rw [if_neg (fun h => hx h.symm), zero_mul]
+      simp only [arcCoin]; rw [ite_eq_right (fun h => hx h.symm), zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [if_neg hpq]
+  · rw [ite_eq_right hpq]
     apply Finset.sum_eq_zero
     intro x _
     apply Finset.sum_eq_zero
     intro y _
     simp only [arcCoin]
     by_cases h1 : p.1 = x
-    · rw [if_neg (fun h => hpq (h1.trans h)), mul_zero]
-    · rw [if_neg h1, zero_mul]
+    · rw [ite_eq_right (fun h => hpq (h1.trans h)), mul_zero]
+    · rw [ite_eq_right h1, zero_mul]
 
 omit [Fintype V] in
 /-- `arcCoin` preserves the identity: `arcCoin 1 = 1`. -/
@@ -273,11 +273,11 @@ theorem arcCoin_one : arcCoin (1 : Matrix V V ℂ) = (1 : Matrix (V × V) (V × 
   ext p q
   simp only [arcCoin, Matrix.one_apply]
   by_cases h1 : p.1 = q.1
-  · rw [if_pos h1]
+  · rw [ite_eq_left h1]
     by_cases h2 : p.2 = q.2
-    · rw [if_pos h2, if_pos (Prod.ext h1 h2)]
-    · rw [if_neg h2, if_neg (fun h => h2 (by rw [h]))]
-  · rw [if_neg h1, if_neg (fun h => h1 (by rw [h]))]
+    · rw [ite_eq_left h2, ite_eq_left (Prod.ext h1 h2)]
+    · rw [ite_eq_right h2, ite_eq_right (fun h => h2 (by rw [h]))]
+  · rw [ite_eq_right h1, ite_eq_right (fun h => h1 (by rw [h]))]
 
 /-- **The arc coin built from a unitary per-vertex coin is unitary.**  If
 `coinᴴ · coin = 1` then `(arcCoin coin)ᴴ · arcCoin coin = 1`. -/
@@ -419,25 +419,25 @@ theorem groverIso_mul_conjTranspose_eq (hV : Nonempty V) :
           star (if q.1 = z then ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ else 0))
         = (Fintype.card V : ℂ)⁻¹ := by
       rw [Finset.sum_eq_single p.1]
-      · rw [if_pos rfl, if_pos hpq.symm]
+      · rw [ite_eq_left rfl, ite_eq_left hpq.symm]
         rw [show star (((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹)
             = ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ by
           rw [Complex.star_def, ← Complex.ofReal_inv, Complex.conj_ofReal]]
         exact hsq
-      · intro z _ hz; rw [if_neg (fun h => hz h.symm), zero_mul]
+      · intro z _ hz; rw [ite_eq_right (fun h => hz h.symm), zero_mul]
       · intro h; exact absurd (Finset.mem_univ _) h
-    rw [hsum, if_pos hpq]
+    rw [hsum, ite_eq_left hpq]
     by_cases hp2 : p.2 = q.2
-    · rw [if_pos hp2, if_pos (Prod.ext hpq hp2)]; ring
-    · rw [if_neg hp2, if_neg (fun h : p = q => hp2 (by rw [h]))]; ring
+    · rw [ite_eq_left hp2, ite_eq_left (Prod.ext hpq hp2)]; ring
+    · rw [ite_eq_right hp2, ite_eq_right (fun h : p = q => hp2 (by rw [h]))]; ring
   · -- off-block: `T Tᴴ` entry is `0`, identity entry is `0`.
     have hsum : (∑ z, (if p.1 = z then ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ else 0) *
           star (if q.1 = z then ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ else 0)) = 0 := by
       apply Finset.sum_eq_zero; intro z _
       by_cases h1 : p.1 = z
-      · rw [if_neg (fun h : q.1 = z => hpq (h1.trans h.symm)), star_zero, mul_zero]
-      · rw [if_neg h1, zero_mul]
-    rw [hsum, if_neg hpq, if_neg (fun h : p = q => hpq (by rw [h]))]; ring
+      · rw [ite_eq_right (fun h : q.1 = z => hpq (h1.trans h.symm)), star_zero, mul_zero]
+      · rw [ite_eq_right h1, zero_mul]
+    rw [hsum, ite_eq_right hpq, ite_eq_right (fun h : p = q => hpq (by rw [h]))]; ring
 
 /-- **`Tᴴ · T = I`** — the Grover map is a genuine isometry, *unconditionally*: the
 uniform superposition `|s_z⟩` is always a unit vector.  The `(z,z')` entry is
@@ -459,28 +459,28 @@ theorem groverIso_conjTranspose_mul (hV : Nonempty V) :
   rw [Fintype.sum_prod_type]
   by_cases hzz : z = z'
   · subst hzz
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     have hterm : ∀ x : V, (∑ _y : V,
           star (if x = z then ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ else 0) *
             (if x = z then ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ else 0))
         = if x = z then (1 : ℂ) else 0 := by
       intro x
       by_cases hx : x = z
-      · rw [if_pos hx, if_pos hx]
+      · rw [ite_eq_left hx, ite_eq_left hx]
         rw [show star (((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹)
             = ((Real.sqrt (Fintype.card V) : ℝ) : ℂ)⁻¹ by
           rw [Complex.star_def, ← Complex.ofReal_inv, Complex.conj_ofReal]]
         rw [hsq, Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_inv_cancel₀ hncard]
-      · rw [if_neg hx, if_neg hx, star_zero, zero_mul, Finset.sum_const, smul_zero]
+      · rw [ite_eq_right hx, ite_eq_right hx, star_zero, zero_mul, Finset.sum_const, smul_zero]
     rw [Finset.sum_congr rfl (fun x _ => hterm x)]
     rw [Finset.sum_ite_eq' Finset.univ z (fun _ => (1 : ℂ))]
-    rw [if_pos (Finset.mem_univ z)]
-  · rw [if_neg hzz]
+    rw [ite_eq_left (Finset.mem_univ z)]
+  · rw [ite_eq_right hzz]
     apply Finset.sum_eq_zero; intro x _
     apply Finset.sum_eq_zero; intro y _
     by_cases h1 : x = z'
-    · rw [if_neg (fun h2 : x = z => hzz (h2.symm.trans h1)), star_zero, zero_mul]
-    · rw [if_neg h1, mul_zero]
+    · rw [ite_eq_right (fun h2 : x = z => hzz (h2.symm.trans h1)), star_zero, zero_mul]
+    · rw [ite_eq_right h1, mul_zero]
 
 /-- The **Grover discriminant matrix** on the vertex space: the compression
 `D := Tᴴ · S · T` of the flip-flop shift by the Grover isometry.  In the reversible case
@@ -489,7 +489,7 @@ noncomputable def groverDiscriminantMatrix (V : Type u) [Fintype V] [DecidableEq
     Matrix V V ℂ :=
   (groverIso V)ᴴ * arcFlipFlop V * groverIso V
 
-/-- **The Grover discriminant–spectrum inclusion (now proved, sorry-free).**  The spectrum
+/-- **The Grover discriminant–spectrum inclusion .**  The spectrum
 of the **Grover discriminant matrix** `D = Tᴴ S T` on the vertex space is contained in the
 spectrum of the concrete Jordan discriminant `D₀ = ½(SC + CS) = reflStepDiscriminant C S`
 (with `C = groverArcCoin`, `S = arcFlipFlop`) on the arc space.
@@ -645,7 +645,7 @@ theorem arcPermMatrix_mul_apply (σ : Equiv.Perm V)
   · simp [arcPermMatrix]
   · intro r _ hr
     simp only [arcPermMatrix]
-    rw [if_neg hr, zero_mul]
+    rw [ite_eq_right hr, zero_mul]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- Right-multiplication by `arcPermMatrix σ` selects the
@@ -655,10 +655,10 @@ theorem arcPermMatrix_mul_apply' (σ : Equiv.Perm V)
     (M * arcPermMatrix σ) p q = M p (σ⁻¹ q.1, σ⁻¹ q.2) := by
   rw [Matrix.mul_apply, Finset.sum_eq_single (σ⁻¹ q.1, σ⁻¹ q.2)]
   · simp only [arcPermMatrix]
-    rw [if_pos (by simp), mul_one]
+    rw [ite_eq_left (by simp), mul_one]
   · intro r _ hr
     simp only [arcPermMatrix]
-    rw [if_neg ?_, mul_zero]
+    rw [ite_eq_right ?_, mul_zero]
     intro h; apply hr
     rw [h]; ext <;> simp
   · intro h; exact absurd (Finset.mem_univ _) h

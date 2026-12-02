@@ -202,10 +202,10 @@ theorem Star.adjSq_diag_hub (n : ℕ) :
         = if (Star n).Adj 0 k then (1 : ℂ) else 0 := by
     intro k
     by_cases h : (Star n).Adj 0 k
-    · simp only [SimpleGraph.adjMatrix_apply, if_pos h, if_pos h.symm,
+    · simp only [SimpleGraph.adjMatrix_apply, ite_eq_left h, ite_eq_left h.symm,
         one_mul]
-    · simp only [SimpleGraph.adjMatrix_apply, if_neg h,
-        if_neg (fun hk : (Star n).Adj k 0 => h hk.symm), mul_zero]
+    · simp only [SimpleGraph.adjMatrix_apply, ite_eq_right h,
+        ite_eq_right (fun hk : (Star n).Adj k 0 => h hk.symm), mul_zero]
   simp_rw [hterm]
   -- Sum over `k` of `[0 ~ k]` is the hub degree `n`.
   rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const]
@@ -227,10 +227,10 @@ theorem Star.adjSq_diag_leaf {n : ℕ} (i : Fin (n + 1)) (hi : i.val ≠ 0) :
         = if (Star n).Adj i k then (1 : ℂ) else 0 := by
     intro k
     by_cases h : (Star n).Adj i k
-    · simp only [SimpleGraph.adjMatrix_apply, if_pos h, if_pos h.symm,
+    · simp only [SimpleGraph.adjMatrix_apply, ite_eq_left h, ite_eq_left h.symm,
         one_mul]
-    · simp only [SimpleGraph.adjMatrix_apply, if_neg h,
-        if_neg (fun hk : (Star n).Adj k i => h hk.symm), mul_zero]
+    · simp only [SimpleGraph.adjMatrix_apply, ite_eq_right h,
+        ite_eq_right (fun hk : (Star n).Adj k i => h hk.symm), mul_zero]
   simp_rw [hterm]
   rw [Finset.sum_ite, Finset.sum_const_zero, add_zero, Finset.sum_const]
   have : (Finset.univ.filter fun k : Fin (n + 1) => (Star n).Adj i k)
@@ -272,10 +272,10 @@ theorem Star.adj_mulVec_sqrtEigvec (n : ℕ) :
         intro u hu
         rw [SimpleGraph.mem_neighborFinset] at hu
         exact fun h => (h ▸ hu).1 rfl
-      rw [Finset.sum_congr rfl (fun u hu => by rw [if_neg (hne u hu)])]
+      rw [Finset.sum_congr rfl (fun u hu => by rw [ite_eq_right (hne u hu)])]
       rw [Finset.sum_const, Star.hub_degree]
       simp
-    rw [hsum, if_pos rfl]
+    rw [hsum, ite_eq_left rfl]
     -- `n = √n · √n`.
     rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
     push_cast
@@ -290,7 +290,7 @@ theorem Star.adj_mulVec_sqrtEigvec (n : ℕ) :
         · exact absurd h0 hival
         · exact Fin.ext h0
       · intro hj; subst hj; exact (Star.hub_adj_leaf i hival).symm
-    rw [hset, Finset.sum_singleton, if_pos rfl, if_neg hi, mul_one]
+    rw [hset, Finset.sum_singleton, ite_eq_left rfl, ite_eq_right hi, mul_one]
 
 /-- The `√n`-eigenvector is nonzero (its hub amplitude `√n` is positive for
 `n ≥ 1`). -/
@@ -298,7 +298,7 @@ theorem Star.sqrtEigvec_ne_zero (n : ℕ) (hn : 1 ≤ n) :
     Star.sqrtEigvec n ≠ 0 := by
   intro h
   have h0 : Star.sqrtEigvec n 0 = 0 := by rw [h]; rfl
-  rw [Star.sqrtEigvec, if_pos rfl] at h0
+  rw [Star.sqrtEigvec, ite_eq_left rfl] at h0
   have : Real.sqrt (n : ℝ) = 0 := by exact_mod_cast h0
   rw [Real.sqrt_eq_zero (by positivity)] at this
   exact absurd this (by exact_mod_cast Nat.one_le_iff_ne_zero.mp hn ∘ (by exact_mod_cast ·))

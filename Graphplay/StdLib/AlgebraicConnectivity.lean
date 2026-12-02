@@ -34,7 +34,7 @@ Laplacian spectrum**, so the quotient Laplacian's eigenvalues interlace those of
 
 This is a *clean standalone* model on `Graphplay.Weighted` / `Graphplay.Loopy`
 (for the Laplacian `WeightedGraph.laplacian`) and `Graphplay.Equitable`.  The
-deep eigenvalue/embedding bounds carry honest `sorry`; all `def`s are concrete.
+deep eigenvalue/embedding bounds carry explicit literature interface; all `def`s are concrete.
 
 References:
 
@@ -248,9 +248,9 @@ theorem laplacianForm_two_re (G : WeightedGraph V) (h : RealNonnegWeights G)
     rw [hL, Matrix.diagonal_apply, h.adj_ofReal u w]
     by_cases huw : u = w
     · subst huw
-      rw [if_pos rfl, if_pos rfl, mul_sub, sub_mul, Complex.sub_re, hscal, hscal, hnorm,
+      rw [ite_eq_left rfl, ite_eq_left rfl, mul_sub, sub_mul, Complex.sub_re, hscal, hscal, hnorm,
         Complex.ofReal_re]
-    · rw [if_neg huw, if_neg huw,
+    · rw [ite_eq_right huw, ite_eq_right huw,
         show (0 : ℂ) - ((G.adj u w).re : ℂ) = (((-(G.adj u w).re) : ℝ) : ℂ) by push_cast; ring,
         hscal, Complex.ofReal_re]
       ring
@@ -600,7 +600,7 @@ theorem discretePartition_quotient (G : WeightedGraph V) (i j : V) :
   show (∑ z, if (id z : V) = j then G.adj i z else 0) = G.adj i j
   rw [Finset.sum_eq_single j]
   · simp
-  · intro b _ hbj; simp only [id_eq]; rw [if_neg hbj]
+  · intro b _ hbj; simp only [id_eq]; rw [ite_eq_right hbj]
   · intro h; exact absurd (Finset.mem_univ j) h
 
 /-- The symmetric quotient of the discrete partition is also the adjacency matrix:

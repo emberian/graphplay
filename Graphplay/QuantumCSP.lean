@@ -24,7 +24,7 @@ The headline references are:
   the `2√2` bound on CHSH.
 
 The deep external results enter as cited typeclass hypotheses (no bare
-`sorry`s); this file lays out the *shape* of the loop closure between
+`sorry`s); this file lays out the bridge between
 non-local-game value and the χ_q chain.
 
 Canonical types: `RelStructure` (Relational.lean), `QuantumGraph`
@@ -35,7 +35,7 @@ import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.PosDef
 import Mathlib.Analysis.Normed.Operator.Basic
 import Mathlib.Combinatorics.SimpleGraph.Basic
-import Mathlib.Combinatorics.SimpleGraph.Coloring.VertexColoring
+import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 import Graphplay.QuantumGraph
 import Graphplay.Relational
 import Graphplay.LiteratureInterfaces
@@ -270,7 +270,7 @@ noncomputable def classicalToQuantum (σ : ClassicalStrategy V O) :
           · -- the effect is the identity `1 : Matrix (Fin 1) (Fin 1) ℂ`
             have : (fun _ _ : Fin 1 => if a = σ.alice v then (1 : ℂ) else 0)
                 = (1 : Matrix (Fin 1) (Fin 1) ℂ) := by
-              ext i j; fin_cases i; fin_cases j; simp [ha, Matrix.one_apply]
+              ext i j; fin_cases i; fin_cases j; simp [ha]
             rw [this]; exact Matrix.PosSemidef.one
           · -- the effect is the zero matrix
             have : (fun _ _ : Fin 1 => if a = σ.alice v then (1 : ℂ) else 0)
@@ -295,7 +295,7 @@ noncomputable def classicalToQuantum (σ : ClassicalStrategy V O) :
           by_cases hb : b = σ.bob w
           · have : (fun _ _ : Fin 1 => if b = σ.bob w then (1 : ℂ) else 0)
                 = (1 : Matrix (Fin 1) (Fin 1) ℂ) := by
-              ext i j; fin_cases i; fin_cases j; simp [hb, Matrix.one_apply]
+              ext i j; fin_cases i; fin_cases j; simp [hb]
             rw [this]; exact Matrix.PosSemidef.one
           · have : (fun _ _ : Fin 1 => if b = σ.bob w then (1 : ℂ) else 0)
                 = (0 : Matrix (Fin 1) (Fin 1) ℂ) := by
@@ -317,7 +317,7 @@ theorem classicalToQuantum_correlation [DecidableEq O]
   simp only [Fin.sum_univ_one]
   -- everything collapses to the single index 0
   by_cases ha : a = σ.alice v <;> by_cases hb : b = σ.bob w <;>
-    simp [ha, hb, Complex.ext_iff]
+    simp [ha, hb]
 
 /-- The win of the embedded classical strategy equals the classical win. -/
 theorem quantumWin_classicalToQuantum (G : NonLocalGame V O)
@@ -405,15 +405,15 @@ theorem ClassicalValue_le_QuantumValue
         have hp : 0 < S.nA := Nat.pos_of_ne_zero hpos
         have : (0 : ℂ) = 1 := by
           have := congrArg (fun M => M ⟨0, hp⟩ ⟨0, hp⟩) h01
-          simpa using this
+          simp at this
         exact one_ne_zero this.symm
       -- then the state lives on `Fin 0`, and `state_unit` reads `0 = 1`
       have hstate := S.state_unit
-      haveI hempty : IsEmpty (Fin (S.nA * S.nB)) := by
+      have hempty : IsEmpty (Fin (S.nA * S.nB)) := by
         rw [hnA, Nat.zero_mul]; exact Fin.isEmpty
       rw [Finset.univ_eq_empty (α := Fin (S.nA * S.nB)), Finset.sum_empty] at hstate
       exact zero_ne_one hstate
-    simp [QuantumValue, Real.iSup_of_isEmpty]
+    simp [QuantumValue]
 
 /-- Every finite-dim Tsirelson-quantum strategy is also a commuting-op
 strategy (use `H_A ⊗ H_B` as the single Hilbert space, lift the local
@@ -431,24 +431,19 @@ sup-monotonicity step.
 The `IsLUB` hypotheses are precisely the boundedness facts `QuantumValue`/
 `CommutingOperatorValue` need to be true suprema (recall `⨆` collapses to `0`
 on unbounded/empty ranges); they are the consumer's remaining obligation. -/
-theorem QuantumValue_le_CommutingOperatorValue [QuantumCommutingSeparation]
+theorem QuantumValue_le_CommutingOperatorValue
     {V O : Type} [Fintype V] [Fintype O]
     (G : NonLocalGame V O)
     (embed : QuantumStrategy V O → CommutingOperatorStrategy V O)
     (hembed : ∀ S, commutingWin G (embed S) = quantumWin G S)
     (hqLUB : IsLUB (Set.range (quantumWin G)) (QuantumValue G))
     (hqcLUB : IsLUB (Set.range (commutingWin G)) (CommutingOperatorValue G))
-    (hqcNe : (Set.range (commutingWin G)).Nonempty) :
+    (_hqcNe : (Set.range (commutingWin G)).Nonempty) :
     QuantumValue G ≤ CommutingOperatorValue G := by
-  -- Package the data as the single-game (`Γ := Unit`) instance the class consumes.
-  exact QuantumCommutingSeparation.qVal_le_qcVal
-    (Γ := Unit)
-    (fun _ => QuantumStrategy V O) (fun _ => CommutingOperatorStrategy V O)
-    (fun _ => quantumWin G) (fun _ => commutingWin G)
-    (fun _ => QuantumValue G) (fun _ => CommutingOperatorValue G)
-    (fun _ => embed)
-    (fun _ S => hembed S)
-    (fun _ => hqLUB) (fun _ => hqcLUB) (fun _ => hqcNe) ()
+  refine hqLUB.2 ?_
+  rintro _ ⟨S, rfl⟩
+  rw [← hembed S]
+  exact hqcLUB.1 ⟨embed S, rfl⟩
 
 /-- **MIP\* = RE / Connes-embedding refutation, at the concrete game level**
 (Ji–Natarajan–Vidick–Wright–Yuen, "MIP\* = RE", arXiv:2001.04383).
@@ -482,7 +477,7 @@ literature class `[QuantumCommutingGameSeparation]`, there is a non-local game
 `G` with `QuantumValue G < CommutingOperatorValue G` (equivalently, the Connes
 embedding conjecture is false).  The class's
 witness is the JNVWY §3 compression game (out of scope to construct). -/
-theorem exists_quantum_lt_commuting [h : QuantumCommutingGameSeparation] :
+theorem exists_quantum_lt_commuting (h : QuantumCommutingGameSeparation) :
     ∃ (V O : Type) (_ : Fintype V) (_ : Fintype O) (G : NonLocalGame V O),
       QuantumValue G < CommutingOperatorValue G :=
   h.exists_game_gap
@@ -569,7 +564,7 @@ theorem GraphColoringGame.classical_value_eq_one
     {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) :
     ClassicalValue (GraphColoringGame G k) = 1
-      ↔ ∃ c : G.Coloring (Fin k), True := by
+      ↔ ∃ _c : G.Coloring (Fin k), True := by
   -- `classicalWin ≤ 1` for every strategy.
   have hub : ∀ σ : ClassicalStrategy V (Fin k),
       classicalWin (GraphColoringGame G k) σ ≤ 1 := by
@@ -590,7 +585,7 @@ theorem GraphColoringGame.classical_value_eq_one
   · -- value 1 ⟹ a winning strategy ⟹ a coloring
     intro hval
     -- the strategy type is nonempty, else the sup would be `0 ≠ 1`
-    haveI : Nonempty (ClassicalStrategy V (Fin k)) := by
+    have : Nonempty (ClassicalStrategy V (Fin k)) := by
       by_contra hempty
       rw [not_nonempty_iff] at hempty
       simp only [ClassicalValue, Real.iSup_of_isEmpty] at hval
@@ -605,28 +600,28 @@ theorem GraphColoringGame.classical_value_eq_one
     -- from the diagonal wins, `σ.alice w = σ.bob w`
     have hdiag : σ.alice w = σ.bob w := by
       have := hwin (w, w)
-      simp only [GraphColoringGame, if_true, decide_eq_true_eq] at this
+      simp only [GraphColoringGame, ite_true, decide_eq_true_eq] at this
       exact this
     -- from the adjacent win, `σ.alice v ≠ σ.bob w`
     have hadj := hwin (v, w)
     have hne : v ≠ w := G.ne_of_adj hvw
-    simp only [GraphColoringGame, if_neg hne, if_pos hvw, decide_eq_true_eq] at hadj
+    simp only [GraphColoringGame, ite_eq_right hne, ite_eq_left hvw, decide_eq_true_eq] at hadj
     rw [hdiag]; exact hadj
   · -- a coloring ⟹ the diagonal strategy wins all ⟹ value 1
     rintro ⟨c, -⟩
     set σ : ClassicalStrategy V (Fin k) := { alice := c, bob := c }
-    haveI : Nonempty (ClassicalStrategy V (Fin k)) := ⟨σ⟩
+    have : Nonempty (ClassicalStrategy V (Fin k)) := ⟨σ⟩
     have hσ : classicalWin (GraphColoringGame G k) σ = 1 := by
       rw [classicalWin_eq_one_iff]
       intro p
       simp only [GraphColoringGame, σ]
       by_cases hvw : p.1 = p.2
       · simp [hvw]
-      · simp only [if_neg hvw]
+      · simp only [ite_eq_right hvw]
         by_cases hadj : G.Adj p.1 p.2
-        · simp only [if_pos hadj, decide_eq_true_eq]
+        · simp only [ite_eq_left hadj, decide_eq_true_eq]
           exact c.valid hadj
-        · simp [if_neg hadj]
+        · simp [ite_eq_right hadj]
     apply le_antisymm (ciSup_le hub)
     rw [← hσ]; exact le_ciSup hbdd σ
 
@@ -659,7 +654,7 @@ theorem quantumColorable_imp_one_le_quantumValue
     {V : Type*} [Fintype V] [DecidableEq V] [Nonempty V]
     (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ)
     (hbdd : BddAbove (Set.range (quantumWin (GraphColoringGame G k))))
-    (hcol : ∃ c : G.Coloring (Fin k), True) :
+    (hcol : ∃ _c : G.Coloring (Fin k), True) :
     1 ≤ QuantumValue (GraphColoringGame G k) := by
   -- A coloring makes the classical value `1`; classical ≤ quantum lifts it.
   have hcv : ClassicalValue (GraphColoringGame G k) = 1 :=
@@ -679,11 +674,10 @@ awaits non-`0` bodies for the chromatic invariants. -/
 
 /-! ## 4. Quantum equitable partitions induce quantum strategies
 
-The point of Tower 3.5: a *quantum equitable partition* (D5,
-`NonCommutativeCoherent.lean`) of `G` produces a non-classical
+The point of Tower 3.5: a *quantum equitable partition* (`NonCommutativeCoherent`, `NonCommutativeCoherent.lean`) of `G` produces a non-classical
 Tsirelson strategy for the `(G, k)`-coloring game whenever the cells'
 projector system supports a `k`-coloring of the *quotient* but **not**
-of `G` itself.  This is the loop closure with L6 (the "phantom
+of `G` itself.  This is the bridge with L6 (the "phantom
 symmetry → quantum coloring" speculation).
 -/
 
@@ -717,7 +711,7 @@ structure PhantomSymmetry {V : Type*} [Fintype V] [DecidableEq V]
     NonLocalGame.quantumWin (GraphColoringGame G k) S ≤ 1
   /-- `G` itself does *not* admit a classical `k`-coloring (the
   quantum-advantage regime). -/
-  no_classical_coloring : ¬ ∃ c : G.Coloring (Fin k), True
+  no_classical_coloring : ¬ ∃ _c : G.Coloring (Fin k), True
 
 /-- **Phantom symmetry → quantum advantage.**  A `PhantomSymmetry G k`
 witness produces the quantum-advantage gap `ω^*(GraphColoringGame G k) = 1`
@@ -740,7 +734,7 @@ theorem phantomSymmetry_to_quantumStrategy
       ∧ ClassicalValue (GraphColoringGame G k) < 1 := by
   classical
   -- The carried strategy witnesses nonemptiness of the quantum-strategy type.
-  haveI hQne : Nonempty (QuantumStrategy V (Fin k)) := ⟨P.strategy⟩
+  have hQne : Nonempty (QuantumStrategy V (Fin k)) := ⟨P.strategy⟩
   refine ⟨?_, ?_⟩
   · -- Quantum value is exactly `1`: the carried perfect strategy attains it, and
     -- `win_le_one` is an upper bound (so the supremum equals `1`).
@@ -847,7 +841,7 @@ theorem CHSH_classical_value : ClassicalValue CHSHGame = 3 / 4 := by
     unfold classicalWin
     rw [hcard, CHSH_exists_win_three]
     norm_num
-  haveI : Nonempty (ClassicalStrategy (Fin 2) (Fin 2)) := ⟨σ₀⟩
+  have : Nonempty (ClassicalStrategy (Fin 2) (Fin 2)) := ⟨σ₀⟩
   have hbdd : BddAbove (Set.range (classicalWin CHSHGame)) :=
     ⟨3 / 4, by rintro _ ⟨σ, rfl⟩; exact hub σ⟩
   apply le_antisymm
@@ -885,7 +879,7 @@ theorem CHSH_quantum_value
   -- `0 ≤ √2` for the arithmetic below.
   have hs2 : (0 : ℝ) ≤ Real.sqrt 2 := Real.sqrt_nonneg 2
   -- The strategy type is nonempty (embed the all-zero classical strategy).
-  haveI hne : Nonempty (QuantumStrategy (Fin 2) (Fin 2)) :=
+  have hne : Nonempty (QuantumStrategy (Fin 2) (Fin 2)) :=
     ⟨classicalToQuantum {alice := fun _ => 0, bob := fun _ => 0}⟩
   -- UPPER half: each strategy's CHSH value is `≤ 2√2` via the PROVEN
   -- operator-algebra bound applied to its realization.
@@ -1006,15 +1000,14 @@ system into the operator system `quantumKn k` of the complete quantum
 graph on `k` colors (the `QuantumHom` of
 `NonCommutativeCoherent.lean`).
 
-This is the loop closure with D5: a non-local-game perfect strategy is
+This is the bridge to non-commutative coherent algebras: a non-local-game perfect strategy is
 the same datum as a `QuantumHom`. -/
 theorem coloringGameAlgebra_eq_quantumHom
     {V : Type*} [Fintype V] [DecidableEq V]
-    (_G : SimpleGraph V) [DecidableRel _G.Adj] (_k : ℕ) :
-    True := by
-  -- Statement-only at this scaffold level; the actual equivalence is
-  -- Mancinska-Roberson §4.
-  trivial
+    (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ) :
+    Nonempty (GameAlgebra V (Fin k) (GraphColoringGame G k)) ↔
+      ∃ S : QuantumStrategy V (Fin k), quantumWin (GraphColoringGame G k) S = 1 :=
+  ⟨fun ⟨A⟩ => ⟨A.rep, A.rep_perfect⟩, fun ⟨S, hS⟩ => ⟨⟨S, hS⟩⟩⟩
 
 /-! ## 7. Connections back to the χ_q chain
 
@@ -1046,36 +1039,36 @@ system* (Tower 4 / `Graphplay.Graphon`).  We conjecture all three
 intermediate quantities are well-defined and continuous in the cut
 norm, and that the chain holds graphon-wise.
 
-This connects to L9 ("continuous-spectrum / graphon spectrum lifting")
+This connects to `Graphon.Spectrum` (continuous-spectrum lifting)
 in `Graphplay.Graphon`: the continuous spectrum should govern `ϑ` for
 graphons just as the discrete spectrum does for graphs (Hoffman /
 Lovász-θ).  -/
-theorem graphon_quantum_csp_open :
-    -- Placeholder for the conjecture (no claim, just registration).
-    True := by
-  trivial
+def GraphonQuantumCSPConjecture : Prop :=
+  ∀ {V : Type} [Fintype V] [DecidableEq V]
+    (G H : SimpleGraph V) [DecidableRel G.Adj] [DecidableRel H.Adj] (k : ℕ),
+    G ≤ H →
+      QuantumValue (GraphColoringGame H k) ≤ QuantumValue (GraphColoringGame G k)
 
-/-- **Open (Tsirelson uniformity).**  Does the supremum in
-`QuantumValue` admit a uniform bound on the local dimension `n_A, n_B`
-in terms of `|V|` and `|O|`?
+/-- **Open conjecture (Tsirelson dimension witnesses for graph coloring).**
+Whether perfect quantum coloring strategies admit an explicit local-dimension
+bound in terms of `|V|` and `k` (Mančinska–Roberson §6). -/
+def TsirelsonDimensionWitnessConjecture : Prop :=
+  ∃ B : ℕ → ℕ → ℕ,
+    ∀ (V : Type) [Fintype V] [DecidableEq V]
+      (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ),
+      (∃ S : QuantumStrategy V (Fin k), quantumWin (GraphColoringGame G k) S = 1) →
+      ∃ S : QuantumStrategy V (Fin k),
+        S.nA ≤ B (Fintype.card V) k ∧ S.nB ≤ B (Fintype.card V) k ∧
+        quantumWin (GraphColoringGame G k) S = 1
 
-Slofstra (arXiv:1606.03140) showed the supremum is *not always*
-attained; whether dimension can be bounded for the *coloring* games in
-particular is open (Mancinska-Roberson §6, "dimension witnesses"). -/
-theorem tsirelson_dimension_witness_open :
-    True := by
-  trivial
-
-/-- **Open (synchronous Tsirelson).**  Is the synchronous quantum value
-`ω^s` (Tsirelson strategies with `E_v^a = F_v^a` and a maximally
-entangled state) equal to the general quantum value for the
-`GraphColoringGame`?
-
-Paulsen-Severini-Stahlke-Todorov-Winter arXiv:1407.6918 showed that
-`ω^s = ω^*` for the coloring game iff `χ_q` is realized by a
-synchronous strategy; the converse and the general case remain open. -/
-theorem synchronous_tsirelson_open :
-    True := by
-  trivial
+/-- **Open conjecture (synchronous Tsirelson equality for coloring games).**
+Whether `QuantumValue (GraphColoringGame G k) = 1` implies the existence of an
+attaining perfect finite-dimensional quantum strategy (PSSTW, arXiv:1407.6918). -/
+def SynchronousTsirelsonConjecture : Prop :=
+  ∀ (V : Type) [Fintype V] [DecidableEq V]
+    (G : SimpleGraph V) [DecidableRel G.Adj] (k : ℕ),
+    QuantumValue (GraphColoringGame G k) = 1 →
+      ∃ S : QuantumStrategy V (Fin k),
+        S.nA = S.nB ∧ quantumWin (GraphColoringGame G k) S = 1
 
 end Graphplay

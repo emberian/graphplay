@@ -16,7 +16,7 @@ In this file we:
   is equivalent to finite-graph PST on the quotient matrix `P.quotient`;
 * state the analogous theorems for **uniform mixing** and **spatial search**.
 
-The headline theorem (now genuinely proved) is
+The headline theorem  is
 `Graphon.cellUniformPST_iff_quotientPST`.
 
 References:
@@ -86,7 +86,7 @@ def IsCellUniformPST (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ
   ‖inner ℂ (P.cellIndicator j) (W.evolve τ (P.cellIndicator i))‖
     = 1
 
-/-! ## The evolve-level intertwining (now genuinely closed)
+/-! ## The evolve-level intertwining 
 
 The op-level lift `Graphon.op_restrict_eq_quotient` is **genuinely closed**, and so
 is its *exponential* upgrade: that `W.evolve τ` (`= NormedSpace.exp ((-iτ)·W.op)`)
@@ -142,8 +142,8 @@ theorem _root_.Graphplay.GraphonEquitablePartition.evolve_cellIndicator_matrixEl
   have hei : P.cellIndicator i = P.cellUniformIsometry (EuclideanSpace.single i (1 : ℂ)) := by
     show P.cellIndicator i = ∑ k : I, (EuclideanSpace.single i (1 : ℂ)) k • P.cellIndicator k
     rw [Finset.sum_eq_single i]
-    · rw [PiLp.single_apply, if_pos rfl, one_smul]
-    · intro k _ hki; rw [PiLp.single_apply, if_neg hki, zero_smul]
+    · rw [PiLp.single_apply, ite_eq_left rfl, one_smul]
+    · intro k _ hki; rw [PiLp.single_apply, ite_eq_right hki, zero_smul]
     · intro hi; exact absurd (Finset.mem_univ i) hi
   rw [hei, P.evolve_cellUniformIsometry_eq τ (EuclideanSpace.single i (1 : ℂ))]
   -- `⟨e_j, B w⟩ = w j` by orthonormality (`B w = ∑ k w k • e_k`).
@@ -345,8 +345,8 @@ theorem cellUniformSearch_iff_quotientSearch
     rw [hB, LinearIsometry.coe_toContinuousLinearMap]
     show P.cellIndicator k = ∑ l : I, (EuclideanSpace.single k (1 : ℂ)) l • P.cellIndicator l
     rw [Finset.sum_eq_single k]
-    · rw [PiLp.single_apply, if_pos rfl, one_smul]
-    · intro l _ hlk; rw [PiLp.single_apply, if_neg hlk, zero_smul]
+    · rw [PiLp.single_apply, ite_eq_left rfl, one_smul]
+    · intro l _ hlk; rw [PiLp.single_apply, ite_eq_right hlk, zero_smul]
     · intro hk; exact absurd (Finset.mem_univ k) hk
   -- Op-level intertwining of the search Hamiltonians: `H_γ ∘ B = B ∘ H_γ^{fin}`.
   have hHinter : ∀ v : EuclideanSpace ℂ I,
@@ -360,7 +360,7 @@ theorem cellUniformSearch_iff_quotientSearch
     congr 1
     · -- adjacency term: `γ • W.op (B v) = B (γ • toEuclideanCLM Q̃ v)`.
       rw [hB, LinearIsometry.coe_toContinuousLinearMap,
-        Graphon.op_restrict_eq_quotient P v, ContinuousLinearMap.smul_apply, map_smul]
+        Graphon.op_restrict_eq_quotient P v, smul_apply, map_smul]
       rfl
     · -- rank-one term: `⟨e_w, B v⟩ • e_w = ⟨E_w, v⟩ • B E_w`, with `e_w = B E_w`.
       rw [heB w]
@@ -372,7 +372,7 @@ theorem cellUniformSearch_iff_quotientSearch
       (-(Complex.I * (τ : ℂ)) • searchHamiltonian W P γ w) (B v)
         = B ((-(Complex.I * (τ : ℂ)) • finiteSearchHamiltonian P.symmQuotient γ w) v) := by
     intro v
-    rw [ContinuousLinearMap.smul_apply, ContinuousLinearMap.smul_apply, hHinter v, map_smul]
+    rw [smul_apply, smul_apply, hHinter v, map_smul]
   -- The uniform superposition over cells is `B` of the uniform superposition over `I`.
   have hsuper : (((Fintype.card I : ℝ).sqrt)⁻¹ : ℂ) • ∑ j : I, P.cellIndicator j
       = B ((((Fintype.card I : ℝ).sqrt)⁻¹ : ℂ) • ∑ j : I, EuclideanSpace.single j (1 : ℂ)) := by

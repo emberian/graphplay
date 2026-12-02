@@ -7,7 +7,7 @@ This file is the **highest abstraction tier** of the Graphplay tower: it
 recasts the equitable-partition / quotient / lift story in the language of
 stable ∞-categories, with a 2-categorical (bicategorical) truncation that is
 actually expressible in current Mathlib. The deep ∞-categorical content lives
-in structural fields and named statements rather than sorried theorems; the
+in structural fields and named statements rather than unproved axioms; the
 file's purpose is to **fix the precise statements** of what would have to be
 proved if/when Mathlib gains a quasicategory library and a derived-category
 framework rich enough to host the diagrams below.
@@ -41,7 +41,7 @@ Mathlib does not (yet) carry a complete quasicategory library, so the body of
 this file lives at the **bicategory / (2,1)-category** level: that is the
 highest abstraction tier we can currently *type-check* in Lean 4 + Mathlib.
 The ∞-categorical statements are recorded as `Prop`s about hypothetical
-structures with `sorry`-d existence.
+unproved existential axioms.
 
 Most "definitions" here are skeletal placeholder structures; most "theorems"
 are statements whose proofs are deferred. The file is a formal outline.

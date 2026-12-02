@@ -111,9 +111,9 @@ theorem searchHamiltonian_isHermitian (G : WeightedGraph V) (w : V) (γ : ℝ) :
     rwa [Matrix.conjTranspose_apply] at this
   · -- conjugate of the marked projector term
     by_cases h : v = u ∧ v = w
-    · rw [if_pos h, star_one, if_pos ⟨h.1.symm, h.1 ▸ h.2⟩]
-    · rw [if_neg h, star_zero]
-      rw [if_neg]
+    · rw [ite_eq_left h, star_one, ite_eq_left ⟨h.1.symm, h.1 ▸ h.2⟩]
+    · rw [ite_eq_right h, star_zero]
+      rw [ite_eq_right]
       rintro ⟨huv, huw⟩
       exact h ⟨huv.symm, huv ▸ huw⟩
 
@@ -148,14 +148,14 @@ private theorem hadU_mul_half : hadU * ((1/2 : ℂ) • hadU) = 1 := by
   unfold hadU
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply] <;> ring
+    simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring
 
 private theorem hadU_isUnit : IsUnit hadU := by
   refine ⟨⟨hadU, (1/2 : ℂ) • hadU, hadU_mul_half, ?_⟩, rfl⟩
   unfold hadU
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply] <;> ring
+    simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring
 
 private theorem hadU_inv : hadU⁻¹ = (1/2 : ℂ) • hadU :=
   Matrix.inv_eq_right_inv hadU_mul_half
@@ -165,14 +165,13 @@ private theorem half_smul_hadU :
   unfold hadU
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.smul_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons] <;>
-    ring
+    simp [Matrix.smul_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
 
 private theorem rabi_diag_fin_two (a b : ℂ) :
     (Matrix.diagonal ![a, b]) = !![a, 0; 0, b] := by
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.diagonal_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+    simp [Matrix.cons_val_zero, Matrix.cons_val_one]
 
 /-- `s • X = U · diag(s, -s) · U⁻¹`. -/
 private theorem smul_pauliX_eq_conj_diag (s : ℂ) :
@@ -183,7 +182,7 @@ private theorem smul_pauliX_eq_conj_diag (s : ℂ) :
     rw [Matrix.mul_fin_two, Matrix.mul_fin_two]
     ext i j
     fin_cases i <;> fin_cases j <;>
-      simp [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons] <;> ring
+      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;> ring
   have hd : (Matrix.diagonal ![s, -s] : Matrix (Fin 2) (Fin 2) ℂ)
       = s • Matrix.diagonal ![1, -1] := by
     rw [← Matrix.diagonal_smul]
@@ -209,7 +208,7 @@ private theorem exp_smul_pauliX_entry01 (s : ℂ) :
   rw [exp_smul_pauliX, hadU_inv, rabi_diag_fin_two, half_smul_hadU]
   unfold hadU
   rw [Matrix.mul_fin_two, Matrix.mul_fin_two]
-  simp [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+  simp [Matrix.cons_val_zero, Matrix.cons_val_one]
   ring
 
 /-- **The two-level Rabi generator** `H₂ = Ω·X` (off-diagonal coupling `Ω`). -/
@@ -331,7 +330,7 @@ theorem exp_smul_idem (P : Matrix m m ℂ) (hP : P * P = P) (c : ℂ) :
     intro n
     rcases Nat.eq_zero_or_pos n with hn | hn
     · subst hn; simp
-    · rw [hpow n hn, if_neg (by omega), add_zero, smul_smul, smul_eq_mul]
+    · rw [hpow n hn, ite_eq_right (by omega), add_zero, smul_smul, smul_eq_mul]
   have hAB : HasSum (fun n => ((Nat.factorial n : ℂ)⁻¹ • c ^ n) • P
         + (if n = 0 then (1 - P) else 0))
       ((NormedSpace.exp c) • P + (1 - P)) := hB.add hcorr
@@ -811,8 +810,8 @@ private theorem cg_adj_u (G : WeightedGraph V) (w : V)
     · subst hzv; rw [G.loopless]; simp
     · by_cases hzw : z = w
       · subst hzw; simp [Finset.mem_insert, hzv]
-      · rw [hcomplete v z (fun h => hzv h.symm), if_neg hzw, mul_one,
-          if_neg (by simp [Finset.mem_insert, hzv, hzw])]
+      · rw [hcomplete v z (fun h => hzv h.symm), ite_eq_right hzw, mul_one,
+          ite_eq_right (by simp [Finset.mem_insert, hzv, hzw])]
   rw [Finset.sum_congr rfl (fun z _ => hsummand z)]
   have hrw : (∑ z, (if z ∈ ({v, w} : Finset V) then (0:ℂ) else 1))
       = (({v, w} : Finset V)ᶜ.card : ℂ) := by
@@ -827,9 +826,9 @@ private theorem cg_adj_u (G : WeightedGraph V) (w : V)
     rw [show ({v, v} : Finset V) = {v} by simp, Finset.card_singleton]
     have h1 : 1 ≤ Fintype.card V := le_trans (by norm_num) (by exact_mod_cast (Fintype.card_pos_iff.mpr ⟨v⟩) : 1 ≤ Fintype.card V)
     rw [Nat.cast_sub h1]
-    simp only [if_true, if_pos rfl]
+    simp only [ite_true]
     push_cast; ring
-  · simp only [if_neg hvw]
+  · simp only [ite_eq_right hvw]
     rw [Finset.card_insert_of_notMem (by simp [Finset.mem_singleton, hvw]),
       Finset.card_singleton]
     have h2 : 2 ≤ Fintype.card V := by
@@ -917,7 +916,7 @@ private theorem cg_searchH_mul_redB (G : WeightedGraph V) (w : V)
       · by_cases hu : u = w
         · simp [hu, Finset.mem_singleton]
         · simp [hu, Finset.mem_singleton]
-      · intro v _ hv; rw [if_neg (fun h => hv h.1.symm), zero_mul]
+      · intro v _ hv; rw [ite_eq_right (fun h => hv h.1.symm), zero_mul]
       · intro h; exact absurd (Finset.mem_univ u) h
   fin_cases j
   · show (G.searchHamiltonian {w} (1 / Fintype.card V)) *ᵥ (cgRedB w *ᵥ Pi.single (0 : Fin 2) 1)
@@ -927,16 +926,15 @@ private theorem cg_searchH_mul_redB (G : WeightedGraph V) (w : V)
     have hMe0 : (cgRedH (Fintype.card V)).mulVec (Pi.single (0 : Fin 2) 1)
         = ![-1, -((1:ℂ)/Fintype.card V)] := by
       funext k; fin_cases k <;>
-        simp [cgRedH, Matrix.mulVec_single, Matrix.cons_val_zero, Matrix.cons_val_one,
-          Matrix.head_cons]
+        simp [cgRedH, Matrix.mulVec_single, Matrix.cons_val_zero, Matrix.cons_val_one]
     rw [hBe0, hMe0, hHsplit, cg_adj_w G w hcomplete]
     funext v
     have hRHS : ((cgRedB w).mulVec ![-1, -((1:ℂ)/Fintype.card V)]) v
         = -1 * cwVec w v - ((1:ℂ)/Fintype.card V) * cuVec w v := by
       simp [cgRedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
-        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]; ring
+        Matrix.cons_val_zero, Matrix.cons_val_one]; ring
     rw [hRHS]
-    by_cases h : v = w <;> simp [cwVec, cuVec, h] <;> push_cast <;> ring
+    by_cases h : v = w <;> simp [cwVec, cuVec, h]
   · show (G.searchHamiltonian {w} (1 / Fintype.card V)) *ᵥ (cgRedB w *ᵥ Pi.single (1 : Fin 2) 1)
       = cgRedB w *ᵥ (cgRedH (Fintype.card V) *ᵥ Pi.single (1 : Fin 2) 1)
     have hBe1 : (cgRedB w).mulVec (Pi.single (1 : Fin 2) 1) = cuVec w := by
@@ -945,8 +943,7 @@ private theorem cg_searchH_mul_redB (G : WeightedGraph V) (w : V)
         = ![-((1:ℂ)/Fintype.card V) * ((Fintype.card V:ℂ)-1),
             -((1:ℂ)/Fintype.card V) * ((Fintype.card V:ℂ)-2)] := by
       funext k; fin_cases k <;>
-        simp [cgRedH, Matrix.mulVec_single, Matrix.cons_val_zero, Matrix.cons_val_one,
-          Matrix.head_cons]
+        simp [cgRedH, Matrix.mulVec_single, Matrix.cons_val_zero, Matrix.cons_val_one]
     rw [hBe1, hMe1, hHsplit, cg_adj_u G w hcomplete]
     funext v
     have hRHS : ((cgRedB w).mulVec
@@ -955,9 +952,9 @@ private theorem cg_searchH_mul_redB (G : WeightedGraph V) (w : V)
         = -((1:ℂ)/Fintype.card V) * ((Fintype.card V:ℂ)-1) * cwVec w v
           - ((1:ℂ)/Fintype.card V) * ((Fintype.card V:ℂ)-2) * cuVec w v := by
       simp [cgRedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
-        Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]; ring
+        Matrix.cons_val_zero, Matrix.cons_val_one]; ring
     rw [hRHS]
-    by_cases h : v = w <;> simp [cwVec, cuVec, h] <;> push_cast <;> ring
+    by_cases h : v = w <;> simp [cwVec, cuVec, h]
 
 /-- **The exact full-space marked column sum reduces to the `2×2` block.**
 For the complete graph, `∑_v (U(τ))_{v,w}` (the uniform-overlap success amplitude,
@@ -1015,8 +1012,7 @@ private theorem cg_colSum (G : WeightedGraph V) (w : V) (τ : ℝ)
         = cwVec w v * A + cuVec w v * Bc := by
     intro v
     rw [hA, hBc]
-    simp only [cgRedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
-      Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+    simp only [cgRedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
     norm_num
   rw [Finset.sum_congr rfl (fun v _ => hsummand v), Finset.sum_add_distrib,
     ← Finset.sum_mul, ← Finset.sum_mul, hsum_w, hsum_u, one_mul]
@@ -1071,14 +1067,14 @@ private theorem cg_block_colSum (N : ℕ) (hN : 2 ≤ N) (s : ℂ) :
     ext i j
     fin_cases i <;> fin_cases j <;>
       simp only [Fin.isValue, Fin.mk_zero, Fin.mk_one, hJ00, hJ01, hJ10, hJ11,
-        Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
+        Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
         Matrix.of_apply, Matrix.empty_val', Matrix.cons_val_fin_one]
   have hJsq : J * J = (c ^ 2) • (1 : Matrix (Fin 2) (Fin 2) ℂ) := by
     rw [hcsq, hJeq, Matrix.mul_fin_two, Matrix.one_fin_two]
     ext i j
     fin_cases i <;> fin_cases j <;>
       · simp only [Fin.isValue, Fin.mk_zero, Fin.mk_one, Matrix.smul_apply,
-          Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons,
+          Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
           Matrix.of_apply, Matrix.empty_val', Matrix.cons_val_fin_one, smul_eq_mul, ha]
         field_simp
         ring
@@ -1172,11 +1168,11 @@ theorem complete_graph_optimal_search
         then (∑ v, (G.searchEvolve {w} (1 / N) τ) m v) / Real.sqrt (Fintype.card V) else 0)
       = (∑ v, (G.searchEvolve {w} (1 / N) τ) v w) / Real.sqrt N := by
     rw [Finset.sum_eq_single w]
-    · rw [if_pos (Finset.mem_singleton_self w), ← hNdef]
+    · rw [ite_eq_left (Finset.mem_singleton_self w), ← hNdef]
       congr 1
       exact Finset.sum_congr rfl
         (fun v _ => G.searchEvolve_apply_comm_of_symm {w} (1 / N) τ hsymm w v)
-    · intro b _ hb; rw [if_neg (by simpa [Finset.mem_singleton] using hb)]
+    · intro b _ hb; rw [ite_eq_right (by simpa [Finset.mem_singleton] using hb)]
     · intro h; exact absurd (Finset.mem_univ w) h
   show ‖_‖ ≥ 1 / Real.sqrt 2
   rw [hcollapse]
@@ -1383,8 +1379,8 @@ theorem search_colSum_eq_chain {G : WeightedGraph V}
     rw [hcellcard]
     simp only [Real.sqrt_one, Complex.ofReal_one, div_one]
     by_cases hv : v = w
-    · subst hv; rw [if_pos hcellw, if_pos rfl]
-    · rw [if_neg (fun h => hv ((hcells_iff v).mp h)), if_neg hv]
+    · subst hv; rw [ite_eq_left hcellw, ite_eq_left rfl]
+    · rw [ite_eq_right (fun h => hv ((hcells_iff v).mp h)), ite_eq_right hv]
   -- `|w⟩ = E'.mulVec (e_{jb₀})` (column `jb₀` of the cell-embedding).
   have hwcol : (P'.cellUniformVec jb₀)
       = (cellEmbed P').mulVec (Pi.single jb₀ (1 : ℂ)) := by
@@ -1411,8 +1407,8 @@ theorem search_colSum_eq_chain {G : WeightedGraph V}
     rw [he_jb₀]
     simp only [Matrix.mulVec, dotProduct]
     rw [Finset.sum_eq_single w]
-    · rw [if_pos rfl, mul_one]
-    · intro b _ hb; rw [if_neg hb, mul_zero]
+    · rw [ite_eq_left rfl, mul_one]
+    · intro b _ hb; rw [ite_eq_right hb, mul_zero]
     · intro h; exact absurd (Finset.mem_univ w) h
   rw [Finset.sum_congr rfl (fun v _ => hcol v), Finset.sum_congr rfl (fun v _ => congrFun hUw v)]
   -- `(E'.mulVec (exp.col jb₀))_v = ∑_ib e_ib(v) · exp_{ib,jb₀}`; then swap sums.
@@ -1521,7 +1517,7 @@ theorem markedDiag_isHermitian : (markedDiag I).IsHermitian := by
   unfold markedDiag
   by_cases h : ib = jb
   · subst h; by_cases hb : ib.2 = true <;> simp [hb]
-  · rw [if_neg (fun hc => h hc.1.symm), if_neg (fun hc => h hc.1), star_zero]
+  · rw [ite_eq_right (fun hc => h hc.1.symm), ite_eq_right (fun hc => h hc.1), star_zero]
 
 theorem chainGen_isHermitian {G : WeightedGraph V}
     (P : EquitablePartition G I) (M : Finset V)
@@ -1602,11 +1598,11 @@ theorem optimal_search_of_chain_amplitude {G : WeightedGraph V}
         then (∑ v, (G.searchEvolve {w} γ τ) m v) / Real.sqrt (Fintype.card V) else 0)
       = (∑ v, (G.searchEvolve {w} γ τ) v w) / Real.sqrt (Fintype.card V) := by
     rw [Finset.sum_eq_single w]
-    · rw [if_pos (Finset.mem_singleton_self w)]
+    · rw [ite_eq_left (Finset.mem_singleton_self w)]
       congr 1
       exact Finset.sum_congr rfl
         (fun v _ => G.searchEvolve_apply_comm_of_symm {w} γ τ hsymm w v)
-    · intro b _ hb; rw [if_neg (by simpa [Finset.mem_singleton] using hb)]
+    · intro b _ hb; rw [ite_eq_right (by simpa [Finset.mem_singleton] using hb)]
     · intro h; exact absurd (Finset.mem_univ w) h
   rw [hcollapse, search_colSum_eq_chain P w γ τ hM hcell]
   exact hampl

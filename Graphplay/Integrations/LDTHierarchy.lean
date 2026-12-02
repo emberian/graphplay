@@ -93,7 +93,7 @@ def offDiag : Str Bool 2 := ![false, true]
 Hence any abstraction sending `R` to `⊤` (which concretises to *all* strings) has
 strictly over-approximated. -/
 theorem offDiag_not_mem : offDiag ∉ Req := by
-  simp only [Req, offDiag, Set.mem_setOf_eq]
+  simp only [Req, offDiag, Set.mem_ofPred_eq]
   decide
 
 /-- **`R ≠ univ`** — `R` genuinely constrains (it forbids `(false,true)`).  This
@@ -153,7 +153,7 @@ of the imported `acStep_xor_stuck`.) -/
 theorem acStep_eq_stuck : acStep eqCs (⊤ : Abs Bool 2) = ⊤ := by
   funext i
   ext v
-  simp only [acStep, eqCs, Req, Set.top_eq_univ, Pi.top_apply, Set.mem_setOf_eq,
+  simp only [acStep, eqCs, Req, Set.top_eq_univ, Pi.top_apply, Set.mem_ofPred_eq,
     Set.mem_univ, true_and, iff_true, Set.mem_singleton_iff, forall_eq]
   -- support: the constant (diagonal) string `fun _ => v` lies in R, is ⊤-consistent,
   -- and carries `v` at cell `i`.
@@ -224,7 +224,7 @@ theorem alphaPair_eq : alphaPair Req = {(false, false), (true, true)} := by
   constructor
   · rintro ⟨s, hs, rfl⟩
     -- s 0 = s 1 (s ∈ R), so the pair is (b,b) for b = s 0.
-    simp only [Req, Set.mem_setOf_eq] at hs
+    simp only [Req, Set.mem_ofPred_eq] at hs
     rcases hb : s 0 with _ | _
     · exact Or.inl (by rw [Prod.ext_iff]; exact ⟨rfl, by rw [← hs]; exact hb⟩)
     · exact Or.inr (by rw [Prod.ext_iff]; exact ⟨rfl, by rw [← hs]; exact hb⟩)
@@ -253,7 +253,7 @@ theorem gammaPair_alphaPair_eq : gammaPair (alphaPair Req) = Req := by
   rw [alphaPair_eq]
   ext s
   simp only [mem_gammaPair, Set.mem_insert_iff, Set.mem_singleton_iff, Req,
-    Set.mem_setOf_eq, Prod.ext_iff]
+    Set.mem_ofPred_eq, Prod.ext_iff]
   constructor
   · rintro (⟨h0, h1⟩ | ⟨h0, h1⟩) <;> rw [h0, h1]
   · intro h
@@ -334,7 +334,7 @@ per-cell `acStep` could not perform (`acStep_eq_stuck`): the pair domain enforce
 theorem pairStep_eq_solves :
     pairStep eqCs (univ : PairAbs) = {(false, false), (true, true)} := by
   ext p
-  simp only [pairStep, eqCs, Req, Set.mem_setOf_eq, Set.mem_univ, true_and,
+  simp only [pairStep, eqCs, Req, Set.mem_ofPred_eq, Set.mem_univ, true_and,
     Set.mem_insert_iff, Set.mem_singleton_iff, forall_eq]
   constructor
   · rintro ⟨t, ht, rfl⟩

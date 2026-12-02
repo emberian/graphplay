@@ -38,7 +38,7 @@ This file models, as concrete Lean objects:
   in `S` through the weak coupling;
 
 and states the headline weak-coupling-PST theorem precisely, with an honest
-`sorry` on the resolvent-expansion proof.
+explicit typeclass interface on the resolvent-expansion proof.
 
 **Spine connection.**  At `γ = 0` the two blocks are two *equitable cells* of the
 combined graph (the block-diagonal structure is the coarsest equitable
@@ -271,6 +271,7 @@ noncomputable def tRex (H_S : WeightedGraph S) (u v : S) (γ : ℝ) :
   coupling := tRexCoupling u v
   gamma := γ
 
+omit [Fintype S] in
 /-- The T-rex coupling is symmetric in the two endpoints: swapping `u` and `v`
 leaves the coupling block unchanged.  This `u ↔ v` symmetry is exactly what
 makes the resonant transfer between them perfect (it is the engineered
@@ -280,15 +281,17 @@ theorem tRexCoupling_symm (u v : S) :
   funext s _
   unfold tRexCoupling
   by_cases h : s = u ∨ s = v
-  · rw [if_pos h, if_pos (h.symm)]
-  · rw [if_neg h, if_neg (fun e => h e.symm)]
+  · rw [ite_eq_left h, ite_eq_left (h.symm)]
+  · rw [ite_eq_right h, ite_eq_right (fun e => h e.symm)]
 
+omit [Fintype S] in
 /-- The T-rex coupling attaches the resonator to `u` with unit amplitude. -/
 @[simp]
 theorem tRexCoupling_apply_left (u v : S) (e : Unit) :
     tRexCoupling u v u e = 1 := by
   unfold tRexCoupling; simp
 
+omit [Fintype S] in
 /-- The T-rex coupling attaches the resonator to `v` with unit amplitude. -/
 @[simp]
 theorem tRexCoupling_apply_right (u v : S) (e : Unit) :
@@ -483,8 +486,8 @@ theorem tRex_isPST_iff_bare_at_zero
     (H_S : WeightedGraph S) (u v : S) (τ : ℝ) :
     IsPST (tRex H_S u v 0).toWeightedGraph (Sum.inl u) (Sum.inl v) τ ↔
       IsPST H_S u v τ := by
-  letI := Matrix.linftyOpNormedRing (n := S ⊕ Unit) (α := ℂ)
-  letI := Matrix.linftyOpNormedAlgebra (n := S ⊕ Unit) (R := ℂ) (α := ℂ)
+  let := Matrix.linftyOpNormedRing (n := S ⊕ Unit) (α := ℂ)
+  let := Matrix.linftyOpNormedAlgebra (n := S ⊕ Unit) (R := ℂ) (α := ℂ)
   -- The coupled evolution entry `(inl u, inl v)` equals the bare entry `(u, v)`.
   have hentry : (tRex H_S u v 0).toWeightedGraph.evolve τ (Sum.inl u) (Sum.inl v)
       = H_S.evolve τ u v := by

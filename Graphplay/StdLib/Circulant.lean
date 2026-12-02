@@ -98,8 +98,8 @@ noncomputable def circulantGraph (n : ℕ) [NeZero n] (S : Finset (ZMod n)) :
       · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, hd.symm⟩
       · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, hd.symm⟩
     by_cases hc : i ≠ j ∧ (i - j ∈ S ∨ j - i ∈ S)
-    · rw [if_pos (hsymm.mpr hc), if_pos hc]; simp
-    · rw [if_neg (fun hh => hc (hsymm.mp hh)), if_neg hc]; simp
+    · rw [ite_eq_left (hsymm.mpr hc), ite_eq_left hc]; simp
+    · rw [ite_eq_right (fun hh => hc (hsymm.mp hh)), ite_eq_right hc]; simp
   loopless := by
     intro v
     simp
@@ -237,7 +237,7 @@ theorem real_mem_spectrum_of_mulVec_smul {V : Type*} [Fintype V] [DecidableEq V]
     rw [hM, Matrix.sub_mulVec, hAv]
     have halg : (algebraMap ℝ (Matrix V V ℂ) r).mulVec v = (r : ℂ) • v := by
       rw [Algebra.algebraMap_eq_smul_one, Matrix.smul_mulVec, Matrix.one_mulVec]
-      ext i; simp [Algebra.smul_def, algebraMap_smul]
+      ext i; simp [Algebra.smul_def]
     rw [halg, sub_self]
   have hdet : M.det ≠ 0 :=
     fun h => ((Matrix.isUnit_iff_isUnit_det M).mp hunit).ne_zero (by rw [h])
@@ -272,10 +272,10 @@ theorem circulantGraph_mulVec_chi (n : ℕ) [NeZero n] (S : Finset (ZMod n))
         = (if i - j ∈ S then (1 : ℂ) else 0) := by
     intro j
     by_cases hmem : i - j ∈ S
-    · rw [if_pos hmem, if_pos]
+    · rw [ite_eq_left hmem, ite_eq_left]
       refine ⟨?_, Or.inl hmem⟩
       intro he; apply hL; rw [he] at hmem; simpa using hmem
-    · rw [if_neg hmem, if_neg]
+    · rw [ite_eq_right hmem, ite_eq_right]
       rintro ⟨_, hd⟩
       rcases hd with hd | hd
       · exact hmem hd
@@ -504,7 +504,7 @@ that interface the proven spectral keystone `circulantEigenvalue_re_mem_spectrum
 Reference: Bašić, Quantum Inf. Process. 12 (2013) 345–364 (arXiv:1104.1825),
 Theorem 22; So, Discrete Math. 306 (2006) 153–158;
 Saxena–Severini–Shparlinski, Int. J. Quantum Inf. 5 (2007) 417–430. -/
-theorem isPST_integralCirculant_iff [SoIntegralCirculantPST] (n : ℕ) [NeZero n]
+theorem isPST_integralCirculant_iff (hSo : SoIntegralCirculantPST) (n : ℕ) [NeZero n]
     (hSymm : ∀ D : Finset ℕ, (gcdClassConn n D).image (fun s => -s) = gcdClassConn n D)
     (hLoop : ∀ D : Finset ℕ, (0 : ZMod n) ∉ gcdClassConn n D) :
     (∃ D : Finset ℕ, (∀ d ∈ D, d ∣ n ∧ d < n) ∧
@@ -515,7 +515,7 @@ theorem isPST_integralCirculant_iff [SoIntegralCirculantPST] (n : ℕ) [NeZero n
   -- *proven* spectral input: every character sum is a genuine adjacency
   -- eigenvalue (`circulantEigenvalue_re_mem_spectrum`).  This is the faithful
   -- Diophantine residual, isolated to one named interface — no `sorry`.
-  SoIntegralCirculantPST.exists_pst_iff_exists_divisor n
+  hSo.exists_pst_iff_exists_divisor n
     (fun D h => circulantEigenvalue_re_mem_spectrum n (gcdClassConn n D)
       (hSymm D) (hLoop D) h)
 

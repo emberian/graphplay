@@ -137,8 +137,8 @@ noncomputable def completeWG (m : ℕ) : WeightedGraph (Fin m) where
     ext x y
     dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]; rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
     by_cases h : x = y
-    · rw [if_neg (not_not.mpr h.symm), if_neg (not_not.mpr h)]
-    · rw [if_pos (Ne.symm h), if_pos h]
+    · rw [ite_eq_right (not_not.mpr h.symm), ite_eq_right (not_not.mpr h)]
+    · rw [ite_eq_left (Ne.symm h), ite_eq_left h]
   loopless := by intro v; simp
 
 /-- For the complete graph, the all-ones-off-diagonal row sum is the same for
@@ -188,7 +188,7 @@ noncomputable def singleCellCompleteSeq (m : ℕ → ℕ) (hmono : ∀ n, m n �
       intro w
       apply Finset.sum_congr rfl
       intro z _
-      rw [if_pos (Subsingleton.elim _ _)]
+      rw [ite_eq_left (Subsingleton.elim _ _)]
     rw [hguard x, hguard y]
     exact completeWG_rowsum_const (m n) x y
 
@@ -221,7 +221,7 @@ noncomputable def singleCellCompleteSeqFin1 (m : ℕ → ℕ)
       intro w
       apply Finset.sum_congr rfl
       intro z _
-      rw [if_pos (Subsingleton.elim _ _)]
+      rw [ite_eq_left (Subsingleton.elim _ _)]
     rw [hguard x, hguard y]
     exact completeWG_rowsum_const (m n) x y
 
@@ -260,14 +260,14 @@ noncomputable def singleCellRegularSeqFin1
   embed_cells := fun _ _ => rfl
   equitable := by
     intro n i j x y _ _
-    letI := finW n
+    let := finW n
     have hguard : ∀ w : W n,
         (∑ z, (if (0 : Fin 1) = j then (G n).adj w z else 0))
         = ∑ z, (G n).adj w z := by
       intro w
       apply Finset.sum_congr rfl
       intro z _
-      rw [if_pos (Subsingleton.elim _ _)]
+      rw [ite_eq_left (Subsingleton.elim _ _)]
     rw [hguard x, hguard y]
     exact hreg n x y
 
@@ -433,8 +433,8 @@ def eventuallyAlgebraCoincidence
 theorem emptySeqFin1_algebraCoincidence
     (m : ℕ → ℕ) (hmono : ∀ n, m n ≤ m (n + 1)) (n : ℕ) :
     algebraCoincidence (emptySeqFin1 m hmono) n := by
-  letI := (emptySeqFin1 m hmono).finV n
-  letI := (emptySeqFin1 m hmono).decV n
+  let := (emptySeqFin1 m hmono).finV n
+  let := (emptySeqFin1 m hmono).decV n
   unfold algebraCoincidence finiteAdjAlgebra partitionProjectorAlgebra
   -- the adjacency of `emptySeqFin1 … n` is the zero matrix
   have hadj : ((emptySeqFin1 m hmono).G n).adj = 0 := rfl
@@ -632,8 +632,8 @@ theorem algebraCoincidence_of_assocSchemeUniform
     ∀ n, algebraCoincidence 𝒮 n := by
   intro n
   obtain ⟨d, S, hBM, hadj⟩ := h n
-  letI := 𝒮.finV n
-  letI := 𝒮.decV n
+  let := 𝒮.finV n
+  let := 𝒮.decV n
   -- `adj ∈ BoseMesner S = projectorAlgebra`, so `span{adj} ≤ projectorAlgebra`.
   have hadj' : (𝒮.G n).adj ∈ partitionProjectorAlgebra 𝒮 n := hBM ▸ hadj
   unfold algebraCoincidence finiteAdjAlgebra
@@ -899,7 +899,7 @@ noncomputable def knPlusPathWG (m : ℕ) :
     intro v; rcases v with a | a
     · show (if a ≠ a then (1 : ℂ) else 0) = 0; simp
     · show (if a.val + 1 = a.val ∨ a.val + 1 = a.val then (1 : ℂ) else 0) = 0
-      rw [if_neg]; omega
+      rw [ite_eq_right]; omega
 
 /-- **Cardinality skeleton for test family 3.**  The Xie–Tamon graph is
 `knPlusPathWG` above; its equitable partition is the distance-from-`K_m`
@@ -937,7 +937,7 @@ color family.
 
 /-- The `K_{n,n,n,n}` family: four parts each of size `n`, partition by
 part membership (`I = Fin 4`). -/
-noncomputable def K4multipartite (n : ℕ → ℕ) (hn : ∀ k, 0 < n k)
+noncomputable def K4multipartite (n : ℕ → ℕ) (_hn : ∀ k, 0 < n k)
     (h_mono : ∀ k, n k ≤ n (k + 1)) :
     Graphon.ConsistentPartitionSequence (Fin 4 : Type) where
   V := fun k => Fin 4 × Fin (n k)
@@ -952,8 +952,8 @@ noncomputable def K4multipartite (n : ℕ → ℕ) (hn : ∀ k, 0 < n k)
         ext x y
         dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]; rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
         by_cases h : x.1 = y.1
-        · rw [if_neg (not_not.mpr h.symm), if_neg (not_not.mpr h)]
-        · rw [if_pos (Ne.symm h), if_pos h]
+        · rw [ite_eq_right (not_not.mpr h.symm), ite_eq_right (not_not.mpr h)]
+        · rw [ite_eq_left (Ne.symm h), ite_eq_left h]
       loopless := by intro v; simp }
   cells := fun _ x => x.1
   embed := fun k x => (x.1, Fin.castLE (h_mono k) x.2)
@@ -972,12 +972,12 @@ noncomputable def K4multipartite (n : ℕ → ℕ) (hn : ∀ k, 0 < n k)
           (if z.1 = j then (if w.1 ≠ z.1 then (1 : ℂ) else 0) else 0)
           = (if z.1 = j then (if w.1 ≠ j then (1 : ℂ) else 0) else 0) := by
         intro z; by_cases hz : z.1 = j
-        · rw [if_pos hz, if_pos hz, hz]
-        · rw [if_neg hz, if_neg hz]
+        · rw [ite_eq_left hz, ite_eq_left hz, hz]
+        · rw [ite_eq_right hz, ite_eq_right hz]
       simp_rw [hcollapse]
       rw [← Finset.sum_filter]
       by_cases hji : w.1 ≠ j
-      · simp only [if_pos hji, Finset.sum_const, nsmul_eq_mul, mul_one]
+      · simp only [ite_eq_left hji, Finset.sum_const, nsmul_eq_mul, mul_one]
         congr 1
         -- count of `z` with `z.1 = j`: there are `n k` of them (one per second coord).
         rw [show (Finset.univ.filter (fun z : Fin 4 × Fin (n k) => z.1 = j))
@@ -986,7 +986,7 @@ noncomputable def K4multipartite (n : ℕ → ℕ) (hn : ∀ k, 0 < n k)
         rw [Finset.card_product, Finset.card_singleton, one_mul, Finset.card_univ,
           Fintype.card_fin]
       · rw [not_not] at hji
-        simp only [if_neg (not_not.mpr hji), Finset.sum_const_zero]
+        simp only [ite_eq_right (not_not.mpr hji), Finset.sum_const_zero]
     -- both `x` and `y` lie in part `i`, so `hcell` gives the same value.
     rw [hcell x, hcell y, hx, hy]
 
@@ -1013,8 +1013,8 @@ theorem K4multipartite_admits_chiral_speedup
       unimod := fun x y => by by_cases h : x.1 = y.1 <;> simp [h]
       herm := fun x y => by
         by_cases h : x.1 = y.1
-        · rw [if_pos h, if_pos h.symm]; norm_num
-        · rw [if_neg h, if_neg (fun he => h he.symm)]; norm_num
+        · rw [ite_eq_left h, ite_eq_left h.symm]; norm_num
+        · rw [ite_eq_right h, ite_eq_right (fun he => h he.symm)]; norm_num
       diag := fun x => by simp }, ?_, ?_, ?_, ?_⟩
   · -- cross-constant on the part cells `x ↦ x.1`
     exact fun _ => ⟨fun i j => if i = j then (1 : ℂ) else -1, fun _ _ => rfl⟩
@@ -1024,15 +1024,15 @@ theorem K4multipartite_admits_chiral_speedup
     refine ⟨0, ((0 : Fin 4), (⟨0, hn 0⟩ : Fin (n 0))),
               ((1 : Fin 4), (⟨0, hn 0⟩ : Fin (n 0))), ?_⟩
     show (if (0 : Fin 4) = (1 : Fin 4) then (1 : ℂ) else -1) ≠ 1
-    rw [if_neg (by decide : ¬ (0 : Fin 4) = (1 : Fin 4))]; norm_num
+    rw [ite_eq_right (by decide : ¬ (0 : Fin 4) = (1 : Fin 4))]; norm_num
   · -- speedup: on the cross-part edge, `σ · adj = (-1)·1 = -1 ≠ 1 = adj`
     refine ⟨0, ((0 : Fin 4), (⟨0, hn 0⟩ : Fin (n 0))),
               ((1 : Fin 4), (⟨0, hn 0⟩ : Fin (n 0))), ?_⟩
     show (if (0 : Fin 4) = (1 : Fin 4) then (1 : ℂ) else -1)
           * (if (0 : Fin 4) ≠ (1 : Fin 4) then (1 : ℂ) else 0)
         ≠ (if (0 : Fin 4) ≠ (1 : Fin 4) then (1 : ℂ) else 0)
-    rw [if_neg (by decide : ¬ (0 : Fin 4) = (1 : Fin 4)),
-      if_pos (by decide : (0 : Fin 4) ≠ (1 : Fin 4))]
+    rw [ite_eq_right (by decide : ¬ (0 : Fin 4) = (1 : Fin 4)),
+      ite_eq_left (by decide : (0 : Fin 4) ≠ (1 : Fin 4))]
     norm_num
 
 /-! ### 8.5. Surface Heawood envelope `g → ∞`.
@@ -1127,7 +1127,7 @@ noncomputable def cayleyTranspositionWG (m : ℕ) :
   loopless := by
     intro g
     have : (g⁻¹ * g).support.card = 0 := by simp
-    rw [if_neg (by rw [this]; decide)]
+    rw [ite_eq_right (by rw [this]; decide)]
 
 /-- **Transposition Cayley graphs are regular.**  Left translation
 `z ↦ (h * g⁻¹) * z` is a bijection of `Equiv.Perm (Fin m)` carrying the
@@ -1184,8 +1184,8 @@ theorem cayleyS_n_algebra_strictly_larger :
   set n := max N 1 with hn
   have hn1 : 1 ≤ n := le_max_right _ _
   -- the vertex type at stage `n` is `Equiv.Perm (Fin (n+1))`
-  letI : Fintype (cayleyS_n.V n) := cayleyS_n.finV n
-  letI : DecidableEq (cayleyS_n.V n) := cayleyS_n.decV n
+  let : Fintype (cayleyS_n.V n) := cayleyS_n.finV n
+  let : DecidableEq (cayleyS_n.V n) := cayleyS_n.decV n
   -- the projector span (the RHS summand of `finiteAdjAlgebra`)
   set S : Set (Matrix (cayleyS_n.V n) (cayleyS_n.V n) ℂ) :=
     { M | ∃ q : Fin 1 → Fin 1 → ℂ, ∀ x y, M x y = q (cayleyS_n.cells n x) (cayleyS_n.cells n y) }
@@ -1236,7 +1236,7 @@ theorem cayleyS_n_algebra_strictly_larger :
     -- off-diagonal: `p0⁻¹ * p1 = swap 0 1`, support card `2`.
     have hoff : (p0⁻¹ * p1).support.card = 2 := by
       rw [hp0, hp1]; simp [Equiv.Perm.card_support_swap hpt]
-    rw [if_neg hdiag, if_pos hoff]
+    rw [ite_eq_right hdiag, ite_eq_left hoff]
     norm_num
   -- conclude inequality of the two submodules
   intro hEq

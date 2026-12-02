@@ -152,11 +152,11 @@ noncomputable def totalChiralSigning (B : ChiralBundle Q V) :
     classical
     intro x y
     by_cases h : x.1 = y.1
-    · rw [dif_pos h]; exact (B.fiberSigning x.1).unimod x.2 (h ▸ y.2)
-    · rw [dif_neg h]
+    · rw [dite_eq_left h]; exact (B.fiberSigning x.1).unimod x.2 (h ▸ y.2)
+    · rw [dite_eq_right h]
       by_cases hadj : Q.Adj x.1 y.1
-      · rw [dif_pos hadj]; exact (B.edgeSigning hadj).unimod x.2 y.2
-      · rw [dif_neg hadj]; simp
+      · rw [dite_eq_left hadj]; exact (B.edgeSigning hadj).unimod x.2 y.2
+      · rw [dite_eq_right hadj]; simp
   herm := by
     classical
     intro x y
@@ -165,22 +165,22 @@ noncomputable def totalChiralSigning (B : ChiralBundle Q V) :
     by_cases h : xi = yi
     · -- Diagonal block: fiber signing is Hermitian.
       subst h
-      rw [dif_pos rfl, dif_pos rfl]
+      rw [dite_eq_left rfl, dite_eq_left rfl]
       simpa using (B.fiberSigning xi).herm xv yv
     · -- Off-diagonal block.
       have hyx : ¬ yi = xi := fun hc => h hc.symm
-      rw [dif_neg h, dif_neg hyx]
+      rw [dite_eq_right h, dite_eq_right hyx]
       by_cases hadj : Q.Adj xi yi
-      · rw [dif_pos hadj, dif_pos hadj.symm]
+      · rw [dite_eq_left hadj, dite_eq_left hadj.symm]
         -- `edgeHermCompat` at `hadj`, with `Q.symm hadj = hadj.symm` by
         -- proof irrelevance.
         exact B.edgeHermCompat hadj xv yv
       · have hadj' : ¬ Q.Adj yi xi := fun hc => hadj hc.symm
-        rw [dif_neg hadj, dif_neg hadj']; simp
+        rw [dite_eq_right hadj, dite_eq_right hadj']; simp
   diag := by
     classical
     intro x
-    rw [dif_pos rfl]
+    rw [dite_eq_left rfl]
     simpa using (B.fiberSigning x.1).diag x.2
 
 /-- The **chirally-signed total adjacency**: the chirally-signed `Σ i, V i`
@@ -241,7 +241,7 @@ noncomputable def quotientSigned (B : ChiralBundle Q V) : WeightedGraph I where
     · subst hij; simp
     · have hji : ¬ j = i := fun hc => hij hc.symm
       show star (if j = i then (0 : ℂ) else _) = if i = j then (0 : ℂ) else _
-      rw [if_neg hji, if_neg hij]
+      rw [ite_eq_right hji, ite_eq_right hij]
       rw [star_sum]
       rw [Finset.sum_comm]
       refine Finset.sum_congr rfl ?_
@@ -250,9 +250,9 @@ noncomputable def quotientSigned (B : ChiralBundle Q V) : WeightedGraph I where
       refine Finset.sum_congr rfl ?_
       intro z _
       by_cases hxz : z.1 = i ∧ x.1 = j
-      · rw [if_pos hxz, if_pos ⟨hxz.2, hxz.1⟩]
+      · rw [ite_eq_left hxz, ite_eq_left ⟨hxz.2, hxz.1⟩]
         exact (B.totalSigned.herm.apply z x)
-      · rw [if_neg hxz, if_neg (fun hc => hxz ⟨hc.2, hc.1⟩), star_zero]
+      · rw [ite_eq_right hxz, ite_eq_right (fun hc => hxz ⟨hc.2, hc.1⟩), star_zero]
   loopless := by
     intro v
     simp
@@ -315,7 +315,7 @@ noncomputable def fiberPartitionSigned (B : ChiralBundle Q V)
       rw [hstrip]
       by_cases hij : x.1 = j
       · -- Diagonal block: signed-fiber regularity gives `d x.1`.
-        rw [dif_pos hij]
+        rw [dite_eq_left hij]
         have hsum : (∑ w : V j, B.totalSigned.adj x ⟨j, w⟩)
             = ∑ w : V j,
                 (B.fiberSigning x.1).σ x.2 (hij ▸ w) * (B.fiber x.1).adj x.2 (hij ▸ w) := by
@@ -327,12 +327,12 @@ noncomputable def fiberPartitionSigned (B : ChiralBundle Q V)
               = (B.fiberSigning x.1).σ x.2 (hij ▸ w) := by
             show (if h : x.1 = (⟨j, w⟩ : Σ k, V k).1 then
                 (B.fiberSigning x.1).σ x.2 (h ▸ w) else _) = _
-            rw [dif_pos hij]
+            rw [dite_eq_left hij]
           have h2 : B.toGraphBundle.total.adj x ⟨j, w⟩
               = (B.fiber x.1).adj x.2 (hij ▸ w) := by
             show (if h : x.1 = (⟨j, w⟩ : Σ k, V k).1 then
                 (B.fiber x.1).adj x.2 (h ▸ w) else _) = _
-            rw [dif_pos hij]
+            rw [dite_eq_left hij]
           rw [h1, h2]
         rw [hsum]
         -- Reindex to a sum over `V x.1` and apply signed-fiber regularity.
@@ -341,7 +341,7 @@ noncomputable def fiberPartitionSigned (B : ChiralBundle Q V)
         unfold Graphplay.WeightedGraph.degree at this
         simpa [WeightedGraph.signedBy_adj] using this
       · -- Off-diagonal block: signed-coupling biregularity (or `0`).
-        rw [dif_neg hij]
+        rw [dite_eq_right hij]
         have hsum : (∑ w : V j, B.totalSigned.adj x ⟨j, w⟩)
             = ∑ w : V j, (if hadj : Q.Adj x.1 j then
                 (B.edgeSigning hadj).phase x.2 w * B.coupling hadj x.2 w else 0) := by
@@ -354,32 +354,32 @@ noncomputable def fiberPartitionSigned (B : ChiralBundle Q V)
               show (if h : x.1 = (⟨j, w⟩ : Σ k, V k).1 then _ else
                   (if hadj' : Q.Adj x.1 (⟨j, w⟩ : Σ k, V k).1 then
                     (B.edgeSigning hadj').phase x.2 w else 1)) = _
-              rw [dif_neg hij, dif_pos hadj]
+              rw [dite_eq_right hij, dite_eq_left hadj]
             have h2 : B.toGraphBundle.total.adj x ⟨j, w⟩ = B.coupling hadj x.2 w := by
               show (if h : x.1 = (⟨j, w⟩ : Σ k, V k).1 then _ else
                   (if hadj' : Q.Adj x.1 (⟨j, w⟩ : Σ k, V k).1 then
                     B.coupling hadj' x.2 w else 0)) = _
-              rw [dif_neg hij, dif_pos hadj]
-            rw [h1, h2, dif_pos hadj]
+              rw [dite_eq_right hij, dite_eq_left hadj]
+            rw [h1, h2, dite_eq_left hadj]
           · have h2 : B.toGraphBundle.total.adj x ⟨j, w⟩ = 0 := by
               show (if h : x.1 = (⟨j, w⟩ : Σ k, V k).1 then _ else
                   (if hadj' : Q.Adj x.1 (⟨j, w⟩ : Σ k, V k).1 then
                     B.coupling hadj' x.2 w else 0)) = 0
-              rw [dif_neg hij, dif_neg hadj]
-            rw [h2, mul_zero, dif_neg hadj]
+              rw [dite_eq_right hij, dite_eq_right hadj]
+            rw [h2, mul_zero, dite_eq_right hadj]
         rw [hsum]
         by_cases hadj : Q.Adj x.1 j
-        · rw [dif_pos hadj]
+        · rw [dite_eq_left hadj]
           have hb := (hcouple hadj).1 x.2
           rw [show (∑ w : V j, (if h : Q.Adj x.1 j then
                 (B.edgeSigning h).phase x.2 w * B.coupling h x.2 w else 0))
                 = ∑ w : V j, (B.edgeSigning hadj).phase x.2 w * B.coupling hadj x.2 w from by
-                apply Finset.sum_congr rfl; intro w _; rw [dif_pos hadj]]
+                apply Finset.sum_congr rfl; intro w _; rw [dite_eq_left hadj]]
           exact hb
-        · rw [dif_neg hadj]
+        · rw [dite_eq_right hadj]
           apply Finset.sum_eq_zero
           intro w _
-          rw [dif_neg hadj]
+          rw [dite_eq_right hadj]
     · -- Off-`j` fibers contribute nothing thanks to the indicator.
       intro k _ hk
       apply Finset.sum_eq_zero
@@ -409,8 +409,7 @@ theorem fiberPartitionSigned_cellCard (B : ChiralBundle Q V)
             ⟨fun w : V i => (⟨i, w⟩ : Σ k, V k), fun a b h => by simpa using h⟩).card := by
       congr 1
       ext x
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
-        Function.Embedding.coeFn_mk]
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map]
       constructor
       · intro h
         -- `cells x = x.1 = i`.
@@ -457,12 +456,12 @@ theorem quotientSigned_eq_symmQuotient_of_singleton (B : ChiralBundle Q V)
   have hcells : ∀ x : Σ k, V k, P.cells x = x.1 := fun _ => rfl
   by_cases hij : i = j
   · -- Diagonal: both sides are `0` (singleton fiber + loopless `totalSigned`).
-    rw [if_pos hij]
+    rw [ite_eq_left hij]
     symm
     apply Finset.sum_eq_zero; intro x _
     apply Finset.sum_eq_zero; intro z _
     by_cases hxz : P.cells x = i ∧ P.cells z = j
-    · rw [if_pos hxz]
+    · rw [ite_eq_left hxz]
       -- `x.1 = i`, `z.1 = j = i` and `V i` is a singleton ⇒ `x = z`; loopless gives `0`.
       have hx1 : x.1 = i := hxz.1
       have hz1 : z.1 = i := hij ▸ hxz.2
@@ -474,9 +473,9 @@ theorem quotientSigned_eq_symmQuotient_of_singleton (B : ChiralBundle Q V)
         cases hx1; cases hz1
         exact Sigma.ext rfl (heq_of_eq (Subsingleton.elim xv zv))
       rw [hxz_eq]; exact B.totalSigned.loopless z
-    · rw [if_neg hxz]
+    · rw [ite_eq_right hxz]
   · -- Off-diagonal: the `quotientSigned` sum equals the cross-mass sum verbatim.
-    rw [if_neg hij]
+    rw [ite_eq_right hij]
     refine Finset.sum_congr rfl (fun x _ => Finset.sum_congr rfl (fun z _ => ?_))
     rw [hcells x, hcells z]
 
@@ -653,7 +652,7 @@ noncomputable def levineBaseBundle (n : ℕ) [NeZero n] :
             show star (if y = x then (0 : ℂ) else 1) = if x = y then (0 : ℂ) else 1
             by_cases hxy : x = y
             · subst hxy; simp
-            · rw [if_neg hxy, if_neg (fun hc => hxy hc.symm), star_one]
+            · rw [ite_eq_right hxy, ite_eq_right (fun hc => hxy hc.symm), star_one]
           loopless := by intro v; simp }
       coupling := fun _ _ _ => 0
       hermCompat := by intro i j h; cases h }
@@ -686,7 +685,7 @@ theorem levine_base_corollary (n : ℕ) [NeZero n] (τ : ℝ) :
           else ∑ x : Σ k : Unit, Fin n, ∑ z : Σ k : Unit, Fin n,
             (if x.1 = i ∧ z.1 = j then
               (levineBaseBundle n).totalSigned.adj x z else 0) := rfl
-    rw [this, if_pos (Subsingleton.elim i j)]; rfl
+    rw [this, ite_eq_left (Subsingleton.elim i j)]; rfl
   have hev : (levineBaseBundle n).quotientSigned.evolve τ = 1 := by
     unfold WeightedGraph.evolve
     rw [hadj, smul_zero, NormedSpace.exp_zero]
@@ -739,7 +738,7 @@ noncomputable def completeFiberChiralBundle {I : Type u} [Fintype I] [DecidableE
             show star (if y = x then (0 : ℂ) else 1) = if x = y then (0 : ℂ) else 1
             by_cases hxy : x = y
             · subst hxy; simp
-            · rw [if_neg hxy, if_neg (fun hc => hxy hc.symm), star_one]
+            · rw [ite_eq_right hxy, ite_eq_right (fun hc => hxy hc.symm), star_one]
           loopless := by intro v; simp }
       coupling := fun _ => Matrix.of (fun _ _ => (1 : ℂ))
       hermCompat := by
@@ -795,11 +794,11 @@ theorem completeFiber_totalSigned_offdiag {I : Type u} [Fintype I] [DecidableEq 
   classical
   simp only [ChiralBundle.totalSigned, WeightedGraph.signedBy_adj]
   have hσ : (completeFiberChiralBundle Q n fsign).totalChiralSigning.σ x z = 1 := by
-    simp only [ChiralBundle.totalChiralSigning, completeFiberChiralBundle, dif_neg hxz]
+    simp only [ChiralBundle.totalChiralSigning, completeFiberChiralBundle, dite_eq_right hxz]
     by_cases hadj : Q.Adj x.1 z.1 <;> simp [hadj]
   have htot : (completeFiberChiralBundle Q n fsign).toGraphBundle.total.adj x z
       = if Q.Adj x.1 z.1 then (1 : ℂ) else 0 := by
-    simp only [GraphBundle.total, completeFiberChiralBundle, dif_neg hxz]
+    simp only [GraphBundle.total, completeFiberChiralBundle, dite_eq_right hxz]
     by_cases hadj : Q.Adj x.1 z.1 <;> simp [hadj, Matrix.of_apply]
   rw [hσ, htot, one_mul]
 
@@ -821,8 +820,8 @@ theorem chiralHammingBundle_quotientSigned_adj_apply (n m : ℕ) [NeZero n] [NeZ
           (if x.1 = i ∧ z.1 = j then (chiralHammingBundle n m).totalSigned.adj x z else 0) := rfl
   rw [hdef]
   by_cases hij : i = j
-  · rw [if_pos hij, if_pos hij]
-  · rw [if_neg hij, if_neg hij]
+  · rw [ite_eq_left hij, ite_eq_left hij]
+  · rw [ite_eq_right hij, ite_eq_right hij]
     -- the `Q.Adj i j ↔ (val relation)` for the distinct pair
     have hiff : Q.Adj i j ↔ (i.val + 1 = j.val ∨ j.val + 1 = i.val) := by
       rw [hQ, SimpleGraph.fromRel_adj]
@@ -837,17 +836,17 @@ theorem chiralHammingBundle_quotientSigned_adj_apply (n m : ℕ) [NeZero n] [NeZ
             (if (i.val + 1 = j.val ∨ j.val + 1 = i.val) then 1 else 0)) := by
       intro x z
       by_cases hx : x.1 = i <;> by_cases hz : z.1 = j
-      · rw [if_pos ⟨hx, hz⟩, if_pos hx, if_pos hz, one_mul, one_mul]
+      · rw [ite_eq_left ⟨hx, hz⟩, ite_eq_left hx, ite_eq_left hz, one_mul, one_mul]
         rw [show (chiralHammingBundle n m) = completeFiberChiralBundle Q n
               (fun _ => ChiralSigning.trivial (Fin n)) from rfl]
         rw [completeFiber_totalSigned_offdiag Q n _ x z (by rw [hx, hz]; exact hij)]
         rw [hx, hz]
         by_cases hQij : Q.Adj i j
-        · rw [if_pos hQij, if_pos (hiff.mp hQij)]
-        · rw [if_neg hQij, if_neg (fun h => hQij (hiff.mpr h))]
-      · rw [if_neg (by rintro ⟨_, h⟩; exact hz h), if_pos hx, if_neg hz]; simp
-      · rw [if_neg (by rintro ⟨h, _⟩; exact hx h), if_neg hx]; simp
-      · rw [if_neg (by rintro ⟨h, _⟩; exact hx h), if_neg hx]; simp
+        · rw [ite_eq_left hQij, ite_eq_left (hiff.mp hQij)]
+        · rw [ite_eq_right hQij, ite_eq_right (fun h => hQij (hiff.mpr h))]
+      · rw [ite_eq_right (by rintro ⟨_, h⟩; exact hz h), ite_eq_left hx, ite_eq_right hz]; simp
+      · rw [ite_eq_right (by rintro ⟨h, _⟩; exact hx h), ite_eq_right hx]; simp
+      · rw [ite_eq_right (by rintro ⟨h, _⟩; exact hx h), ite_eq_right hx]; simp
     -- a fiber-cell over a fixed template vertex has `n` members
     have hcell : ∀ k : Fin m,
         (∑ x : Σ _ : Fin m, Fin n, (if x.1 = k then (1 : ℂ) else 0)) = (n : ℂ) := by
@@ -859,7 +858,7 @@ theorem chiralHammingBundle_quotientSigned_adj_apply (n m : ℕ) [NeZero n] [NeZ
         rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
         by_cases hak : a = k <;> simp [hak]
       simp only [hinner]
-      rw [Finset.sum_ite_eq' Finset.univ k (fun _ => (n : ℂ)), if_pos (Finset.mem_univ k)]
+      rw [Finset.sum_ite_eq' Finset.univ k (fun _ => (n : ℂ)), ite_eq_left (Finset.mem_univ k)]
     calc ∑ x : Σ _ : Fin m, Fin n, ∑ z : Σ _ : Fin m, Fin n,
             (if x.1 = i ∧ z.1 = j then (chiralHammingBundle n m).totalSigned.adj x z else 0)
         = ∑ x : Σ _ : Fin m, Fin n, ∑ z : Σ _ : Fin m, Fin n,
@@ -920,7 +919,7 @@ theorem chiralHammingBundle_pst_time (n m : ℕ) [NeZero n] [NeZero m]
         by_cases hab : a = b
         · subst hab
           simp
-        · rw [if_neg hab]
+        · rw [ite_eq_right hab]
           push_cast
           ring
       have hi : i = (0 : Fin 2) := Fin.ext (by simpa using hi0)
@@ -941,7 +940,7 @@ theorem chiralHammingBundle_pst_time (n m : ℕ) [NeZero n] [NeZero m]
         by_cases hab : a = b
         · subst hab
           simp
-        · rw [if_neg hab]
+        · rw [ite_eq_right hab]
           push_cast
           ring
       have hi : i = (0 : Fin 3) := Fin.ext (by simpa using hi0)
@@ -1015,7 +1014,7 @@ sensitive subcells, recovering Levine et al.'s "stopping rule" partition. -/
 theorem signedBy_phaseRefined_equitable
     {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
-    (G : WeightedGraph V) (P : EquitablePartition G I) (s : ChiralSigning V) :
+    (G : WeightedGraph V) (_P : EquitablePartition G I) (s : ChiralSigning V) :
     ∃ (I' : Type u) (_ : Fintype I') (_ : DecidableEq I'),
       Nonempty (EquitablePartition (G.signedBy s) I') := by
   -- The phase-refined partition is a refinement of the discrete (singleton)
@@ -1058,6 +1057,134 @@ def OpenQ1_chiralProductPST : Prop :=
   ∀ {V : Type} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (s : ChiralSigning V) (u v : V) (τ : ℝ),
     IsPST (G.signedBy s) u v τ ↔ IsPST G u v τ
+
+/-- **Refutation of `OpenQ1_chiralProductPST` (`π`-flux `C₄` counterexample).**
+An arbitrary chiral signing does **not** preserve vertex-to-vertex PST: on the
+4-cycle `C₄ = K₂ □ K₂` (`Bool × Bool`), unsigned evolution transfers `(false, false)`
+to its antipode `(true, true)` with unit amplitude at `τ = π / 2` (`U(π/2) = -1`),
+whereas placing a `-1` magnetic phase on the single edge `(false, false) ↔ (false, true)`
+yields a signed adjacency `A_s` satisfying `A_s² = 2 I`, so `((A_s / √2)² = I)`
+forces `U_s(τ)_{(false,false),(true,true)} = 0` for every time `τ ∈ ℝ`. -/
+theorem not_OpenQ1_chiralProductPST : ¬ OpenQ1_chiralProductPST := by
+  intro hQ1
+  let X1 : Matrix (Bool × Bool) (Bool × Bool) ℂ :=
+    Matrix.of fun p q => if p.1 = (!q.1) ∧ p.2 = q.2 then 1 else 0
+  let X2 : Matrix (Bool × Bool) (Bool × Bool) ℂ :=
+    Matrix.of fun p q => if p.1 = q.1 ∧ p.2 = (!q.2) then 1 else 0
+  let G : WeightedGraph (Bool × Bool) :=
+    { adj := X1 + X2
+      herm := by
+        refine Matrix.IsHermitian.ext fun p q => ?_
+        rcases p with ⟨a, b⟩; rcases q with ⟨c, d⟩
+        cases a <;> cases b <;> cases c <;> cases d <;> simp [X1, X2]
+      loopless := fun p => by
+        rcases p with ⟨a, b⟩
+        cases a <;> cases b <;> simp [X1, X2] }
+  let s : ChiralSigning (Bool × Bool) :=
+    { σ := fun p q =>
+        if (p = (false, false) ∧ q = (false, true)) ∨
+           (p = (false, true) ∧ q = (false, false)) then -1 else 1
+      unimod := fun p q => by
+        by_cases h : (p = (false, false) ∧ q = (false, true)) ∨
+            (p = (false, true) ∧ q = (false, false)) <;> simp [h]
+      herm := fun p q => by
+        rcases p with ⟨a, b⟩; rcases q with ⟨c, d⟩
+        cases a <;> cases b <;> cases c <;> cases d <;> simp
+      diag := fun p => by
+        rcases p with ⟨a, b⟩
+        cases a <;> cases b <;> simp }
+  have hexp_inv_pi2 : ∀ X : Matrix (Bool × Bool) (Bool × Bool) ℂ, X * X = 1 →
+      NormedSpace.exp (-(Complex.I * ((Real.pi / 2 : ℝ) : ℂ)) • X) = (-Complex.I) • X := by
+    intro X hX
+    set z : ℂ := -(Complex.I * ((Real.pi / 2 : ℝ) : ℂ))
+    set P : Matrix (Bool × Bool) (Bool × Bool) ℂ := (1 / 2 : ℂ) • (1 + X) with hPdef
+    have hPidem : P * P = P := by
+      rw [hPdef, smul_mul_smul_comm, mul_add, add_mul, add_mul, hX,
+        Matrix.one_mul, Matrix.mul_one, Matrix.one_mul]
+      module
+    have hcommP : Commute ((-z) • (1 : Matrix (Bool × Bool) (Bool × Bool) ℂ)) ((2 * z) • P) :=
+      (Commute.one_left P).smul_left _ |>.smul_right _
+    have hsplit : z • X = (-z) • (1 : Matrix (Bool × Bool) (Bool × Bool) ℂ) + (2 * z) • P := by
+      rw [hPdef, smul_smul, smul_add, show (2 * z * (1 / 2)) = z by ring]; module
+    have hexp_nz : Complex.exp (-z) = Complex.I := by
+      have hnz : -z = ((Real.pi / 2 : ℝ) : ℂ) * Complex.I := by
+        simp [z]; ring
+      rw [hnz, Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin,
+        Real.cos_pi_div_two, Real.sin_pi_div_two]
+      simp
+    have hexp_2z : Complex.exp (2 * z) = -1 := by
+      have h2z : 2 * z = -((Real.pi : ℝ) * Complex.I) := by
+        simp [z]; ring
+      rw [h2z, Complex.exp_neg, Complex.exp_pi_mul_I]
+      norm_num
+    rw [hsplit, Matrix.exp_add_of_commute _ _ hcommP,
+      chiralExpSmulOne (-z), chiralExpSmulIdem (2 * z) P hPidem,
+      hexp_nz, hexp_2z, hPdef, Matrix.smul_mul, Matrix.one_mul]
+    have hnum : (-1 - 1 : ℂ) = -2 := by norm_num
+    rw [hnum, smul_smul]
+    have hnum2 : (-2 : ℂ) * (1 / 2) = -1 := by norm_num
+    rw [hnum2]
+    module
+  have hX1_sq : X1 * X1 = 1 := by
+    ext ⟨a, b⟩ ⟨c, d⟩
+    cases a <;> cases b <;> cases c <;> cases d <;>
+      simp [X1, Matrix.mul_apply, Fintype.sum_prod_type]
+  have hX2_sq : X2 * X2 = 1 := by
+    ext ⟨a, b⟩ ⟨c, d⟩
+    cases a <;> cases b <;> cases c <;> cases d <;>
+      simp [X2, Matrix.mul_apply, Fintype.sum_prod_type]
+  have hX_comm : Commute X1 X2 := by
+    show X1 * X2 = X2 * X1
+    ext ⟨a, b⟩ ⟨c, d⟩
+    cases a <;> cases b <;> cases c <;> cases d <;>
+      simp [X1, X2, Matrix.mul_apply, Fintype.sum_prod_type]
+  have hG_pst : IsPST G (false, false) (true, true) (Real.pi / 2) := by
+    unfold IsPST WeightedGraph.evolve
+    set z : ℂ := -(Complex.I * ((Real.pi / 2 : ℝ) : ℂ))
+    have hG_adj : z • G.adj = z • X1 + z • X2 := smul_add z X1 X2
+    have hcomm_z : Commute (z • X1) (z • X2) :=
+      (hX_comm.smul_left z).smul_right z
+    rw [hG_adj, Matrix.exp_add_of_commute _ _ hcomm_z,
+      hexp_inv_pi2 X1 hX1_sq, hexp_inv_pi2 X2 hX2_sq, smul_mul_smul_comm]
+    have hprod : (X1 * X2) (false, false) (true, true) = 1 := by
+      simp [X1, X2, Matrix.mul_apply, Fintype.sum_prod_type]
+    rw [Matrix.smul_apply, hprod, smul_eq_mul]
+    simp
+  have hGs_not_pst : ¬ IsPST (G.signedBy s) (false, false) (true, true) (Real.pi / 2) := by
+    unfold IsPST WeightedGraph.evolve
+    let r : ℂ := (Real.sqrt 2 : ℂ)
+    have hr_ne : r ≠ 0 := by
+      dsimp only [r]
+      exact Complex.ofReal_ne_zero.mpr (Real.sqrt_ne_zero'.mpr (by norm_num : (0 : ℝ) < 2))
+    have hr_sq : r ^ 2 = 2 := by
+      dsimp only [r]
+      have : Real.sqrt 2 ^ 2 = 2 := Real.sq_sqrt (by norm_num)
+      exact_mod_cast this
+    let J : Matrix (Bool × Bool) (Bool × Bool) ℂ := r⁻¹ • (G.signedBy s).adj
+    have hAs_sq : (G.signedBy s).adj * (G.signedBy s).adj =
+        (2 : ℂ) • (1 : Matrix (Bool × Bool) (Bool × Bool) ℂ) := by
+      ext ⟨a, b⟩ ⟨c, d⟩
+      cases a <;> cases b <;> cases c <;> cases d <;>
+        simp [G, s, X1, X2, WeightedGraph.signedBy_adj, Matrix.mul_apply, Fintype.sum_prod_type] <;>
+        norm_num
+    have hJ_sq : J * J = 1 := by
+      dsimp only [J]
+      rw [smul_mul_smul_comm, hAs_sq, smul_smul]
+      have hrinv : r⁻¹ * r⁻¹ * 2 = 1 := by
+        field_simp [hr_ne]
+        exact hr_sq.symm
+      rw [hrinv, one_smul]
+    let w : ℂ := -(Complex.I * ((Real.pi / 2 : ℝ) : ℂ)) * r
+    have hwJ : -(Complex.I * ((Real.pi / 2 : ℝ) : ℂ)) • (G.signedBy s).adj = w • J := by
+      dsimp only [w, J]
+      rw [smul_smul, mul_assoc, mul_inv_cancel₀ hr_ne, mul_one]
+    rw [hwJ, chiralExpSmulInvolution w J hJ_sq]
+    have hJ02 : J (false, false) (true, true) = 0 := by
+      simp [J, G, s, X1, X2, WeightedGraph.signedBy_adj]
+    have h102 : (1 : Matrix (Bool × Bool) (Bool × Bool) ℂ) (false, false) (true, true) = 0 :=
+      Matrix.one_apply_ne (by decide)
+    simp [hJ02, h102]
+  exact hGs_not_pst ((hQ1 G s (false, false) (true, true) (Real.pi / 2)).mpr hG_pst)
 
 /-- **Open question 2 (sharpness of `π/(3√3)`).** An open lower-bound
 statement: for every chiral signing `s` of the complete graph `K_n`

@@ -102,7 +102,7 @@ References:
 import Graphplay.Tower8
 import Mathlib.Order.GaloisConnection.Basic
 import Mathlib.Data.Set.Image
-import Mathlib.Data.Set.Lattice
+import Mathlib.Data.Set.Lattice.Bounded
 
 namespace Graphplay
 namespace Integrations

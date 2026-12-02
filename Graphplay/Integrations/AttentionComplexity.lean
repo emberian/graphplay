@@ -21,15 +21,15 @@ valued in `ℕ` and prove both the count *and* the algorithm's correctness:
 * `blockAttentionApply` is a concrete linear-in-`n` algorithm: it precomputes the
   `r` cell-sums of `V` once (`O(n·d)`), then forms each output by an `r`-term
   block contraction (`O(n·r·d)` total) — **no** `n × n` matrix is ever materialized.
-* `blockAttentionApply_eq_fullAttentionApply` (PROVEN, sorry-free) is the
+* `blockAttentionApply_eq_fullAttentionApply` is the
   load-bearing correctness theorem: when `A[i][j] = B[cell i][cell j]`, the linear
   algorithm produces *exactly* the same output as the naive `O(n²)` apply.  The
   proof is a `Finset.sum` regrouping over cells — the `n²` matrix genuinely has only
   `r²` distinct blocks, so the dense sum factors through the cell-sums.
-* `blockCost_le_fullCost` and `attention_apply_linear_in_n` (PROVEN, `ℕ`-arithmetic)
+* `blockCost_le_fullCost` and `attention_apply_linear_in_n`
   pin the operation counts: `blockCost n r d = n·(r·d + d)`, linear in `n` for fixed
   `r, d`, and `≤ fullCost n d = n·n·d` whenever `r ≤ n`.
-* `training_step_linear_under_equitable` (PROVEN cost half) shows the backward pass
+* `training_step_linear_under_equitable` shows the backward pass
   — the gradient `∂L/∂B[c][c'] = ∑_{i∈cell c, j∈cell c'} ∂L/∂A[i][j]` aggregated
   over cells — is *also* `O(n·r·d)`, so under a *maintained* equitable structure
   both forward and backward are linear in `n`.
@@ -107,7 +107,7 @@ def blockAttentionApply (B : Matrix (Fin r) (Fin r) ℝ) (cell : Fin n → Fin r
   let cs := cellSum cell V
   fun i e => ∑ c, B (cell i) c * cs c e
 
-/-! ## 2. Correctness (PROVEN): the linear algorithm computes the same output
+/-! ## 2. Correctness: the linear algorithm computes the same output
 
 When `A[i][j] = B[cell i][cell j]` — the *block-equitable* hypothesis, i.e. the
 attention pattern is constant on cell-pairs — the dense `O(n²)` apply and the
@@ -115,7 +115,7 @@ linear `O(n·r)` apply produce **exactly** the same output.  This is the load-be
 theorem: the linear-time algorithm is correct *because* the `n²` matrix has only
 `r²` distinct blocks, so the naive per-`j` sum factors through the `r` cell-sums. -/
 
-/-- **Block-equitable correctness (PROVEN, sorry-free).**  If
+/-- **Block-equitable correctness.**  If
 `A i j = B (cell i) (cell j)` for all `i, j` (the attention pattern is constant on
 cells), then `blockAttentionApply B cell V = fullAttentionApply A V` exactly.
 
@@ -154,13 +154,13 @@ theorem blockAttentionApply_eq_fullAttentionApply
     apply Finset.sum_congr rfl
     intro j _
     by_cases h : cell j = c
-    · rw [if_pos h, if_pos h]
-    · rw [if_neg h, if_neg h, mul_zero]
+    · rw [ite_eq_left h, ite_eq_left h]
+    · rw [ite_eq_right h, ite_eq_right h, mul_zero]
   · apply Finset.sum_congr rfl
     intro j hj
     rw [(Finset.mem_filter.mp hj).2]
 
-/-! ## 3. Operation counts (PROVEN): linear in `n`
+/-! ## 3. Operation counts: linear in `n`
 
 We model the mul-add count of each algorithm as an explicit `ℕ`-valued cost
 function and prove the relationships.  These are genuine counts:
@@ -179,7 +179,7 @@ def fullCost (n d : ℕ) : ℕ := n * n * d
 (the single cell-sum pass).  Equals `n·(r·d + d)`. -/
 def blockCost (n r d : ℕ) : ℕ := n * r * d + n * d
 
-/-- **`blockCost` is linear in `n`** (PROVEN): for fixed `r, d` it is `n·(r·d + d)`,
+/-- **`blockCost` is linear in `n`**: for fixed `r, d` it is `n·(r·d + d)`,
 i.e. `O(n)`.  This is the genuine "the quadratic became linear in sequence length"
 statement at the level of operation counts. -/
 theorem attention_apply_linear_in_n (n r d : ℕ) :
@@ -187,7 +187,7 @@ theorem attention_apply_linear_in_n (n r d : ℕ) :
   unfold blockCost
   ring
 
-/-- **`blockCost ≤ fullCost` when `r ≤ n`** (PROVEN): for fixed `d`, once the number
+/-- **`blockCost ≤ fullCost` when `r ≤ n`**: for fixed `d`, once the number
 of cells `r` is at most the sequence length `n` (which always holds: there are at
 most `n` distinct cells), the block algorithm does no more work than the naive one.
 Equality of leading behaviour: `n·r·d ≤ n·n·d` and the extra `n·d` cell-sum pass is
@@ -203,7 +203,7 @@ theorem blockCost_le_fullCost (n r d : ℕ) (hr : r ≤ n) :
     exact Nat.mul_le_mul_left n hr
   exact Nat.add_le_add_right h1 (n * d)
 
-/-- **Strict-collapse form** (PROVEN): when there is at least one feature and the
+/-- **Strict-collapse form**: when there is at least one feature and the
 sequence is at least as long as the cell count *plus one* (`r + 1 ≤ n`, the
 non-degenerate regime where structure genuinely helps), the block cost is bounded
 by the full cost outright, `blockCost n r d ≤ fullCost n d`.  This is the clean
@@ -239,7 +239,7 @@ clause is conditional on the cited class `MatrixInversion.CTQW2508MatrixInversio
 structure-speedup compose with attention's quadraticity to give a linear algorithm,
 with the hard part quantum-accelerated?":
 
-1. *(PROVEN, classical.)*  For block-equitable attention `A[i][j] = B[cell i][cell j]`,
+1. **  For block-equitable attention `A[i][j] = B[cell i][cell j]`,
    the linear apply computes the same output (`blockAttentionApply_eq_fullAttentionApply`)
    in cost `blockCost n r d = n·(r·d + d)`, **linear in `n`** (`attention_apply_linear_in_n`),
    versus the naive `fullCost n d = n²·d`.
@@ -273,7 +273,7 @@ theorem attention_quantum_composition
     -- conditional).  Its single field is the cited result: an enlarged walk
     -- graph whose Hamiltonian extends the system matrix, solving to within ε
     -- in walk time O(κ/ε).
-    [MatrixInversion.CTQW2508MatrixInversion.{0}] :
+    (hinv : MatrixInversion.CTQW2508MatrixInversion.{0}) :
     -- (1) classical: linear apply is correct and linear in n
     (blockAttentionApply B cell V = fullAttentionApply A V ∧
       blockCost n r d = n * (r * d + d)) ∧
@@ -318,9 +318,9 @@ theorem attention_quantum_composition
   · -- The CTQW convergence on the r × r quotient: the upstream `ctqw_success`,
     -- axiom-clean conditional on the named class `[CTQW2508MatrixInversion]`
     -- (arXiv:2508.06611).  This is the genuine n-independent rate guarantee.
-    exact MatrixInversion.LinearSystem.ctqw_success
+    exact @MatrixInversion.LinearSystem.ctqw_success I _ _ hinv
       ({ A := P.symmQuotient, herm := P.symmQuotient_isHermitian,
-         inv := hQinv, b := bcoord } : MatrixInversion.LinearSystem I) hε
+         inv := hQinv, b := bcoord } : MatrixInversion.LinearSystem I) ε hε
 
 /-! ## 5. Training step: forward AND backward are linear in `n`
 
@@ -344,7 +344,7 @@ def blockGrad (cell : Fin n → Fin r) (gradA : Fin n → Fin n → ℝ) :
     Matrix (Fin r) (Fin r) ℝ :=
   fun c c' => ∑ i, ∑ j, if cell i = c ∧ cell j = c' then gradA i j else 0
 
-/-- **Gradient correctness (PROVEN, sorry-free): the cell-aggregated block gradient
+/-- **Gradient correctness: the cell-aggregated block gradient
 equals summing the per-edge gradients over exactly the `(c, c')`-block.**  This is
 the statement that the `O(n·r·d)` backward computation is the *honest* gradient: the
 block gradient at `(c, c')` is the sum of `gradA i j` over all token pairs landing in
@@ -363,8 +363,7 @@ model `blockCost n r d` for the cell-aggregated backward pass (the gradient w.r.
 forward cell-sum structure, so it is the same `n·(r·d + d)` shape). -/
 def backwardCost (n r d : ℕ) : ℕ := blockCost n r d
 
-/-- **Training step is linear in `n` under a maintained equitable structure
-(PROVEN cost statement).**
+/-- **Training step is linear in `n` under a maintained equitable structure.**
 
 Under block-equitable attention `A[i][j] = B[cell i][cell j]` (an equivariant /
 weight-tied head), one training step is:

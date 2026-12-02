@@ -56,13 +56,13 @@ def cartesianProduct (G : WeightedGraph V) (H : WeightedGraph W) :
     simp only [star_add]
     congr 1
     · by_cases h : p.2 = q.2
-      · simp only [if_pos h, if_pos h.symm]; exact G.herm.apply p.1 q.1
+      · simp only [ite_eq_left h, ite_eq_left h.symm]; exact G.herm.apply p.1 q.1
       · have h' : ¬ q.2 = p.2 := fun e => h e.symm
-        simp only [if_neg h, if_neg h', star_zero]
+        simp only [ite_eq_right h, ite_eq_right h', star_zero]
     · by_cases h : p.1 = q.1
-      · simp only [if_pos h, if_pos h.symm]; exact H.herm.apply p.2 q.2
+      · simp only [ite_eq_left h, ite_eq_left h.symm]; exact H.herm.apply p.2 q.2
       · have h' : ¬ q.1 = p.1 := fun e => h e.symm
-        simp only [if_neg h, if_neg h', star_zero]
+        simp only [ite_eq_right h, ite_eq_right h', star_zero]
   loopless := by
     intro v
     simp [G.loopless, H.loopless]
@@ -132,13 +132,13 @@ def strongProduct (G : WeightedGraph V) (H : WeightedGraph W) :
     congr 1
     · congr 1
       · by_cases h : p.2 = q.2
-        · simp only [if_pos h, if_pos h.symm]; exact G.herm.apply p.1 q.1
+        · simp only [ite_eq_left h, ite_eq_left h.symm]; exact G.herm.apply p.1 q.1
         · have h' : ¬ q.2 = p.2 := fun e => h e.symm
-          simp only [if_neg h, if_neg h', star_zero]
+          simp only [ite_eq_right h, ite_eq_right h', star_zero]
       · by_cases h : p.1 = q.1
-        · simp only [if_pos h, if_pos h.symm]; exact H.herm.apply p.2 q.2
+        · simp only [ite_eq_left h, ite_eq_left h.symm]; exact H.herm.apply p.2 q.2
         · have h' : ¬ q.1 = p.1 := fun e => h e.symm
-          simp only [if_neg h, if_neg h', star_zero]
+          simp only [ite_eq_right h, ite_eq_right h', star_zero]
     · simp only [star_mul, G.herm.apply p.1 q.1, H.herm.apply p.2 q.2]; ring
   loopless := by
     intro v
@@ -264,7 +264,7 @@ theorem cartesianProduct_mulVec (G : WeightedGraph V) (H : WeightedGraph W)
     · have hyw : (∑ w', H.adj w w' * y w') = mu * y w := by
         have := congrFun hy w
         simpa [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] using this
-      simp only [if_true]
+      simp only [ite_true]
       calc (∑ w', H.adj w w' * (x v * y w'))
           = x v * (∑ w', H.adj w w' * y w') := by
             rw [Finset.mul_sum]

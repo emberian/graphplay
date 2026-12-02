@@ -27,9 +27,9 @@ import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Topology.MetricSpace.Basic
 import Mathlib.Analysis.Complex.Exponential
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Finset.Basic
-import Mathlib.Data.NNReal.Basic
+import Mathlib.Basic.NNReal.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
 
@@ -279,7 +279,7 @@ theorem cellProjector_comm_diagonal
   · rw [hf x y h]; ring
   · show (if P.cells x = P.cells y then _ else (0:ℂ)) * f y
         = f x * (if P.cells x = P.cells y then _ else (0:ℂ))
-    rw [if_neg h]; ring
+    rw [ite_eq_right h]; ring
 
 /-- **`noisyEvolve` is the vertex-basis dephasing combination.**  Writing the
 coherent-evolved state `M = U(t)·ρ₀·U(t)†` and the damping factor `d =
@@ -310,7 +310,7 @@ populations are constant on cells (`hpop`), then the noisy-evolved state
 `noisyEvolve H N t ρ₀` commutes with the cell projector — i.e. it stays
 cell-uniform.
 
-⚠ LANDMINE FIXED (migrated; the original `hρ₀`-only form was FALSE).  The previous
+**Formulation note.**  The previous
 statement assumed only that `ρ₀` commutes with the cell projector and concluded
 the noisy state does too.  That is false: `noisyEvolve` dephases in the *vertex*
 basis (`R = d·M + (1-d)·diag(M)`), and the diagonal `diag(M)` need NOT be

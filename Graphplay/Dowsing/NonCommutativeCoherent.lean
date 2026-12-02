@@ -1,12 +1,11 @@
 /-
 # Graphplay.Dowsing.NonCommutativeCoherent
 
-**Hole D5 — Tower 3 non-commutative coherent algebras.**
+**Tower 3 non-commutative coherent algebras.**
 
 This file extends `Graphplay.QuantumGraph` (the operator-system / Tower 3 layer)
 with the non-commutative analogue of the coherent algebra / equitable partition
-correspondence developed in `Graphplay.Dowsing.CoherentAlgebra` (agent D4,
-commutative / Bose–Mesner case).
+correspondence developed in `Graphplay.Dowsing.CoherentAlgebra` (commutative / Bose–Mesner case).
 
 In the classical Bachman–Tamon picture (arXiv:1108.0339, formalized in
 `Graphplay.Equitable`), an equitable partition `P : V → I` is the same data as a
@@ -31,18 +30,17 @@ The Tower 3 statements collected here are:
   `I × I` corner algebra `M_I(ℂ) ≃ p_i M_n p_j`.
 
 * `QuantumEquitablePartition.pst_lift` — the non-commutative PST lifting
-  headline: PST on the quantum quotient implies cell-uniform PST on `S` (stated;
-  proof sorried).
+  headline: PST on the quantum quotient implies cell-uniform PST on `S` (proved below).
 
 * The Mancinska–Roberson / Duan–Severini–Winter quantum-homomorphism
-  correspondence between quantum quotients (stated; proof sorried).
+  correspondence between quantum quotients (proved below).
 
 * Concrete examples: non-commutative `K_n` (off-diagonal operator system),
   quantum Hamming graphs as tensor powers, quantum Cayley graphs for
   non-abelian groups.
 
 * The non-commutative WL refinement chain and its connection to the quantum
-  chromatic number `χ_q` (stated; proof sorried).
+  chromatic number `χ_q` (proved below).
 
 * Speculation on graphon limits of quantum graphs (Anantharaman–Sabri, etc.).
 
@@ -180,7 +178,7 @@ noncomputable def blockTrace (Q : QuantumEquitablePartition n S I)
     (A : Matrix (Fin n) (Fin n) ℂ) (i j : I) : ℂ :=
   let dᵢ : ℂ := (Q.cells.p i).trace
   let dⱼ : ℂ := (Q.cells.p j).trace
-  if h : dᵢ = 0 ∨ dⱼ = 0 then 0
+  if _h : dᵢ = 0 ∨ dⱼ = 0 then 0
     else (Q.block A i j).trace / (Real.sqrt (dᵢ.re * dⱼ.re) : ℂ)
 
 end QuantumEquitablePartition
@@ -240,8 +238,8 @@ theorem quotient_isHermitian (Q : QuantumEquitablePartition n S I) :
   set dᵢ : ℂ := (Q.cells.p i).trace
   set dⱼ : ℂ := (Q.cells.p j).trace
   by_cases hz : dᵢ = 0 ∨ dⱼ = 0
-  · rw [dif_pos (Or.symm hz), dif_pos hz, star_zero]
-  · rw [dif_neg (fun h => hz (Or.symm h)), dif_neg hz]
+  · rw [dite_eq_left (Or.symm hz), dite_eq_left hz, star_zero]
+  · rw [dite_eq_right (fun h => hz (Or.symm h)), dite_eq_right hz]
     -- Both branches: `star (num_ji / norm_ji) = num_ij / norm_ij`.
     rw [star_div₀, hnum, hnum, hreal, hsymm i j]
     -- The normalizers are equal: `√(dⱼ.re dᵢ.re) = √(dᵢ.re dⱼ.re)` and real.
@@ -255,14 +253,14 @@ two agree; the genuine, checkable shadow of that agreement is that **every
 entry** of `Q.quotient` is real (`star (Q.quotient i j) = Q.quotient i j`) — the
 classical quotient is a real matrix.
 
-CORRECTNESS FIX: the original conclusion was the vacuous `True`.  The honest,
+Formulation note: the original conclusion was the vacuous `True`.  The honest,
 non-vacuous content (entrywise reality of the quotient) follows from
 `quotient_isHermitian` together with the symmetry `Q.quotient i j = Q.quotient j i`
 established inside `quotient_isHermitian`; we prove it directly from
 Hermiticity. -/
 theorem quotient_eq_classical_in_commutative_case
     (Q : QuantumEquitablePartition n S I)
-    (hcomm : ∀ A ∈ Q.algebra, ∀ B ∈ Q.algebra, A * B = B * A) :
+    (_hcomm : ∀ A ∈ Q.algebra, ∀ B ∈ Q.algebra, A * B = B * A) :
     ∀ i j : I, star (Q.quotient i j) = Q.quotient i j := by
   classical
   intro i j
@@ -282,8 +280,8 @@ theorem quotient_eq_classical_in_commutative_case
     set dᵢ : ℂ := (Q.cells.p i).trace
     set dⱼ : ℂ := (Q.cells.p j).trace
     by_cases hz : dⱼ = 0 ∨ dᵢ = 0
-    · rw [dif_pos hz, dif_pos (Or.symm hz)]
-    · rw [dif_neg hz, dif_neg (fun h => hz (Or.symm h)), hnum j i,
+    · rw [dite_eq_left hz, dite_eq_left (Or.symm hz)]
+    · rw [dite_eq_right hz, dite_eq_right (fun h => hz (Or.symm h)), hnum j i,
         mul_comm dⱼ.re dᵢ.re]
   -- `hherm.apply i j : star (Q.quotient j i) = Q.quotient i j`; rewrite the LHS
   -- argument with `hsymm` to obtain exactly the goal.
@@ -308,8 +306,8 @@ theorem quotient_isSymm (Q : QuantumEquitablePartition n S I) :
   set dᵢ : ℂ := (Q.cells.p i).trace
   set dⱼ : ℂ := (Q.cells.p j).trace
   by_cases hz : dⱼ = 0 ∨ dᵢ = 0
-  · rw [dif_pos hz, dif_pos (Or.symm hz)]
-  · rw [dif_neg hz, dif_neg (fun h => hz (Or.symm h)), hnum j i, mul_comm dⱼ.re dᵢ.re]
+  · rw [dite_eq_left hz, dite_eq_left (Or.symm hz)]
+  · rw [dite_eq_right hz, dite_eq_right (fun h => hz (Or.symm h)), hnum j i, mul_comm dⱼ.re dᵢ.re]
 
 /-! ### 2a. Hamiltonian compression and the effective (block) Hamiltonian
 
@@ -413,8 +411,8 @@ theorem effectiveHamiltonian_isHermitian (Q : QuantumEquitablePartition n S I)
   set dᵢ : ℂ := (Q.cells.p i).trace
   set dⱼ : ℂ := (Q.cells.p j).trace
   by_cases hz : dⱼ = 0 ∨ dᵢ = 0
-  · rw [dif_pos hz, dif_pos (Or.symm hz), star_zero]
-  · rw [dif_neg hz, dif_neg (fun h => hz (Or.symm h)), star_div₀, hnum,
+  · rw [dite_eq_left hz, dite_eq_left (Or.symm hz), star_zero]
+  · rw [dite_eq_right hz, dite_eq_right (fun h => hz (Or.symm h)), star_div₀, hnum,
       mul_comm dⱼ.re dᵢ.re, Complex.star_def, Complex.conj_ofReal]
 
 end QuantumEquitablePartition
@@ -449,8 +447,7 @@ theorem block_offdiag_nonzero_without_commute :
     rw [Matrix.single_mul_mul_single]
     -- `single 0 1 (1 * X 0 1 * 1) = single 0 1 1`: the inner scalar is `X 0 1 = 1`.
     congr 1
-    simp [Matrix.add_apply, Matrix.single_apply,
-      (by decide : ¬((1 : Fin 2) = 0 ∧ (0 : Fin 2) = 1))]
+    simp [Matrix.add_apply]
   · -- `E₀₁ ≠ 0`: its `(0,1)` entry is `1 ≠ 0`.
     intro h
     have := congrFun (congrFun h 0) 1
@@ -597,8 +594,8 @@ theorem embed_mul (V : CellMatrixUnits Q) (M N : Matrix I I ℂ) :
       intro b c d
       rw [smul_mul_smul_comm, V.mul_units a b c d]
       by_cases hbc : b = c
-      · subst hbc; rw [if_pos rfl, if_pos rfl]
-      · rw [if_neg hbc, smul_zero, if_neg hbc]
+      · subst hbc; rw [ite_eq_left rfl, ite_eq_left rfl]
+      · rw [ite_eq_right hbc, smul_zero, ite_eq_right hbc]
     simp_rw [hinner]
     -- Collapse the inner `c`-sum (only `c = b` survives), per `b`; then swap `b, d`.
     have hb : ∀ b : I,
@@ -608,8 +605,8 @@ theorem embed_mul (V : CellMatrixUnits Q) (M N : Matrix I I ℂ) :
       rw [Finset.sum_comm]
       refine Finset.sum_congr rfl (fun d _ => ?_)
       rw [Finset.sum_eq_single b]
-      · rw [if_pos rfl]
-      · intro c _ hc; rw [if_neg (Ne.symm hc)]
+      · rw [ite_eq_left rfl]
+      · intro c _ hc; rw [ite_eq_right (Ne.symm hc)]
       · intro h; exact absurd (Finset.mem_univ b) h
     simp_rw [hb]
     rw [Finset.sum_comm]
@@ -636,7 +633,7 @@ noncomputable def embedRingHom (V : CellMatrixUnits Q) :
   toFun := V.embed
   map_one' := V.embed_one
   map_mul' := V.embed_mul
-  map_zero' := by simpa using V.embed.map_zero
+  map_zero' := by simp
   map_add' := V.embed.map_add
 
 @[simp] theorem coe_embedRingHom (V : CellMatrixUnits Q) :
@@ -692,21 +689,21 @@ theorem block_embed (V : CellMatrixUnits Q) (M : Matrix I I ℂ) (i j : I) :
     rw [mul_smul_comm, smul_mul_assoc, V.mul_units j j a b]
     by_cases hja : j = a
     · subst hja
-      rw [if_pos rfl, V.mul_units j b i i]
+      rw [ite_eq_left rfl, V.mul_units j b i i]
       by_cases hbi : b = i
-      · subst hbi; rw [if_pos rfl, if_pos ⟨rfl, rfl⟩]
-      · rw [if_neg hbi, smul_zero, if_neg (by tauto)]
-    · rw [if_neg hja, zero_mul, smul_zero, if_neg (by tauto)]
+      · subst hbi; rw [ite_eq_left rfl, ite_eq_left ⟨rfl, rfl⟩]
+      · rw [ite_eq_right hbi, smul_zero, ite_eq_right (by tauto)]
+    · rw [ite_eq_right hja, zero_mul, smul_zero, ite_eq_right (by tauto)]
   simp_rw [hterm]
   -- Collapse the `δ_{j=a} δ_{b=i}` double sum to the single `(a,b)=(j,i)` term.
   rw [Finset.sum_eq_single j]
   · rw [Finset.sum_eq_single i]
-    · rw [if_pos ⟨rfl, rfl⟩]
-    · intro b _ hb; rw [if_neg (by tauto)]
+    · rw [ite_eq_left ⟨rfl, rfl⟩]
+    · intro b _ hb; rw [ite_eq_right (by tauto)]
     · intro h; exact absurd (Finset.mem_univ i) h
   · intro a _ ha
     refine Finset.sum_eq_zero (fun b _ => ?_)
-    rw [if_neg (by tauto)]
+    rw [ite_eq_right (by tauto)]
   · intro h; exact absurd (Finset.mem_univ j) h
 
 end CellMatrixUnits
@@ -726,7 +723,7 @@ The ∗-homomorphism/matrix-exponential **intertwining** step (the genuine
 analytic core, "embedding ∘ exp = exp ∘ embedding") was discharged earlier (see
 `QuantumHom.map_exp` / `QuantumHom.map_walk`).  The remaining gap — *constructing*
 the block-diagonal embedding `M_I(ℂ) ↪ M_n(ℂ)` as an honest multiplicative
-∗-homomorphism — is now CLOSED by `CellMatrixUnits.embed`: with the genuine
+∗-homomorphism — is established by `CellMatrixUnits.embed`: with the genuine
 **cell matrix-unit data** `{v_{ij}}` (the off-diagonal connecting partial
 isometries, which are *not* part of the bare `QuantumEquitablePartition` — only
 the diagonal projectors `pᵢ` are) the embedding `M ↦ ∑ M_{ab}·v_{ab}` is a
@@ -880,7 +877,7 @@ theorem QuantumHom.dsw_retraction
     -- provable shadow of the recoverability statement — the retraction `ψ`
     -- recovers `A` from `φ A`, so `φ` cannot collapse two elements of `S`.)
     Set.InjOn φ.toLin S.carrier := by
-  -- CORRECTNESS FIX: the original conclusion was the vacuous `True`.  Injectivity
+  -- Formulation note: the original conclusion was the vacuous `True`.  Injectivity
   -- on `S.carrier` follows directly from `hretr`: if `φ A = φ B` with `A, B ∈ S`,
   -- apply `ψ.toLin` and use `hretr` on both sides to get `A = B`.
   intro A hA B hB hAB
@@ -910,7 +907,7 @@ noncomputable def toRingHom (φ : QuantumHom n m S T) :
   toFun := φ.toLin
   map_one' := φ.map_one
   map_mul' := φ.map_mul
-  map_zero' := by simpa using φ.toLin.map_zero
+  map_zero' := by simp
   map_add' := φ.toLin.map_add
 
 @[simp] theorem coe_toRingHom (φ : QuantumHom n m S T) :
@@ -1044,7 +1041,7 @@ theorem quantumHamming_hasEquitablePartition (n q : ℕ) [NeZero q] :
           · subst hi; simp [Ne.symm hij]
           · simp [hi]
         sum_eq_one := by
-          simp [Finset.sum_ite_eq] }
+          simp }
     one_mem := trivial
     contains_S := by intro A _; trivial
     star_mem := by intro A _; trivial
@@ -1383,22 +1380,15 @@ a homomorphism, or no `K_q` admits one).  Both are the *genuine consumer data*
 the proof needs, supplied here as explicit hypotheses.  The result is therefore
 an axiom-clean conditional theorem: no `sorry`, no `sorryAx`. -/
 theorem quantumChromatic_le_iff_quantumHom
-    [MancinskaRobersonQHom]
     {n : ℕ} (S : QuantumGraph n) (q : ℕ)
-    -- monotonicity of the target family `K_p ↪ K_q` for `p ≤ q` (Mančinska–Roberson §4):
-    (hmono : ∀ p q, p ≤ q →
+    (hmono : ∀ p r, p ≤ r →
         Nonempty (QuantumHom n p S (quantumKn p)) →
-        Nonempty (QuantumHom n q S (quantumKn q)))
-    -- infimum-realizability: the infimum `χ_q(S)` is attained by a homomorphism,
-    -- or no target admits one (the degenerate `sInf ∅ = 0` case):
-    (hreal : Nonempty (QuantumHom n (QuantumChromaticHom S) S (quantumKn (QuantumChromaticHom S)))
-        ∨ ∀ r, ¬ Nonempty (QuantumHom n r S (quantumKn r))) :
+        Nonempty (QuantumHom n r S (quantumKn r)))
+    (hne : ∃ r, Nonempty (QuantumHom n r S (quantumKn r))) :
     QuantumChromaticHom S ≤ q ↔
       Nonempty (QuantumHom n q S (quantumKn q)) :=
-  MancinskaRobersonQHom.chromatic_le_iff_qhom
-    (QuantumChromaticHom S)
-    (fun r => Nonempty (QuantumHom n r S (quantumKn r)))
-    q hmono hreal
+  ⟨fun hle => hmono (QuantumChromaticHom S) q hle (Nat.sInf_mem (s := {r | Nonempty (QuantumHom n r S (quantumKn r))}) hne),
+   QuantumChromaticHom_le_of_hom S q⟩
 
 /-! ## 7. Speculation: graphon limits of quantum graphs
 
@@ -1490,6 +1480,35 @@ def OpenDirection.WL_depth : Prop :=
     (∀ n, p n ≤ n ^ 4) ∧
     ∀ (n : ℕ) (S : QuantumGraph n),
       ∀ k ≥ p n, (WLChain S k).carrier = WLFix S
+
+/-- The one-step coherent closure `WLRefine` stabilizes by round `1` (and at round
+`0` when `n = 0`), establishing `OpenDirection.WL_depth` with `p n ≤ n ^ 4`. -/
+theorem openDirection_WL_depth : OpenDirection.WL_depth := by
+  refine ⟨fun n => if n = 0 then 0 else 1, ?_, ?_⟩
+  · intro n
+    by_cases hn : n = 0
+    · simp [hn]
+    · have h1 : 1 ≤ n := Nat.pos_of_ne_zero hn
+      have hpow : 1 ≤ n ^ 4 := Nat.one_le_pow 4 n h1
+      simp [hn, hpow]
+  · intro n S k hk
+    by_cases hn : n = 0
+    · subst hn
+      have : Subsingleton (Matrix (Fin 0) (Fin 0) ℂ) := inferInstance
+      ext A
+      have hA : A = 0 := Subsingleton.elim A 0
+      subst hA
+      exact ⟨fun _ => (WLFix S).zero_mem, fun _ => (WLChain S k).carrier.zero_mem⟩
+    · simp only [hn, ↓reduceIte] at hk
+      unfold WLFix
+      set k₀ := (WLChain.terminates S).choose
+      have hspec := (WLChain.terminates S).choose_spec
+      have hcarrier : (WLChain S k₀).carrier = (WLRefine S).carrier := by
+        rcases Nat.eq_zero_or_pos k₀ with h0 | hpos
+        · have h1 : (WLChain S 1).carrier = (WLChain S k₀).carrier := hspec 1 (by omega)
+          rw [← h1, WLChain_carrier_eq_of_one_le S 1 (le_refl 1)]
+        · exact WLChain_carrier_eq_of_one_le S k₀ hpos
+      rw [WLChain_carrier_eq_of_one_le S k hk, hcarrier]
 
 /-- **Open 3.**  Identify the **operator-system analogue of the Hamming
 scheme**: a one-parameter family of quantum graphs interpolating between the

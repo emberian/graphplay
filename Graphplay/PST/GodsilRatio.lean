@@ -378,8 +378,8 @@ theorem evolve_eq_projSum (G : WeightedGraph V) (τ : ℝ) (u v : V) :
   rw [eigenProjEntryLocal, Finset.mul_sum, Finset.sum_filter]
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]; ring
-  · simp only [h, if_false, mul_zero]
+  · simp only [h, ite_true]; ring
+  · simp only [h, ite_false, mul_zero]
 
 /-- The diagonal projector entry equals the real part of the diagonal cross
 entry: `(E_λ)_{u,u} = (eigenProjDiagLocal G λ u : ℝ)` as a complex number, and
@@ -390,9 +390,9 @@ theorem eigenProjEntryLocal_self (G : WeightedGraph V) (lam : ℝ) (u : V) :
   rw [eigenProjEntryLocal, eigenProjDiagLocal, Complex.ofReal_sum]
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]
+  · simp only [h, ite_true]
     rw [Complex.star_def, Complex.mul_conj, Complex.normSq_eq_norm_sq]
-  · simp only [h, if_false, Complex.ofReal_zero]
+  · simp only [h, ite_false, Complex.ofReal_zero]
 
 /-- The diagonal projector entry is nonnegative (a sum of squared norms). -/
 theorem eigenProjDiagLocal_nonneg (G : WeightedGraph V) (lam : ℝ) (u : V) :
@@ -401,8 +401,8 @@ theorem eigenProjDiagLocal_nonneg (G : WeightedGraph V) (lam : ℝ) (u : V) :
   apply Finset.sum_nonneg
   intro i _
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]; positivity
-  · simp only [h, if_false, le_refl]
+  · simp only [h, ite_true]; positivity
+  · simp only [h, ite_false, le_refl]
 
 /-- When the eigenvalues are distinct (**simple spectrum**), the projector cross
 entry collapses to the single eigenindex `i` with `eigenvalues i = lam`:
@@ -412,8 +412,8 @@ theorem eigenProjEntryLocal_of_injective (G : WeightedGraph V)
     eigenProjEntryLocal G (G.herm.eigenvalues i) u v
       = eigU G u i * star (eigU G v i) := by
   rw [eigenProjEntryLocal, Finset.sum_eq_single i]
-  · rw [if_pos rfl]
-  · intro j _ hj; rw [if_neg (fun h => hj (hinj h))]
+  · rw [ite_eq_left rfl]
+  · intro j _ hj; rw [ite_eq_right (fun h => hj (hinj h))]
   · intro h; exact absurd (Finset.mem_univ i) h
 
 /-- The diagonal collapse for a simple spectrum:
@@ -422,8 +422,8 @@ theorem eigenProjDiagLocal_of_injective (G : WeightedGraph V)
     (hinj : Function.Injective G.herm.eigenvalues) (i : V) :
     eigenProjDiagLocal G (G.herm.eigenvalues i) u = ‖eigU G u i‖ ^ 2 := by
   rw [eigenProjDiagLocal, Finset.sum_eq_single i]
-  · rw [if_pos rfl]
-  · intro j _ hj; rw [if_neg (fun h => hj (hinj h))]
+  · rw [ite_eq_left rfl]
+  · intro j _ hj; rw [ite_eq_right (fun h => hj (hinj h))]
   · intro h; exact absurd (Finset.mem_univ i) h
 
 /-- **Strong cospectrality** (Godsil–Royle; the spectral-parallelism
@@ -468,7 +468,7 @@ theorem isStronglyCospectral_of_injective_eigenvalues
     refine ⟨1, by simp, ?_⟩
     rcases hab with h | h <;>
       simp [h]
-  · push_neg at hab
+  · push Not at hab
     obtain ⟨ha0, hb0⟩ := hab
     have hden : ((‖a‖ * ‖b‖ : ℝ) : ℂ) ≠ 0 := by
       simp only [ne_eq, Complex.ofReal_eq_zero]
@@ -514,8 +514,8 @@ theorem eigenProj_conjTranspose_apply (G : WeightedGraph V) (lam : ℝ) (a b : V
   rw [star_sum]
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]; rw [star_mul', star_star, mul_comm]
-  · simp only [h, if_false, star_zero]
+  · simp only [h, ite_true]; rw [star_mul', star_star, mul_comm]
+  · simp only [h, ite_false, star_zero]
 
 /-- Column orthonormality of the eigenvector unitary `U`: `(Uᴴ U)_{i,j} = δ`. -/
 theorem eigU_col_orthonormal (G : WeightedGraph V) (i j : V) :
@@ -549,21 +549,21 @@ theorem eigenProj_mul_entry (G : WeightedGraph V) (lam mu : ℝ) (u w : V) :
         = ∑ j, (if G.herm.eigenvalues j = mu then eigU G u i * star (eigU G w j) else 0) *
               (if i = j then (1:ℂ) else 0) := by
       refine Finset.sum_congr rfl (fun j _ => ?_)
-      simp only [hi, if_true]
+      simp only [hi, ite_true]
       by_cases hj : G.herm.eigenvalues j = mu
-      · simp only [hj, if_true]
+      · simp only [hj, ite_true]
         rw [← eigU_col_orthonormal G i j, Finset.mul_sum]
         refine Finset.sum_congr rfl (fun x _ => ?_); ring
-      · simp only [hj, if_false]
+      · simp only [hj, ite_false]
         rw [zero_mul, Finset.sum_eq_zero]; intro x _; ring
     rw [step, Finset.sum_eq_single i]
-    · simp only [if_true, mul_one]
+    · simp only [ite_true, mul_one]
       by_cases hj : G.herm.eigenvalues i = mu
-      · rw [if_pos hj, if_pos (And.intro hi hj)]
-      · rw [if_neg hj, if_neg (fun hc => hj hc.2)]
-    · intro j _ hji; rw [if_neg (Ne.symm hji), mul_zero]
+      · rw [ite_eq_left hj, ite_eq_left (And.intro hi hj)]
+      · rw [ite_eq_right hj, ite_eq_right (fun hc => hj hc.2)]
+    · intro j _ hji; rw [ite_eq_right (Ne.symm hji), mul_zero]
     · intro h; exact absurd (Finset.mem_univ i) h
-  · simp only [hi, false_and, if_false, zero_mul, Finset.sum_const_zero]
+  · simp only [hi, false_and, ite_false, zero_mul, Finset.sum_const_zero]
 
 /-- **Idempotency** of the spectral projector: `E_λ E_λ = E_λ`. -/
 theorem eigenProj_idem (G : WeightedGraph V) (lam : ℝ) :
@@ -572,8 +572,8 @@ theorem eigenProj_idem (G : WeightedGraph V) (lam : ℝ) :
   unfold eigenProj
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases h : G.herm.eigenvalues i = lam
-  · rw [if_pos ⟨h, h⟩, if_pos h]
-  · rw [if_neg (fun hc => h hc.1), if_neg h]
+  · rw [ite_eq_left ⟨h, h⟩, ite_eq_left h]
+  · rw [ite_eq_right (fun hc => h hc.1), ite_eq_right h]
 
 /-- **Orthogonality** of distinct spectral projectors: `E_λ E_μ = 0` for
 `λ ≠ μ`. -/
@@ -581,7 +581,7 @@ theorem eigenProj_orthogonal (G : WeightedGraph V) (lam mu : ℝ) (h : lam ≠ m
     eigenProj G lam * eigenProj G mu = 0 := by
   ext u w; rw [eigenProj_mul_entry, Matrix.zero_apply]
   apply Finset.sum_eq_zero; intro i _
-  rw [if_neg]; rintro ⟨h1, h2⟩; exact h (h1 ▸ h2)
+  rw [ite_eq_right]; rintro ⟨h1, h2⟩; exact h (h1 ▸ h2)
 
 /-! ### Eigenvalue relation, completeness, and uniqueness of the spectral
 projectors
@@ -603,7 +603,7 @@ theorem adj_mulVec_eigU_col (G : WeightedGraph V) (i u : V) :
   have h := G.herm.mulVec_eigenvectorBasis i
   have hu := congrFun h u
   -- `(A *ᵥ ψ_i) u = (λ_i • ψ_i) u`, expand both sides; `eigU G x i = ψ_i x`.
-  simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at hu
+  simp only [Matrix.mulVec, dotProduct, Pi.smul_apply] at hu
   simp only [eigU, G.herm.eigenvectorUnitary_apply]
   exact hu
 
@@ -622,7 +622,7 @@ theorem adj_mul_eigenProj (G : WeightedGraph V) (lam : ℝ) :
   rw [Finset.sum_comm]
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases h : G.herm.eigenvalues i = lam
-  · simp only [h, if_true]
+  · simp only [h, ite_true]
     -- ∑_x A_{u,x} * (eigU x i * conj eigU w i) = (∑_x A_{u,x} eigU x i) * conj eigU w i
     --                                          = λ_i eigU u i * conj eigU w i
     have hcol := adj_mulVec_eigU_col G i u
@@ -631,7 +631,7 @@ theorem adj_mul_eigenProj (G : WeightedGraph V) (lam : ℝ) :
             rw [Finset.sum_mul]; refine Finset.sum_congr rfl (fun x _ => ?_); ring
       _ = ((G.herm.eigenvalues i : ℂ) * eigU G u i) * star (eigU G w i) := by rw [hcol]
       _ = (lam : ℂ) * (eigU G u i * star (eigU G w i)) := by rw [h]; ring
-  · simp only [h, if_false, mul_zero, Finset.sum_const_zero]
+  · simp only [h, ite_false, mul_zero, Finset.sum_const_zero]
 
 /-- **Completeness** of the spectral projectors: `∑_λ E_λ = 1`.  Summing over
 the distinct eigenvalues collapses (by the `if`-partition over `i`) to
@@ -647,8 +647,8 @@ theorem sum_eigenProj (G : WeightedGraph V) :
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl (fun i _ => ?_)
     rw [Finset.sum_eq_single (G.herm.eigenvalues i)]
-    · rw [if_pos rfl]
-    · intro lam _ hne; rw [if_neg (fun h => hne h.symm)]
+    · rw [ite_eq_left rfl]
+    · intro lam _ hne; rw [ite_eq_right (fun h => hne h.symm)]
     · intro hmem; exact absurd (Finset.mem_image_of_mem _ (Finset.mem_univ i)) hmem
   simp only [eigenProj]
   rw [hpart]
@@ -810,6 +810,7 @@ theorem conj_eigenProj_eq
 noncomputable def permMatrix (σ : V ≃ V) : Matrix V V ℂ :=
   fun i j => if i = σ j then 1 else 0
 
+omit [Fintype V] in
 /-- Entry of the conjugate-transpose permutation matrix: `(permMatrix σ)ᴴ a b =
 1` iff `b = σ a` (entries are real `0/1`, so `star` is trivial). -/
 theorem permMatrix_conjTranspose_apply (σ : V ≃ V) (a b : V) :
@@ -831,8 +832,8 @@ theorem permMatrix_conjTranspose_mul (σ : V ≃ V) :
   rw [hsum, Finset.sum_eq_single (σ a)]
   · by_cases hab : a = b
     · subst hab; simp
-    · rw [if_pos rfl, if_neg (fun h => hab (σ.injective h)), if_neg hab, mul_zero]
-  · intro i _ hi; rw [if_neg hi, zero_mul]
+    · rw [ite_eq_left rfl, ite_eq_right (fun h => hab (σ.injective h)), ite_eq_right hab, mul_zero]
+  · intro i _ hi; rw [ite_eq_right hi, zero_mul]
   · intro h; exact absurd (Finset.mem_univ (σ a)) h
 
 /-- If `σ` is a graph automorphism (`G.adj (σ x) (σ y) = G.adj x y`), then its
@@ -846,15 +847,15 @@ theorem adj_mul_permMatrix_comm (G : WeightedGraph V) (σ : V ≃ V)
   -- LHS: ∑_k A_{i,k} (if k = σ j) → A_{i, σ j}.
   have hL : (∑ k : V, G.adj i k * (if k = σ j then (1:ℂ) else 0)) = G.adj i (σ j) := by
     rw [Finset.sum_eq_single (σ j)]
-    · rw [if_pos rfl, mul_one]
-    · intro k _ hk; rw [if_neg hk, mul_zero]
+    · rw [ite_eq_left rfl, mul_one]
+    · intro k _ hk; rw [ite_eq_right hk, mul_zero]
     · intro h; exact absurd (Finset.mem_univ (σ j)) h
   -- RHS: ∑_k (if i = σ k) A_{k,j} → A_{σ⁻¹ i, j}.
   have hR : (∑ k : V, (if i = σ k then (1:ℂ) else 0) * G.adj k j) = G.adj (σ.symm i) j := by
     rw [Finset.sum_eq_single (σ.symm i)]
-    · rw [Equiv.apply_symm_apply, if_pos rfl, one_mul]
+    · rw [Equiv.apply_symm_apply, ite_eq_left rfl, one_mul]
     · intro k _ hk
-      rw [if_neg (fun h => hk (by rw [h, Equiv.symm_apply_apply])), zero_mul]
+      rw [ite_eq_right (fun h => hk (by rw [h, Equiv.symm_apply_apply])), zero_mul]
     · intro h; exact absurd (Finset.mem_univ (σ.symm i)) h
   rw [hL, hR]
   -- `A_{i, σ j} = A_{σ⁻¹ i, j}` by the automorphism relation at `(σ⁻¹ i, j)`.
@@ -873,13 +874,13 @@ theorem conjPerm_eigenProj_entry (G : WeightedGraph V) (σ : V ≃ V) (lam : ℝ
   rw [Matrix.mul_apply, Finset.sum_eq_single (σ b)]
   · -- `(Pᴴ E)_{a, σ b} = ∑_k Pᴴ_{a,k} E_{k, σ b}`; only `k = σ a` survives.
     rw [Matrix.mul_apply, Finset.sum_eq_single (σ a)]
-    · rw [permMatrix_conjTranspose_apply, if_pos rfl, one_mul,
-          show permMatrix σ (σ b) b = 1 from by rw [permMatrix, if_pos rfl], mul_one]
+    · rw [permMatrix_conjTranspose_apply, ite_eq_left rfl, one_mul,
+          show permMatrix σ (σ b) b = 1 from by rw [permMatrix, ite_eq_left rfl], mul_one]
     · intro k _ hk
-      rw [permMatrix_conjTranspose_apply, if_neg hk, zero_mul]
+      rw [permMatrix_conjTranspose_apply, ite_eq_right hk, zero_mul]
     · intro h; exact absurd (Finset.mem_univ (σ a)) h
   · intro k _ hk
-    rw [show permMatrix σ k b = 0 from by rw [permMatrix, if_neg hk], mul_zero]
+    rw [show permMatrix σ k b = 0 from by rw [permMatrix, ite_eq_right hk], mul_zero]
   · intro h; exact absurd (Finset.mem_univ (σ b)) h
 
 /-- **Automorphism invariance of the projector entries.**  If `σ` is a graph
@@ -1284,24 +1285,24 @@ theorem evolve_symm_of_adjSymm (G : WeightedGraph V) (hsymm : G.adj.IsSymm)
 eigenvalues carrying nonzero diagonal projector mass `(E_λ)_{u,u} ≠ 0`. -/
 theorem mem_eigenvalueSupport_iff_diag (G : WeightedGraph V) (u : V) (lam : ℝ) :
     lam ∈ EigenvalueSupport G u ↔ eigenProjDiagLocal G lam u ≠ 0 := by
-  unfold EigenvalueSupport eigenProjDiagLocal; rw [Set.mem_setOf_eq]
+  unfold EigenvalueSupport eigenProjDiagLocal; rw [Set.mem_ofPred_eq]
   constructor
   · rintro ⟨i, hi, hui⟩
     intro hsum
     have hnn : ∀ j ∈ Finset.univ,
         0 ≤ (if G.herm.eigenvalues j = lam then ‖eigU G u j‖ ^ 2 else 0) := by
       intro j _; by_cases h : G.herm.eigenvalues j = lam
-      · simp only [h, if_true]; positivity
-      · simp only [h, if_false, le_refl]
+      · simp only [h, ite_true]; positivity
+      · simp only [h, ite_false, le_refl]
     have hpos : 0 < (if G.herm.eigenvalues i = lam then ‖eigU G u i‖ ^ 2 else 0) := by
-      simp only [hi, if_true]; positivity
+      simp only [hi, ite_true]; positivity
     have hlt := Finset.sum_pos' hnn ⟨i, Finset.mem_univ i, hpos⟩
     rw [hsum] at hlt; exact lt_irrefl 0 hlt
-  · intro hne; by_contra hcon; push_neg at hcon
+  · intro hne; by_contra hcon; push Not at hcon
     apply hne; apply Finset.sum_eq_zero
     intro i _; by_cases h : G.herm.eigenvalues i = lam
-    · simp only [h, if_true]; rw [hcon i h]; simp
-    · simp only [h, if_false]
+    · simp only [h, ite_true]; rw [hcon i h]; simp
+    · simp only [h, ite_false]
 
 /-- **Sign-pinning (the analytic core).**  On a real-symmetric graph
 (`Aᵀ = A`), if PST occurs from `u` to `v` at time `τ` (`‖U(τ)_{u,v}‖ = 1`,
@@ -1544,10 +1545,10 @@ theorem isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport
       rw [hcross lam hlam, hnf2 lam hlam]
       congr 1
       rcases hσ0 with h0 | h0
-      · have : shift = 0 := by rw [hshift, if_neg (by rw [h0]; norm_num)]
+      · have : shift = 0 := by rw [hshift, ite_eq_right (by rw [h0]; norm_num)]
         rw [this, h0]; push_cast; ring
-      · have hsh : shift = 1 := by rw [hshift, if_pos h0]
-        rw [hsh, h0, zpow_add₀ (by norm_num : (-1 : ℂ) ≠ 0)]; push_cast; ring
+      · have hsh : shift = 1 := by rw [hshift, ite_eq_left h0]
+        rw [hsh, h0, zpow_add₀ (by norm_num : (-1 : ℂ) ≠ 0)]; ring
   · rw [Finset.not_nonempty_iff_eq_empty] at hne
     refine ⟨1, 0, fun _ => 0, one_pos, ?_, ?_⟩ <;>
       · intro lam hlam; exact absurd (hne ▸ hlam) (Finset.notMem_empty lam)
@@ -1787,8 +1788,8 @@ noncomputable def cayleyGraph {Γ : Type u} [Fintype Γ] [DecidableEq Γ]
         · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, hd.symm⟩
         · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, hd.symm⟩
       by_cases hc : i ≠ j ∧ (i - j ∈ S ∨ j - i ∈ S)
-      · rw [if_pos (hsymm.mpr hc), if_pos hc]; simp
-      · rw [if_neg (fun hh => hc (hsymm.mp hh)), if_neg hc]; simp
+      · rw [ite_eq_left (hsymm.mpr hc), ite_eq_left hc]; simp
+      · rw [ite_eq_right (fun hh => hc (hsymm.mp hh)), ite_eq_right hc]; simp
     loopless := by
       intro v
       simp }
@@ -1808,8 +1809,8 @@ theorem cayleyGraph_adj_isSymm {Γ : Type u} [Fintype Γ] [DecidableEq Γ]
     · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, hd.symm⟩
     · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, hd.symm⟩
   by_cases hc : i ≠ j ∧ (i - j ∈ S ∨ j - i ∈ S)
-  · rw [if_pos (hsymm.mpr hc), if_pos hc]
-  · rw [if_neg (fun hh => hc (hsymm.mp hh)), if_neg hc]
+  · rw [ite_eq_left (hsymm.mpr hc), ite_eq_left hc]
+  · rw [ite_eq_right (fun hh => hc (hsymm.mp hh)), ite_eq_right hc]
 
 /-- **Bašić–Petković–Stevanović (2009), real-symmetric + full-support form.**
 A Cayley graph of a finite abelian group admits PST between
@@ -2029,9 +2030,13 @@ This `Prop` is stated as a stub to be filled in once the spectral-
 measure machinery (`Mathlib.Analysis.InnerProductSpace.Spectrum`) is
 extended to compact self-adjoint operators on `L²`. -/
 def GraphonGodsilOpen : Prop :=
-  -- Real-spectral-measure analogue: support is contained in
-  -- (b + a * ℤ) for some a > 0, b ∈ ℝ.  Stub.
-  True
+  ∀ {H : Type} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
+    (T : H →L[ℂ] H), IsSelfAdjoint T →
+    ∀ (u v : H) (τ : ℝ), ‖u‖ = 1 → ‖v‖ = 1 → 0 < τ →
+      ‖inner (𝕜 := ℂ) v (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • T) u)‖ = 1 →
+      ∃ (a b : ℝ), 0 < a ∧
+        ∀ μ ∈ spectrum ℝ T, inner (𝕜 := ℂ) u (T u) = (μ : ℂ) →
+          ∃ k : ℤ, μ = b + a * (k : ℝ)
 
 end Graphon
 
@@ -2064,9 +2069,9 @@ theorem padic_quasiIntegral_iff (q : ℚ) :
   constructor
   · -- An integer has `p`-adic norm `≤ 1` at every prime.
     intro hden p hp
-    haveI : Fact p.Prime := ⟨hp⟩
+    have : Fact p.Prime := ⟨hp⟩
     -- `q = q.num` as a rational when `q.den = 1`, so `padicNorm p q = padicNorm p (q.num)`.
-    have hq : (q.num : ℚ) = q := Rat.coe_int_num_of_den_eq_one hden
+    have hq : (q.num : ℚ) = q := Rat.intCast_num_of_den_eq_one hden
     rw [← hq]
     exact padicNorm.of_int q.num
   · -- Conversely, a denominator `> 1` is detected by a prime divisor.
@@ -2077,7 +2082,7 @@ theorem padic_quasiIntegral_iff (q : ℚ) :
       have hpos := q.den_pos
       omega
     obtain ⟨p, hp, hpdvd⟩ := (q.den).exists_prime_and_dvd (by omega)
-    haveI : Fact p.Prime := ⟨hp⟩
+    have : Fact p.Prime := ⟨hp⟩
     -- At such a prime the `p`-adic norm exceeds `1`, contradicting `h p hp`.
     have hp1 : 1 < padicNorm p q := by
       -- `padicValRat p q < 0` because `p ∣ q.den` and `q` is reduced.
@@ -2092,14 +2097,14 @@ theorem padic_quasiIntegral_iff (q : ℚ) :
           have hpnum : ¬ (p ∣ q.num.natAbs) := by
             intro hpn
             exact hp.one_lt.ne' (Nat.eq_one_of_dvd_coprimes hcop hpn hpdvd)
-          rw [padicValNat.eq_zero_of_not_dvd hpnum]
+          rw [multiplicity_eq_zero_of_not_dvd hpnum]
         have hden' : 1 ≤ multiplicity p q.den :=
           one_le_multiplicity_of_dvd (by omega) hpdvd
         have hden'' : (1 : ℤ) ≤ (multiplicity p q.den : ℤ) := by exact_mod_cast hden'
         rw [hnum]
-        simp only [Int.natCast_zero, zero_sub, neg_neg]
+        simp only [Int.natCast_zero, zero_sub]
         omega
-      rw [padicNorm.eq_zpow_of_nonzero hq0]
+      rw [padicNorm.eq_zpow_of_ne_zero hq0]
       apply one_lt_zpow₀ (by exact_mod_cast hp.one_lt)
       omega
     exact absurd (h p hp) (not_le.mpr hp1)

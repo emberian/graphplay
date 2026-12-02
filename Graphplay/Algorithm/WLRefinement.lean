@@ -243,7 +243,7 @@ theorem wlStep_partition_congr
           exact (hkern v a).symm
         rw [e1, e1]; exact hcount
       · -- `b` is no vertex's `d`-colour: both filtered multisets are empty.
-        push_neg at hb
+        push Not at hb
         have : ∀ s : Multiset V, (s.filter fun a => b = d a) = 0 := by
           intro s
           rw [Multiset.filter_eq_nil]
@@ -263,7 +263,7 @@ theorem wlStep_partition_congr
           intro a _
           exact hkern v a
         rw [e1, e1]; exact hcount
-      · push_neg at hb
+      · push Not at hb
         have : ∀ s : Multiset V, (s.filter fun a => b = c a) = 0 := by
           intro s
           rw [Multiset.filter_eq_nil]
@@ -289,7 +289,7 @@ theorem rankColoring_partitionsAgree
   -- `c x` and `c y` are members of `distinct` (every vertex appears in `vs`).
   have hxmem : c x ∈ distinct := by
     rw [hdist, List.mem_dedup, List.mem_map]
-    exact ⟨x, by rw [hvs]; simpa using (Finset.mem_univ x), rfl⟩
+    exact ⟨x, by rw [hvs]; simp, rfl⟩
   -- `idxOf` is injective on members of the list.
   constructor
   · intro h
@@ -378,7 +378,7 @@ theorem wlColorCount_le_card
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (n : ℕ) :
     wlColorCount G n ≤ Fintype.card V := by
   unfold wlColorCount
-  exact (Finset.card_image_le).trans (by simpa using (Finset.card_le_univ _))
+  exact (Finset.card_image_le).trans (by simp)
 
 /-- If `c'` refines `c` and they have the **same** number of colour classes,
 then they induce the *same* partition: `c x = c y ↔ c' x = c' y`. -/
@@ -536,7 +536,7 @@ theorem wlRefine_stable
   have hmono : Monotone (wlColorCount G) := wlColorCount_mono G
   have hExists : ∃ N ≤ Fintype.card V, wlColorCount G N = wlColorCount G (N + 1) := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     -- Then `wlColorCount` strictly increases on `[0, |V|+1]`, giving
     -- `wlColorCount G (|V|+1) ≥ |V| + 1`, contradicting the bound.
     have hstrict : ∀ n ≤ Fintype.card V + 1,
@@ -729,12 +729,10 @@ theorem wlRefine_isEquitable
           _root_.SimpleGraph.adjMatrix_apply]
       · simp [hcj, hadj, Graphplay.SimpleGraph.toWeighted,
           _root_.SimpleGraph.adjMatrix_apply]
-    · simp [hcj, Graphplay.SimpleGraph.toWeighted,
-        _root_.SimpleGraph.adjMatrix_apply]
+    · simp [hcj]
   rw [hsum x, hsum y]
   -- reduce to cardinality equality of neighbour sets restricted to cell `j`.
   congr 1
-  norm_cast
   -- Case on whether cell `j` is inhabited.
   by_cases hj : ∃ v₀ : V, cells v₀ = j
   · obtain ⟨v₀, hv₀⟩ := hj
@@ -763,13 +761,13 @@ theorem wlRefine_isEquitable
         · rintro ⟨h1, h2⟩; exact ⟨h2, h1.symm⟩
       rw [hLHS, Finset.card_def, Finset.filter_val]
     rw [hcard_eq_count x, hcard_eq_count y, hmulti]
-  · push_neg at hj
+  · push Not at hj
     have hempty : ∀ w : V,
         (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)) = ∅ := by
       intro w
       rw [Finset.filter_eq_empty_iff]
       intro z _
-      push_neg
+      push Not
       intro _
       exact hj z
     rw [hempty x, hempty y]
@@ -844,7 +842,7 @@ theorem equitable_refines_wlRefine
         apply Finset.sum_congr rfl
         intro i _
         by_cases hex : ∃ z, P.cells z = i ∧ wlRefine G k z = c
-        · rw [if_pos hex]
+        · rw [ite_eq_left hex]
           obtain ⟨z₀, hz₀cell, hz₀col⟩ := hex
           rw [Finset.card_eq_sum_ones]
           -- the two filtered sets coincide: on cell `i`, `wlRefine k z = c`
@@ -858,7 +856,7 @@ theorem equitable_refines_wlRefine
             refine ⟨⟨hadj, ?_⟩, hcell⟩
             -- `wlRefine k z = wlRefine k z₀ = c` since same `P`-cell.
             rw [hih z z₀ (by rw [hcell, hz₀cell]), hz₀col]
-        · rw [if_neg hex, ← Finset.card_eq_sum_ones]
+        · rw [ite_eq_right hex, ← Finset.card_eq_sum_ones]
           rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff]
           intro z hz hcell
           rw [Finset.mem_filter] at hz
@@ -869,7 +867,7 @@ theorem equitable_refines_wlRefine
       apply Finset.sum_congr rfl
       intro i _
       by_cases hex : ∃ z, P.cells z = i ∧ wlRefine G k z = c
-      · rw [if_pos hex, if_pos hex]
+      · rw [ite_eq_left hex, ite_eq_left hex]
         -- `#{z ∈ N(x): P.cells z = i} = #{z ∈ N(y): P.cells z = i}` by equitability.
         have hbr : ∀ w : V,
             ((Finset.univ.filter (fun z => G.Adj w z ∧ P.cells z = i)).card : ℂ)
@@ -885,14 +883,13 @@ theorem equitable_refines_wlRefine
                 _root_.SimpleGraph.adjMatrix_apply]
             · simp [hcell, hadj, Graphplay.SimpleGraph.toWeighted,
                 _root_.SimpleGraph.adjMatrix_apply]
-          · simp [hcell, Graphplay.SimpleGraph.toWeighted,
-              _root_.SimpleGraph.adjMatrix_apply]
+          · simp [hcell, Graphplay.SimpleGraph.toWeighted]
         have heq : ((Finset.univ.filter (fun z => G.Adj x z ∧ P.cells z = i)).card : ℂ)
             = ((Finset.univ.filter (fun z => G.Adj y z ∧ P.cells z = i)).card : ℂ) := by
           rw [hbr x, hbr y]
           exact P.uniform (P.cells x) i x y rfl hP.symm
         exact_mod_cast heq
-      · rw [if_neg hex, if_neg hex]
+      · rw [ite_eq_right hex, ite_eq_right hex]
     -- assemble the `wlStep` equality from `hfst` and `hmulti`.
     simp only [wlStep, Prod.mk.injEq]
     exact ⟨hfst, hmulti⟩
@@ -940,8 +937,8 @@ theorem wlStable_discrete_imp_rigid
   set g : Equiv.Perm V := σ.toEquiv with hg
   -- the orbit equivalence under the cyclic group generated by `g`
   let S : Setoid V := MulAction.orbitRel (Subgroup.zpowers g) V
-  letI : DecidableEq (Quotient S) := Classical.decEq _
-  letI : Fintype (Quotient S) := Quotient.fintype _
+  let : DecidableEq (Quotient S) := Classical.decEq _
+  let : Fintype (Quotient S) := Quotient.fintype _
   -- `g` preserves adjacency, hence the 0/1 weights of `toWeighted G`.
   have hadjinv : ∀ (a b : V), G.Adj (g a) (g b) ↔ G.Adj a b := by
     intro a b; exact σ.map_rel_iff
@@ -977,7 +974,7 @@ theorem wlStable_discrete_imp_rigid
           exact ⟨h, rfl⟩
         rw [hcell]
         by_cases hzj : Quotient.mk S z = j
-        · rw [if_pos hzj, if_pos hzj]
+        · rw [ite_eq_left hzj, ite_eq_left hzj]
           -- `adj x (h • z) = adj (h • y) (h • z) = adj y z`.
           -- weight invariance under `g`, lifted to its powers / inverse.
           have hadjinv' : ∀ (a b : V), G.Adj (g⁻¹ a) (g⁻¹ b) ↔ G.Adj a b := by
@@ -1025,7 +1022,7 @@ theorem wlStable_discrete_imp_rigid
                 hab, hng]
           -- `adj x (h • z) = adj (h • y) (h • z) = adj y z`.
           rw [← hhy, hwh y z]
-        · rw [if_neg hzj, if_neg hzj] }
+        · rw [ite_eq_right hzj, ite_eq_right hzj] }
   -- 2. WL-stable is the coarsest equitable, so `Q` refines `wlStableColoring G`.
   have href : Refines (wlStableColoring G) Q.cells := wlRefine_coarsestEquitable G Q
   -- `v` and `σ v` are in the same orbit cell of `Q`.
@@ -1038,7 +1035,7 @@ theorem wlStable_discrete_imp_rigid
   have hcol : wlStableColoring G (σ v) = wlStableColoring G v := href _ _ hsame
   exact hdisc (σ v) v hcol
 
-/-! ## 6. Bridge to D4: coherent algebra.
+/-! ## 6. Bridge to coherent algebras: coherent algebra.
 
 The matrix algebra generated by the **cell projectors** of the WL-stable
 partition equals the **coherent algebra** of `G` in the sense of
@@ -1353,14 +1350,10 @@ instance : LinearOrder (Fin 3 ⊕ Fin 3) :=
       | Sum.inr i => i.val + 3)
     (by
       rintro (a | a) (b | b) h <;> simp at h
-      · first
-          | exact congrArg Sum.inl h
-          | exact congrArg Sum.inl (Fin.ext h)
+      · exact congrArg Sum.inl (Fin.ext h)
       · have : a.val < 3 := a.isLt; omega
       · have : b.val < 3 := b.isLt; omega
-      · first
-          | exact congrArg Sum.inr h
-          | exact congrArg Sum.inr (Fin.ext (by omega)))
+      · exact congrArg Sum.inr (Fin.ext (by omega)))
 
 /-- Petersen graph on `Fin 5 × Bool`: outer 5-cycle on `(_, false)`, inner
 pentagram on `(_, true)` (steps of 2), and matching `(i, false) ~ (i, true)`.

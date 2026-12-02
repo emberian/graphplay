@@ -268,13 +268,13 @@ noncomputable def synthHostPartition (m : Nat) :
       · -- `b' = j` block: rewrite each summand to the single-`w'` indicator.
         rw [Finset.sum_congr rfl (g := fun w' =>
               if a.2 = w' then pstQuotient.adj a.1 j else 0)
-            (fun w' _ => by rw [if_pos rfl, synthHost_adj])]
+            (fun w' _ => by rw [ite_eq_left rfl, synthHost_adj])]
         rw [Finset.sum_ite_eq Finset.univ a.2 (fun _ => pstQuotient.adj a.1 j),
-          if_pos (Finset.mem_univ _)]
+          ite_eq_left (Finset.mem_univ _)]
       · -- `b' ≠ j` blocks vanish.
         intro b' _ hb'
         refine Finset.sum_eq_zero (fun w' _ => ?_)
-        rw [if_neg hb']
+        rw [ite_eq_right hb']
       · intro hcon; exact absurd (Finset.mem_univ j) hcon
     rw [collapse x, collapse y, hx, hy]
 
@@ -299,10 +299,10 @@ theorem synthHostPartition_quotient_eq_K2 (m : Nat) (i j : Fin 2)
     rw [Fintype.sum_prod_type, Finset.sum_eq_single j]
     · rw [Finset.sum_congr rfl (g := fun w' =>
             if x.2 = w' then pstQuotient.adj x.1 j else 0)
-          (fun w' _ => by rw [if_pos rfl, synthHost_adj])]
+          (fun w' _ => by rw [ite_eq_left rfl, synthHost_adj])]
       rw [Finset.sum_ite_eq Finset.univ x.2 (fun _ => pstQuotient.adj x.1 j),
-        if_pos (Finset.mem_univ _)]
-    · intro b' _ hb'; exact Finset.sum_eq_zero (fun w' _ => by rw [if_neg hb'])
+        ite_eq_left (Finset.mem_univ _)]
+    · intro b' _ hb'; exact Finset.sum_eq_zero (fun w' _ => by rw [ite_eq_right hb'])
     · intro hcon; exact absurd (Finset.mem_univ j) hcon
   -- `(synthHostPartition m).cells z` is `z.1` definitionally, matching `collapse`.
   show (∑ z : PSTHostVert m,

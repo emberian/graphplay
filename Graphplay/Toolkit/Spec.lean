@@ -25,7 +25,7 @@ error messages.  Where Python would silently allow `int|str` polymorphism, we
 disambiguate at parse time and report which spec field was malformed.
 -/
 import Mathlib.LinearAlgebra.Matrix.Hermitian
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Complex.Basic
 import Mathlib.Data.Matrix.Basic
 import Mathlib.Data.Fintype.Basic
 import Graphplay.Weighted
@@ -312,7 +312,7 @@ host bundle via `Graphplay.GraphBundle.fiberPartition`.
 
 If the template is not structurally regular (`explicit`, unequal `cyclePowerLaw`
 fibers post-fact, `complement`, …) we fall back to *checking* regularity
-numerically (`approxRegular`) and emitting a sorry-marked claim. -/
+numerically (`approxRegular`) and emitting an approximate regularity certificate. -/
 
 /-- Sum of row `i` of the symbolic adjacency. -/
 def rowSum (m : List (List Float)) (i : Nat) : Float :=
@@ -590,7 +590,7 @@ def loadSpec (path : System.FilePath) : IO CompilerSpec := do
 
 These wrap the per-template structural facts that downstream report-rendering
 relies on.  Where we cannot prove the fact in Lean today, we expose a
-`sorry`-shaped placeholder so the API surface is stable. -/
+lightweight certificate structure so the API surface is stable. -/
 
 /-- Structural certificate of regularity for a template.  `none` means we have
 no structural proof; report code should fall back to numerical inference
@@ -620,7 +620,7 @@ adjacency sums to a single common value `d`.  This is the `Float`-level analogue
 of `WeightedGraph.IsRegular` on the symbolic `templateAdj`.
 
 ⚠ This *exact* notion is an idealization that the certificate does NOT in general
-witness (see `regularityCert_sound`'s landmine note): floating-point row sums of
+witness (see `regularityCert_sound`): floating-point row sums of
 `buildTemplate` need not be *bit-exactly* equal, and `approxRegular` only checks
 agreement to a `1e-9` tolerance.  The genuinely-witnessed notion is the
 approximate one, `IsApproxRowRegular`, below. -/
@@ -648,17 +648,17 @@ theorem approxRegular_sound (m : List (List Float)) (d : Float)
   unfold approxRegular at h
   by_cases hlen : m.length = 0
   · omega
-  · rw [dif_neg hlen] at h
+  · rw [dite_eq_right hlen] at h
     simp only at h
     by_cases hok : ((List.range m.length).all fun j =>
         let r := rowSum m j; let δ := r - rowSum m 0; δ.abs < 1e-9) = true
-    · rw [if_pos hok] at h
+    · rw [ite_eq_left hok] at h
       have hd : d = rowSum m 0 := by injection h with h'; exact h'.symm
       subst hd
       rw [List.all_eq_true] at hok
       have := hok i (List.mem_range.mpr hi)
       simpa using this
-    · rw [if_neg hok] at h
+    · rw [ite_eq_right hok] at h
       exact absurd h (by simp)
 
 /-- **Soundness of the regularity certificate (migrated to the genuinely-true
@@ -668,7 +668,7 @@ structural inference declined (`templateRegularDegree s.template = none`) and
 adjacency really is row-regular of degree `c.degree`, to within tolerance
 (`IsApproxRowRegular`).  Fully proven via `approxRegular_sound`.
 
-⚠ LANDMINE FIXED (migrated; the original claim was false on two counts).  The
+**Formulation note.**  The
 hypothesis-free `s.IsRowRegular c.degree` (exact equality, all branches) was a
 false statement:
 

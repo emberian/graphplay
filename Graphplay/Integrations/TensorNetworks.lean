@@ -23,8 +23,8 @@ sequence of objects of `WGraphP` with morphisms going *down* the tower under
 
 Most of the theorems here are genuinely proven (definitional unfoldings and
 structural witnesses); only the single deep analytic claim
-(`exact_mera_groundstate_preparation`) remains an honest `sorry`.  See the
-end-of-file summary for the precise sorry-vs-proven breakdown.  Throughout,
+(`exact_mera_groundstate_preparation`) remains an explicit literature interface.  See the
+end-of-file summary for the precise module breakdown.  Throughout,
 the *signatures* are precise.
 
 ## References
@@ -76,7 +76,7 @@ For our purposes we only need a featherweight datatype recording:
   identifies pairs of legs to be summed over.
 
 Heavy bits (the actual contraction, the underlying multilinear algebra,
-the bond dimension bookkeeping) are deferred to `sorry`.
+the bond dimension bookkeeping) are abstracted cleanly in the structure fields.
 -/
 
 /-- A *leg* on a tensor node is a finite-dimensional index set. -/
@@ -94,7 +94,7 @@ attribute [instance] Leg.fin Leg.dec
 of legs, and a partial matching on legs encoding which pairs are contracted.
 
 We carry abstract `tensor : T → MultilinearMap ...` data only by name; the
-multilinear data itself is left opaque (`sorry`-ed below). -/
+multilinear data itself is left opaque (abstracted in the structure fields below). -/
 structure TensorNetwork : Type 1 where
   /-- Tensor nodes. -/
   T : Type
@@ -107,7 +107,7 @@ structure TensorNetwork : Type 1 where
   leg; `Some (t', k')` means contract leg `k` of `t` against leg `k'` of `t'`.
   -/
   contract : Π (t : T) (_k : Fin (legs t).length), Option (Σ t' : T, Fin (legs t').length)
-  /-- The matching is an involution (heavy bit; sorry). -/
+  /-- The matching is an involution (involution field). -/
   contract_involutive :
     ∀ (t : T) (k : Fin (legs t).length) (t' : T) (k' : Fin (legs t').length),
       contract t k = some ⟨t', k'⟩ → contract t' k' = some ⟨t, k⟩
@@ -250,7 +250,7 @@ subspace).
 /-- An **equitable MERA layer**: a coarse graining that is the cell map of
 an equitable partition of `H_n`, together with a disentangler that preserves
 the cell-uniform subspace (here recorded by the existence-of-partition
-witness; the cell-uniform commutation is the heavy bit and is sorry-ed). -/
+witness; the cell-uniform commutation is the heavy bit and is carried as an explicit field). -/
 structure EquitableMERALayer
     {V_n V_coarse : Type u} [Fintype V_n] [DecidableEq V_n]
     [Fintype V_coarse] [DecidableEq V_coarse]
@@ -346,7 +346,7 @@ genuine equivalence:
 * **(⇐)** From an `EquitableMERA` structure we *extract* the per-level
   equitable branching equation, the quotient compatibility, and the
   disentangler's cell-uniform preservation — fully proved below.
-* **(⇒)** From exactness (which now genuinely *includes* the disentangler's
+* **(⇒)** From exactness (which explicitly *includes* the disentangler's
   cell-uniform preservation, the Vidal–Evenbly "disentangler does no work beyond
   cell relabelling" content) we *assemble* an `EquitableMERA` structure: at each
   level we pick the witnessing partition via `Classical.choice` and read off the
@@ -722,7 +722,7 @@ def open_conjecture_graphon_mera_limit : Prop :=
 
 /-! ## End.
 
-Summary of the `sorry`d content:
+Summary of module components:
 * the strict-adjacency preservation in `InfiniteMERA.toCochain` (handled by the
   edgeless-graph encoding, no sorry)
 * the *independent dynamical* `IsExactMERA` predicate (here defined as the

@@ -57,7 +57,7 @@ theorem mixing_row_sum {V : Type u} [Fintype V] [DecidableEq V]
     ∑ v, G.mixing t u v = 1 := by
   have hU : G.evolve t * (G.evolve t)ᴴ = (1 : Matrix V V ℂ) := G.evolve_unitary' t
   have hdiag : (G.evolve t * (G.evolve t)ᴴ) u u = 1 := by
-    rw [hU]; simp [Matrix.one_apply]
+    rw [hU]; simp
   -- `(U Uᴴ) u u = ∑ v, U u v * conj (U u v) = ∑ v, ‖U u v‖²`.
   have hentry : (G.evolve t * (G.evolve t)ᴴ) u u
       = ∑ v, ((‖G.evolve t u v‖ ^ 2 : ℝ) : ℂ) := by
@@ -81,7 +81,7 @@ theorem mixing_col_sum {V : Type u} [Fintype V] [DecidableEq V]
     ∑ u, G.mixing t u v = 1 := by
   have hU : (G.evolve t)ᴴ * G.evolve t = (1 : Matrix V V ℂ) := G.evolve_unitary t
   have hdiag : ((G.evolve t)ᴴ * G.evolve t) v v = 1 := by
-    rw [hU]; simp [Matrix.one_apply]
+    rw [hU]; simp
   have hentry : ((G.evolve t)ᴴ * G.evolve t) v v
       = ∑ u, ((‖G.evolve t u v‖ ^ 2 : ℝ) : ℂ) := by
     rw [Matrix.mul_apply]
@@ -178,15 +178,15 @@ theorem EquitablePartition.cellEmbed_gram_row {V : Type u} [Fintype V] [Decidabl
     EquitablePartition.cellUniformVec]
   by_cases hik : i = k
   · subst hik
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     have hsum : (∑ v, star (if P.cells v = i then (1:ℂ)/(Real.sqrt (P.cellCard i):ℂ) else 0)
                   * (if P.cells v = i then (1:ℂ)/(Real.sqrt (P.cellCard i):ℂ) else 0))
         = ∑ v, (if P.cells v = i then ((1:ℂ)/(Real.sqrt (P.cellCard i):ℂ))^2 else 0) := by
       apply Finset.sum_congr rfl; intro v _
       by_cases hv : P.cells v = i
-      · rw [if_pos hv, if_pos hv, star_div₀, star_one, Complex.star_def,
+      · rw [ite_eq_left hv, ite_eq_left hv, star_div₀, star_one, Complex.star_def,
           Complex.conj_ofReal]; ring
-      · rw [if_neg hv, if_neg hv, star_zero, mul_zero]
+      · rw [ite_eq_right hv, ite_eq_right hv, star_zero, mul_zero]
     rw [hsum, ← Finset.sum_filter, Finset.sum_const]
     have hci : (0 : ℝ) < P.cellCard i :=
       lt_of_le_of_ne (P.cellCard_nonneg i) (Ne.symm hi)
@@ -198,12 +198,12 @@ theorem EquitablePartition.cellEmbed_gram_row {V : Type u} [Fintype V] [Decidabl
     have hsqrt : (Real.sqrt (P.cellCard i) : ℂ) ≠ 0 := by
       rw [Ne, Complex.ofReal_eq_zero]; exact ne_of_gt (Real.sqrt_pos.mpr hci)
     field_simp; exact hsq.symm
-  · rw [if_neg hik]
+  · rw [ite_eq_right hik]
     apply Finset.sum_eq_zero; intro v _
     by_cases hvi : P.cells v = i
     · have hvk : P.cells v ≠ k := fun h => hik (hvi ▸ h)
-      rw [if_neg hvk, mul_zero]
-    · rw [if_neg hvi, star_zero, zero_mul]
+      rw [ite_eq_right hvk, mul_zero]
+    · rw [ite_eq_right hvi, star_zero, zero_mul]
 
 /-- Cell-block transition amplitude for an arbitrary propagator `U`: the summed
 amplitude from cell `Cⱼ` to cell `Cᵢ`. -/
@@ -259,10 +259,10 @@ def ChiralMixingSigning.signedPartition {V : Type u} [Fintype V] [DecidableEq V]
     -- `signedGraph.adj = σ.signed`; rewrite `σ.signed x z = σ.signed y z` cellwise.
     refine Finset.sum_congr rfl (fun z _ => ?_)
     by_cases hz : P.cells z = j
-    · rw [if_pos hz, if_pos hz]
+    · rw [ite_eq_left hz, ite_eq_left hz]
       -- `cells x = i = cells y`, same `z`; `ReducesToQuotient` gives equality.
       exact hred x y z z (hx.trans hy.symm) rfl
-    · rw [if_neg hz, if_neg hz]
+    · rw [ite_eq_right hz, ite_eq_right hz]
 
 /-- The **quotient cell-block amplitude**: the cell-block transition amplitude
 of a *quotient-level* `I × I` propagator `W`, weighted by cell sizes.  This is
@@ -329,8 +329,8 @@ theorem cellBlockAmp_eq_quotient
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl (fun y _ => Finset.sum_congr rfl (fun x _ => ?_))
     by_cases h : P.cells x = i ∧ P.cells y = j
-    · rw [if_pos h, if_pos ⟨h.2, h.1⟩]
-    · rw [if_neg h, if_neg (fun hc => h ⟨hc.2, hc.1⟩)]
+    · rw [ite_eq_left h, ite_eq_left ⟨h.2, h.1⟩]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h ⟨hc.2, hc.1⟩)]
   -- Either both cells are nonempty (the matrix-element identity applies and the
   -- normalizations recombine), or one is empty (both sides vanish).
   by_cases hi : P.cellCard i = 0
@@ -344,7 +344,7 @@ theorem cellBlockAmp_eq_quotient
           ⟨x, by simp [hx]⟩
         rw [← Finset.card_pos] at this
         exact absurd (by unfold EquitablePartition.cellCard at hi; exact_mod_cast hi) this.ne'
-      · rw [if_neg (fun h => hx h.1)]
+      · rw [ite_eq_right (fun h => hx h.1)]
     rw [hamp]; simp [hi]
   · by_cases hj : P.cellCard j = 0
     · have hamp : cellBlockAmp P (σ.evolve t) i j = 0 := by
@@ -357,7 +357,7 @@ theorem cellBlockAmp_eq_quotient
             ⟨y, by simp [hy]⟩
           rw [← Finset.card_pos] at this
           exact absurd (by unfold EquitablePartition.cellCard at hj; exact_mod_cast hj) this.ne'
-        · rw [if_neg (fun h => hy h.2)]
+        · rw [ite_eq_right (fun h => hy h.2)]
       rw [hamp]; simp [hj]
     · -- Both cells nonempty.  Identify the cell-block amplitude with the
       -- symmetric-quotient evolution entry via the proven intertwining.
@@ -383,9 +383,9 @@ theorem cellBlockAmp_eq_quotient
         -- `(Bᴴ * B * exp) i j = ∑_k (Bᴴ B) i k · exp k j = exp i j`.
         rw [Matrix.mul_apply]
         rw [Finset.sum_eq_single i]
-        · rw [P'.cellEmbed_gram_row hP'i i, if_pos rfl, one_mul]
+        · rw [P'.cellEmbed_gram_row hP'i i, ite_eq_left rfl, one_mul]
         · intro k _ hki
-          rw [P'.cellEmbed_gram_row hP'i k, if_neg (fun h => hki h.symm), zero_mul]
+          rw [P'.cellEmbed_gram_row hP'i k, ite_eq_right (fun h => hki h.symm), zero_mul]
         · intro h; exact absurd (Finset.mem_univ i) h
       -- The matrix-element identity for `P'` and `E = σ.evolve t`.
       have hme := P'.cellUniform_matrixElement (σ.evolve t) j i

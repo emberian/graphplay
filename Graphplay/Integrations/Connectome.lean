@@ -317,14 +317,14 @@ noncomputable def regionalNetwork (H : WeightedGraph R) (Reg : WeightedGraph W) 
     ext p q
     dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases h : p.1 = q.1
-    · rw [if_pos h.symm, if_pos h]
+    · rw [ite_eq_left h.symm, ite_eq_left h]
       exact Reg.herm.apply p.2 q.2
-    · rw [if_neg (fun h' => h h'.symm), if_neg h, star_div₀, H.herm.apply p.1 q.1]
+    · rw [ite_eq_right (fun h' => h h'.symm), ite_eq_right h, star_div₀, H.herm.apply p.1 q.1]
       simp
   loopless := by
     intro p
     show (if p.1 = p.1 then Reg.adj p.2 p.2 else _) = 0
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     exact Reg.loopless p.2
 
 @[simp] theorem regionalNetwork_adj_same (H : WeightedGraph R) (Reg : WeightedGraph W)
@@ -371,7 +371,7 @@ def regionalPartition (H : WeightedGraph R) (Reg : WeightedGraph W) (d : ℂ)
           refine Finset.sum_congr rfl (fun w _ => ?_)
           show (if z0.1 = (j, w).1 then Reg.adj z0.2 (j, w).2
                   else H.adj z0.1 (j, w).1 / (Fintype.card W : ℂ)) = Reg.adj z0.2 w
-          rw [if_pos (by rw [hz0]; exact hij)]
+          rw [ite_eq_left (by rw [hz0]; exact hij)]
         rw [hcongr]; exact hreg z0.2
       rw [hval x hx, hval y hy]
     · have hval : ∀ z0 : R × W, z0.1 = i →
@@ -382,7 +382,7 @@ def regionalPartition (H : WeightedGraph R) (Reg : WeightedGraph W) (d : ℂ)
         show (if z0.1 = (j, w).1 then Reg.adj z0.2 (j, w).2
                 else H.adj z0.1 (j, w).1 / (Fintype.card W : ℂ))
               = H.adj i j / (Fintype.card W : ℂ)
-        rw [if_neg (by rw [hz0]; exact hij), hz0]
+        rw [ite_eq_right (by rw [hz0]; exact hij), hz0]
       rw [hval x hx, hval y hy]
 
 /-- Each region-cell has exactly `|W|` vertices. -/
@@ -408,21 +408,21 @@ theorem regionalNetwork_fiberEval [Nonempty W] (H : WeightedGraph R) (Reg : Weig
     (∑ w : W, (regionalNetwork H Reg).adj z0 (j, w))
       = if z0.1 = j then d else H.adj z0.1 j := by
   by_cases hij : z0.1 = j
-  · rw [if_pos hij]
+  · rw [ite_eq_left hij]
     have hc : (∑ w : W, (regionalNetwork H Reg).adj z0 (j, w)) = ∑ w : W, Reg.adj z0.2 w := by
       refine Finset.sum_congr rfl (fun w _ => ?_)
       show (if z0.1 = (j, w).1 then Reg.adj z0.2 (j, w).2
               else H.adj z0.1 (j, w).1 / (Fintype.card W : ℂ)) = Reg.adj z0.2 w
-      rw [if_pos hij]
+      rw [ite_eq_left hij]
     rw [hc]; exact hreg z0.2
-  · rw [if_neg hij]
+  · rw [ite_eq_right hij]
     have hc : (∑ w : W, (regionalNetwork H Reg).adj z0 (j, w))
         = ∑ _w : W, H.adj z0.1 j / (Fintype.card W : ℂ) := by
       refine Finset.sum_congr rfl (fun w _ => ?_)
       show (if z0.1 = (j, w).1 then Reg.adj z0.2 (j, w).2
               else H.adj z0.1 (j, w).1 / (Fintype.card W : ℂ))
             = H.adj z0.1 j / (Fintype.card W : ℂ)
-      rw [if_neg hij]
+      rw [ite_eq_right hij]
     rw [hc, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
     have hcardne : (Fintype.card W : ℂ) ≠ 0 := by exact_mod_cast Fintype.card_ne_zero
     rw [← mul_div_assoc, mul_comm (↑(Fintype.card W) : ℂ) (H.adj z0.1 j), mul_div_assoc,
@@ -459,8 +459,8 @@ theorem regionalPartition_quotient_eq [Nonempty W] (H : WeightedGraph R) (Reg : 
   rw [regionalNetwork_branch H Reg d hreg (a, w0) b]
   show (if a = b then d else H.adj a b) = H.adj a b + (if a = b then d else 0)
   by_cases hab : a = b
-  · rw [if_pos hab, if_pos hab, hab, H.loopless b, zero_add]
-  · rw [if_neg hab, if_neg hab, add_zero]
+  · rw [ite_eq_left hab, ite_eq_left hab, hab, H.loopless b, zero_add]
+  · rw [ite_eq_right hab, ite_eq_right hab, add_zero]
 
 /-- Because all cells have equal size `|W|`, the symmetric quotient equals the
 raw quotient: `Q̃ = C + d·I`. -/
@@ -485,7 +485,7 @@ theorem regionalPartition_laplacianDegreeAligned
     LaplacianDegreeAligned (regionalPartition H Reg d hreg) where
   degree_eq_rowSum := by
     intro x
-    haveI : Nonempty W := ⟨x.2⟩
+    have : Nonempty W := ⟨x.2⟩
     show (((regionalNetwork H Reg).degree x).re : ℂ)
         = ∑ j, (regionalPartition H Reg d hreg).symmQuotient x.1 j
     have hrow : (∑ j, (regionalPartition H Reg d hreg).symmQuotient x.1 j)
@@ -497,14 +497,14 @@ theorem regionalPartition_laplacianDegreeAligned
     have hg : ∀ j : R, (if x.1 = j then d else H.adj x.1 j)
         = (if x.1 = j then d else 0) + H.adj x.1 j := by
       intro j; by_cases hj : x.1 = j
-      · rw [if_pos hj, if_pos hj, ← hj, H.loopless x.1, add_zero]
-      · rw [if_neg hj, if_neg hj, zero_add]
+      · rw [ite_eq_left hj, ite_eq_left hj, ← hj, H.loopless x.1, add_zero]
+      · rw [ite_eq_right hj, ite_eq_right hj, zero_add]
     have hdeg : (regionalNetwork H Reg).degree x = d + H.degree x.1 := by
       show (∑ z, (regionalNetwork H Reg).adj x z) = d + H.degree x.1
       rw [Fintype.sum_prod_type,
           Finset.sum_congr rfl (fun j _ => regionalNetwork_fiberEval H Reg d hreg x j),
           Finset.sum_congr rfl (fun j _ => hg j), Finset.sum_add_distrib,
-          Finset.sum_ite_eq Finset.univ x.1 (fun _ => d), if_pos (Finset.mem_univ x.1)]
+          Finset.sum_ite_eq Finset.univ x.1 (fun _ => d), ite_eq_left (Finset.mem_univ x.1)]
       rfl
     have hd_im : d.im = 0 := by
       have hdd : d = Reg.degree x.2 := (hreg x.2).symm
@@ -551,12 +551,12 @@ theorem regionalNetwork_quotientLaplacian_eq_host [Nonempty W]
     rw [Matrix.sub_apply, Matrix.diagonal_apply, regionalPartition_symmQuotient_eq H Reg d hreg i j]
     congr 1
     by_cases hij : i = j
-    · rw [if_pos hij, if_pos hij]; exact hrow
-    · rw [if_neg hij, if_neg hij]
+    · rw [ite_eq_left hij, ite_eq_left hij]; exact hrow
+    · rw [ite_eq_right hij, ite_eq_right hij]
   rw [hlhs, hlap, hdegre]
   by_cases hij : i = j
-  · rw [if_pos hij, if_pos hij, if_pos hij, hij, H.loopless j]; ring
-  · rw [if_neg hij, if_neg hij, if_neg hij]; ring
+  · rw [ite_eq_left hij, ite_eq_left hij, ite_eq_left hij, hij, H.loopless j]; ring
+  · rw [ite_eq_right hij, ite_eq_right hij, ite_eq_right hij]; ring
 
 end Network
 
@@ -817,7 +817,7 @@ theorem stationaryFC_reduction [Nonempty W]
       (stationaryFC (regionalNetwork H Reg) a σ2) (stationaryFC H a σ2) := by
   -- Special case of `stationaryFC_reduces_along_quotient`, with the quotient
   -- Laplacian identified as the connectome Laplacian.
-  haveI : LaplacianDegreeAligned (regionalPartition H Reg d hreg) :=
+  have : LaplacianDegreeAligned (regionalPartition H Reg d hreg) :=
     regionalPartition_laplacianDegreeAligned H Reg d hreg hH hReg
   have hQ : quotientLaplacian (regionalPartition H Reg d hreg) = H.laplacian.adj :=
     regionalNetwork_quotientLaplacian_eq_host H Reg d hreg hH
@@ -917,9 +917,9 @@ noncomputable def prune (G : WeightedGraph V) (keep : V → V → Prop)
     ext u w
     dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases h : keep w u
-    · rw [if_pos h, if_pos ((hsymm w u).mp h)]
+    · rw [ite_eq_left h, ite_eq_left ((hsymm w u).mp h)]
       exact G.herm.apply u w
-    · rw [if_neg h, if_neg (fun h' => h ((hsymm w u).mpr h'))]
+    · rw [ite_eq_right h, ite_eq_right (fun h' => h ((hsymm w u).mpr h'))]
       exact star_zero _
   loopless := by
     intro v
@@ -1011,8 +1011,8 @@ theorem regionalNetwork_realNonneg (H : WeightedGraph R) (Reg : WeightedGraph W)
   intro p q
   simp only [regionalNetwork]
   by_cases h : p.1 = q.1
-  · rw [if_pos h]; exact hReg p.2 q.2
-  · rw [if_neg h, RealNonnegWeights.adj_ofReal hH p.1 q.1,
+  · rw [ite_eq_left h]; exact hReg p.2 q.2
+  · rw [ite_eq_right h, RealNonnegWeights.adj_ofReal hH p.1 q.1,
       show ((Fintype.card W : ℂ)) = ((Fintype.card W : ℝ) : ℂ) from by push_cast; ring,
       ← Complex.ofReal_div]
     exact ⟨Complex.ofReal_im _, by rw [Complex.ofReal_re]; exact div_nonneg (hH p.1 q.1).2 (by positivity)⟩

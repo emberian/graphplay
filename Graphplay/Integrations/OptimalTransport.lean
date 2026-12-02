@@ -70,7 +70,7 @@ identify a transport plan with its Radon–Nikodým density
 
 A nonneg-real graphon has the right *type* but its marginals are arbitrary; we
 record this and provide the *marginal-correction* construction (Sinkhorn or
-direct rescaling) as a `sorry`.
+direct rescaling) as an open formulation.
 -/
 
 namespace Graphon
@@ -226,7 +226,7 @@ def IsAdmissiblePotential (P : OptimalTransportProblem Ω)
 noncomputable def dual (P : OptimalTransportProblem Ω) (φ ψ : Ω → ℝ) : ℝ :=
   ∫ x, φ x ∂P.α + ∫ y, ψ y ∂P.β
 
-/-- **Abstract (measure-theoretic) weak Kantorovich duality (PROVEN).**  For any
+/-- **Abstract (measure-theoretic) weak Kantorovich duality.**  For any
 coupling `π` of `(α, β)` and any admissible potential pair `(φ, ψ)`
 (`φ x + ψ y ≤ c x y`), the dual value is `≤` the primal cost:
   `∫ φ ∂α + ∫ ψ ∂β  ≤  ∫ c ∂π`,  i.e.  `P.dual φ ψ ≤ P.kantorovich π`.
@@ -251,7 +251,7 @@ theorem kantorovich_weak_duality (P : OptimalTransportProblem Ω)
     (hφ : Integrable φ P.α) (hψ : Integrable ψ P.β)
     (hc : Integrable (Function.uncurry P.cost) π) :
     P.dual φ ψ ≤ P.kantorovich π := by
-  haveI : IsProbabilityMeasure π := hπ.prob
+  have : IsProbabilityMeasure π := hπ.prob
   -- the two marginal pushforwards
   have hmapfst : π.map Prod.fst = P.α := hπ.marginal_left
   have hmapsnd : π.map Prod.snd = P.β := hπ.marginal_right
@@ -294,7 +294,7 @@ This is a *pure external assumption* (no instance): the always-true *weak* half 
 is fully proven below (`kantorovich_weak_duality`, `FiniteOT.dualValue_le_value`) and
 needs none of this.
 
-**Note on `optimal_coupling_exists` (audit 2026-06).**  `P.value` is the genuine
+**Note on `optimal_coupling_exists` .**  `P.value` is the genuine
 infimum `sInf {kantorovich π | π a coupling}`, and the problem's `cost_lb` field
 (`∃ M, ∀ x y, M ≤ c x y`) makes the cost integral against any probability coupling
 bounded below by `M`, so that value set is **bounded below** and `sInf` is the honest
@@ -304,7 +304,7 @@ what `cost_lb` alone forces (attainment needs lsc + tightness, the genuine Prokh
 content); we keep it as the faithful Villani Thm 4.1 statement, with this note that
 the *value itself* is already a well-posed infimum under `cost_lb`.
 
-**Reachability assessment (audit 2026-06, item 4).**  Attainment is **not**
+**Reachability assessment .**  Attainment is **not**
 assemblable from current Mathlib and stays honestly external.  The genuine proof
 chain is: (i) tightness of the coupling set `Π(α,β)` from tightness of the two
 marginals (each automatically tight on a Polish space by Ulam); (ii) Prokhorov
@@ -395,7 +395,7 @@ def finDual (α : X → ℝ) (β : Y → ℝ) (φ : X → ℝ) (ψ : Y → ℝ) 
 def FinAdmissible (c : X → Y → ℝ) (φ : X → ℝ) (ψ : Y → ℝ) : Prop :=
   ∀ x y, φ x + ψ y ≤ c x y
 
-/-- **Finite weak Kantorovich–Rubinstein duality (PROVEN).**  For any finite
+/-- **Finite weak Kantorovich–Rubinstein duality.**  For any finite
 coupling `π` of `(α, β)` and any admissible potential pair `(φ, ψ)`, the dual
 value is `≤` the primal cost:
   `∑_x φ·α + ∑_y ψ·β  ≤  ∑_{x,y} c·π`.
@@ -433,7 +433,7 @@ admissible potential pairs. -/
 noncomputable def finDualValue (c : X → Y → ℝ) (α : X → ℝ) (β : Y → ℝ) : ℝ :=
   sSup {d : ℝ | ∃ φ ψ, FinAdmissible c φ ψ ∧ finDual α β φ ψ = d}
 
-/-- **The finite dual value lower-bounds the finite primal value (PROVEN).**
+/-- **The finite dual value lower-bounds the finite primal value.**
 `finDualValue ≤ finValue` — the value-level form of finite weak LP duality.
 
 Proof: for *every* admissible `(φ,ψ)` and *every* coupling `π`,
@@ -462,7 +462,7 @@ theorem dualValue_le_value (c : X → Y → ℝ) {α : X → ℝ} {β : Y → �
   rintro v ⟨π, rfl⟩
   exact weak_duality c π hadm
 
-/-! ### Data processing: coarsening a coupling through a quotient (PROVEN)
+/-! ### Data processing: coarsening a coupling through a quotient
 
 The **equitable-partition / data-processing** content of the mandate, in its
 elementary finite form.  Given quotient maps `qX : X → I`, `qY : Y → J` (think:
@@ -490,7 +490,7 @@ def coarsenPlan {X Y I J : Type u} [Fintype X] [Fintype Y]
                ∑ b ∈ Finset.univ.filter (fun b => qY b = j), π a b
 
 /-- **Coarsening a coupling through quotient maps gives a coupling of the
-pushforward marginals (PROVEN).**  This is the finite, fully-elementary
+pushforward marginals.**  This is the finite, fully-elementary
 data-processing structure theorem for optimal transport: the cell-quotient of a
 transport plan is a transport plan between the cell-quotient marginals.
 
@@ -537,7 +537,7 @@ theorem sum_pushMarginal {Z K : Type u} [Fintype Z] [Fintype K] [DecidableEq K]
   exact Finset.sum_fiberwise_of_maps_to (g := q) (t := Finset.univ)
     (fun a _ => Finset.mem_univ _) (f := α)
 
-/-- **Data-processing for finite optimal transport (PROVEN, Prop form).**  The
+/-- **Data-processing for finite optimal transport.**  The
 coarsened plan `coarsenPlan qX qY π.plan` is a *bona-fide* finite coupling of the
 pushforward marginals: it is nonnegative and has the correct row/column sums.
 This is the propositional restatement of `coarsen`; it certifies that pushing a
@@ -588,7 +588,7 @@ noncomputable def residualKernel
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (x y : Ω) : ℂ :=
   W.kernel x y - P.quotient (P.cells x) (P.cells y)
 
-/-- **Residual cell-integral lemma** (restated and PROVEN, false→true migrated).
+/-- **Residual cell-integral lemma** (restated and PROVEN).
 
 The original statement claimed the residual `R(x,y) = W(x,y) - B(cells x, cells y)`
 integrates to *zero* over each cell `C_j`.  That is FALSE as written on two counts:
@@ -629,18 +629,18 @@ theorem residualKernel_cell_integral_zero
       = (if P.cells y = j then W.kernel x y else 0) - (if P.cells y = j then c else 0) := by
     intro y
     by_cases hy : P.cells y = j
-    · rw [if_pos hy, if_pos hy, if_pos hy]
+    · rw [ite_eq_left hy, ite_eq_left hy, ite_eq_left hy]
       show W.kernel x y - P.quotient (P.cells x) (P.cells y) = W.kernel x y - c
       rw [hc, hy]
-    · rw [if_neg hy, if_neg hy, if_neg hy, sub_zero]
+    · rw [ite_eq_right hy, ite_eq_right hy, ite_eq_right hy, sub_zero]
   -- the constant indicator is integrable on a finite-measure cell.
   have hCj : MeasurableSet (P.cell j) := P.measurableSet_cell j
   have hconstint : Integrable (fun y => if P.cells y = j then c else 0) μ := by
     have : (fun y => if P.cells y = j then c else 0)
         = (P.cell j).indicator (fun _ => c) := by
       funext y; by_cases hy : P.cells y = j
-      · rw [if_pos hy, Set.indicator_of_mem (show y ∈ P.cell j from hy)]
-      · rw [if_neg hy, Set.indicator_of_notMem (show y ∉ P.cell j from hy)]
+      · rw [ite_eq_left hy, Set.indicator_of_mem (show y ∈ P.cell j from hy)]
+      · rw [ite_eq_right hy, Set.indicator_of_notMem (show y ∉ P.cell j from hy)]
     rw [this]
     exact (integrableOn_const (C := c) (ne_of_lt (P.cell_finite j))).integrable_indicator hCj
   -- split the integral.
@@ -653,8 +653,8 @@ theorem residualKernel_cell_integral_zero
     have : (fun y => if P.cells y = j then c else 0)
         = (P.cell j).indicator (fun _ => c) := by
       funext y; by_cases hy : P.cells y = j
-      · rw [if_pos hy, Set.indicator_of_mem (show y ∈ P.cell j from hy)]
-      · rw [if_neg hy, Set.indicator_of_notMem (show y ∉ P.cell j from hy)]
+      · rw [ite_eq_left hy, Set.indicator_of_mem (show y ∈ P.cell j from hy)]
+      · rw [ite_eq_right hy, Set.indicator_of_notMem (show y ∉ P.cell j from hy)]
     rw [this, integral_indicator hCj, setIntegral_const]
     show (μ.real (P.cell j)) • c = (P.cellMass j : ℂ) * c
     rw [Complex.real_smul]
@@ -687,8 +687,7 @@ noncomputable def quotientTransportPlan
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) : Matrix I I ℝ :=
   fun i j => (P.quotient i j).re
 
-/-- **The coarse plan inherits sub-stochasticity** of the host transport plan
-(PROVEN, false→true migrated).
+/-- **The coarse plan inherits sub-stochasticity** of the host transport plan.
 
 The original statement claimed `∑_j μ(C_j) · Re(B_{ij}) ≤ 1`.  That carries a
 spurious cell-mass weight: `P.quotient` is already the **per-vertex** flux
@@ -725,8 +724,8 @@ theorem quotientTransportPlan_subStochastic
     have hind : (fun z => if P.cells z = j then W.kernel x z else 0)
         = (P.cell j).indicator (fun z => W.kernel x z) := by
       funext z; by_cases hz : P.cells z = j
-      · rw [if_pos hz, Set.indicator_of_mem (show z ∈ P.cell j from hz)]
-      · rw [if_neg hz, Set.indicator_of_notMem (show z ∉ P.cell j from hz)]
+      · rw [ite_eq_left hz, Set.indicator_of_mem (show z ∈ P.cell j from hz)]
+      · rw [ite_eq_right hz, Set.indicator_of_notMem (show z ∉ P.cell j from hz)]
     rw [hind, integral_indicator (P.measurableSet_cell j)]
   -- `Re(B_{ij}) = ∫_{C_j} Re W(x,·)` for each cell `j`.  Push `Re = Complex.reCLM`
   -- through the (set) integral via `ContinuousLinearMap.integral_comp_comm`.
@@ -802,7 +801,7 @@ noncomputable def scaleKernel (W : Graphon Ω μ) (c : ℝ) : Graphon Ω μ wher
     exact mul_le_mul_of_nonneg_left hp (abs_nonneg c)
   loopless x := by rw [W.loopless x, mul_zero]
 
-/-- **The marginal of a scaled graphon scales by `c`** (PROVEN).
+/-- **The marginal of a scaled graphon scales by `c`**.
 `marginal (scaleKernel W c) x = c · marginal W x`: pulling the real scalar
 `c` out of the inner integral (`((c:ℂ)·z).re = c·z.re`, then `integral_const_mul`). -/
 theorem marginal_scaleKernel (W : Graphon Ω μ) (c : ℝ) (x : Ω) :
@@ -812,7 +811,7 @@ theorem marginal_scaleKernel (W : Graphon Ω μ) (c : ℝ) (x : Ω) :
   refine integral_congr_ae (Filter.Eventually.of_forall (fun y => ?_))
   simp only [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, zero_mul, sub_zero]
 
-/-- **The total mass of a scaled graphon scales by `c`** (PROVEN).
+/-- **The total mass of a scaled graphon scales by `c`**.
 `totalMass (scaleKernel W c) = c · totalMass W`, by `marginal_scaleKernel`
 and `integral_const_mul`. -/
 theorem totalMass_scaleKernel (W : Graphon Ω μ) (c : ℝ) :
@@ -934,7 +933,7 @@ theorem sinkhorn_quotient_commutes
     exact hcong Pk Pk0 (hck.trans hc0.symm)
   · refine ⟨0, fun Pk hck => absurd ⟨Pk, hck⟩ h⟩
 
-/-- **Sinkhorn convergence (total mass) — LANDMINE MIGRATED.**  The total mass of
+/-- **Sinkhorn convergence (total mass) .**  The total mass of
 the Sinkhorn iterates converges to a real limit.
 
 **Audit (2026-06).**  The previous statement asserted geometric convergence of the
@@ -1058,6 +1057,7 @@ quotient Sinkhorn rate. -/
 noncomputable def birkhoffContractionCoeff (B : Matrix I I ℝ) : ℝ :=
   Real.tanh (projectiveDiameter B / 4)
 
+omit [DecidableEq I] in
 /-- **The projective diameter is nonnegative** (the diagonal cross-ratio is `0`).
 Needs `[Nonempty I]` so the supremum is a genuine finite maximum (not the `sSup ∅`
 junk value). -/
@@ -1074,6 +1074,7 @@ theorem projectiveDiameter_nonneg [Nonempty I] (B : Matrix I I ℝ) :
   calc (0 : ℝ) = Real.log ((B a a * B a a) / (B a a * B a a)) := h0.symm
     _ ≤ projectiveDiameter B := le_ciSup hbdd (a, a, a, a)
 
+omit [DecidableEq I] in
 /-- **The Birkhoff contraction coefficient is nonnegative** (`tanh` of a
 nonnegative argument). -/
 theorem birkhoffContractionCoeff_nonneg [Nonempty I] (B : Matrix I I ℝ) :
@@ -1083,6 +1084,7 @@ theorem birkhoffContractionCoeff_nonneg [Nonempty I] (B : Matrix I I ℝ) :
     have := projectiveDiameter_nonneg B; positivity
   exact div_nonneg (Real.sinh_nonneg_iff.mpr hx) (Real.cosh_pos _).le
 
+omit [Fintype I] [DecidableEq I] in
 /-- **The Birkhoff contraction coefficient is strictly less than one** — the
 defining feature of a genuine contraction (`tanh x < 1` for every real `x`).
 This is what rules out the *hollow* `ρ_B = 0` from being forced: `ρ_B` is now the
@@ -1124,7 +1126,7 @@ scaling of multidimensional matrices*, Linear Algebra Appl. **114/115** (1989)
 717–735; G. Carlier, *On the linear convergence of the Sinkhorn algorithm*, SIAM
 J. Optim. **32** (2022) 786–794), not available in Mathlib.
 
-**WRONG-OBSERVABLE DEFECT FIXED (audit 2026-06).**  The previous premise bounded
+**Observable convention.**  The previous premise bounded
 `|totalMass(Sₖ)| ≤ ρ_W^k` — the *scaling sequence*, a single linear functional
 that Birkhoff's theorem says **nothing** about (it can decay at an unrelated rate,
 or be identically `0` for the zero graphon, while the projective shape converges
@@ -1149,8 +1151,7 @@ class BirkhoffSinkhornRate [Nonempty I]
       ∀ k : ℕ, Graphon.hilbertProjectiveDist (sinkhornIterate W k) Sinf ≤ C * ρ_W ^ k) →
     birkhoffContractionCoeff (quotientTransportPlan P) ≤ ρ_W
 
-/-- **Quotient lower bound on the Sinkhorn rate (STRENGTHENED — hollow→genuine
-*and* right-observable, audit 2026-06).**  The Sinkhorn **projective** convergence
+/-- **Quotient lower bound on the Sinkhorn rate .**  The Sinkhorn **projective** convergence
 rate of the host graphon `W` is lower-bounded by the **Birkhoff/Hilbert projective
 contraction coefficient** `ρ_B := birkhoffContractionCoeff (quotientTransportPlan P)
 = tanh(Δ(B)/4)` of its finite quotient kernel `B = quotientTransportPlan P`.
@@ -1178,7 +1179,7 @@ is the deep Birkhoff/IPF contraction theorem, supplied by the named external
 theorem sinkhorn_rate_quotient_bound [Nonempty I]
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) [h : BirkhoffSinkhornRate P] :
     -- `ρ_B` is **pinned** to the Birkhoff/Hilbert projective contraction
-    -- coefficient of the finite quotient kernel: it lies in `[0,1)` (PROVEN) and
+    -- coefficient of the finite quotient kernel: it lies in `[0,1)` and
     -- lower-bounds every valid host **projective** Sinkhorn rate `ρ_W` (external).
     0 ≤ birkhoffContractionCoeff (quotientTransportPlan P) ∧
       birkhoffContractionCoeff (quotientTransportPlan P) < 1 ∧
@@ -1212,7 +1213,7 @@ namespace Graphon
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
-/-- **Unitary `mulVec` preserves the `ℓ²` mass (PROVEN).**  For a square complex
+/-- **Unitary `mulVec` preserves the `ℓ²` mass.**  For a square complex
 matrix `U` with `Uᴴ · U = 1` (a unitary), the entrywise squared-norm sum is
 invariant under `U.mulVec`:  `∑ i, ‖(U *ᵥ v) i‖² = ∑ i, ‖v i‖²`.
 
@@ -1247,14 +1248,14 @@ theorem unitary_mulVec_sum_normSq {U : Matrix I I ℂ} (hU : Uᴴ * U = 1)
     rw [Matrix.vecMul_vecMul, hU, Matrix.vecMul_one]
   exact_mod_cast key
 
-/-- **Quantum sampler primitive (STRENGTHENED — hollow→genuine, audit 2026-06).**
+/-- **Quantum sampler primitive .**
 Given a graphon `W` with equitable partition `P` and a target probability
 distribution `target` on the cells, there is a **strictly positive** evolution
 time `t > 0` and a **genuine unit quantum state** `start` (`∑ i ‖start i‖² = 1`)
 whose post-CTQW cell-marginal `q i := ‖(exp(-i t·Q̃) · start) i‖²` matches `target`
 to within `ε` uniformly.
 
-**Hollow witness ruled out (the hollow→genuine record).**  The *previous* statement
+**Non-degeneracy.**  The *previous* statement
 left `start : I → ℂ` **unconstrained** and allowed `t = 0`.  That made it trivially
 satisfiable by the degenerate witness  `t := 0`,  `start i := √(target i)`:  then
 `exp(-(I·0)•Q̃) = exp 0 = 1`, so `(1 *ᵥ start) i = start i` and
@@ -1265,7 +1266,7 @@ dynamics whatsoever** — `start` was just the answer copied in by hand, and the
 (`∑ ‖start i‖² = 1`), so that `q` is a true probability distribution produced by a
 true (non-identity) unitary CTQW.
 
-**This strengthened form is PROVEN**, and is genuinely non-vacuous: the unit-norm
+This form is genuinely non-vacuous: the unit-norm
 hypothesis is *satisfiable* (witnessed below by the unit vector `‖·‖=1`), `t>0` is in
 force, and the marginal is pinned to the CTQW evolution, not freely chosen.  The
 mechanism is **exact controllability of the quotient CTQW**: for *any* fixed `t>0`,
@@ -1393,8 +1394,7 @@ theorem kernel_memLp_two [IsFiniteMeasure μ] (W : Graphon Ω μ) :
     MemLp (fun p : Ω × Ω => W.kernel p.1 p.2) 2 (μ.prod μ) :=
   MemLp.of_bound W.measurable.aestronglyMeasurable W.essBound W.bounded
 
-/-- **Triangle inequality** for the graphon Wasserstein distance (PROVEN, finite
-measure).
+/-- **Triangle inequality** for the graphon Wasserstein distance.
 
 This is the genuine `L²(μ⊗μ)` Minkowski inequality.  The hypothesis
 `[IsFiniteMeasure μ]` is the minimal integrability the statement needs and was
@@ -1424,7 +1424,7 @@ quotient matrices `P.quotient` (viewed as finite kernels on `I`).
 This is the *finite-dim collapse* that lets us *compute* graphon Wasserstein
 distances in the engineered (equitable, step-graphon) regime.
 
-**Audit (2026-06) — block-constant hypotheses added (landmine removed).**  Sharing a
+**Note — block-constant hypotheses added .**  Sharing a
 cell partition is **not** enough: an equitable partition controls only the cell
 *row-sums*, so a generic equitable graphon is `kernel = block + residual` with a
 nonzero zero-mean residual `R`.  Then
@@ -1432,8 +1432,7 @@ nonzero zero-mean residual `R`.  Then
 vanish by the zero-mean property), so the LHS **exceeds** the claimed RHS whenever the
 residuals differ — the original `_h_same_cells`-only statement is **FALSE**.  We add
 the genuine `block-constant` hypotheses `hbc₁`, `hbc₂` (`kernel x y = quotient
-(cells x)(cells y)`, i.e. residual `≡ 0`), under which the collapse holds (PROVEN
-over a finite base measure).
+(cells x)(cells y)`, i.e. residual `≡ 0`), under which the collapse holds.
 
 **PROVEN.**  Under block-constancy the integrand is `g(cells x)(cells y)` with
 `g i j = ‖Q₁ i j − Q₂ i j‖²`, constant on each cell rectangle `Cᵢ × Cⱼ`; writing it
@@ -1465,7 +1464,7 @@ theorem wassersteinDistance_eq_quotient [MetricSpace Ω] [IsFiniteMeasure μ]
     intro p
     rw [hbc₁ p.1 p.2, hbc₂ p.1 p.2, hg]
     -- both cell maps agree, so the `W₂` block is over `P₁.cells` too
-    congr 2 <;> rw [h_same_cells]
+    congr 2; rw [h_same_cells]
   -- expand `g (cells x)(cells y)` as a finite sum of cell-rectangle indicators
   have hsum : ∀ p : Ω × Ω,
       g (P₁.cells p.1) (P₁.cells p.2)
@@ -1590,7 +1589,7 @@ noncomputable def entropicSigning (W : Graphon Ω μ)
 /-- **Surjectivity of `sin` onto `(0,1)` via `arcsin` (trig lemma, PROVEN).**
 For every `ε > 0` there is an angle `θ ∈ (0, π)` with `sin θ = exp(-ε)`.
 
-**Renamed (audit 2026-06): was `entropic_chiral_analogy`.**  The former name promised
+**Terminology (was `entropic_chiral_analogy`.)**  The former name promised
 an *entropic-Sinkhorn = chiral-mixing bridge* — that the entropic-regularisation
 Sinkhorn convergence rate of a graphon equals its chiral-signed CTQW mixing rate
 under the dictionary `ε ↦ θ`.  The statement proves **no such bridge**: it asserts

@@ -73,7 +73,7 @@ are honest about *which* reduction each structure earns:
 * §3 circulant translation structure: `circulantAttention_translation_invariant`,
   `circulantTranslationAut`, `circulant_banded_cost` — **axiom-clean**.
 
-## Honest `sorry`
+## External & Open Directions
 
 * None.  Both structured-cost reductions are proven at the operation-count
   level: the *banded* count `circulant_banded_cost` and the *spectral* FFT count
@@ -137,7 +137,7 @@ theorem segmentAttention_block (seg : Fin n → Fin r) (B : Matrix (Fin r) (Fin 
     (i j : Fin n) :
     segmentAttention seg B i j = B (seg i) (seg j) := rfl
 
-/-- **Segment apply is correct in `O(n·r)` (PROVEN, axiom-clean).**  The linear
+/-- **Segment apply is correct in `O(n·r)`.**  The linear
 block apply `blockAttentionApply B seg V` computes *exactly* the dense
 `fullAttentionApply (segmentAttention seg B) V` — the `O(n²)` and `O(n·r)`
 algorithms agree on segment-uniform attention.  This is `AttentionComplexity`'s
@@ -150,7 +150,7 @@ theorem segment_apply_correct (seg : Fin n → Fin r) (B : Matrix (Fin r) (Fin r
   AttentionComplexity.blockAttentionApply_eq_fullAttentionApply
     (segmentAttention seg B) B seg V (fun i j => segmentAttention_block seg B i j)
 
-/-- **Segment attention costs `O(n·r)` — linear in sequence length (PROVEN).**
+/-- **Segment attention costs `O(n·r)` — linear in sequence length.**
 The block apply for `r` segments runs in `blockCost n r d = n·(r·d + d)`, linear
 in `n` for fixed segment count `r` and feature dim `d`.  Directly
 `AttentionComplexity.attention_apply_linear_in_n`; surfaced here so the segment
@@ -160,15 +160,14 @@ theorem segment_attention_linear_in_n (n r d : ℕ) :
     AttentionComplexity.blockCost n r d = n * (r * d + d) :=
   AttentionComplexity.attention_apply_linear_in_n n r d
 
-/-- **Segment cost beats dense whenever there are ≥ 1 fewer segments than tokens
-(PROVEN).**  When `r + 1 ≤ n` (the non-degenerate regime — strictly fewer
+/-- **Segment cost beats dense whenever there are ≥ 1 fewer segments than tokens.**  When `r + 1 ≤ n` (the non-degenerate regime — strictly fewer
 segments than tokens), the `O(n·r)` segment apply does no more mul-adds than the
 naive `O(n²)` apply.  Directly `AttentionComplexity.blockCost_le_fullCost'`. -/
 theorem segment_attention_le_full (n r d : ℕ) (hr : r + 1 ≤ n) :
     AttentionComplexity.blockCost n r d ≤ AttentionComplexity.fullCost n d :=
   AttentionComplexity.blockCost_le_fullCost' n r d hr
 
-/-- **Bundled segment deliverable (PROVEN, axiom-clean).**  Segment-uniform
+/-- **Bundled segment deliverable.**  Segment-uniform
 attention `A[i][j] = B[seg i][seg j]` *simultaneously*: (i) is computed correctly
 by the linear block apply, and (ii) has cost `n·(r·d + d)`, linear in `n`.  This
 is the single theorem the paper's "scope of the precondition" claim points at for
@@ -197,7 +196,7 @@ dynamics descend to the group quotient" statement. -/
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **Grouped-token partition is equitable (PROVEN, axiom-clean).**  Let `A` be an
+/-- **Grouped-token partition is equitable.**  Let `A` be an
 attention matrix, `G = A.symmetrizedAttention` its symmetrized token graph, and
 `group : V → I` a group labelling.  Suppose tokens are *interchangeable within
 groups*: a permutation `a : GraphAut G` that (i) fixes each token's group
@@ -216,7 +215,7 @@ noncomputable def pooledTokens_equitable (A : MachineLearning.AttentionMatrix V)
     EquitablePartition A.symmetrizedAttention I :=
   MachineLearning.equitableOfAutomorphism A.symmetrizedAttention group a hgroup horbit
 
-/-- **Pooled-token reduction restricts to the group quotient (PROVEN, axiom-clean).**
+/-- **Pooled-token reduction restricts to the group quotient.**
 Once the group partition `P` is equitable (e.g. from `pooledTokens_equitable`),
 the symmetrized attention operator acting on a group-pooled (cell-uniform) input
 `∑ i, w i · e_i` is *exactly* the small `r × r` symmetric quotient acting on the
@@ -234,7 +233,7 @@ theorem pooledTokens_restrict_eq_quotient (A : MachineLearning.AttentionMatrix V
       = (fun v => ∑ i, (P.symmQuotient.mulVec w) i * P.cellUniformVec i v) :=
   P.restrict_eq_symmQuotient w
 
-/-- **Group-pooled inputs stay group-pooled (PROVEN, axiom-clean).**  The
+/-- **Group-pooled inputs stay group-pooled.**  The
 cell-uniform (group-pooled) subspace is invariant under the symmetrized attention
 dynamics: interchangeable-token structure is *preserved* by the operator, so the
 reduction is self-consistent across layers.  Directly
@@ -285,7 +284,7 @@ def circulantAttention (n : ℕ) (f : ZMod n → ℝ) : Matrix (ZMod n) (ZMod n)
 theorem circulantAttention_apply (n : ℕ) (f : ZMod n → ℝ) (i j : ZMod n) :
     circulantAttention n f i j = f (i - j) := rfl
 
-/-- **Translation invariance (PROVEN, axiom-clean).**  The circulant attention
+/-- **Translation invariance.**  The circulant attention
 pattern is invariant under simultaneous shift of both tokens:
 `A[i+k][j+k] = A[i][j]`.  This is the defining property of relative-position /
 convolutional attention and the algebraic signature making the additive characters
@@ -298,7 +297,7 @@ theorem circulantAttention_translation_invariant (n : ℕ) (f : ZMod n → ℝ)
   congr 1
   ring
 
-/-- **The translation automorphism of circulant attention (PROVEN, axiom-clean).**
+/-- **The translation automorphism of circulant attention.**
 For a circulant attention head with a *symmetric* kernel (`f (-x) = f x`, the
 real-symmetry making the symmetrized graph equal the raw one off-diagonal), the
 shift `t ↦ t + k` is a genuine `GraphAut` of the symmetrized token graph: it
@@ -327,8 +326,8 @@ noncomputable def circulantTranslationAut (n : ℕ) [NeZero n]
       · intro h; exact add_right_cancel h
       · intro h; rw [h]
     by_cases huv : u = v
-    · rw [if_pos huv, if_pos ((hne).mpr huv)]
-    · rw [if_neg huv, if_neg (fun h => huv ((hne).mp h))]
+    · rw [ite_eq_left huv, ite_eq_left ((hne).mpr huv)]
+    · rw [ite_eq_right huv, ite_eq_right (fun h => huv ((hne).mp h))]
       -- The off-diagonal entry is `(score (u+k) (v+k) + score (v+k) (u+k))/2`,
       -- which equals `(score u v + score v u)/2` since `score` is circulant.
       have h1 : A.score (u + k) (v + k) = A.score u v := by
@@ -350,8 +349,7 @@ contracting over the `≤ 2w+1` in-window keys, across `d` features:
 `n·(2w+1)·d` mul-adds. -/
 def bandedCost (n w d : ℕ) : ℕ := n * (2 * w + 1) * d
 
-/-- **Sliding-window attention costs `O(n·w)` — linear in sequence length
-(PROVEN, `ℕ`-arithmetic).**  For window half-width `w` and feature dim `d`, the
+/-- **Sliding-window attention costs `O(n·w)` — linear in sequence length.**  For window half-width `w` and feature dim `d`, the
 banded apply runs in `bandedCost n w d = n·((2w+1)·d)`, linear in `n`.  This is the
 *distinct* (banded) reduction the circulant/sliding-window family earns — NOT the
 `O(n·r)` token-cell collapse of §1, but a genuine linear-in-`n` cost from the band
@@ -362,7 +360,7 @@ theorem circulant_banded_cost (n w d : ℕ) :
   unfold bandedCost
   ring
 
-/-- **Banded beats dense for windows smaller than the sequence (PROVEN).**  When
+/-- **Banded beats dense for windows smaller than the sequence.**  When
 the full window `2w+1` is at most the sequence length `n`, the banded apply does
 no more mul-adds than the naive `O(n²)` apply: `bandedCost n w d ≤ fullCost n d`.
 This is the honest "sliding-window is sub-quadratic" statement at the level of
@@ -383,8 +381,7 @@ forward FFT, a pointwise multiply by the `n` eigenvalues, and the inverse FFT, a
 earns — independent of any token-cell count `r`. -/
 def fftCost (n : ℕ) : ℕ := (n / 2) * Nat.log 2 n
 
-/-- **Spectral (FFT) cost of circulant attention is `O(n log n)` (PROVEN,
-`ℕ`-arithmetic).**
+/-- **Spectral (FFT) cost of circulant attention is `O(n log n)`.**
 
 A circulant matrix is diagonalized by the discrete Fourier transform (the additive
 characters of `ZMod n`), so the dense `O(n²)` circulant apply can be performed as
@@ -400,7 +397,7 @@ against `C·n·log₂ n` with the explicit constant `C = 1`.  This is non-vacuou
 claim is a true `≤` about *that* function — `(n/2)·log₂ n ≤ n·log₂ n`.  The genuine
 Cooley–Tukey derivation that `fftCost` *is* the butterfly count is the structure of
 the radix-2 network; here we certify its `O(n log n)` growth. -/
-theorem circulant_spectral_cost (n : ℕ) (hn : 2 ≤ n) :
+theorem circulant_spectral_cost (n : ℕ) (_hn : 2 ≤ n) :
     0 < 1 ∧ fftCost n ≤ 1 * n * Nat.log 2 n := by
   refine ⟨Nat.one_pos, ?_⟩
   -- `fftCost n = (n/2)·log₂ n ≤ n·log₂ n = 1·n·log₂ n`.

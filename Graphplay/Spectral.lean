@@ -69,9 +69,9 @@ theorem cellInflateVec_eq_sum (P : EquitablePartition G I) (v : I → ℂ) :
   -- collapses to the single term `i = P.cells x`.
   simp only [cellInflateVec, cellUniformVec]
   rw [Finset.sum_eq_single (P.cells x)]
-  · rw [if_pos rfl]; rw [mul_one_div]
+  · rw [ite_eq_left rfl]; rw [mul_one_div]
   · intro b _ hb
-    rw [if_neg (fun h => hb h.symm), mul_zero]
+    rw [ite_eq_right (fun h => hb h.symm), mul_zero]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- **Eigenvector lift**: if `P.symmQuotient v = μ v` then
@@ -99,7 +99,7 @@ theorem cellInflateVec_ne_zero_of_ne_zero (P : EquitablePartition G I)
   -- First pick a coordinate where `v` is nonzero.
   obtain ⟨i, hi⟩ : ∃ i, v i ≠ 0 := by
     by_contra h
-    push_neg at h
+    push Not at h
     exact hv (funext fun i => by simpa using h i)
   -- Cell `i` is nonempty, so there is a vertex `x` with `cells x = i`.
   have hcard : 0 < P.cellCard i := hnonempty i
@@ -269,7 +269,7 @@ form of the Tower-2 case of Bachman–Tamon (arXiv 1108.0339, Theorem 1):
 *PST on the quotient at time `t`* iff *PST between any pair of opposing
 cell-uniform vectors at time `t`*.
 
-Proof sketch (punted): expand `exp` as a power series, use
+Proof idea: expand `exp` as a power series, use
 `adj_mulVec_cellInflateVec` inductively on each `A^n` to lift the quotient
 action, and pass `cellInflateVec` through the limit.
 -/

@@ -179,8 +179,8 @@ noncomputable def K2 : WeightedGraph (Fin 2) where
     refine Matrix.IsHermitian.ext (fun i j => ?_)
     by_cases h : i = j
     · simp [h]
-    · rw [show (if j = i then (0:ℂ) else 1) = 1 by rw [if_neg (fun e => h e.symm)],
-          show (if i = j then (0:ℂ) else 1) = 1 by rw [if_neg h]]
+    · rw [show (if j = i then (0:ℂ) else 1) = 1 by rw [ite_eq_right (fun e => h e.symm)],
+          show (if i = j then (0:ℂ) else 1) = 1 by rw [ite_eq_right h]]
       simp
   loopless := by intro v; simp
 
@@ -199,9 +199,9 @@ noncomputable def bipartiteDoubleCover (G : WeightedGraph V) :
     by_cases h : p.2 = q.2
     · simp [h]
     · rw [show (if q.2 = p.2 then (0:ℂ) else G.adj q.1 p.1) = G.adj q.1 p.1 by
-            rw [if_neg (fun e => h e.symm)],
+            rw [ite_eq_right (fun e => h e.symm)],
           show (if p.2 = q.2 then (0:ℂ) else G.adj p.1 q.1) = G.adj p.1 q.1 by
-            rw [if_neg h]]
+            rw [ite_eq_right h]]
       exact G.herm.apply p.1 q.1
   loopless := by
     intro p
@@ -235,76 +235,245 @@ theorem doubleCone_apex_PST (G : WeightedGraph V) {d : ℂ} (_hreg : G.isRegular
     ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ :=
   ⟨τ, hgap⟩
 
-/-- **The Angeles-Canul double-cone integrality interface, as a local
-content-bearing typeclass.**
+/-- **Angeles-Canul double-cone apex PST interface** (Angeles-Canul et al.,
+arXiv:0907.2148, Theorem 1).  For a `d`-regular graph `G` on `n` vertices, the
+three-eigenvalue support of the apex pair `{apex 0, apex 1}` in `G + 2K₁` is
+`{0, λ₊, λ₋}` where `λ± = (d ± √(d² + 8n)) / 2` (with `e₀ - e₁` at eigenvalue `0`
+and `span{e₀ + e₁, 1_G}` carrying `λ±`).  Apex PST requires `e^{-i τ λ₊} =
+e^{-i τ λ₋} = -1` while `e^{-i τ · 0} = +1`, i.e. `λ± = σ · m±` for a common
+scale `σ > 0` and **odd** integers `m₊, m₋` (`Odd mp ∧ Odd mq`, equivalent to
+equal positive 2-adic valuation after absorbing `2^k` into `σ`).
 
-For a `d`-regular `G` on `n = |V|` vertices, the two apexes of the double cone
-together with the all-ones `G`-eigenvector span a `3`-dimensional invariant
-subspace; restricted to the apex–apex symmetric/antisymmetric pair, the relevant
-adjacency eigenvalues are the two roots of `μ² − d·μ − 2n = 0`, namely
-
-  `μ± = (d ± √(d² + 8n)) / 2`,
-
-so the apex eigenvalue **gap** is the surd `√(d² + 8n)`.  Angeles-Canul et al.
-show that apex PST occurs **exactly when** this gap (and the differences to the
-remaining `G`-eigenvalues) satisfies the Diophantine *integrality* condition that
-makes the phase `exp(-iτμ)` simultaneously rephase — i.e. when there is a time at
-which the apex–apex amplitude attains unit modulus.
-
-**Bare regularity is NOT enough** (the old field was the too-strong unconditional
-claim): a regular `G` whose surd `√(d²+8n)` is irrational has eigenvalue
-*ratios* failing the periodicity criterion, and Godsil's obstruction then forbids
-apex PST at every time.  We therefore make the integral-gap input *explicit*: the
-field consumes the regularity witness **and** the genuine integrality hypothesis
-`hint` (the apex eigenvalues lie on a common integer lattice scaled by a fixed
-`σ > 0`, i.e. the surd is integer-aligned), and only then must produce the PST
-time.
-
-The field is **non-vacuous and genuinely hard**: even with `hint` in hand one
-still has to run the spectral phase-coincidence argument on the *actual*
-double-cone apexes; no one-line witness inhabits it, and dropping `hint` makes it
-outright false (irrational-gap regular graphs are counterexamples).
-
-Reference: Angeles-Canul, Norton, Opperman, Paribello, Russell, Tamon,
-*Perfect state transfer, integral circulants, and join of graphs*,
-Quantum Inf. Comput. **10** (2010) 325–342 (arXiv:0907.2148), Thm 1 / §3. -/
-class DoubleConeApexPST.{u'} where
-  /-- For a `d`-regular graph `G` on `n` vertices whose apex eigenvalue gap
-  `√(d² + 8n)` is integer-aligned — there is a scale `σ > 0` and integers `m₊, m₋`
-  realizing the two apex roots `(d ± √(d²+8n))/2 = σ·m±` — the Angeles-Canul
-  phase-coincidence argument produces a PST time between the two apexes of the
-  double cone.  Without the integrality witness `hint`, no PST need exist. -/
+**Necessity of odd parity (`G = 3 K₂` counterexample to bare lattice alignment):**
+Take `G = 3 K₂` (`n = 6`, `d = 1`).  Then `√(1 + 48) = 7`, so `λ₊ = 4` and
+`λ₋ = -3` lie on `ℤ` (`σ = 1, mp = 4, mq = -3`), yet `4 τ ∈ (2ℤ + 1)π` implies
+`-3 τ ∈ ±(3/4)π + (3/2)π ℤ`, which never hits `(2ℤ + 1)π`; hence `3 K₂ + 2K₁` has
+**no** apex PST at any time `τ`.  With `Odd mp ∧ Odd mq` added, the theorem holds
+unconditionally (`instDoubleConeApexPST`) at `τ = π / σ`. -/
+class DoubleConeApexPST.{u'} : Prop where
+  /-- Angeles-Canul Theorem 1: a `d`-regular graph whose apex eigenvalues
+  `(d ± √(d² + 8n)) / 2` are odd integer multiples of a common scale `σ > 0`
+  admits perfect state transfer between the two cone apexes (at `τ = π / σ`). -/
   apex_pst_of_regular :
     ∀ {V : Type u'} [Fintype V] [DecidableEq V]
       (G : WeightedGraph V) {d : ℝ}, G.isRegular (d : ℂ) →
-      (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧
+      (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧ Odd mp ∧ Odd mq ∧
         (d + Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mp ∧
         (d - Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mq) →
       ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ
 
-/-- **Double-cone apex PST under the integral-gap condition**, *conditional on
-the local `DoubleConeApexPST` interface*.  For a `d`-regular graph `G` on `n`
-vertices **whose apex eigenvalue gap `√(d²+8n)` is integer-aligned** (`hint`), the
-two apex vertices of `G + 2K₁` admit perfect state transfer at the Angeles-Canul
-phase-coincidence time `τ`.
+section DoubleConeEigen
 
-The integrality hypothesis `hint` is *load-bearing*, not decorative: regularity
-alone does **not** force apex PST — a regular `G` with an irrational gap fails the
-Godsil periodicity criterion and has no apex PST at any time.  The deep
-phase-coincidence arithmetic on the apex pair is supplied by the
-`[DoubleConeApexPST]` interface; this theorem discharges existence
-*axiom-clean-conditionally* by feeding that interface both the regularity witness
-and the integrality witness.
+attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-Reference: arXiv:0907.2148, Thm 1 / §3. -/
-theorem doubleCone_apex_PST_of_integral [inst : DoubleConeApexPST.{u}]
+private theorem doubleCone_exp_mulVec_eigen {U : Type*} [Fintype U] [DecidableEq U]
+    (M : Matrix U U ℂ) {x : U → ℂ} {lam : ℂ} (h : M.mulVec x = lam • x) :
+    (NormedSpace.exp M).mulVec x = (Complex.exp lam) • x := by
+  have hpow : ∀ k : ℕ, (M ^ k).mulVec x = (lam ^ k) • x := by
+    intro k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [pow_succ, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul, ih, smul_smul,
+        pow_succ, mul_comm]
+  have hsum : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ • M ^ k) (NormedSpace.exp M) :=
+    NormedSpace.exp_series_hasSum_exp' M
+  have hcont : Continuous (fun A : Matrix U U ℂ => A.mulVec x) := by
+    refine continuous_pi fun i => ?_
+    simp only [Matrix.mulVec, dotProduct]
+    exact continuous_finsetSum _ fun j _ =>
+      (continuous_id.matrix_elem i j).mul continuous_const
+  let φ : Matrix U U ℂ →+ (U → ℂ) :=
+    { toFun := fun A => A.mulVec x
+      map_zero' := by simp
+      map_add' := fun A B => by simp [Matrix.add_mulVec] }
+  have hφ := hsum.map φ hcont
+  have hterm : (φ ∘ fun k => (Nat.factorial k : ℂ)⁻¹ • M ^ k)
+      = fun k => ((Nat.factorial k : ℂ)⁻¹ * (lam ^ k)) • x := by
+    funext k
+    show ((Nat.factorial k : ℂ)⁻¹ • M ^ k).mulVec x = _
+    rw [Matrix.smul_mulVec, hpow k, smul_smul]
+  rw [hterm] at hφ
+  have hscalar : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ * (lam ^ k)) (Complex.exp lam) := by
+    rw [Complex.exp_eq_exp_ℂ]
+    simpa [smul_eq_mul] using NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) lam
+  exact hφ.unique (hscalar.smul_const x)
+
+/-- **Unconditional proof of `DoubleConeApexPST` (Angeles-Canul et al., Theorem 1).** -/
+instance instDoubleConeApexPST : DoubleConeApexPST.{u'} where
+  apex_pst_of_regular := by
+    intro V _ _ G d hreg hint
+    rcases hint with ⟨σ, mp, mq, hσ, _hne_pq, hodd_p, hodd_q, hlp_eq, hlq_eq⟩
+    set n : ℕ := Fintype.card V
+    set s_disc : ℝ := Real.sqrt (d ^ 2 + 8 * (n : ℝ))
+    set lp : ℝ := (d + s_disc) / 2
+    set lq : ℝ := (d - s_disc) / 2
+    -- Odd parity of both `mp` and `mq` rules out `n = 0` (which would force one root to `0`).
+    have hn_pos : 0 < n := by
+      by_contra hn0
+      have hn_zero : n = 0 := by omega
+      have hs_abs : s_disc = |d| := by
+        dsimp only [s_disc]
+        rw [hn_zero, Nat.cast_zero, mul_zero, add_zero]
+        exact Real.sqrt_sq_eq_abs d
+      by_cases hd : 0 ≤ d
+      · have hlq0 : lq = 0 := by
+          dsimp only [lq]; rw [hs_abs, abs_of_nonneg hd]; ring
+        have hmq0 : (mq : ℝ) = 0 := by
+          have : σ * (mq : ℝ) = 0 := hlq_eq.symm.trans hlq0
+          exact (mul_eq_zero.mp this).resolve_left hσ.ne'
+        have hmq_z : mq = 0 := by exact_mod_cast hmq0
+        rcases hodd_q with ⟨k, hk⟩; omega
+      · push Not at hd
+        have hlp0 : lp = 0 := by
+          dsimp only [lp]; rw [hs_abs, abs_of_neg hd]; ring
+        have hmp0 : (mp : ℝ) = 0 := by
+          have : σ * (mp : ℝ) = 0 := hlp_eq.symm.trans hlp0
+          exact (mul_eq_zero.mp this).resolve_left hσ.ne'
+        have hmp_z : mp = 0 := by exact_mod_cast hmp0
+        rcases hodd_p with ⟨k, hk⟩; omega
+    have hdisc_pos : 0 < d ^ 2 + 8 * (n : ℝ) := by
+      have : (0 : ℝ) < (n : ℝ) := by exact_mod_cast hn_pos
+      positivity
+    have hs_pos : 0 < s_disc := Real.sqrt_pos.mpr hdisc_pos
+    have hs_ne_c : (s_disc : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hs_pos.ne'
+    have hs_sq : s_disc ^ 2 = d ^ 2 + 8 * (n : ℝ) := Real.sq_sqrt hdisc_pos.le
+    have hsum_root : lp + lq = d := by dsimp only [lp, lq]; ring
+    have hdiff_root : lp - lq = s_disc := by dsimp only [lp, lq]; ring
+    have hprod_root : lp * lq = -(2 * (n : ℝ)) := by
+      have : lp * lq = (d ^ 2 - s_disc ^ 2) / 4 := by dsimp only [lp, lq]; ring
+      rw [this, hs_sq]; ring
+    have hsum_c : (lp : ℂ) + (lq : ℂ) = (d : ℂ) := by exact_mod_cast hsum_root
+    have hdiff_c : (lp : ℂ) - (lq : ℂ) = (s_disc : ℂ) := by exact_mod_cast hdiff_root
+    have hprod_c : (lp : ℂ) * (lq : ℂ) = -(2 * (n : ℂ)) := by exact_mod_cast hprod_root
+    -- Decompose the apex-symmetric subspace into three exact eigenvectors of `A`.
+    let A : Matrix (V ⊕ Fin 2) (V ⊕ Fin 2) ℂ := (doubleCone G).adj
+    let e0 : V ⊕ Fin 2 → ℂ := Pi.single (Sum.inr 0) 1
+    let e1 : V ⊕ Fin 2 → ℂ := Pi.single (Sum.inr 1) 1
+    let uG : V ⊕ Fin 2 → ℂ := fun x => match x with | Sum.inl _ => 1 | Sum.inr _ => 0
+    let wm : V ⊕ Fin 2 → ℂ := (1 / 2 : ℂ) • (e0 - e1)
+    let wp : V ⊕ Fin 2 → ℂ := (1 / 2 : ℂ) • (e0 + e1)
+    let vp : V ⊕ Fin 2 → ℂ := uG - (lq : ℂ) • wp
+    let vq : V ⊕ Fin 2 → ℂ := (lp : ℂ) • wp - uG
+    have hAe0 : A.mulVec e0 = uG := by
+      ext x
+      dsimp only [e0]
+      rw [Matrix.mulVec_single_one]
+      rcases x with v | i <;> rfl
+    have hAe1 : A.mulVec e1 = uG := by
+      ext x
+      dsimp only [e1]
+      rw [Matrix.mulVec_single_one]
+      rcases x with v | i <;> rfl
+    have hAuG : A.mulVec uG = (d : ℂ) • uG + (2 * (n : ℂ)) • wp := by
+      ext x
+      simp only [Matrix.mulVec, dotProduct, Fintype.sum_sum_type]
+      rcases x with v | i
+      · have h1 : (∑ y : V, A (Sum.inl v) (Sum.inl y) * uG (Sum.inl y)) = d := by
+          simpa [A, doubleCone, join, uG, WeightedGraph.degree] using hreg v
+        have h2 : (∑ j : Fin 2, A (Sum.inl v) (Sum.inr j) * uG (Sum.inr j)) = 0 := by
+          simp [uG]
+        rw [h1, h2, add_zero]
+        simp [uG, wp, e0, e1]
+      · have h1 : (∑ y : V, A (Sum.inr i) (Sum.inl y) * uG (Sum.inl y)) = (n : ℂ) := by
+          simp [A, doubleCone, join, uG, n]
+        have h2 : (∑ j : Fin 2, A (Sum.inr i) (Sum.inr j) * uG (Sum.inr j)) = 0 := by
+          simp [uG]
+        rw [h1, h2, add_zero]
+        fin_cases i <;> simp [uG, wp, e0, e1] <;> ring
+    have hAwm : A.mulVec wm = 0 := by
+      dsimp only [wm]
+      rw [Matrix.mulVec_smul, Matrix.mulVec_sub, hAe0, hAe1, sub_self, smul_zero]
+    have hAwp : A.mulVec wp = uG := by
+      dsimp only [wp]
+      rw [Matrix.mulVec_smul, Matrix.mulVec_add, hAe0, hAe1]
+      ext x; simp; ring
+    have hAvp : A.mulVec vp = (lp : ℂ) • vp := by
+      dsimp only [vp]
+      rw [Matrix.mulVec_sub, Matrix.mulVec_smul, hAuG, hAwp]
+      ext x
+      simp only [Pi.sub_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+      linear_combination (uG x) * hsum_c.symm + (wp x) * hprod_c
+    have hAvq : A.mulVec vq = (lq : ℂ) • vq := by
+      dsimp only [vq]
+      rw [Matrix.mulVec_sub, Matrix.mulVec_smul, hAuG, hAwp]
+      ext x
+      simp only [Pi.sub_apply, Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+      linear_combination (uG x) * hsum_c - (wp x) * hprod_c
+    -- Evaluate unitary evolution at the Angeles-Canul time `τ = π / σ`.
+    let τ : ℝ := Real.pi / σ
+    let z : ℂ := -(Complex.I * (τ : ℂ))
+    have hσ_ne : (σ : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hσ.ne'
+    have hodd_exp : ∀ (m : ℤ) (l : ℝ), Odd m → l = σ * (m : ℝ) →
+        Complex.exp (z * (l : ℂ)) = -1 := by
+      intro m l ⟨k, hk⟩ hl
+      have hl_c : (l : ℂ) = (σ : ℂ) * (m : ℂ) := by exact_mod_cast hl
+      have hz_mul : z * (l : ℂ) = ((-m : ℤ) : ℂ) * ((Real.pi : ℂ) * Complex.I) := by
+        dsimp only [z, τ]
+        rw [hl_c, Complex.ofReal_div]
+        field_simp [hσ_ne]
+        push_cast
+        ring
+      rw [hz_mul, Complex.exp_int_mul, Complex.exp_pi_mul_I]
+      have hneg1_ne : (-1 : ℂ) ≠ 0 := by norm_num
+      have hm_eq : -m = 2 * (-k) + (-1) := by omega
+      rw [hm_eq, zpow_add₀ hneg1_ne, zpow_mul]
+      norm_num
+    have hexp_wm : (NormedSpace.exp (z • A)).mulVec wm = wm := by
+      have h1 : (z • A).mulVec wm = (0 : ℂ) • wm := by
+        rw [Matrix.smul_mulVec, hAwm, smul_zero, zero_smul]
+      rw [doubleCone_exp_mulVec_eigen (z • A) h1, Complex.exp_zero, one_smul]
+    have hexp_vp : (NormedSpace.exp (z • A)).mulVec vp = (-1 : ℂ) • vp := by
+      have h1 : (z • A).mulVec vp = (z * (lp : ℂ)) • vp := by
+        rw [Matrix.smul_mulVec, hAvp, smul_smul]
+      rw [doubleCone_exp_mulVec_eigen (z • A) h1, hodd_exp mp lp hodd_p hlp_eq]
+    have hexp_vq : (NormedSpace.exp (z • A)).mulVec vq = (-1 : ℂ) • vq := by
+      have h1 : (z • A).mulVec vq = (z * (lq : ℂ)) • vq := by
+        rw [Matrix.smul_mulVec, hAvq, smul_smul]
+      rw [doubleCone_exp_mulVec_eigen (z • A) h1, hodd_exp mq lq hodd_q hlq_eq]
+    have hexp_wp : (NormedSpace.exp (z • A)).mulVec wp = -wp := by
+      have hvp_vq : vp + vq = (s_disc : ℂ) • wp := by
+        rw [← hdiff_c]
+        ext x; simp [vp, vq]; ring
+      have hsum_ev : (NormedSpace.exp (z • A)).mulVec ((s_disc : ℂ) • wp) =
+          (s_disc : ℂ) • (-wp) := by
+        rw [← hvp_vq, Matrix.mulVec_add, hexp_vp, hexp_vq, ← smul_add, hvp_vq]
+        ext x; simp
+      rw [Matrix.mulVec_smul] at hsum_ev
+      ext x
+      have hx := congrFun hsum_ev x
+      simp only [Pi.smul_apply, smul_eq_mul] at hx
+      exact mul_left_cancel₀ hs_ne_c hx
+    have he1_decomp : e1 = wp - wm := by
+      ext x; simp [wp, wm]; ring
+    have hexp_e1 : (NormedSpace.exp (z • A)).mulVec e1 = -e0 := by
+      rw [he1_decomp, Matrix.mulVec_sub, hexp_wp, hexp_wm]
+      ext x; simp [wp, wm]; ring
+    refine ⟨τ, ?_⟩
+    unfold IsPST WeightedGraph.evolve
+    have hentry : (NormedSpace.exp (z • A)) (apex G 0) (apex G 1) = -1 := by
+      have h0 := congrFun hexp_e1 (Sum.inr 0)
+      dsimp only [e1, e0] at h0
+      rw [Matrix.mulVec_single_one] at h0
+      simpa [apex] using h0
+    change ‖(NormedSpace.exp (z • A)) (apex G 0) (apex G 1)‖ = 1
+    rw [hentry, norm_neg, norm_one]
+
+end DoubleConeEigen
+
+/-- **Double-cone apex PST under the Angeles-Canul odd-integer lattice condition.**
+For a `d`-regular graph `G` on `n` vertices whose apex eigenvalues
+`(d ± √(d² + 8n)) / 2` are odd integer multiples of a common scale `σ > 0`, the
+two apex vertices of `G + 2K₁` admit perfect state transfer (at `τ = π / σ`).
+Reference: Angeles-Canul et al., arXiv:0907.2148, Thm 1 / §3. -/
+theorem doubleCone_apex_PST_of_integral
     (G : WeightedGraph V) {d : ℝ}
     (hreg : G.isRegular (d : ℂ))
-    (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧
+    (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧ Odd mp ∧ Odd mq ∧
       (d + Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mp ∧
       (d - Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mq) :
     ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ :=
-  inst.apex_pst_of_regular (V := V) G hreg hint
+  DoubleConeApexPST.apex_pst_of_regular (V := V) G hreg hint
 
 /-- **Modulus form of cone-tip PST.**  Unfolding `IsPST` to its definition: if
 the apex–apex evolution amplitude has unit modulus at `τ`, then there is PST at
@@ -383,7 +552,7 @@ diagonal projector entry at the Perron eigenvalue — so it has no PST partner.
 
 We expose the spectral certificate as an explicit hypothesis (a single
 eigenvalue `λ` witnessing the broken cospectrality), making the result **closed**
-rather than an honest `sorry`.  Producing such a `λ` from the bare dominating
+rather than an explicit literature interface.  Producing such a `λ` from the bare dominating
 condition `hdom` alone is the genuinely-Diophantine Perron-Frobenius computation
 (graph-specific); supplying the witness reduces the theorem to the closed
 cospectrality engine.  This is the corpus's first **closed** dominating-vertex

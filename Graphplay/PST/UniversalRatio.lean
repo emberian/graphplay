@@ -154,7 +154,7 @@ theorem phaseProj_mul (G : WeightedGraph V) (τ : ℝ) (c d : ℂ) :
     rw [hUU (Matrix.diagonal d₂ * (eigU G)ᴴ)]
   by_cases hcd : c = d
   · subst hcd
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     unfold phaseProj
     rw [key]
     have hsq : (fun i => (if phaseAt G τ i = c then (1 : ℂ) else 0)
@@ -162,7 +162,7 @@ theorem phaseProj_mul (G : WeightedGraph V) (τ : ℝ) (c d : ℂ) :
         = fun i => if phaseAt G τ i = c then (1 : ℂ) else 0 :=
       funext fun i => by by_cases hh : phaseAt G τ i = c <;> simp [hh]
     rw [hsq]
-  · rw [if_neg hcd]
+  · rw [ite_eq_right hcd]
     unfold phaseProj
     rw [key]
     have hzero : (fun i => (if phaseAt G τ i = c then (1 : ℂ) else 0)
@@ -192,9 +192,9 @@ theorem sum_phasePow_phaseProj_apply (G : WeightedGraph V) (τ : ℝ) (n : ℕ)
         * (eigU G x i * star (eigU G y i)))
       = (phaseAt G τ i) ^ n * (eigU G x i * star (eigU G y i)) := by
     rw [Finset.sum_eq_single (phaseAt G τ i)]
-    · rw [if_pos rfl, one_mul]
+    · rw [ite_eq_left rfl, one_mul]
     · intro c _ hne
-      rw [if_neg (fun hh => hne hh.symm), zero_mul, mul_zero]
+      rw [ite_eq_right (fun hh => hne hh.symm), zero_mul, mul_zero]
     · intro hnot
       exact absurd (Finset.mem_image_of_mem _ (Finset.mem_univ i)) hnot
   rw [hcollapse]
@@ -262,7 +262,7 @@ theorem phaseProj_leak_eq_zero (G : WeightedGraph V) (K : Finset V) {τ : ℝ}
     exact isKFractionalRevival_nat_mul G K τ hrev n k hk j hj
   · rw [phaseProj_apply]
     refine Finset.sum_eq_zero (fun i _ => ?_)
-    rw [if_neg (fun hh => hc (by
+    rw [ite_eq_right (fun hh => hc (by
         rw [← hh]; exact Finset.mem_image_of_mem _ (Finset.mem_univ i))),
       zero_mul]
 
@@ -276,9 +276,9 @@ theorem phaseProj_diag_eq (G : WeightedGraph V) (τ : ℝ) (c : ℂ) (k : V) :
   rw [phaseProj_apply, Complex.ofReal_sum]
   refine Finset.sum_congr rfl (fun i _ => ?_)
   by_cases hh : phaseAt G τ i = c
-  · rw [if_pos hh, if_pos hh, one_mul, Complex.star_def, Complex.mul_conj,
+  · rw [ite_eq_left hh, ite_eq_left hh, one_mul, Complex.star_def, Complex.mul_conj,
       Complex.normSq_eq_norm_sq]
-  · rw [if_neg hh, if_neg hh, zero_mul, Complex.ofReal_zero]
+  · rw [ite_eq_right hh, ite_eq_right hh, zero_mul, Complex.ofReal_zero]
 
 /-- A class supported at `k` (some eigenindex `i` of that phase has
 `(eigU)_{k,i} ≠ 0`) has strictly positive diagonal there: `(F_c)_{k,k} ≠ 0`. -/
@@ -290,9 +290,9 @@ theorem phaseProj_diag_ne_zero (G : WeightedGraph V) (τ : ℝ) {k i : V}
       if phaseAt G τ j = phaseAt G τ i then ‖eigU G k j‖ ^ 2 else 0 := by
     refine Finset.sum_pos' (fun j _ => ?_) ⟨i, Finset.mem_univ i, ?_⟩
     · by_cases hh : phaseAt G τ j = phaseAt G τ i
-      · rw [if_pos hh]; positivity
-      · rw [if_neg hh]
-    · rw [if_pos rfl]
+      · rw [ite_eq_left hh]; positivity
+      · rw [ite_eq_right hh]
+    · rw [ite_eq_left rfl]
       exact pow_pos (norm_pos_iff.mpr hne) 2
   exact ne_of_gt hpos
 
@@ -309,8 +309,8 @@ theorem phaseProj_col_inner (G : WeightedGraph V) (τ : ℝ) (c d : ℂ) (y z : 
   rw [h1, phaseProj_conjTranspose, phaseProj_mul,
     apply_ite (fun M : Matrix V V ℂ => M y z)]
   by_cases hcd : c = d
-  · rw [if_pos hcd, if_pos hcd]
-  · rw [if_neg hcd, if_neg hcd, Matrix.zero_apply]
+  · rw [ite_eq_left hcd, ite_eq_left hcd]
+  · rw [ite_eq_right hcd, ite_eq_right hcd, Matrix.zero_apply]
 
 /-- **At most `|K|` supported phase classes.**  Under `K`-fractional revival at
 `τ`, the phases `e^{-iτλ}` of the eigenindices supported on `K` take at most
@@ -379,9 +379,9 @@ theorem card_supportedClasses_le (G : WeightedGraph V) (K : Finset V) {τ : ℝ}
         then phaseProj G τ c₀.1 ((wit c₀).2) ((wit c).2) else 0)
         = g c₀ * phaseProj G τ c₀.1 ((wit c₀).2) ((wit c₀).2) := by
       rw [Finset.sum_eq_single c₀]
-      · rw [if_pos rfl]
+      · rw [ite_eq_left rfl]
       · intro c _ hne
-        rw [if_neg (fun hh => hne (Subtype.ext hh.symm)), mul_zero]
+        rw [ite_eq_right (fun hh => hne (Subtype.ext hh.symm)), mul_zero]
       · intro hc
         exact absurd (Finset.mem_univ c₀) hc
     rw [hsingle] at hS

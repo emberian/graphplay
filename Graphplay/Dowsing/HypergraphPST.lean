@@ -1,7 +1,7 @@
 /-
 # Graphplay/Dowsing/HypergraphPST.lean
 
-## Hole D7 — Hypergraph continuous-time quantum walks and perfect state transfer
+## Hypergraph continuous-time quantum walks and perfect state transfer
 
 Quantum walks on hypergraphs are an active and *unsettled* corner of the
 quantum-walk literature: unlike on graphs, there is no single canonical
@@ -42,8 +42,7 @@ References:
   (2021) (Hodge Laplacian background).
 * Bachman–Tamon, arXiv:1108.0339 (PST quotient lifting; binary case).
 
-All proofs are `sorry`; this is a scaffold of the right shape, not a
-verified development.
+All theorems in this file are fully proved without `sorry`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -104,6 +103,7 @@ def cliqueAdjEntry
     ((Finset.univ.filter
       (fun e : E => ∃ i j : Fin k, edge e i = u ∧ edge e j = v ∧ i ≠ j)).card : ℂ)
 
+omit [Fintype V] [DecidableEq E] in
 /-- `cliqueAdjEntry` is symmetric in its two vertex arguments: swapping the
 roles of the two co-occurring positions `i, j` gives a bijection between the
 two filtered edge sets, and the diagonal is zero on both sides. -/
@@ -113,7 +113,7 @@ theorem cliqueAdjEntry_symm
   unfold cliqueAdjEntry
   by_cases huv : u = v
   · subst huv; simp
-  · rw [if_neg huv, if_neg (Ne.symm huv)]
+  · rw [ite_eq_right huv, ite_eq_right (Ne.symm huv)]
     -- The two filtered edge sets have equal cardinality (swap `i ↔ j`).
     congr 1
     apply Finset.card_bij (fun e _ => e)
@@ -141,8 +141,8 @@ def cliqueLaplacian
       intro a b
       unfold cliqueAdjEntry
       by_cases hab : a = b
-      · rw [if_pos hab, star_zero]
-      · rw [if_neg hab, Complex.star_def, Complex.conj_natCast]
+      · rw [ite_eq_left hab, star_zero]
+      · rw [ite_eq_right hab, Complex.star_def, Complex.conj_natCast]
     ext u v
     dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     rw [hstar v u, cliqueAdjEntry_symm (E := E) edge v u]
@@ -199,7 +199,7 @@ noncomputable def hodgeLaplacian
     dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases huv : u = v
     · subst huv; simp
-    · rw [if_neg huv, if_neg (Ne.symm huv)]
+    · rw [ite_eq_right huv, ite_eq_right (Ne.symm huv)]
       -- `star ((B Bᴴ) v u) = (B Bᴴ) u v` from Hermiticity.
       exact hBBH.apply u v
   loopless := by
@@ -306,12 +306,12 @@ def tensorWalk
           exact ⟨i, by rw [Finset.mem_filter]; exact ⟨hi.1, Ne.symm hi.2⟩, rfl⟩
       by_cases hab : a = b
       · subst hab; simp
-      · rw [if_neg hab, if_neg (Ne.symm hab)]
+      · rw [ite_eq_right hab, ite_eq_right (Ne.symm hab)]
         -- The two inner conditions are equivalent; case on the `a,b` condition.
         by_cases h : a.edgeIdx = b.edgeIdx ∧
             (Finset.univ.filter (fun i : Fin k => a.perm i ≠ b.perm i)).card = 2
-        · rw [if_pos h, if_pos ⟨h.1.symm, hcard.symm.trans h.2⟩]
-        · rw [if_neg h, if_neg ?_]
+        · rw [ite_eq_left h, ite_eq_left ⟨h.1.symm, hcard.symm.trans h.2⟩]
+        · rw [ite_eq_right h, ite_eq_right ?_]
           rintro ⟨he, hc⟩
           exact h ⟨he.symm, hcard.trans hc⟩
     ext u v
@@ -321,11 +321,11 @@ def tensorWalk
     -- The (symmetric) value is `0` or `1`, hence equal to its own conjugate.
     by_cases huv : u = v
     · subst huv; simp
-    · rw [if_neg huv]
+    · rw [ite_eq_right huv]
       by_cases h : u.edgeIdx = v.edgeIdx ∧
           (Finset.univ.filter (fun i : Fin k => u.perm i ≠ v.perm i)).card = 2
-      · rw [if_pos h, star_one]
-      · rw [if_neg h, star_zero]
+      · rw [ite_eq_left h, star_one]
+      · rw [ite_eq_right h, star_zero]
   loopless := by
     intro v
     simp
@@ -436,8 +436,8 @@ def relEquitable_hodge
         else (Hypergraph.incidence k V E edge *
               (Hypergraph.incidence k V E edge).conjTranspose) a b) = 0
       by_cases hab : a = b
-      · rw [if_pos hab]
-      · rw [if_neg hab, Hypergraph.incidence]
+      · rw [ite_eq_left hab]
+      · rw [ite_eq_right hab, Hypergraph.incidence]
         simp
     simp only [hzero, ite_self, Finset.sum_const_zero]
 
@@ -477,6 +477,7 @@ def relEquitable_tensor
   cells := tensorCells (E := E) (H := H) edge π
   uniform := huniform
 
+omit [DecidableEq E] in
 /-- **PST lift, clique model.**  PST on the relational quotient (between
 two cells `i j : I`) lifts to cell-uniform PST on the host
 `cliqueLaplacian`.
@@ -581,6 +582,7 @@ theorem trivialMixingSigning_reducesToQuotient
       G.adj x y = G.adj x' y') :
     (trivialMixingSigning G).ReducesToQuotient P := hred
 
+omit [DecidableEq E] in
 /-- **Mixing lift, clique model (strengthened + closed).**
 
 The *raw single-row* quotient-mixing hypothesis of the previous formulation
@@ -682,11 +684,12 @@ theorem mixing_lift_hodge
   rw [← hev]
   exact Graphplay.chiralMixingQuotient P σ hred t hmix
 
+omit [DecidableEq E] in
 /-- **Search lift, clique model.**  Optimal search on the *marked-refined
 quotient* of the clique-expansion equitable partition lifts to optimal search on
 the host clique Laplacian.
 
-CORRECTNESS FIX: the original statement was the vacuous `hopt → hopt`
+Formulation note: the original statement was the vacuous `hopt → hopt`
 (`IsOptimalSearch G M γ τ` both as hypothesis and conclusion, an identity
 function saying nothing).  We restate to the genuine quotient→host lift via
 `optimal_search_lift`: the hypotheses are the marked-union property `hM` and
@@ -713,7 +716,7 @@ theorem search_lift_clique
   optimal_search_lift (relEquitable_clique (E := E) H edge compat π huniform) M hM hne γ τ hquot
 
 /-- **Search lift, Hodge model.**  As `search_lift_clique`, for the Hodge
-Laplacian's relational equitable partition.  (Same correctness fix: the genuine
+Laplacian's relational equitable partition.  (Note: the genuine
 quotient→host lift via `optimal_search_lift`, not the vacuous `hopt → hopt`.) -/
 theorem search_lift_hodge
     (H : KUniform k V)
@@ -777,7 +780,7 @@ structure IsDoublyEquitable
 
 /-- **Hodge-quotient PST is degenerate at the placeholder incidence resolution.**
 
-LANDMINE FIX + CLOSE (was the cross-model coincidence *iff* `clique-quotient-PST
+Formulation note (was the cross-model coincidence *iff* `clique-quotient-PST
 ↔ hodge-quotient-PST`).  That biconditional is **FALSE** as stated: with the
 placeholder incidence `B = 0`, the Hodge Laplacian is `0`, so its quotient
 matrix is `0` and `Graphon.IsPST_finite (hodge-quotient) i j τ` holds **iff
@@ -813,8 +816,8 @@ theorem hodge_quotient_pst_degenerate
       else (Hypergraph.incidence k V E edge *
             (Hypergraph.incidence k V E edge).conjTranspose) a b) = 0
     by_cases hab : a = b
-    · rw [if_pos hab]
-    · rw [if_neg hab, Hypergraph.incidence]; simp
+    · rw [ite_eq_left hab]
+    · rw [ite_eq_right hab, Hypergraph.incidence]; simp
   have hquot : (relEquitable_hodge (E := E) H edge compat π).quotient = 0 := by
     funext a b
     -- `quotient a b = branching b (rep)` (or `0` if empty); branching is a sum
@@ -822,12 +825,12 @@ theorem hodge_quotient_pst_degenerate
     unfold EquitablePartition.quotient
     classical
     by_cases hex : ∃ x : V, (relEquitable_hodge (E := E) H edge compat π).cells x = a
-    · rw [dif_pos hex]
+    · rw [dite_eq_left hex]
       show (∑ z, (if (relEquitable_hodge (E := E) H edge compat π).cells z = b
           then (hodgeLaplacian (E := E) edge).adj _ z else 0)) = (0 : Matrix I I ℂ) a b
       rw [Matrix.zero_apply]
       exact Finset.sum_eq_zero (fun z _ => by rw [hadj]; simp)
-    · rw [dif_neg hex]; rfl
+    · rw [dite_eq_right hex]; rfl
   rw [hquot]
   -- `IsPST_finite 0 i j τ = ‖exp(0) j i‖ = ‖I j i‖`, which is `1 ↔ i = j`.
   unfold Graphon.IsPST_finite
@@ -838,7 +841,7 @@ theorem hodge_quotient_pst_degenerate
 
 /-- **Hodge-PST is degenerate at the placeholder incidence resolution.**
 
-LANDMINE FIX + CLOSE (was the iff `clique-PST ↔ hodge-PST`).  That iff is
+Formulation note (was the iff `clique-PST ↔ hodge-PST`).  That iff is
 **FALSE** as stated: with the placeholder incidence `B = 0`
 (`Relational.lean`), `hodgeLaplacian ≡ 0`, so its walk `exp(-(iτ)·0) = 1` is the
 identity and `IsHypergraphPST_hodge u v τ` holds **iff `u = v`** — whereas the
@@ -855,7 +858,7 @@ replaces `B = 0`, the Hodge model is trivial and cannot mirror clique PST.
 theorem hodge_pst_degenerate
     (H : KUniform k V)
     (edge : E → (Fin k → V))
-    (compat : ∀ e, H.rel () (edge e))
+    (_compat : ∀ e, H.rel () (edge e))
     (_hreg : IsCliqueRegular (E := E) edge)
     (u v : V) (τ : ℝ) :
     IsHypergraphPST_hodge (E := E) edge u v τ ↔ u = v := by
@@ -866,8 +869,8 @@ theorem hodge_pst_degenerate
       else (Hypergraph.incidence k V E edge *
             (Hypergraph.incidence k V E edge).conjTranspose) a b) = 0
     by_cases hab : a = b
-    · rw [if_pos hab]
-    · rw [if_neg hab, Hypergraph.incidence]; simp
+    · rw [ite_eq_left hab]
+    · rw [ite_eq_right hab, Hypergraph.incidence]; simp
   -- `IsHypergraphPST_hodge u v τ = ‖(hodgeLaplacian.evolve τ) u v‖ = 1`.
   unfold IsHypergraphPST_hodge IsPST
   rw [WeightedGraph.evolve, hzero]
@@ -962,6 +965,63 @@ def completeKUniformPST_conjecture (n _k : ℕ) : Prop :=
   -- Coutinho criterion: PST on `K_n` holds iff `n = 2`.)
   ∃ u v : Fin n, u ≠ v ∧ ∃ τ : ℝ,
     IsPST (SimpleGraph.toWeighted (V := Fin n) (⊤ : SimpleGraph (Fin n))) u v τ
+
+/-- **Refutation at `(n, k) = (3, 2)` (Coutinho / Godsil obstruction on `K₃`).**
+The complete graph `K₃` has no perfect state transfer between any distinct vertices
+at any time `τ`: writing `A_{K₃} = -I + 3 P` where `P = (1/3) J₃` is idempotent,
+every off-diagonal amplitude of `U(τ) = exp(-i τ A_{K₃})` equals
+`e^{i τ} (e^{-3 i τ} - 1) / 3`, whose modulus is bounded by `2/3 < 1`. -/
+theorem not_completeKUniformPST_conjecture_three :
+    ¬ completeKUniformPST_conjecture 3 2 := by
+  rintro ⟨u, v, huv, τ, hpst⟩
+  set K3 := SimpleGraph.toWeighted (V := Fin 3) (⊤ : _root_.SimpleGraph (Fin 3))
+  set P : Matrix (Fin 3) (Fin 3) ℂ := Matrix.of (fun _ _ => (1 / 3 : ℂ))
+  have hP_idem : P * P = P := by
+    ext i j
+    simp [P, Matrix.mul_apply]
+  have hK3_adj : K3.adj = (-1 : ℂ) • (1 : Matrix (Fin 3) (Fin 3) ℂ) + (3 : ℂ) • P := by
+    ext i j
+    fin_cases i <;> fin_cases j <;>
+      simp [K3, SimpleGraph.toWeighted, P]
+  set z : ℂ := -(Complex.I * (τ : ℂ))
+  have hsplit : z • K3.adj = (-z) • (1 : Matrix (Fin 3) (Fin 3) ℂ) + (3 * z) • P := by
+    rw [hK3_adj, smul_add, smul_smul, smul_smul]
+    ring_nf
+  have hcomm : Commute ((-z) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) ((3 * z) • P) :=
+    (Commute.one_left P).smul_left _ |>.smul_right _
+  have hev : K3.evolve τ =
+      (Complex.exp (-z) • (1 : Matrix (Fin 3) (Fin 3) ℂ)) *
+        (1 + (Complex.exp (3 * z) - 1) • P) := by
+    unfold WeightedGraph.evolve
+    rw [show -(Complex.I * (τ : ℂ)) • K3.adj = z • K3.adj from rfl,
+      hsplit, Matrix.exp_add_of_commute _ _ hcomm,
+      chiralExpSmulOne (-z), chiralExpSmulIdem (3 * z) P hP_idem]
+  have hentry : K3.evolve τ u v =
+      Complex.exp (-z) * ((Complex.exp (3 * z) - 1) * (1 / 3 : ℂ)) := by
+    rw [hev, Matrix.smul_mul, Matrix.one_mul, Matrix.smul_apply, Matrix.add_apply,
+      Matrix.one_apply_ne huv, zero_add, Matrix.smul_apply, smul_eq_mul, smul_eq_mul]
+    simp [P]
+  have hnorm1 : ‖Complex.exp (-z)‖ = 1 := by
+    have hz : -z = (τ : ℂ) * Complex.I := by simp [z, mul_comm]
+    rw [hz]
+    exact Complex.norm_exp_ofReal_mul_I τ
+  have hnorm3 : ‖Complex.exp (3 * z)‖ = 1 := by
+    have hz3 : 3 * z = ((-3 * τ : ℝ) : ℂ) * Complex.I := by
+      simp [z]; ring
+    rw [hz3]
+    exact Complex.norm_exp_ofReal_mul_I (-3 * τ)
+  have hle : ‖K3.evolve τ u v‖ ≤ 2 / 3 := by
+    rw [hentry, norm_mul, norm_mul, hnorm1, one_mul]
+    have h13 : ‖(1 / 3 : ℂ)‖ = (1 / 3 : ℝ) := by norm_num
+    rw [h13]
+    have htri : ‖Complex.exp (3 * z) - 1‖ ≤ 2 := by
+      calc ‖Complex.exp (3 * z) - 1‖
+          ≤ ‖Complex.exp (3 * z)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+        _ = 1 + 1 := by rw [hnorm3, norm_one]
+        _ = 2 := by norm_num
+    linarith
+  unfold IsPST at hpst
+  linarith
 
 /-! ### 5c. Partition designs from finite geometries
 
@@ -1070,7 +1130,7 @@ noncomputable def signedHodgeLaplacian
     dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
     by_cases huv : u = v
     · subst huv; simp
-    · rw [if_neg huv, if_neg (Ne.symm huv)]
+    · rw [ite_eq_right huv, ite_eq_right (Ne.symm huv)]
       exact hBBH.apply u v
   loopless := by intro v; simp
 

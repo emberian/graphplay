@@ -94,10 +94,7 @@ def gridMap : CombinatorialMap V D where
     -- σ moves the vertex by a nonzero step (in Fin 4 × Fin 4 each step is
     -- nonzero), so it cannot fix a dart.
     have : σ_fun (v, d) = (v, d) := h
-    fin_cases d <;> simp [σ_fun, step, opp] at this <;>
-      (rcases this with ⟨h1, h2⟩; revert h1 h2;
-       rcases v with ⟨⟨a, ha⟩, ⟨b, hb⟩⟩;
-       interval_cases a <;> interval_cases b <;> decide)
+    fin_cases d <;> simp [σ_fun, step, opp] at this
   vert := fun x => x.1
   vert_rot := by intro e; rfl
 
@@ -112,14 +109,57 @@ example : gridMap.numEdges = 32 := by decide
 /-- The dart set has 64 elements (16 vertices × 4 directions). -/
 example : Fintype.card D = 64 := by decide
 
-/-- Genus = 1 (torus).  This relies on `numFaces = 16`, established by
-`native_decide` (the `cycleFactorsFinset` reduction is too heavy for the
-kernel's `decide`). -/
+/-- The quadrilateral face 4-cycle rooted at vertex `v` in direction `0`:
+traverses `(v, 0) → (v + (1, 0), 3) → (v + (1, -1), 2) → (v + (0, -1), 1)`. -/
+def quad (v : V) : Equiv.Perm D :=
+  [(v, (0 : Dir)), (v + (1, 0), (3 : Dir)),
+   (v + (1, -1), (2 : Dir)), (v + (0, -1), (1 : Dir))].formPerm
+
+theorem quad_isCycle (v : V) : (quad v).IsCycle := by
+  refine List.isCycle_formPerm ?_ (by simp)
+  simp [Prod.ext_iff]
+
+/-- All 16 quadrilateral faces of the 4×4 toroidal grid. -/
+def faceList : List (Equiv.Perm D) :=
+  ((List.finRange 4).product (List.finRange 4)).map quad
+
+theorem faceList_nodup : faceList.Nodup := by decide
+
+theorem faceList_isCycle : ∀ f ∈ faceList, f.IsCycle := by
+  intro f hf
+  rcases List.mem_map.mp hf with ⟨v, _, rfl⟩
+  exact quad_isCycle v
+
+instance : DecidableRel (fun f g : Equiv.Perm D => ∀ x : D, f x = x ∨ g x = x) :=
+  fun f g => inferInstanceAs (Decidable (∀ x : D, f x = x ∨ g x = x))
+
+set_option maxRecDepth 16384 in
+theorem faceList_pairwise_disjoint : faceList.Pairwise Equiv.Perm.Disjoint := by
+  have h : faceList.Pairwise (fun f g => ∀ x : D, f x = x ∨ g x = x) := by decide +kernel
+  exact h.imp fun hfg => hfg
+
+set_option maxRecDepth 16384 in
+theorem faceList_prod : faceList.prod = gridMap.facePerm :=
+  Equiv.ext (by decide +kernel : ∀ x : D, faceList.prod x = gridMap.facePerm x)
+
+theorem grid_faceCycles : gridMap.faceCycles = faceList.toFinset :=
+  (Equiv.Perm.cycleFactorsFinset_eq_list_toFinset faceList_nodup).mpr
+    ⟨faceList_isCycle, faceList_pairwise_disjoint, faceList_prod⟩
+
+theorem grid_numFaces : gridMap.numFaces = 16 := by
+  unfold CombinatorialMap.numFaces
+  have h1 : gridMap.faceCycles.card = 16 := by
+    rw [grid_faceCycles, List.toFinset_card_of_nodup faceList_nodup]
+    decide
+  have h2 : gridMap.faceFixedPoints.card = 0 := by decide
+  rw [h1, h2]
+
+/-- Genus = 1 (torus), verified via explicit cycle-factor decomposition of the 16 quadrilateral faces. -/
 theorem grid_genus_one : gridMap.genus = 1 := by
-  have hF : gridMap.numFaces = 16 := by native_decide
+  have hV : gridMap.numVertices = 16 := by decide
+  have hE : gridMap.numEdges = 32 := by decide
   unfold CombinatorialMap.genus CombinatorialMap.eulerChar
-    CombinatorialMap.numVertices CombinatorialMap.numEdges
-  rw [hF]
+  rw [hV, hE, grid_numFaces]
   norm_num
 
 /-- Heawood-bound connection (`Graphplay/Bundle.lean`): on the torus

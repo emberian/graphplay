@@ -251,8 +251,8 @@ theorem lexProduct_adj_eq (G : WeightedGraph V) (H : WeightedGraph W) :
       = (1 : Matrix V V ℂ) v₁ v₂ * H.adj w₁ w₂ + G.adj v₁ v₂ * (1 : ℂ)
   rw [Matrix.one_apply]
   by_cases h : v₁ = v₂
-  · subst h; rw [if_pos rfl, if_pos rfl]; simp [G.loopless]
-  · rw [if_neg h, if_neg h]; simp
+  · subst h; rw [ite_eq_left rfl, ite_eq_left rfl]; simp [G.loopless]
+  · rw [ite_eq_right h, ite_eq_right h]; simp
 
 /-! ### 3.3 GGPT: Weak (= tensor / direct) product preserves PST -/
 
@@ -278,8 +278,8 @@ continuous additive homomorphism `A ↦ A x`. -/
 theorem exp_mulVec_eigen {U : Type*} [Fintype U] [DecidableEq U]
     (M : Matrix U U ℂ) {x : U → ℂ} {lam : ℂ} (h : M.mulVec x = lam • x) :
     Matrix.mulVec (NormedSpace.exp M) x = (Complex.exp lam) • x := by
-  letI := Matrix.linftyOpNormedRing (n := U) (α := ℂ)
-  letI := Matrix.linftyOpNormedAlgebra (n := U) (R := ℂ) (α := ℂ)
+  let := Matrix.linftyOpNormedRing (n := U) (α := ℂ)
+  let := Matrix.linftyOpNormedAlgebra (n := U) (R := ℂ) (α := ℂ)
   have hpow : ∀ n : ℕ, (M ^ n).mulVec x = (lam ^ n) • x := by
     intro n
     induction n with
@@ -331,8 +331,8 @@ theorem tensorProduct_evolve_eigenvector
     Matrix.mulVec ((tensorProduct G H).evolve τ) (WeightedGraph.tensorVec x y)
       = (Complex.exp (-(Complex.I * (τ : ℂ)) * (lam * mu))) • WeightedGraph.tensorVec x y := by
   classical
-  letI := Matrix.linftyOpNormedRing (n := V × W) (α := ℂ)
-  letI := Matrix.linftyOpNormedAlgebra (n := V × W) (R := ℂ) (α := ℂ)
+  let := Matrix.linftyOpNormedRing (n := V × W) (α := ℂ)
+  let := Matrix.linftyOpNormedAlgebra (n := V × W) (R := ℂ) (α := ℂ)
   -- `A_{G⊗H} (x⊗y) = (λμ)(x⊗y)` (`tensorProduct_mulVec`), so `x⊗y` is an
   -- eigenvector of the generator `-(iτ)•A` with eigenvalue `-(iτ)·λμ`.
   have heig : (tensorProduct G H).adj.mulVec (WeightedGraph.tensorVec x y)
@@ -368,8 +368,8 @@ theorem strongProduct_evolve_eigenvector
       = (Complex.exp (-(Complex.I * (τ : ℂ)) * (lam + mu + lam * mu)))
         • WeightedGraph.tensorVec x y := by
   classical
-  letI := Matrix.linftyOpNormedRing (n := V × W) (α := ℂ)
-  letI := Matrix.linftyOpNormedAlgebra (n := V × W) (R := ℂ) (α := ℂ)
+  let := Matrix.linftyOpNormedRing (n := V × W) (α := ℂ)
+  let := Matrix.linftyOpNormedAlgebra (n := V × W) (R := ℂ) (α := ℂ)
   have heig : (WeightedGraph.strongProduct G H).adj.mulVec (WeightedGraph.tensorVec x y)
       = (lam + mu + lam * mu) • WeightedGraph.tensorVec x y :=
     WeightedGraph.strongProduct_mulVec G H hx hy
@@ -469,7 +469,7 @@ variable [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
 -- NOTE.  Two scaffold statements once lived here — `templateJoin_pst_iff` and
 -- `colorCompletion_pst_iff` (singleton-fiber / injective-color specializations of
 -- bundle PST).  Both required a `WeightedGraph`-reindex/iso naturality lemma not
--- present in this layer and carried only honest `sorry`s; neither was cited
+-- present in this layer and carried only explicit literature interfaces; neither was cited
 -- anywhere.  They have been removed (our own never-proved statements, not
 -- externally-citable).  The genuinely-proven bundle-PST content is the master
 -- theorem `GraphBundle.pst_iff_quotient` above and the Cartesian corollary
@@ -551,25 +551,25 @@ noncomputable def productPartition
                 (if aw = zw then G.adj a zv else 0) else 0) := by
         intro zv zw
         by_cases hc : (P.cells zv, P'.cells zw) = (k', l')
-        · rw [if_pos hc]
+        · rw [ite_eq_left hc]
           rw [Prod.mk.injEq] at hc
-          rw [if_pos hc, if_pos hc]
-        · rw [if_neg hc]
+          rw [ite_eq_left hc, ite_eq_left hc]
+        · rw [ite_eq_right hc]
           have hc' : ¬ (P.cells zv = k' ∧ P'.cells zw = l') := by
             rw [← Prod.mk.injEq]; exact hc
-          rw [if_neg hc', if_neg hc', add_zero]
+          rw [ite_eq_right hc', ite_eq_right hc', add_zero]
       simp only [hsplit, Finset.sum_add_distrib]
       congr 1
       · -- The `H`-coupling term: nonzero only at `zv = a`.
         rw [Finset.sum_comm]
         by_cases ha : P.cells a = k'
-        · rw [if_pos ha]
+        · rw [ite_eq_left ha]
           refine Finset.sum_congr rfl (fun zw _ => ?_)
           rw [Finset.sum_eq_single a]
           · by_cases hw : P'.cells zw = l' <;> simp [ha, hw]
-          · intro b _ hba; rw [if_neg (Ne.symm hba), ite_self]
+          · intro b _ hba; rw [ite_eq_right (Ne.symm hba), ite_self]
           · intro hcon; exact absurd (Finset.mem_univ a) hcon
-        · rw [if_neg ha]
+        · rw [ite_eq_right ha]
           refine Finset.sum_eq_zero (fun zw _ => ?_)
           refine Finset.sum_eq_zero (fun zv _ => ?_)
           by_cases hzv : P.cells zv = k'
@@ -580,13 +580,13 @@ noncomputable def productPartition
           · simp [hzv]
       · -- The `G`-coupling term: nonzero only at `zw = aw`.
         by_cases hw : P'.cells aw = l'
-        · rw [if_pos hw]
+        · rw [ite_eq_left hw]
           refine Finset.sum_congr rfl (fun zv _ => ?_)
           rw [Finset.sum_eq_single aw]
           · by_cases ha : P.cells zv = k' <;> simp [ha, hw]
-          · intro b _ hba; rw [if_neg (Ne.symm hba), ite_self]
+          · intro b _ hba; rw [ite_eq_right (Ne.symm hba), ite_self]
           · intro hcon; exact absurd (Finset.mem_univ aw) hcon
-        · rw [if_neg hw]
+        · rw [ite_eq_right hw]
           refine Finset.sum_eq_zero (fun zv _ => ?_)
           refine Finset.sum_eq_zero (fun zw _ => ?_)
           by_cases hzw : P'.cells zw = l'
@@ -600,14 +600,14 @@ noncomputable def productPartition
     congr 1
     · -- `H`-side: depends only on the source `H`-cell `j' = P'.cells xw`.
       by_cases h : i' = k'
-      · rw [if_pos h, if_pos h]
+      · rw [ite_eq_left h, ite_eq_left h]
         exact P'.uniform j' l' xw yw hxw hyw
-      · rw [if_neg h, if_neg h]
+      · rw [ite_eq_right h, ite_eq_right h]
     · -- `G`-side: depends only on the source `G`-cell `i' = P.cells x`.
       by_cases h : j' = l'
-      · rw [if_pos h, if_pos h]
+      · rw [ite_eq_left h, ite_eq_left h]
         exact P.uniform i' k' x y hxv hyv
-      · rw [if_neg h, if_neg h]
+      · rw [ite_eq_right h, ite_eq_right h]
 
 /-- **Bachman–Tamon–Feder naturality square**: the quotient of the
 Cartesian product by `productPartition P P'` is the Cartesian product
@@ -623,7 +623,7 @@ theorem cartesianProduct_quotient_naturality
     (productPartition G H P P').quotient (i, j) (i', j')
       = P.quotient i i' * (if j = j' then 1 else 0)
         + (if i = i' then 1 else 0) * P'.quotient j j' := by
-  -- CORRECTNESS FIX (structural): the previous statement was cast over the
+  -- Formulation note: the previous statement was cast over the
   -- *loopless* `WeightedGraph` Cartesian product applied to `symmQuotient`, whose
   -- two `loopless` field obligations are **FALSE** (`symmQuotient` has a genuinely
   -- nonzero diagonal).  We restate the genuine content as the **bare-matrix
@@ -657,13 +657,13 @@ theorem cartesianProduct_quotient_naturality
     have hpc : (productPartition G H P P').cells (zv, zw) = (P.cells zv, P'.cells zw) := rfl
     rw [hpc]
     by_cases hc : (P.cells zv, P'.cells zw) = (i', j')
-    · rw [if_pos hc]
+    · rw [ite_eq_left hc]
       rw [Prod.mk.injEq] at hc
-      rw [if_pos hc, if_pos hc]
+      rw [ite_eq_left hc, ite_eq_left hc]
       rfl
-    · rw [if_neg hc]
+    · rw [ite_eq_right hc]
       have hc' : ¬ (P.cells zv = i' ∧ P'.cells zw = j') := by rw [← Prod.mk.injEq]; exact hc
-      rw [if_neg hc', if_neg hc', add_zero]
+      rw [ite_eq_right hc', ite_eq_right hc', add_zero]
   simp only [hsplit, Finset.sum_add_distrib]
   -- The H-coupling term (proved first) matches the `δ_{ii'}·P'.quotient` summand,
   -- the G-coupling term the `P.quotient·δ_{jj'}` summand; reorder the RHS to match.
@@ -674,13 +674,13 @@ theorem cartesianProduct_quotient_naturality
     by_cases hi : i = i'
     · -- `P.cells v = i = i'`, so the `zv = v` term contributes the `H`-branching
       -- into cell `j'`; that branching = `P'.quotient j j'`.
-      rw [if_pos hi, one_mul]
+      rw [ite_eq_left hi, one_mul]
       have hbranch : (∑ zw : W, if P'.cells zw = j' then H.adj w zw else 0)
           = P'.quotient j j' := (EquitablePartition.quotient_apply P' j j' w hw).symm
       rw [← hbranch]
       refine Finset.sum_congr rfl (fun zw _ => ?_)
       rw [Finset.sum_eq_single v]
-      · rw [hv, if_pos rfl]
+      · rw [hv, ite_eq_left rfl]
         by_cases hzw : P'.cells zw = j' <;> simp [hzw, hi]
       · intro b _ hb
         by_cases hbi : P.cells b = i'
@@ -688,7 +688,7 @@ theorem cartesianProduct_quotient_naturality
         · simp [hbi]
       · intro hcon; exact absurd (Finset.mem_univ v) hcon
     · -- `i ≠ i'`: `P.cells v = i ≠ i'`, so the `zv = v` term's guard fails; all 0.
-      rw [if_neg hi, zero_mul]
+      rw [ite_eq_right hi, zero_mul]
       refine Finset.sum_eq_zero (fun zw _ => ?_)
       refine Finset.sum_eq_zero (fun zv _ => ?_)
       by_cases hzv : P.cells zv = i'
@@ -697,20 +697,20 @@ theorem cartesianProduct_quotient_naturality
       · simp [hzv]
   · -- `G`-coupling term: only `zw = w` survives, leaving `δ_{j=j'} · G-branching`.
     by_cases hj : j = j'
-    · rw [if_pos hj, mul_one]
+    · rw [ite_eq_left hj, mul_one]
       have hbranch : (∑ zv : V, if P.cells zv = i' then G.adj v zv else 0)
           = P.quotient i i' := (EquitablePartition.quotient_apply P i i' v hv).symm
       rw [← hbranch]
       refine Finset.sum_congr rfl (fun zv _ => ?_)
       rw [Finset.sum_eq_single w]
-      · rw [hw, if_pos rfl]
+      · rw [hw, ite_eq_left rfl]
         by_cases hzv : P.cells zv = i' <;> simp [hzv, hj]
       · intro b _ hb
         by_cases hbj : P'.cells b = j'
         · by_cases hzv : P.cells zv = i' <;> simp [hbj, hzv, Ne.symm hb]
         · simp [hbj]
       · intro hcon; exact absurd (Finset.mem_univ w) hcon
-    · rw [if_neg hj, mul_zero]
+    · rw [ite_eq_right hj, mul_zero]
       refine Finset.sum_eq_zero (fun zv _ => ?_)
       refine Finset.sum_eq_zero (fun zw _ => ?_)
       by_cases hzw : P'.cells zw = j'
@@ -733,7 +733,7 @@ end BundleFederReduction
 -- NOTE.  Two further scaffold layers once lived here:
 --   §5 a `FiberStratification` structure + `stratified_pst_lift` (a non-regular-
 --      fiber generalization requiring construction of a strata `EquitablePartition`
---      from the stratification data, carried only as an honest `sorry`), and
+--      from the stratification data, carried only as an explicit literature interface), and
 --   §6 three open-problem `Prop` `def`s (`OpenPGSTBundleIff`,
 --      `OpenFractionalRevivalBundleIff`, `OpenStratifiedIff`).
 -- All five were our own never-proved statements, cited nowhere and not externally

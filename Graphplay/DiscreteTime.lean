@@ -142,7 +142,7 @@ theorem szCoinAmp_normSq_sum (G : WeightedGraph V) (x : V)
     intro y
     rw [szCoinAmp_conj]
     unfold szCoinAmp
-    rw [if_neg hx]
+    rw [ite_eq_right hx]
     rw [← Complex.ofReal_mul]
     congr 1
     have hnn : (0:ℝ) ≤ ‖G.adj x y‖ / G.szMagRowSum x := by positivity
@@ -179,7 +179,7 @@ theorem szReflectionProj_isHermitian (G : WeightedGraph V) :
   ext p q
   simp only [Matrix.conjTranspose_apply, szReflectionProj]
   by_cases h : q.1 = p.1
-  · rw [if_pos h, if_pos h.symm]
+  · rw [ite_eq_left h, ite_eq_left h.symm]
     rw [h, star_mul']
     rw [show star (G.szCoinAmp p.1 q.2) = (starRingEnd ℂ) (G.szCoinAmp p.1 q.2) from rfl,
       szCoinAmp_conj]
@@ -187,7 +187,7 @@ theorem szReflectionProj_isHermitian (G : WeightedGraph V) :
         = (starRingEnd ℂ) ((starRingEnd ℂ) (G.szCoinAmp p.1 p.2)) from rfl,
       szCoinAmp_conj, szCoinAmp_conj]
     ring
-  · rw [if_neg h, if_neg (fun hc => h hc.symm), star_zero]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
 
 /-- **The Szegedy projector is idempotent**: `Π · Π = Π`.  The blocks for
 distinct tail vertices `x` are orthogonal, and within each block
@@ -204,22 +204,22 @@ theorem szReflectionProj_idem (G : WeightedGraph V) :
     by_cases hD : G.szMagRowSum p.1 = 0
     · -- Degenerate block: every coin amplitude at `p.1` is zero.
       have hzero : ∀ y, G.szCoinAmp p.1 y = 0 := by
-        intro y; unfold szCoinAmp; rw [if_pos hD]
+        intro y; unfold szCoinAmp; rw [ite_eq_left hD]
       -- RHS `Π p q = 0`, and every summand of the LHS is `0`.
       have hrhs : G.szReflectionProj p q = 0 := by
         unfold szReflectionProj
-        rw [if_pos hpq, hzero, zero_mul]
+        rw [ite_eq_left hpq, hzero, zero_mul]
       rw [hrhs]
       apply Finset.sum_eq_zero
       intro r _
       have hpr : G.szReflectionProj p r = 0 := by
         unfold szReflectionProj
         by_cases h1 : p.1 = r.1
-        · rw [if_pos h1, hzero, zero_mul]
-        · rw [if_neg h1]
+        · rw [ite_eq_left h1, hzero, zero_mul]
+        · rw [ite_eq_right h1]
       rw [hpr, zero_mul]
     · -- Nondegenerate block: sum collapses to `φ_{p.1}(p.2)·φ_{p.1}(q.2)`.
-      rw [szReflectionProj, if_pos hpq, szCoinAmp_conj]
+      rw [szReflectionProj, ite_eq_left hpq, szCoinAmp_conj]
       have hterm : ∀ r : V × V,
           G.szReflectionProj p r * G.szReflectionProj r q
             = if p.1 = r.1 then
@@ -230,12 +230,12 @@ theorem szReflectionProj_idem (G : WeightedGraph V) :
         unfold szReflectionProj
         by_cases h1 : p.1 = r.1
         · have h2 : r.1 = q.1 := by rw [← h1, hpq]
-          rw [if_pos h1, if_pos h2, if_pos h1]
+          rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left h1]
           -- align `φ_{r.1}` with `φ_{p.1}` via h1; rewrite only the `q.2` conj.
           rw [← h1]
           rw [szCoinAmp_conj (G := G) (x := p.1) (y := q.2)]
           ring
-        · rw [if_neg h1, zero_mul, if_neg h1]
+        · rw [ite_eq_right h1, zero_mul, ite_eq_right h1]
       rw [Finset.sum_congr rfl (fun r _ => hterm r)]
       -- Reindex: the `if p.1 = r.1` selects `r.1 = p.1`, then sum over `r.2`.
       rw [Fintype.sum_prod_type]
@@ -249,23 +249,23 @@ theorem szReflectionProj_idem (G : WeightedGraph V) :
             else 0 := by
         intro a
         by_cases ha : p.1 = a
-        · simp only [if_pos ha, Finset.mul_sum]
-        · simp only [if_neg ha, Finset.sum_const_zero]
+        · simp only [ite_eq_left ha, Finset.mul_sum]
+        · simp only [ite_eq_right ha, Finset.sum_const_zero]
       rw [Finset.sum_congr rfl (fun a _ => collapse a)]
       rw [Finset.sum_ite_eq Finset.univ p.1
         (fun _ => (G.szCoinAmp p.1 p.2 * G.szCoinAmp p.1 q.2)
           * ∑ b, (G.szCoinAmp p.1 b * (starRingEnd ℂ) (G.szCoinAmp p.1 b)))]
-      rw [if_pos (Finset.mem_univ p.1)]
+      rw [ite_eq_left (Finset.mem_univ p.1)]
       rw [szCoinAmp_normSq_sum G p.1 hD, mul_one]
   · -- Off-block: `Π p q = 0` and every summand vanishes.
-    rw [szReflectionProj, if_neg hpq]
+    rw [szReflectionProj, ite_eq_right hpq]
     rw [Finset.sum_eq_zero]
     intro r _
     rw [szReflectionProj, szReflectionProj]
     by_cases h1 : p.1 = r.1
     · have h2 : ¬ r.1 = q.1 := fun hc => hpq (h1.trans hc)
-      rw [if_neg h2, mul_zero]
-    · rw [if_neg h1, zero_mul]
+      rw [ite_eq_right h2, mul_zero]
+    · rw [ite_eq_right h1, zero_mul]
 
 /-- The Szegedy reflection operator `R = 2 Π − I`. -/
 noncomputable def szReflection (G : WeightedGraph V) :
@@ -314,8 +314,8 @@ theorem szSwap_isHermitian (V : Type u) [Fintype V] [DecidableEq V] :
   ext p q
   simp only [Matrix.conjTranspose_apply, szSwap]
   by_cases h : q.1 = p.2 ∧ q.2 = p.1
-  · rw [if_pos h, if_pos ⟨h.2.symm, h.1.symm⟩, star_one]
-  · rw [if_neg h, if_neg (fun hc => h ⟨hc.2.symm, hc.1.symm⟩), star_zero]
+  · rw [ite_eq_left h, ite_eq_left ⟨h.2.symm, h.1.symm⟩, star_one]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h ⟨hc.2.symm, hc.1.symm⟩), star_zero]
 
 /-- The swap is an **involution**: `S · S = I`. -/
 theorem szSwap_mul_self (V : Type u) [Fintype V] [DecidableEq V] :
@@ -326,16 +326,16 @@ theorem szSwap_mul_self (V : Type u) [Fintype V] [DecidableEq V] :
   · show szSwap V p (p.2, p.1) * szSwap V (p.2, p.1) q = (1 : Matrix _ _ ℂ) p q
     have hfst : szSwap V p (p.2, p.1) = 1 := by
       show (if p.1 = (p.2, p.1).2 ∧ p.2 = (p.2, p.1).1 then (1:ℂ) else 0) = 1
-      rw [if_pos ⟨rfl, rfl⟩]
+      rw [ite_eq_left ⟨rfl, rfl⟩]
     rw [hfst, one_mul]
     simp only [szSwap, Matrix.one_apply]
     by_cases hq : p.2 = q.2 ∧ p.1 = q.1
-    · rw [if_pos hq, if_pos (Prod.ext hq.2 hq.1)]
-    · rw [if_neg hq, if_neg (fun h => hq ⟨by rw [h], by rw [h]⟩)]
+    · rw [ite_eq_left hq, ite_eq_left (Prod.ext hq.2 hq.1)]
+    · rw [ite_eq_right hq, ite_eq_right (fun h => hq ⟨by rw [h], by rw [h]⟩)]
   · intro r _ hr
     have hne : ¬ (p.1 = r.2 ∧ p.2 = r.1) := by
       rintro ⟨h1, h2⟩; exact hr (Prod.ext h2.symm h1.symm)
-    simp only [szSwap, hne, if_false, zero_mul]
+    simp only [szSwap, hne, ite_false, zero_mul]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- **The Szegedy walk operator.**  One step of the discrete-time quantum
@@ -479,6 +479,7 @@ that is manifestly unitary without any port-bijectivity hypothesis.  Its
 unitarity `GroverWalk_unitary` is therefore unconditional (beyond `Nonempty V`,
 needed only to keep the Grover normalisation `2/|V|` finite). -/
 
+omit [DecidableEq C] in
 /-- `(coin ⊗ I)ᴴ · (coin ⊗ I) = (coinᴴ · coin) ⊗ I`: the conjugate-transpose
 of a coin-tensor-identity composed with itself is the coin Gram matrix tensored
 with the identity.  Proved entrywise, the arc sum factoring through the single
@@ -492,25 +493,25 @@ theorem coinTensorI_conjTranspose_mul_aux (coin : Matrix C C ℂ) :
         = (if p.2 = q.2 then (coinᴴ * coin) p.1 q.1 else 0) from rfl]
   rw [Fintype.sum_prod_type]
   by_cases hpq : p.2 = q.2
-  · rw [if_pos hpq, Matrix.mul_apply]
+  · rw [ite_eq_left hpq, Matrix.mul_apply]
     apply Finset.sum_congr rfl
     intro c _
     rw [Finset.sum_eq_single p.2]
     · have e1 : (coinTensorI coin V)ᴴ p (c, p.2) = star (coin c p.1) := by
         rw [Matrix.conjTranspose_apply]
         show star (if (c, p.2).2 = p.2 then coin (c, p.2).1 p.1 else 0) = _
-        rw [if_pos rfl]
+        rw [ite_eq_left rfl]
       have e2 : (coinTensorI coin V) (c, p.2) q = coin c q.1 := by
         show (if (c, p.2).2 = q.2 then coin (c, p.2).1 q.1 else 0) = _
-        rw [if_pos hpq]
+        rw [ite_eq_left hpq]
       rw [e1, e2, Matrix.conjTranspose_apply]
     · intro w _ hw
       have : (coinTensorI coin V) (c, w) q = 0 := by
         show (if (c, w).2 = q.2 then coin (c, w).1 q.1 else 0) = 0
-        rw [if_neg (fun h : w = q.2 => hw (h.trans hpq.symm))]
+        rw [ite_eq_right (fun h : w = q.2 => hw (h.trans hpq.symm))]
       rw [this, mul_zero]
     · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [if_neg hpq]
+  · rw [ite_eq_right hpq]
     apply Finset.sum_eq_zero
     intro c _
     apply Finset.sum_eq_zero
@@ -519,23 +520,24 @@ theorem coinTensorI_conjTranspose_mul_aux (coin : Matrix C C ℂ) :
     · have h1 : (coinTensorI coin V)ᴴ p (c, w) = 0 := by
         rw [Matrix.conjTranspose_apply]
         show star (if (c, w).2 = p.2 then coin (c, w).1 p.1 else 0) = 0
-        rw [if_neg (fun h : w = p.2 => hpq (h.symm.trans hwq)), star_zero]
+        rw [ite_eq_right (fun h : w = p.2 => hpq (h.symm.trans hwq)), star_zero]
       rw [h1, zero_mul]
     · have h2 : (coinTensorI coin V) (c, w) q = 0 := by
         show (if (c, w).2 = q.2 then coin (c, w).1 q.1 else 0) = 0
-        rw [if_neg hwq]
+        rw [ite_eq_right hwq]
       rw [h2, mul_zero]
 
+omit [Fintype C] in
 /-- `coinTensorI 1 V = 1`: the identity coin tensors to the identity. -/
 theorem coinTensorI_one : coinTensorI (1 : Matrix C C ℂ) V = 1 := by
   ext p q
   simp only [coinTensorI, Matrix.one_apply]
   by_cases hpq2 : p.2 = q.2
-  · rw [if_pos hpq2]
+  · rw [ite_eq_left hpq2]
     by_cases hpq1 : p.1 = q.1
-    · rw [if_pos hpq1, if_pos (Prod.ext hpq1 hpq2)]
-    · rw [if_neg hpq1, if_neg (fun h => hpq1 (by rw [h]))]
-  · rw [if_neg hpq2, if_neg (fun h => hpq2 (by rw [h]))]
+    · rw [ite_eq_left hpq1, ite_eq_left (Prod.ext hpq1 hpq2)]
+    · rw [ite_eq_right hpq1, ite_eq_right (fun h => hpq1 (by rw [h]))]
+  · rw [ite_eq_right hpq2, ite_eq_right (fun h => hpq2 (by rw [h]))]
 
 /-- **The tensored coin `coin ⊗ I` is unitary whenever the coin `coin` is.**
 `(coin⊗I)ᴴ(coin⊗I) = (coinᴴ coin)⊗I = 1⊗I = 1` once `coinᴴ coin = 1`. -/
@@ -561,23 +563,23 @@ theorem conditionalShift_unitary (port : C × V → V)
   simp only [Matrix.conjTranspose_apply, hentry, Matrix.one_apply]
   by_cases hpq : p = q
   · subst hpq
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     obtain ⟨r0, hr0⟩ := hbij.surjective p
     rw [Finset.sum_eq_single r0]
-    · rw [hr0, if_pos rfl, star_one, one_mul]
+    · rw [hr0, ite_eq_left rfl, star_one, one_mul]
     · intro r _ hr
       have hne : ¬ (p = σ r) := by
         intro h; exact hr (hbij.injective (h.symm.trans hr0.symm))
-      rw [if_neg hne, star_zero, zero_mul]
+      rw [ite_eq_right hne, star_zero, zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [if_neg hpq]
+  · rw [ite_eq_right hpq]
     apply Finset.sum_eq_zero
     intro r _
     by_cases h1 : p = σ r
     · by_cases h2 : q = σ r
       · exact absurd (h1.trans h2.symm) hpq
-      · rw [if_neg h2, mul_zero]
-    · rw [if_neg h1, star_zero, zero_mul]
+      · rw [ite_eq_right h2, mul_zero]
+    · rw [ite_eq_right h1, star_zero, zero_mul]
 
 /-- **A general coined walk `(coin ⊗ I) · S` is unitary** given a unitary coin
 (`coinᴴ coin = 1`) and a per-coin bijective port (`hbij`).  This is the defining
@@ -606,8 +608,8 @@ theorem groverCoin_isHermitian : (groverCoin C).IsHermitian := by
   rw [hstar2]
   congr 1
   by_cases h : q = p
-  · rw [if_pos h, if_pos h.symm, star_one]
-  · rw [if_neg h, if_neg (fun hc => h hc.symm), star_zero]
+  · rw [ite_eq_left h, ite_eq_left h.symm, star_one]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
 
 /-- **The Grover coin squares to the identity**: `(2/|C|·J − I)² = I`.  It is
 the reflection `2|s⟩⟨s| − I` through the uniform superposition `|s⟩`, and the
@@ -632,15 +634,15 @@ theorem groverCoin_mul_self (hC : (Fintype.card C : ℂ) ≠ 0) :
   rw [Finset.sum_const, Finset.card_univ, ← Finset.mul_sum, ← Finset.mul_sum]
   have h1 : (∑ r : C, (if r = q then (1:ℂ) else 0)) = 1 := by
     rw [Finset.sum_ite_eq' Finset.univ q (fun _ => (1:ℂ))]
-    rw [if_pos (Finset.mem_univ q)]
+    rw [ite_eq_left (Finset.mem_univ q)]
   have h2 : (∑ r : C, (if p = r then (1:ℂ) else 0)) = 1 := by
     rw [Finset.sum_ite_eq Finset.univ p (fun _ => (1:ℂ))]
-    rw [if_pos (Finset.mem_univ p)]
+    rw [ite_eq_left (Finset.mem_univ p)]
   have h3 : (∑ r : C, (if p = r then (1:ℂ) else 0) * (if r = q then 1 else 0))
       = (if p = q then 1 else 0) := by
     rw [Finset.sum_eq_single p]
-    · rw [if_pos rfl, one_mul]
-    · intro r _ hr; rw [if_neg (fun h => hr h.symm), zero_mul]
+    · rw [ite_eq_left rfl, one_mul]
+    · intro r _ hr; rw [ite_eq_right (fun h => hr h.symm), zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
   rw [h1, h2, h3, nsmul_eq_mul, Matrix.one_apply]
   rw [show (Fintype.card C : ℂ) * (4 / (Fintype.card C : ℂ)^2)
@@ -729,22 +731,22 @@ theorem szIso_mul_conjTranspose (G : WeightedGraph V) :
   simp only [Matrix.conjTranspose_apply, szIso, szReflectionProj]
   -- `∑_z [p.1=z]φ_{p.1}(p.2) · conj([q.1=z]φ_{q.1}(q.2))`; only `z = p.1 = q.1` survives.
   by_cases hpq : p.1 = q.1
-  · rw [if_pos hpq]
+  · rw [ite_eq_left hpq]
     rw [Finset.sum_eq_single p.1]
-    · rw [if_pos rfl, if_pos hpq.symm, hpq]
+    · rw [ite_eq_left rfl, ite_eq_left hpq.symm, hpq]
       show G.szCoinAmp q.1 p.2 * star (G.szCoinAmp q.1 q.2) = _
       rw [show star (G.szCoinAmp q.1 q.2) = (starRingEnd ℂ) (G.szCoinAmp q.1 q.2) from rfl,
         ← hpq]
     · intro z _ hz
-      rw [if_neg (fun h => hz h.symm), zero_mul]
+      rw [ite_eq_right (fun h => hz h.symm), zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [if_neg hpq]
+  · rw [ite_eq_right hpq]
     apply Finset.sum_eq_zero
     intro z _
     by_cases h1 : p.1 = z
     · -- first factor fires; the second (`q.1 = z`) cannot, since `p.1 ≠ q.1`.
-      rw [if_neg (fun h : q.1 = z => hpq (h1.trans h.symm)), star_zero, mul_zero]
-    · rw [if_neg h1, zero_mul]
+      rw [ite_eq_right (fun h : q.1 = z => hpq (h1.trans h.symm)), star_zero, mul_zero]
+    · rw [ite_eq_right h1, zero_mul]
 
 /-- **`R = 2(T·Tᴴ) − I`**: the Szegedy reflection is the reflection through the range of
 the Szegedy isometry.  Immediate from `T·Tᴴ = Π` and `R = 2Π − I`. -/
@@ -768,30 +770,30 @@ theorem szIso_conjTranspose_mul (G : WeightedGraph V)
   rw [Fintype.sum_prod_type]
   by_cases hzz : z = z'
   · subst hzz
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     -- Only the tail `x = z` block survives; its sum is `∑_y ‖φ_z(y)‖² = 1`.
     rw [Finset.sum_eq_single z]
     · have hterm : ∀ y : V, star (if z = z then G.szCoinAmp z y else 0)
           * (if z = z then G.szCoinAmp z y else 0)
           = G.szCoinAmp z y * (starRingEnd ℂ) (G.szCoinAmp z y) := by
         intro y
-        rw [if_pos rfl,
+        rw [ite_eq_left rfl,
           show star (G.szCoinAmp z y) = (starRingEnd ℂ) (G.szCoinAmp z y) from rfl]
         ring
       rw [Finset.sum_congr rfl (fun y _ => hterm y)]
       exact szCoinAmp_normSq_sum G z (hpos z)
     · intro x _ hx
       apply Finset.sum_eq_zero; intro y _
-      rw [if_neg hx, star_zero, zero_mul]
+      rw [ite_eq_right hx, star_zero, zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [if_neg hzz]
+  · rw [ite_eq_right hzz]
     apply Finset.sum_eq_zero; intro x _
     apply Finset.sum_eq_zero; intro y _
     -- `star([x = z]·…) · [x = z']·(…)`: the two indicators cannot both fire (`z ≠ z'`).
     by_cases h1 : x = z'
     · -- second factor fires; the first (`x = z`) cannot.
-      rw [if_neg (fun h2 : x = z => hzz (h2.symm.trans h1)), star_zero, zero_mul]
-    · rw [if_neg h1, mul_zero]
+      rw [ite_eq_right (fun h2 : x = z => hzz (h2.symm.trans h1)), star_zero, zero_mul]
+    · rw [ite_eq_right h1, mul_zero]
 
 /-- The **Szegedy discriminant matrix** on the vertex space: the compression
 `D := Tᴴ · S · T` of the swap by the Szegedy isometry.  Its `(z, z')` entry is the
@@ -1010,7 +1012,7 @@ theorem cellRep_cells [Nonempty V] (P : EquitablePartition G I) (i : I)
   classical
   have hex : ∃ x : V, P.cells x = i := hi
   unfold cellRep
-  rw [dif_pos hex]
+  rw [dite_eq_left hex]
   exact hex.choose_spec
 
 /-- The doubled cell-uniform basis vector on `V × V`: the tensor product of
@@ -1058,7 +1060,7 @@ theorem szSwap_mulVec_doubledCellUniformVec
         = P.doubledCellUniformVec j i p
     have hS : WeightedGraph.szSwap V p (p.2, p.1) = 1 := by
       show (if p.1 = (p.2, p.1).2 ∧ p.2 = (p.2, p.1).1 then (1 : ℂ) else 0) = 1
-      rw [if_pos ⟨rfl, rfl⟩]
+      rw [ite_eq_left ⟨rfl, rfl⟩]
     rw [hS, one_mul]
     simp only [doubledCellUniformVec]
     ring
@@ -1066,7 +1068,7 @@ theorem szSwap_mulVec_doubledCellUniformVec
     have hne : ¬ (p.1 = q.2 ∧ p.2 = q.1) := by
       rintro ⟨h1, h2⟩; exact hq (Prod.ext h2.symm h1.symm)
     show WeightedGraph.szSwap V p q * _ = 0
-    simp only [WeightedGraph.szSwap, hne, if_false, zero_mul]
+    simp only [WeightedGraph.szSwap, hne, ite_false, zero_mul]
   · intro h; exact absurd (Finset.mem_univ _) h
 
 /-- The swap preserves the doubled cell-uniform subspace: it sends each
@@ -1145,7 +1147,7 @@ theorem szCoinAmp_eq_cellUniform_combo [Nonempty V] (P : EquitablePartition G I)
   · -- value of cellUniformVec ky at y, and rep-independence of the amplitude.
     have hcell : ky ∈ P.nonemptyCells := ⟨y, hky.symm⟩
     have hvk : P.cellUniformVec ky y = (1 : ℂ) / (Real.sqrt (P.cellCard ky) : ℂ) := by
-      simp only [EquitablePartition.cellUniformVec]; rw [if_pos hky.symm]
+      simp only [EquitablePartition.cellUniformVec]; rw [ite_eq_left hky.symm]
     have hpos : (0 : ℝ) < P.cellCard ky := by
       unfold EquitablePartition.cellCard
       rw [Nat.cast_pos, Finset.card_pos]; exact ⟨y, by simp [hky.symm]⟩
@@ -1157,7 +1159,7 @@ theorem szCoinAmp_eq_cellUniform_combo [Nonempty V] (P : EquitablePartition G I)
   · -- `k ≠ ky` terms vanish: `cellUniformVec k y = 0`.
     intro k _ hk
     have : P.cellUniformVec k y = 0 := by
-      simp only [EquitablePartition.cellUniformVec]; rw [if_neg]
+      simp only [EquitablePartition.cellUniformVec]; rw [ite_eq_right]
       rw [← hky]; exact fun h => hk h.symm
     rw [this, mul_zero]
   · intro h; exact absurd (Finset.mem_univ ky) h
@@ -1201,14 +1203,14 @@ theorem szReflectionProj_preserves_doubled [Nonempty V] (P : EquitablePartition 
           else 0 := by
       intro a
       by_cases ha : p.1 = a
-      · simp only [if_pos ha, Finset.mul_sum]
+      · simp only [ite_eq_left ha, Finset.mul_sum]
         apply Finset.sum_congr rfl; intro b _; ring
-      · simp only [if_neg ha, zero_mul, Finset.sum_const_zero]
+      · simp only [ite_eq_right ha, zero_mul, Finset.sum_const_zero]
     rw [Finset.sum_congr rfl (fun a _ => hcollapse a)]
     rw [Finset.sum_ite_eq Finset.univ p.1
       (fun a => P.cellUniformVec i a * (G.szCoinAmp p.1 p.2 *
         ∑ b, (starRingEnd ℂ) (G.szCoinAmp p.1 b) * P.cellUniformVec j b))]
-    rw [if_pos (Finset.mem_univ p.1)]
+    rw [ite_eq_left (Finset.mem_univ p.1)]
     show _ = P.cellUniformVec i p.1 * t p.1 * G.szCoinAmp p.1 p.2
     rw [ht]; ring
   -- Step 2: rewrite `φ_{p.1}(p.2)` as a cell-uniform combination in `p.2`.
@@ -1248,7 +1250,7 @@ theorem szReflectionProj_preserves_doubled [Nonempty V] (P : EquitablePartition 
       apply Finset.sum_congr rfl; intro k _; ring
     · -- off cell `i`: `(e_i)_{p.1} = 0`, both sides vanish.
       have hei : P.cellUniformVec i p.1 = 0 := by
-        simp only [EquitablePartition.cellUniformVec]; rw [if_neg hpi]
+        simp only [EquitablePartition.cellUniformVec]; rw [ite_eq_right hpi]
       rw [hei]
       simp only [zero_mul, mul_zero, Finset.sum_const_zero]
   rw [hfun]
@@ -1339,7 +1341,7 @@ discrete-to-continuous Trotter correspondence; see Childs (2010), "On the
 relationship between continuous- and discrete-time quantum walk". -/
 theorem dtqw_ctqw_correspondence {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (T : ℕ) (U_target : Matrix (V × V) (V × V) ℂ)
-    (δ : ℝ) (hδ : 0 < δ)
+    (δ : ℝ) (_hδ : 0 < δ)
     -- the Szegedy walk `T`-step amplitude is entrywise `δ`-close to the target …
     (hSz : ∀ p q : V × V, ‖(G.SzegedyWalk ^ T) p q - U_target p q‖ ≤ δ) :
     -- … then for every discretisation slack `ε > 0` the target is approximated

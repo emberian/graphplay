@@ -258,7 +258,7 @@ semantics equals the denoted (full) semantics restricted to the cell-uniform sub
 We surface this through the **symmetric quotient** `P.symmQuotient` (the matrix of the
 compiled graph), reusing the spine's `EquitablePartition.restrict_eq_symmQuotient`. -/
 
-/-- **Compiler correctness (PROVEN): lowering preserves meaning.**
+/-- **Compiler correctness: lowering preserves meaning.**
 
 For a compilable (block-equitable) program `C`, the **full denotation's** action on any
 cell-uniform input `∑ i, w i · e_i` is computed by the **symmetric quotient**
@@ -277,7 +277,7 @@ theorem compile_denote_commutes (C : Compilable V I) (w : I → ℂ) :
             * C.blockEquitable.cellUniformVec i v) :=
   C.blockEquitable.restrict_eq_symmQuotient w
 
-/-- **Compiler correctness, multi-head specialization (PROVEN).**  When the program is a
+/-- **Compiler correctness, multi-head specialization.**  When the program is a
 single `multiHead M`, the cell-uniform restriction of the pooled denotation is the
 symmetric quotient — reusing `MachineLearning.multiHead_restrict_eq_symmQuotient`.  This is
 the verified statement that *symmetric/redundant heads compile away to the small quotient*. -/
@@ -290,7 +290,7 @@ theorem compile_denote_commutes_multiHead
   -- `denote (multiHead M) = M.pooled` definitionally, so this is the MachineLearning lemma.
   M.multiHead_restrict_eq_symmQuotient P w
 
-/-- **Cell-uniform invariance of the compiled program (PROVEN).**  The cell-uniform
+/-- **Cell-uniform invariance of the compiled program.**  The cell-uniform
 subspace of the denotation is invariant under the full denoted dynamics: structured
 (cell-uniform) inputs stay structured.  Hence the compiled quotient dynamics is a
 *closed* small system — the compiler's target is self-contained.  Directly
@@ -306,14 +306,14 @@ The runtime payoff: where the naive denoted apply is `O(n²·d)`, the compiled b
 is `O(n·r·d)` — **linear in `n`** for fixed cell count `r` and feature dimension `d`.  We
 reuse the proven operation-count results of `Graphplay.AttentionComplexity`. -/
 
-/-- **Compiled-apply cost is linear in `n` (PROVEN).**  The block-equitable apply's
+/-- **Compiled-apply cost is linear in `n`.**  The block-equitable apply's
 operation count `blockCost n r d` equals `n · (r·d + d)`, linear in the sequence length
 `n`.  Directly `AttentionComplexity.attention_apply_linear_in_n`. -/
 theorem compiled_apply_linear_in_n (n r d : ℕ) :
     AttentionComplexity.blockCost n r d = n * (r * d + d) :=
   AttentionComplexity.attention_apply_linear_in_n n r d
 
-/-- **Compiled apply beats the naive apply (PROVEN).**  Once the cell count `r` is at most
+/-- **Compiled apply beats the naive apply.**  Once the cell count `r` is at most
 the sequence length `n` (always true: at most `n` distinct cells), the compiled
 block apply does no more work than the naive `O(n²)` denoted apply (up to the single
 `O(n·d)` cell-sum pass).  Directly `AttentionComplexity.blockCost_le_fullCost`. -/
@@ -322,7 +322,7 @@ theorem compiled_apply_le_naive (n r d : ℕ) (hr : r ≤ n) :
       ≤ AttentionComplexity.fullCost n d + n * d :=
   AttentionComplexity.blockCost_le_fullCost n r d hr
 
-/-- **End-to-end compiler guarantee (PROVEN, axiom-clean).**  Packaging the verified
+/-- **End-to-end compiler guarantee.**  Packaging the verified
 ML→quantum lowering for a compilable program:
 
 1. *Semantics preserved.*  The full denotation restricted to the cell-uniform subspace is
@@ -350,7 +350,7 @@ it carries a `BlockEquitable` witness via `MachineLearning.equitableOfAutomorphi
 compiles.  This is the verified "a symmetric (translation- or block-invariant) attention head
 is a compilable program." -/
 
-/-- **Structured attention type-checks (PROVEN).**  A single attention head `A` whose
+/-- **Structured attention type-checks.**  A single attention head `A` whose
 symmetrized token graph has an automorphism `a` with cells = orbits (`hcell`, `horbit`,
 exactly the hypotheses of `MachineLearning.equitableOfAutomorphism`) assembles into a
 `Compilable` program: the syntax `attention A` together with the orbit equitable partition

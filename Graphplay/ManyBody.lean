@@ -147,7 +147,7 @@ def HardCoreNSpace (V : Type u) [DecidableEq V] (N : ℕ) : Type u :=
 /-- Placeholder for the bosonic `N`-particle Hilbert space: the
 *symmetric tensor* of `N` copies of `V → ℂ`.  In Mathlib this is the
 `N`-th graded piece of `SymmetricAlgebra ℂ (V → ℂ)`. -/
-def BosonicNSpace (V : Type u) [Fintype V] (N : ℕ) : Type _ :=
+def BosonicNSpace (V : Type u) [Fintype V] (_N : ℕ) : Type _ :=
   -- TODO: replace with the `N`-graded piece of `SymmetricAlgebra ℂ (V → ℂ)`
   -- once we wire up the grading API.
   PUnit.{u+1}
@@ -155,7 +155,7 @@ def BosonicNSpace (V : Type u) [Fintype V] (N : ℕ) : Type _ :=
 /-- Placeholder for the fermionic `N`-particle Hilbert space: the
 *exterior power* `⋀^N (V → ℂ)`.  In Mathlib this is the `N`-graded piece of
 `ExteriorAlgebra ℂ (V → ℂ)`. -/
-def FermionicNSpace (V : Type u) [Fintype V] (N : ℕ) : Type _ :=
+def FermionicNSpace (V : Type u) [Fintype V] (_N : ℕ) : Type _ :=
   -- TODO: replace with `⋀^N (V → ℂ)` from `ExteriorAlgebra ℂ (V → ℂ)`.
   PUnit.{u+1}
 
@@ -216,11 +216,11 @@ noncomputable def hop (n : OccupationVector V N) (u v : V) (huv : u ≠ v) :
           obtain ⟨hwv, hw'⟩ := hw
           rw [Finset.mem_erase] at hw'
           obtain ⟨hwu, _⟩ := hw'
-          rw [if_neg hwu, if_neg hwv]
+          rw [ite_eq_right hwu, ite_eq_right hwv]
         -- Extract sites `u` and `v` from both the new sum and `n.totalEq`.
         rw [← Finset.add_sum_erase Finset.univ _ (Finset.mem_univ u),
             ← Finset.add_sum_erase _ _ hv_mem, hrest]
-        rw [if_pos rfl, if_neg huv.symm, if_pos rfl]
+        rw [ite_eq_left rfl, ite_eq_right huv.symm, ite_eq_left rfl]
         have htot := n.totalEq
         rw [← Finset.add_sum_erase Finset.univ n.occ (Finset.mem_univ u),
             ← Finset.add_sum_erase _ n.occ hv_mem] at htot
@@ -339,8 +339,8 @@ theorem OccupationVector.hop_some_occ_apply
                else if w = v then n.occ v + 1 else n.occ w := by
   unfold OccupationVector.hop at h
   by_cases h0 : n.occ u = 0
-  · rw [dif_pos h0] at h; exact absurd h (by simp)
-  · rw [dif_neg h0] at h
+  · rw [dite_eq_left h0] at h; exact absurd h (by simp)
+  · rw [dite_eq_right h0] at h
     have : n'.occ = fun w => if w = u then n.occ u - 1
                       else if w = v then n.occ v + 1 else n.occ w :=
       ((Option.some.injEq _ _).mp h.symm) ▸ rfl
@@ -354,7 +354,7 @@ theorem OccupationVector.hop_some_pos
     n.occ u ≠ 0 := by
   unfold OccupationVector.hop at h
   by_cases h0 : n.occ u = 0
-  · rw [dif_pos h0] at h; exact absurd h (by simp)
+  · rw [dite_eq_left h0] at h; exact absurd h (by simp)
   · exact h0
 
 /-- **Bosonic hopping matrix is Hermitian.**  The reverse hop `u → v` from `m`
@@ -396,7 +396,7 @@ theorem NParticleAdjacency_boson_isHermitian
   -- `term_{a b}(p, q)` is the `(p,q)`-summand.  We prove it for arbitrary `u, v`.
   by_cases huv : u ≠ v
   · -- both dite-guards (`v ≠ u` on the left, `u ≠ v` on the right) are positive.
-    rw [dif_pos huv.symm, dif_pos huv]
+    rw [dite_eq_left huv.symm, dite_eq_left huv]
     -- Analyse the two hops.
     cases hm : OccupationVector.hop m u v huv with
     | none =>
@@ -411,14 +411,14 @@ theorem NParticleAdjacency_boson_isHermitian
         · exfalso
           -- `n'.occ u = n.occ u + 1` (since `u ≠ v`), and `= m.occ u`.
           have hu := OccupationVector.hop_some_occ_apply n v u huv.symm n' hn u
-          rw [if_neg huv, if_pos rfl] at hu
+          rw [ite_eq_right huv, ite_eq_left rfl] at hu
           have hmu := congrFun hcond u
           -- but `hop m u v = none` means `m.occ u = 0`.
           unfold OccupationVector.hop at hm
           by_cases hm0 : m.occ u = 0
           · omega
-          · rw [dif_neg hm0] at hm; exact absurd hm (by simp)
-        · simp only [if_neg hcond]
+          · rw [dite_eq_right hm0] at hm; exact absurd hm (by simp)
+        · simp only [ite_eq_right hcond]
     | some m' =>
       -- Left hop succeeds (`m.occ u ≠ 0`).  `m'.occ = m with u↓ v↑`.
       cases hn : OccupationVector.hop n v u huv.symm with
@@ -428,13 +428,13 @@ theorem NParticleAdjacency_boson_isHermitian
         by_cases hcond : m'.occ = n.occ
         · exfalso
           have hv := OccupationVector.hop_some_occ_apply m u v huv m' hm v
-          rw [if_neg (Ne.symm huv), if_pos rfl] at hv
+          rw [ite_eq_right (Ne.symm huv), ite_eq_left rfl] at hv
           have hmv := congrFun hcond v
           unfold OccupationVector.hop at hn
           by_cases hn0 : n.occ v = 0
           · omega
-          · rw [dif_neg hn0] at hn; exact absurd hn (by simp)
-        · simp only [if_neg hcond, star_zero]
+          · rw [dite_eq_right hn0] at hn; exact absurd hn (by simp)
+        · simp only [ite_eq_right hcond, star_zero]
       | some n' =>
         -- The two conditions `m'.occ = n.occ` and `n'.occ = m.occ` are equivalent.
         -- `m'.occ w = if w=u then m_u-1 else if w=v then m_v+1 else m_w`
@@ -451,15 +451,15 @@ theorem NParticleAdjacency_boson_isHermitian
             rw [hnw]
             by_cases hwu : w = u
             · subst hwu
-              rw [if_neg huv, if_pos rfl]
-              rw [if_pos rfl] at hmw; omega
+              rw [ite_eq_right huv, ite_eq_left rfl]
+              rw [ite_eq_left rfl] at hmw; omega
             · by_cases hwv : w = v
               · subst hwv
-                rw [if_pos rfl]
-                rw [if_neg (Ne.symm huv), if_pos rfl] at hmw; omega
-              · rw [if_neg hwv, if_neg hwu]
-                rw [if_neg hwu, if_neg hwv] at hmw; omega
-          simp only [if_pos hcond, if_pos hright]
+                rw [ite_eq_left rfl]
+                rw [ite_eq_right (Ne.symm huv), ite_eq_left rfl] at hmw; omega
+              · rw [ite_eq_right hwv, ite_eq_right hwu]
+                rw [ite_eq_right hwu, ite_eq_right hwv] at hmw; omega
+          simp only [ite_eq_left hcond, ite_eq_left hright]
           rw [star_mul']
           -- `star (G.adj v u) = G.adj u v` and the amplitudes are equal reals.
           have hadj : star (G.adj v u) = G.adj u v := G.herm.apply u v
@@ -469,12 +469,12 @@ theorem NParticleAdjacency_boson_isHermitian
             -- `m'.occ u = m_u - 1 = n_u` and `m'.occ v = m_v + 1 = n_v`.
             have hmu_eq : m.occ u = n.occ u + 1 := by
               have := congrFun hcond u
-              rw [OccupationVector.hop_some_occ_apply m u v huv m' hm u, if_pos rfl] at this
+              rw [OccupationVector.hop_some_occ_apply m u v huv m' hm u, ite_eq_left rfl] at this
               omega
             have hmv_eq : m.occ v = n.occ v - 1 := by
               have := congrFun hcond v
               rw [OccupationVector.hop_some_occ_apply m u v huv m' hm v,
-                if_neg (Ne.symm huv), if_pos rfl] at this
+                ite_eq_right (Ne.symm huv), ite_eq_left rfl] at this
               omega
             rw [Complex.star_def, Complex.conj_ofReal]
             congr 2
@@ -493,18 +493,18 @@ theorem NParticleAdjacency_boson_isHermitian
             rw [OccupationVector.hop_some_occ_apply m u v huv m' hm w]
             by_cases hwu : w = u
             · subst hwu
-              rw [if_pos rfl]
-              rw [if_neg huv, if_pos rfl] at hnw; omega
+              rw [ite_eq_left rfl]
+              rw [ite_eq_right huv, ite_eq_left rfl] at hnw; omega
             · by_cases hwv : w = v
               · subst hwv
-                rw [if_neg (Ne.symm huv), if_pos rfl]
-                rw [if_pos rfl] at hnw; omega
-              · rw [if_neg hwu, if_neg hwv]
-                rw [if_neg hwv, if_neg hwu] at hnw; omega
-          simp only [if_neg hcond, if_neg hrightfail, star_zero]
+                rw [ite_eq_right (Ne.symm huv), ite_eq_left rfl]
+                rw [ite_eq_left rfl] at hnw; omega
+              · rw [ite_eq_right hwu, ite_eq_right hwv]
+                rw [ite_eq_right hwv, ite_eq_right hwu] at hnw; omega
+          simp only [ite_eq_right hcond, ite_eq_right hrightfail, star_zero]
   · -- `u = v`: both dite-guards are negative.
-    push_neg at huv
-    rw [dif_neg (by simp [huv]), dif_neg (by simp [huv]), star_zero]
+    push Not at huv
+    rw [dite_eq_right (by simp [huv]), dite_eq_right (by simp [huv]), star_zero]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- The N-particle adjacency is Hermitian for all statistics.  This is the
@@ -532,10 +532,10 @@ theorem NParticleAdjacency_isHermitian
     refine Finset.sum_congr rfl (fun k _ => ?_)
     by_cases h : ∀ i ≠ k, x i = y i
     · have h' : ∀ i ≠ k, y i = x i := fun i hi => (h i hi).symm
-      rw [if_pos h, if_pos h', G.herm.apply (x k) (y k)]
+      rw [ite_eq_left h, ite_eq_left h', G.herm.apply (x k) (y k)]
     · have h' : ¬ (∀ i ≠ k, y i = x i) := by
         intro hc; exact h (fun i hi => (hc i hi).symm)
-      rw [if_neg h, if_neg h', star_zero]
+      rw [ite_eq_right h, ite_eq_right h', star_zero]
   | HardCore =>
     refine Matrix.IsHermitian.ext ?_
     intro x y
@@ -547,10 +547,10 @@ theorem NParticleAdjacency_isHermitian
     refine Finset.sum_congr rfl (fun k _ => ?_)
     by_cases h : ∀ i ≠ k, x.val i = y.val i
     · have h' : ∀ i ≠ k, y.val i = x.val i := fun i hi => (h i hi).symm
-      rw [if_pos h, if_pos h', G.herm.apply (x.val k) (y.val k)]
+      rw [ite_eq_left h, ite_eq_left h', G.herm.apply (x.val k) (y.val k)]
     · have h' : ¬ (∀ i ≠ k, y.val i = x.val i) := by
         intro hc; exact h (fun i hi => (hc i hi).symm)
-      rw [if_neg h, if_neg h', star_zero]
+      rw [ite_eq_right h, ite_eq_right h', star_zero]
   | Fermion =>
     -- The Jordan–Wigner string sign `fermionicHopSign` matches between
     -- forward/reverse hops: `betweenSites` is symmetric in `u, v`, the occupied
@@ -578,7 +578,7 @@ theorem NParticleAdjacency_isHermitian
     rw [Finset.sum_comm]
     refine Finset.sum_congr rfl (fun u _ => Finset.sum_congr rfl (fun v _ => ?_))
     by_cases huv : u ≠ v
-    · rw [dif_pos huv.symm, dif_pos huv]
+    · rw [dite_eq_left huv.symm, dite_eq_left huv]
       cases hm : OccupationVector.hop m.val u v huv with
       | none =>
         simp only [star_zero]
@@ -588,26 +588,26 @@ theorem NParticleAdjacency_isHermitian
           by_cases hcond : n'.occ = m.val.occ
           · exfalso
             have hu := OccupationVector.hop_some_occ_apply n.val v u huv.symm n' hn u
-            rw [if_neg huv, if_pos rfl] at hu
+            rw [ite_eq_right huv, ite_eq_left rfl] at hu
             have hmu := congrFun hcond u
             unfold OccupationVector.hop at hm
             by_cases hm0 : m.val.occ u = 0
             · omega
-            · rw [dif_neg hm0] at hm; exact absurd hm (by simp)
-          · simp only [if_neg hcond]
+            · rw [dite_eq_right hm0] at hm; exact absurd hm (by simp)
+          · simp only [ite_eq_right hcond]
       | some m' =>
         cases hn : OccupationVector.hop n.val v u huv.symm with
         | none =>
           by_cases hcond : m'.occ = n.val.occ
           · exfalso
             have hv := OccupationVector.hop_some_occ_apply m.val u v huv m' hm v
-            rw [if_neg (Ne.symm huv), if_pos rfl] at hv
+            rw [ite_eq_right (Ne.symm huv), ite_eq_left rfl] at hv
             have hmv := congrFun hcond v
             unfold OccupationVector.hop at hn
             by_cases hn0 : n.val.occ v = 0
             · omega
-            · rw [dif_neg hn0] at hn; exact absurd hn (by simp)
-          · simp only [if_neg hcond, star_zero]
+            · rw [dite_eq_right hn0] at hn; exact absurd hn (by simp)
+          · simp only [ite_eq_right hcond, star_zero]
         | some n' =>
           have hmu : m.val.occ u ≠ 0 := OccupationVector.hop_some_pos m.val u v huv m' hm
           have hnv : n.val.occ v ≠ 0 := OccupationVector.hop_some_pos n.val v u huv.symm n' hn
@@ -620,27 +620,27 @@ theorem NParticleAdjacency_isHermitian
               rw [hnw]
               by_cases hwu : w = u
               · subst hwu
-                rw [if_neg huv, if_pos rfl]
-                rw [if_pos rfl] at hmw; omega
+                rw [ite_eq_right huv, ite_eq_left rfl]
+                rw [ite_eq_left rfl] at hmw; omega
               · by_cases hwv : w = v
                 · subst hwv
-                  rw [if_pos rfl]
-                  rw [if_neg (Ne.symm huv), if_pos rfl] at hmw; omega
-                · rw [if_neg hwv, if_neg hwu]
-                  rw [if_neg hwu, if_neg hwv] at hmw; omega
-            simp only [if_pos hcond, if_pos hright]
+                  rw [ite_eq_left rfl]
+                  rw [ite_eq_right (Ne.symm huv), ite_eq_left rfl] at hmw; omega
+                · rw [ite_eq_right hwv, ite_eq_right hwu]
+                  rw [ite_eq_right hwu, ite_eq_right hwv] at hmw; omega
+            simp only [ite_eq_left hcond, ite_eq_left hright]
             rw [star_mul']
             have hadj : star (G.adj v u) = G.adj u v := G.herm.apply u v
             -- The two relevant occupation values, via the hop relations and the
             -- fermion exclusion constraint, satisfy `n.occ u = 0`, `m.occ v = 0`.
             have hmu_eq : m.val.occ u = n.val.occ u + 1 := by
               have := congrFun hcond u
-              rw [OccupationVector.hop_some_occ_apply m.val u v huv m' hm u, if_pos rfl] at this
+              rw [OccupationVector.hop_some_occ_apply m.val u v huv m' hm u, ite_eq_left rfl] at this
               omega
             have hmv_eq : m.val.occ v = n.val.occ v - 1 := by
               have := congrFun hcond v
               rw [OccupationVector.hop_some_occ_apply m.val u v huv m' hm v,
-                if_neg (Ne.symm huv), if_pos rfl] at this
+                ite_eq_right (Ne.symm huv), ite_eq_left rfl] at this
               omega
             have hnu0 : n.val.occ u = 0 := by
               have := m.property u; omega
@@ -651,10 +651,10 @@ theorem NParticleAdjacency_isHermitian
                 = OccupationVector.fermionicHopSign n.val u v := by
               unfold OccupationVector.fermionicHopSign
               have hg1 : ¬ (m.val.occ u = 0 ∨ 1 ≤ m.val.occ v) := by
-                push_neg; exact ⟨hmu, by omega⟩
+                push Not; exact ⟨hmu, by omega⟩
               have hg2 : ¬ (n.val.occ v = 0 ∨ 1 ≤ n.val.occ u) := by
-                push_neg; exact ⟨hnv, by omega⟩
-              rw [if_neg hg1, if_neg hg2]
+                push Not; exact ⟨hnv, by omega⟩
+              rw [ite_eq_right hg1, ite_eq_right hg2]
               congr 1
               -- `betweenSites v u = betweenSites u v`; and on between sites
               -- (which exclude `u, v`) the two occupations agree.
@@ -683,7 +683,7 @@ theorem NParticleAdjacency_isHermitian
               have hmweq : m.val.occ w = n.val.occ w := by
                 have := congrFun hcond w
                 rw [OccupationVector.hop_some_occ_apply m.val u v huv m' hm w,
-                  if_neg hwu, if_neg hwv] at this
+                  ite_eq_right hwu, ite_eq_right hwv] at this
                 exact this
               rw [hmweq]
             rw [hadj, hsign]
@@ -692,8 +692,8 @@ theorem NParticleAdjacency_isHermitian
                 = OccupationVector.fermionicHopSign n.val u v := by
               unfold OccupationVector.fermionicHopSign
               by_cases hg : n.val.occ v = 0 ∨ 1 ≤ n.val.occ u
-              · rw [if_pos hg, star_zero]
-              · rw [if_neg hg]
+              · rw [ite_eq_left hg, star_zero]
+              · rw [ite_eq_right hg]
                 rw [show ((-1 : ℂ) ^ _) = (((-1 : ℝ) ^ _ : ℝ) : ℂ) by push_cast; ring]
                 rw [Complex.star_def, Complex.conj_ofReal]
             rw [hstarS, mul_comm]
@@ -706,17 +706,17 @@ theorem NParticleAdjacency_isHermitian
               rw [OccupationVector.hop_some_occ_apply m.val u v huv m' hm w]
               by_cases hwu : w = u
               · subst hwu
-                rw [if_pos rfl]
-                rw [if_neg huv, if_pos rfl] at hnw; omega
+                rw [ite_eq_left rfl]
+                rw [ite_eq_right huv, ite_eq_left rfl] at hnw; omega
               · by_cases hwv : w = v
                 · subst hwv
-                  rw [if_neg (Ne.symm huv), if_pos rfl]
-                  rw [if_pos rfl] at hnw; omega
-                · rw [if_neg hwu, if_neg hwv]
-                  rw [if_neg hwv, if_neg hwu] at hnw; omega
-            simp only [if_neg hcond, if_neg hrightfail, star_zero]
-    · push_neg at huv
-      rw [dif_neg (by simp [huv]), dif_neg (by simp [huv]), star_zero]
+                  rw [ite_eq_right (Ne.symm huv), ite_eq_left rfl]
+                  rw [ite_eq_left rfl] at hnw; omega
+                · rw [ite_eq_right hwu, ite_eq_right hwv]
+                  rw [ite_eq_right hwv, ite_eq_right hwu] at hnw; omega
+            simp only [ite_eq_right hcond, ite_eq_right hrightfail, star_zero]
+    · push Not at huv
+      rw [dite_eq_right (by simp [huv]), dite_eq_right (by simp [huv]), star_zero]
 
 set_option backward.isDefEq.respectTransparency false in
 /-- **The N-particle adjacency has zero diagonal for all statistics.**  The
@@ -734,12 +734,12 @@ theorem NParticleAdjacency_diag_zero
   | Distinguishable =>
     show (∑ k : Fin N, if (∀ i ≠ k, x i = x i) then G.adj (x k) (x k) else 0) = 0
     refine Finset.sum_eq_zero (fun k _ => ?_)
-    rw [if_pos (fun _ _ => rfl), G.loopless]
+    rw [ite_eq_left (fun _ _ => rfl), G.loopless]
   | HardCore =>
     show (∑ k : Fin N, if (∀ i ≠ k, x.val i = x.val i) then
             G.adj (x.val k) (x.val k) else 0) = 0
     refine Finset.sum_eq_zero (fun k _ => ?_)
-    rw [if_pos (fun _ _ => rfl), G.loopless]
+    rw [ite_eq_left (fun _ _ => rfl), G.loopless]
   | Boson =>
     -- A successful hop `v → u` (distinct sites) sets `n'.occ u = n.occ u + 1 ≠ n.occ u`.
     show (∑ u : V, ∑ v : V,
@@ -750,18 +750,18 @@ theorem NParticleAdjacency_diag_zero
            | none => 0) else 0) = 0
     refine Finset.sum_eq_zero (fun u _ => Finset.sum_eq_zero (fun v _ => ?_))
     by_cases huv : u ≠ v
-    · rw [dif_pos huv]
+    · rw [dite_eq_left huv]
       cases hhop : OccupationVector.hop x v u huv.symm with
       | none => rfl
       | some n' =>
         have hval : n'.occ u = x.occ u + 1 := by
           have := OccupationVector.hop_some_occ_apply x v u huv.symm n' hhop u
-          rwa [if_neg huv, if_pos rfl] at this
+          rwa [ite_eq_right huv, ite_eq_left rfl] at this
         have hne : n'.occ ≠ x.occ := fun hc => by
           have : n'.occ u = x.occ u := by rw [hc]
           omega
         simp [hne]
-    · rw [dif_neg huv]
+    · rw [dite_eq_right huv]
   | Fermion =>
     show (∑ u : V, ∑ v : V,
         if huv : u ≠ v then
@@ -771,18 +771,18 @@ theorem NParticleAdjacency_diag_zero
            | none => 0) else 0) = 0
     refine Finset.sum_eq_zero (fun u _ => Finset.sum_eq_zero (fun v _ => ?_))
     by_cases huv : u ≠ v
-    · rw [dif_pos huv]
+    · rw [dite_eq_left huv]
       cases hhop : OccupationVector.hop x.val v u huv.symm with
       | none => rfl
       | some n' =>
         have hval : n'.occ u = x.val.occ u + 1 := by
           have := OccupationVector.hop_some_occ_apply x.val v u huv.symm n' hhop u
-          rwa [if_neg huv, if_pos rfl] at this
+          rwa [ite_eq_right huv, ite_eq_left rfl] at this
         have hne : n'.occ ≠ x.val.occ := fun hc => by
           have : n'.occ u = x.val.occ u := by rw [hc]
           omega
         simp [hne]
-    · rw [dif_neg huv]
+    · rw [dite_eq_right huv]
 
 /-! ## 3.  Equitable-partition lifting -/
 
@@ -903,10 +903,10 @@ theorem manyBody_distinguishable_branching_factor
     refine Finset.sum_congr rfl (fun z _ => ?_)
     rw [NParticleAdjacency_distinguishable_apply]
     by_cases hp : P.cells ∘ z = d
-    · rw [if_pos hp]
-      exact Finset.sum_congr rfl (fun k _ => (if_pos hp).symm)
-    · rw [if_neg hp]
-      exact (Finset.sum_eq_zero (fun k _ => if_neg hp)).symm
+    · rw [ite_eq_left hp]
+      exact Finset.sum_congr rfl (fun k _ => (ite_eq_left hp).symm)
+    · rw [ite_eq_right hp]
+      exact (Finset.sum_eq_zero (fun k _ => ite_eq_right hp)).symm
   rw [hstep1]
   refine Finset.sum_congr rfl (fun k _ => ?_)
   -- Per `k`: reindex the `z`-sum along the fiber `{z | ∀ i≠k, x i = z i}` (off the
@@ -926,7 +926,7 @@ theorem manyBody_distinguishable_branching_factor
             intro z _ hz
             rw [Finset.mem_filter, not_and] at hz
             have hz' : ¬ (∀ i ≠ k, x i = z i) := hz (Finset.mem_univ _)
-            rw [if_neg hz', ite_self])]
+            rw [ite_eq_right hz', ite_self])]
     refine Finset.sum_nbij' (i := fun z => z k) (j := Function.update x k)
       ?_ ?_ ?_ ?_ ?_
     · intro z _; exact Finset.mem_univ _
@@ -946,13 +946,13 @@ theorem manyBody_distinguishable_branching_factor
       intro z hz
       rw [Finset.mem_filter] at hz
       by_cases hzd : P.cells ∘ z = d
-      · rw [if_pos hzd, if_pos hz.2, if_pos]
+      · rw [ite_eq_left hzd, ite_eq_left hz.2, ite_eq_left]
         refine ⟨fun i hi => ?_, ?_⟩
         · have hh := congrFun hzd i
           rw [Function.comp_apply] at hh
           rw [hz.2 i hi]; exact hh
         · have hh := congrFun hzd k; rwa [Function.comp_apply] at hh
-      · rw [if_neg hzd, if_neg]
+      · rw [ite_eq_right hzd, ite_eq_right]
         rintro ⟨hfr, hk⟩
         apply hzd
         funext i
@@ -962,15 +962,15 @@ theorem manyBody_distinguishable_branching_factor
   rw [hreindex]
   -- Split off the frozen-cell indicator and recognise the branching sum.
   by_cases hfrozen : (∀ i ≠ k, P.cells (x i) = d i)
-  · rw [if_pos hfrozen]
+  · rw [ite_eq_left hfrozen]
     unfold EquitablePartition.branching
     refine Finset.sum_congr rfl (fun w _ => ?_)
     by_cases hw : P.cells w = d k
-    · rw [if_pos ⟨hfrozen, hw⟩, if_pos hw]
-    · rw [if_neg (fun h => hw h.2), if_neg hw]
-  · rw [if_neg hfrozen]
+    · rw [ite_eq_left ⟨hfrozen, hw⟩, ite_eq_left hw]
+    · rw [ite_eq_right (fun h => hw h.2), ite_eq_right hw]
+  · rw [ite_eq_right hfrozen]
     refine Finset.sum_eq_zero (fun w _ => ?_)
-    rw [if_neg (fun h => hfrozen h.1)]
+    rw [ite_eq_right (fun h => hfrozen h.1)]
 
 /-- **Many-body equitable lift — distinguishable particles.**
 For *distinguishable* `N`-particle walks the lifted cell labelling
@@ -1029,8 +1029,8 @@ theorem manyBody_equitable_lift_distinguishable
   have hbr : P.branching (d k) (x k) = P.branching (d k) (y k) :=
     P.branching_eq (P.cells (x k)) (d k) (x k) (y k) rfl (hcell k).symm
   by_cases hg : (∀ i ≠ k, P.cells (x i) = d i)
-  · rw [if_pos hg, if_pos (hgate.mp hg), hbr]
-  · rw [if_neg hg, if_neg (fun h => hg (hgate.mpr h))]
+  · rw [ite_eq_left hg, ite_eq_left (hgate.mp hg), hbr]
+  · rw [ite_eq_right hg, ite_eq_right (fun h => hg (hgate.mpr h))]
 
 /-- **Many-body equitable lift (distinguishable statistics).**  If
 `P` is an equitable partition of `G`, then the lifted cell labelling
@@ -1134,14 +1134,14 @@ theorem manyBody_quotient_factorization_distinguishable
       rw [Finset.sum_filter]
       refine Finset.sum_congr rfl (fun z _ => ?_)
       by_cases hz : P.cells ∘ z = d
-      · rw [if_pos hz, if_pos hz]
-      · rw [if_neg hz, if_neg hz, mul_zero]]
+      · rw [ite_eq_left hz, ite_eq_left hz]
+      · rw [ite_eq_right hz, ite_eq_right hz, mul_zero]]
     refine Finset.sum_congr rfl (fun z hz => ?_)
     rw [Finset.mem_filter] at hz
     -- On the fiber, `ψ z = psiCell d`.
     have hψz : ψ z = psiCell d := by
       have hex : ∃ z' : Fin N → V, P.cells ∘ z' = d := ⟨z, hz.2⟩
-      simp only [psiCell, dif_pos hex]
+      simp only [psiCell, dite_eq_left hex]
       exact hψ z hex.choose (hz.2.trans hex.choose_spec.symm)
     rw [hψz]; ring
   rw [hgroup a, hgroup b]
@@ -1248,7 +1248,7 @@ noncomputable def FederBosonicWalk
           else 0) = 0
       refine Finset.sum_eq_zero (fun u _ => Finset.sum_eq_zero (fun v _ => ?_))
       by_cases huv : u ≠ v
-      · rw [dif_pos huv]
+      · rw [dite_eq_left huv]
         -- Inspect the hop: if it returns `some n'`, then `n'.occ u = n.occ u + 1`.
         cases hhop : OccupationVector.hop n v u huv.symm with
         | none => rfl
@@ -1257,8 +1257,8 @@ noncomputable def FederBosonicWalk
           have hval : n'.occ u = n.occ u + 1 := by
             unfold OccupationVector.hop at hhop
             by_cases hv0 : n.occ v = 0
-            · rw [dif_pos hv0] at hhop; exact absurd hhop (by simp)
-            · rw [dif_neg hv0] at hhop
+            · rw [dite_eq_left hv0] at hhop; exact absurd hhop (by simp)
+            · rw [dite_eq_right hv0] at hhop
               -- `hhop : some {occ := f, ..} = some n'`, so `n'.occ = f`.
               have heq : n'.occ = (fun w => if w = v then n.occ v - 1
                                     else if w = u then n.occ u + 1 else n.occ w) := by
@@ -1267,13 +1267,13 @@ noncomputable def FederBosonicWalk
               rw [heq]
               show (if u = v then n.occ v - 1 else if u = u then n.occ u + 1 else n.occ u)
                 = n.occ u + 1
-              rw [if_neg huv, if_pos rfl]
+              rw [ite_eq_right huv, ite_eq_left rfl]
           have hne : n'.occ ≠ n.occ := by
             intro hcontra
             have : n'.occ u = n.occ u := by rw [hcontra]
             omega
           simp [hne]
-      · rw [dif_neg huv]
+      · rw [dite_eq_right huv]
     rw [hdiag, star_zero, add_zero, mul_zero]
 
 /-- **Feder's theorem (statement).**  The bosonic equitable partition of the
@@ -1381,7 +1381,7 @@ theorem hubbard_equitable_lift
       = (if (∀ v, m.occ v = n.occ v) then
           (U : ℂ) * (∑ v, (m.occ v * (m.occ v - 1) : ℝ) / 2)
         else (NParticleAdjacency G N .Boson).2 m n)
-  rw [if_pos hnm', if_pos hmn']
+  rw [ite_eq_left hnm', ite_eq_left hmn']
   -- The two diagonal energies agree because `n.occ = m.occ`.
   rw [hnm]
 
@@ -1459,21 +1459,21 @@ noncomputable def slotEmbed {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
   map_one' := by
     ext x y; simp only [Matrix.of_apply, Matrix.one_apply]
     by_cases h : ∀ i ≠ k, x i = y i
-    · rw [if_pos h]
+    · rw [ite_eq_left h]
       by_cases hk : x k = y k
-      · rw [if_pos hk, if_pos]; funext i; by_cases hik : i = k
+      · rw [ite_eq_left hk, ite_eq_left]; funext i; by_cases hik : i = k
         · subst hik; exact hk
         · exact h i hik
-      · rw [if_neg hk, if_neg]; intro hxy; exact hk (by rw [hxy])
-    · rw [if_neg h, if_neg]; intro hxy; exact h (fun i _ => by rw [hxy])
+      · rw [ite_eq_right hk, ite_eq_right]; intro hxy; exact hk (by rw [hxy])
+    · rw [ite_eq_right h, ite_eq_right]; intro hxy; exact h (fun i _ => by rw [hxy])
   map_mul' A B := by
     ext x y; simp only [Matrix.of_apply, Matrix.mul_apply]
     by_cases h : ∀ i ≠ k, x i = y i
-    · rw [if_pos h]
+    · rw [ite_eq_left h]
       rw [← Finset.sum_subset
             (Finset.filter_subset (fun z : Fin N → V => ∀ i ≠ k, x i = z i) Finset.univ)
             (by intro z _ hz; rw [Finset.mem_filter, not_and] at hz
-                rw [if_neg (hz (Finset.mem_univ _)), zero_mul])]
+                rw [ite_eq_right (hz (Finset.mem_univ _)), zero_mul])]
       refine (Finset.sum_nbij' (i := fun z => z k) (j := fun w => Function.update x k w)
         ?_ ?_ ?_ ?_ ?_).symm
       · intro z _; exact Finset.mem_univ _
@@ -1487,19 +1487,19 @@ noncomputable def slotEmbed {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
       · intro z hz; rw [Finset.mem_filter] at hz
         have h1 : (∀ i ≠ k, x i = z i) := hz.2
         have h2 : (∀ i ≠ k, z i = y i) := fun i hi => by rw [← hz.2 i hi]; exact h i hi
-        rw [if_pos h1, if_pos h2]
-    · rw [if_neg h]; symm; apply Finset.sum_eq_zero; intro z _
+        rw [ite_eq_left h1, ite_eq_left h2]
+    · rw [ite_eq_right h]; symm; apply Finset.sum_eq_zero; intro z _
       by_cases h1 : (∀ i ≠ k, x i = z i)
       · by_cases h2 : (∀ i ≠ k, z i = y i)
         · exact absurd (fun i hi => (h1 i hi).trans (h2 i hi)) h
-        · rw [if_neg h2, mul_zero]
-      · rw [if_neg h1, zero_mul]
+        · rw [ite_eq_right h2, mul_zero]
+      · rw [ite_eq_right h1, zero_mul]
   map_zero' := by ext x y; simp [Matrix.of_apply]
   map_add' A B := by
     ext x y; simp only [Matrix.of_apply, Matrix.add_apply]
     by_cases h : ∀ i ≠ k, x i = y i
-    · rw [if_pos h, if_pos h, if_pos h]
-    · rw [if_neg h, if_neg h, if_neg h, add_zero]
+    · rw [ite_eq_left h, ite_eq_left h, ite_eq_left h]
+    · rw [ite_eq_right h, ite_eq_right h, ite_eq_right h, add_zero]
   commutes' c := by
     ext x y
     have key : (∀ i ≠ k, x i = y i) → (x k = y k ↔ x = y) := by
@@ -1510,10 +1510,10 @@ noncomputable def slotEmbed {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
     simp only [Matrix.of_apply, Algebra.algebraMap_eq_smul_one, Matrix.smul_apply,
       Matrix.one_apply, smul_eq_mul]
     by_cases h : ∀ i ≠ k, x i = y i
-    · rw [if_pos h]; by_cases hk : x k = y k
-      · rw [if_pos hk, if_pos ((key h).mp hk)]
-      · rw [if_neg hk, if_neg (fun hxy => hk (by rw [hxy])), mul_zero]
-    · rw [if_neg h, if_neg (fun hxy => h (fun i _ => by rw [hxy])), mul_zero]
+    · rw [ite_eq_left h]; by_cases hk : x k = y k
+      · rw [ite_eq_left hk, ite_eq_left ((key h).mp hk)]
+      · rw [ite_eq_right hk, ite_eq_right (fun hxy => hk (by rw [hxy])), mul_zero]
+    · rw [ite_eq_right h, ite_eq_right (fun hxy => h (fun i _ => by rw [hxy])), mul_zero]
 
 /-- Entrywise formula for the slot embedding. -/
 theorem slotEmbed_apply {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
@@ -1535,7 +1535,7 @@ theorem slotEmbed_prod_apply {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
         * (if (∀ i ≠ l, z i = y i) then A (z l) (y l) else 0))
     = (if (∀ i, i ≠ k → i ≠ l → x i = y i) then A (x k) (y k) * A (x l) (y l) else 0) := by
   by_cases hxy : ∀ i, i ≠ k → i ≠ l → x i = y i
-  · rw [if_pos hxy]
+  · rw [ite_eq_left hxy]
     set z₀ : Fin N → V := fun i => if i = k then y k else if i = l then x l else x i with hz₀
     have ek : z₀ k = y k := by simp [hz₀]
     have el : z₀ l = x l := by simp [hz₀, Ne.symm hkl]
@@ -1549,7 +1549,7 @@ theorem slotEmbed_prod_apply {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
         intro i hi; by_cases hik : i = k
         · rw [hik, ek]
         · rw [eo i hik hi]; exact hxy i hik hi
-      rw [if_pos hk, if_pos hl, ek, el]
+      rw [ite_eq_left hk, ite_eq_left hl, ek, el]
     · intro z _ hz
       by_cases hk : (∀ i ≠ k, x i = z i)
       · by_cases hl : (∀ i ≠ l, z i = y i)
@@ -1558,15 +1558,15 @@ theorem slotEmbed_prod_apply {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
           · by_cases hil : i = l
             · rw [hil, el]; exact (hk l (Ne.symm hkl)).symm
             · rw [eo i hik hil]; exact (hk i hik).symm
-        · rw [if_neg hl, mul_zero]
-      · rw [if_neg hk, zero_mul]
+        · rw [ite_eq_right hl, mul_zero]
+      · rw [ite_eq_right hk, zero_mul]
     · intro hcontra; exact absurd (Finset.mem_univ _) hcontra
-  · rw [if_neg hxy]; apply Finset.sum_eq_zero; intro z _
+  · rw [ite_eq_right hxy]; apply Finset.sum_eq_zero; intro z _
     by_cases hk : (∀ i ≠ k, x i = z i)
     · by_cases hl : (∀ i ≠ l, z i = y i)
       · exfalso; apply hxy; intro i hik hil; exact (hk i hik).trans (hl i hil)
-      · rw [if_neg hl, mul_zero]
-    · rw [if_neg hk, zero_mul]
+      · rw [ite_eq_right hl, mul_zero]
+    · rw [ite_eq_right hk, zero_mul]
 
 /-- Slot operators for distinct slots commute (they act on independent tensor
 factors); the product entry `slotEmbed_prod_apply` is symmetric under `k ↔ l`. -/
@@ -1579,12 +1579,12 @@ theorem slotEmbed_commute {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
     simp only [Matrix.mul_apply, slotEmbed_apply]
     rw [slotEmbed_prod_apply A k l hkl x y, slotEmbed_prod_apply A l k (Ne.symm hkl) x y]
     by_cases h : ∀ i, i ≠ k → i ≠ l → x i = y i
-    · rw [if_pos h, if_pos (fun i hil hik => h i hik hil), mul_comm]
-    · rw [if_neg h, if_neg (fun hc => h (fun i hik hil => hc i hil hik))]
+    · rw [ite_eq_left h, ite_eq_left (fun i hil hik => h i hik hil), mul_comm]
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h (fun i hik hil => hc i hil hik))]
 
 /-- The pairwise-commuting witness for a `Finset`-family of slot operators
 (needed to form the `Finset.noncommProd`). -/
-noncomputable def slotComm {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
+theorem slotComm {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
     (U : Matrix V V ℂ) (T : Finset (Fin N)) :
     (↑T : Set (Fin N)).Pairwise (Function.onFun Commute (fun k => slotEmbed k U)) :=
   fun p _ q _ _ => slotEmbed_commute U p q
@@ -1606,8 +1606,8 @@ theorem noncommProd_slotEmbed_apply {V : Type u} [Fintype V] [DecidableEq V] {N 
     rw [Finset.noncommProd_empty]
     simp only [Finset.notMem_empty, not_false_eq_true, forall_const, Finset.prod_empty]
     by_cases h : ∀ i, x i = y i
-    · rw [if_pos h, Matrix.one_apply, if_pos (funext h)]
-    · rw [if_neg h, Matrix.one_apply, if_neg (fun he => h (fun i => by rw [he]))]
+    · rw [ite_eq_left h, Matrix.one_apply, ite_eq_left (funext h)]
+    · rw [ite_eq_right h, Matrix.one_apply, ite_eq_right (fun he => h (fun i => by rw [he]))]
   | @insert a T ha ih =>
     intro x y
     rw [Finset.noncommProd_insert_of_notMem _ _ _ _ ha, Matrix.mul_apply]
@@ -1618,7 +1618,7 @@ theorem noncommProd_slotEmbed_apply {V : Type u} [Fintype V] [DecidableEq V] {N 
       rw [← Finset.sum_subset
             (Finset.filter_subset (fun z : Fin N → V => ∀ i ≠ a, x i = z i) Finset.univ)
             (by intro z _ hz; rw [Finset.mem_filter, not_and] at hz
-                rw [slotEmbed_apply, if_neg (hz (Finset.mem_univ _)), zero_mul])]
+                rw [slotEmbed_apply, ite_eq_right (hz (Finset.mem_univ _)), zero_mul])]
       refine Finset.sum_nbij' (i := fun z => z a) (j := fun w => Function.update x a w)
         ?_ ?_ ?_ ?_ ?_
       · intro z _; exact Finset.mem_univ _
@@ -1630,7 +1630,7 @@ theorem noncommProd_slotEmbed_apply {V : Type u} [Fintype V] [DecidableEq V] {N 
         · simp only [Function.update_of_ne hi]; exact hz.2 i hi
       · intro w _; simp only [Function.update_self]
       · intro z hz; rw [Finset.mem_filter] at hz
-        rw [slotEmbed_apply, if_pos hz.2]
+        rw [slotEmbed_apply, ite_eq_left hz.2]
         have hzeq : Function.update x a (z a) = z := by
           funext i; by_cases hi : i = a
           · subst hi; simp only [Function.update_self]
@@ -1658,16 +1658,16 @@ theorem noncommProd_slotEmbed_apply {V : Type u} [Fintype V] [DecidableEq V] {N 
             then U (x a) w * (∏ k ∈ T, U (x k) (y k)) else 0 := by
       intro w; rw [ih (Function.update x a w) y]
       by_cases hc : (∀ i ∉ T, (Function.update x a w) i = y i)
-      · rw [if_pos hc, if_pos ((hcond w).mp hc)]
+      · rw [ite_eq_left hc, ite_eq_left ((hcond w).mp hc)]
         congr 1; refine Finset.prod_congr rfl (fun k hk => ?_); rw [hupd w k hk]
-      · rw [if_neg hc, mul_zero, if_neg (fun h => hc ((hcond w).mpr h))]
+      · rw [ite_eq_right hc, mul_zero, ite_eq_right (fun h => hc ((hcond w).mpr h))]
     rw [Finset.sum_congr rfl (fun w _ => hstep w)]
     by_cases hC : (∀ i ∉ insert a T, x i = y i)
-    · rw [if_pos hC, Finset.prod_insert ha, Finset.sum_eq_single (y a)]
-      · rw [if_pos ⟨rfl, hC⟩]
-      · intro w _ hw; rw [if_neg (fun h => hw h.1)]
+    · rw [ite_eq_left hC, Finset.prod_insert ha, Finset.sum_eq_single (y a)]
+      · rw [ite_eq_left ⟨rfl, hC⟩]
+      · intro w _ hw; rw [ite_eq_right (fun h => hw h.1)]
       · intro hcontra; exact absurd (Finset.mem_univ _) hcontra
-    · rw [if_neg hC]; apply Finset.sum_eq_zero; intro w _; rw [if_neg (fun h => hC h.2)]
+    · rw [ite_eq_right hC]; apply Finset.sum_eq_zero; intro w _; rw [ite_eq_right (fun h => hC h.2)]
 
 set_option maxHeartbeats 800000 in
 /-- The slot embedding commutes with `NormedSpace.exp`: it is a continuous
@@ -1741,7 +1741,7 @@ theorem manyBodyEvolve_distinguishable_apply
         (slotComm M Finset.univ)]
   simp only [exp_slotEmbed]
   rw [noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
-      if_pos (by intro i hi; exact absurd (Finset.mem_univ i) hi)]
+      ite_eq_left (by intro i hi; exact absurd (Finset.mem_univ i) hi)]
   refine Finset.prod_congr rfl (fun k _ => ?_)
   rw [show (NormedSpace.exp M : Matrix V V ℂ) = G.evolve τ from by rw [hMdef]; rfl]
 
@@ -1883,8 +1883,8 @@ theorem tj_singleMagnon_equitable_lift
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl (fun z _ => ?_)
     by_cases hz : P.cells z = j
-    · rw [if_pos hz, if_pos hz]
-    · rw [if_neg hz, if_neg hz, mul_zero]
+    · rw [ite_eq_left hz, ite_eq_left hz]
+    · rw [ite_eq_right hz, ite_eq_right hz, mul_zero]
   rw [hpull x, hpull y, P.uniform i j x y hx hy]
 
 end TJModel
@@ -2070,7 +2070,7 @@ theorem stringUnitary_noncentral (B : Type*) [Fintype B] [DecidableEq B] [Nonemp
   have key := congrFun (congrFun h (stringConfig0 B)) (stringConfig1 B h2)
   unfold stringUnitary stringHop at key
   rw [Matrix.diagonal_mul, Matrix.mul_diagonal, Matrix.of_apply,
-      if_pos ⟨rfl, rfl⟩, stringSign_config0, stringSign_config1] at key
+      ite_eq_left ⟨rfl, rfl⟩, stringSign_config0, stringSign_config1] at key
   norm_num at key
 
 end JordanWigner

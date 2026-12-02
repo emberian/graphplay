@@ -87,7 +87,7 @@ theorem quotient_apply (P : EquitablePartition G I) (i j : I) (x : V)
   classical
   unfold quotient
   have hex : ∃ x : V, P.cells x = i := ⟨x, hx⟩
-  rw [dif_pos hex]
+  rw [dite_eq_left hex]
   exact P.branching_eq i j _ x hex.choose_spec hx
 
 /-! The unrescaled `quotient` is **not** Hermitian in general — see the
@@ -124,17 +124,17 @@ theorem crossMass_eq_card_mul_quotient (P : EquitablePartition G I) (i j : I) :
               = (if P.cells x = i then P.quotient i j else 0) := by
     intro x
     by_cases h : P.cells x = i
-    · rw [if_pos h]
+    · rw [ite_eq_left h]
       have : (∑ z, (if P.cells x = i ∧ P.cells z = j then G.adj x z else 0))
             = ∑ z, (if P.cells z = j then G.adj x z else 0) := by
         apply Finset.sum_congr rfl; intro z _
         by_cases hz : P.cells z = j
-        · rw [if_pos ⟨h, hz⟩, if_pos hz]
-        · rw [if_neg (fun hc => hz hc.2), if_neg hz]
+        · rw [ite_eq_left ⟨h, hz⟩, ite_eq_left hz]
+        · rw [ite_eq_right (fun hc => hz hc.2), ite_eq_right hz]
       rw [this]; exact (P.quotient_apply i j x h).symm
-    · rw [if_neg h]
+    · rw [ite_eq_right h]
       apply Finset.sum_eq_zero; intro z _
-      rw [if_neg (fun hc => h hc.1)]
+      rw [ite_eq_right (fun hc => h hc.1)]
   rw [Finset.sum_congr rfl (fun x _ => hx x), ← Finset.sum_filter, Finset.sum_const,
     nsmul_eq_mul]
   unfold cellCard; push_cast; ring
@@ -151,10 +151,10 @@ theorem crossMass_conj (P : EquitablePartition G I) (i j : I) :
       from Finset.sum_comm]
   refine Finset.sum_congr rfl (fun a _ => Finset.sum_congr rfl (fun b _ => ?_))
   by_cases h : P.cells b = i ∧ P.cells a = j
-  · rw [if_pos h, if_pos ⟨h.2, h.1⟩]
+  · rw [ite_eq_left h, ite_eq_left ⟨h.2, h.1⟩]
     -- `G.adj b a = star (G.adj a b)` from `adjᴴ = adj`.
     simpa [Matrix.conjTranspose_apply] using (congrFun (congrFun G.herm b) a).symm
-  · rw [if_neg h, if_neg (fun hc => h ⟨hc.2, hc.1⟩)]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h ⟨hc.2, hc.1⟩)]
 
 /-- **Handshake identity.**  `|C_i| · Q i j = conj (|C_j| · Q j i)`.  This is
 the weighted generalization of the classical degree-balance
@@ -274,7 +274,7 @@ theorem cellInflate_apply (P : EquitablePartition G I) (M : Matrix I I ℂ) (v w
       = M (P.cells v) (P.cells w) / ((P.cellCard (P.cells w) : ℝ) : ℂ) := by
   show (if P.cellCard (P.cells w) = 0 then 0
       else M (P.cells v) (P.cells w) / ((P.cellCard (P.cells w) : ℝ) : ℂ)) = _
-  rw [if_neg (P.cellCard_cells_pos w).ne']
+  rw [ite_eq_right (P.cellCard_cells_pos w).ne']
 
 /-- `cellInflate` is additive. -/
 theorem cellInflate_add (P : EquitablePartition G I) (A B : Matrix I I ℂ) :
@@ -343,10 +343,10 @@ theorem cellInflate_mul (P : EquitablePartition G I) (A B : Matrix I I ℂ) :
   · -- empty cell: zero vertices on the left, support kills it on the right.
     have h0 : (Finset.univ.filter (fun z : V => P.cells z = k)).card = 0 := by
       exact_mod_cast hcard ▸ hk
-    rw [h0, if_pos hk]
+    rw [h0, ite_eq_left hk]
     simp
   · -- inhabited cell: `|C_k| · (A/|C_k|) · (B/|C_j|) = A·B/|C_j|`.
-    rw [if_neg hk, nsmul_eq_mul]
+    rw [ite_eq_right hk, nsmul_eq_mul]
     have hkC : ((P.cellCard k : ℝ) : ℂ) ≠ 0 := by
       simpa using hk
     rw [show ((Finset.univ.filter (fun z : V => P.cells z = k)).card : ℂ)
@@ -371,7 +371,7 @@ theorem cellInflate_conjTranspose (P : EquitablePartition G I) (M : Matrix I I �
     (P.cellInflate M)ᴴ = P.cellInflate (P.cellAdjoint M) := by
   funext v w
   rw [Matrix.conjTranspose_apply, cellInflate_apply, cellInflate_apply, cellAdjoint,
-    Matrix.of_apply, if_neg (P.cellCard_cells_pos v).ne']
+    Matrix.of_apply, ite_eq_right (P.cellCard_cells_pos v).ne']
   rw [star_div₀, show star (((P.cellCard (P.cells v) : ℝ)) : ℂ)
       = ((P.cellCard (P.cells v) : ℝ) : ℂ) from Complex.conj_ofReal _]
   have hw : ((P.cellCard (P.cells w) : ℝ) : ℂ) ≠ 0 := by
@@ -399,10 +399,10 @@ theorem cellInflate_mul_cellInclusion (P : EquitablePartition G I) (M : Matrix I
   have hRHS : (∑ l, P.cellInclusion v l * (M * P.cellSupport) l k)
       = M (P.cells v) k * (if P.cellCard k = 0 then 0 else 1) := by
     rw [Finset.sum_eq_single (P.cells v)]
-    · rw [cellInclusion, Matrix.of_apply, if_pos rfl, one_mul, cellSupport,
+    · rw [cellInclusion, Matrix.of_apply, ite_eq_left rfl, one_mul, cellSupport,
         Matrix.mul_diagonal]
     · intro l _ hl
-      rw [cellInclusion, Matrix.of_apply, if_neg (fun h => hl h.symm), zero_mul]
+      rw [cellInclusion, Matrix.of_apply, ite_eq_right (fun h => hl h.symm), zero_mul]
     · intro h; exact absurd (Finset.mem_univ _) h
   rw [hRHS]
   -- Left side: sum the row-`v` entries of `cellInflate M` over the cell `C_k`.
@@ -411,16 +411,16 @@ theorem cellInflate_mul_cellInclusion (P : EquitablePartition G I) (M : Matrix I
     intro w
     rw [cellInflate_apply, cellInclusion, Matrix.of_apply]
     by_cases hw : P.cells w = k
-    · rw [if_pos hw, if_pos hw, hw, mul_one]
-    · rw [if_neg hw, if_neg hw, mul_zero]
+    · rw [ite_eq_left hw, ite_eq_left hw, hw, mul_one]
+    · rw [ite_eq_right hw, ite_eq_right hw, mul_zero]
   rw [Finset.sum_congr rfl (fun w _ => hterm w), ← Finset.sum_filter, Finset.sum_const]
   have hcard : P.cellCard k
       = ((Finset.univ.filter (fun w : V => P.cells w = k)).card : ℝ) := rfl
   by_cases hk : P.cellCard k = 0
   · have h0 : (Finset.univ.filter (fun w : V => P.cells w = k)).card = 0 := by
       exact_mod_cast hcard ▸ hk
-    rw [h0, if_pos hk, zero_smul, mul_zero]
-  · rw [if_neg hk, nsmul_eq_mul, mul_one]
+    rw [h0, ite_eq_left hk, zero_smul, mul_zero]
+  · rw [ite_eq_right hk, nsmul_eq_mul, mul_one]
     have hkC : ((P.cellCard k : ℝ) : ℂ) ≠ 0 := by simpa using hk
     rw [show ((Finset.univ.filter (fun w : V => P.cells w = k)).card : ℂ)
         = ((P.cellCard k : ℝ) : ℂ) by rw [hcard]; norm_cast]
@@ -459,7 +459,7 @@ theorem adj_mulVec_cellUniformVec (P : EquitablePartition G I) (i : I) :
     rw [Finset.sum_eq_single k]
     · -- the `j = k` term
       have hvk : P.cellUniformVec k v = (1 : ℂ) / (Real.sqrt (P.cellCard k) : ℂ) := by
-        simp only [cellUniformVec]; rw [if_pos hk.symm]
+        simp only [cellUniformVec]; rw [ite_eq_left hk.symm]
       rw [hvk]
       -- cell `k` is nonempty (contains `v`), so `√|C_k| ≠ 0`.
       have hkpos : (0 : ℝ) < P.cellCard k := by
@@ -474,7 +474,7 @@ theorem adj_mulVec_cellUniformVec (P : EquitablePartition G I) (i : I) :
       intro j _ hjk
       have : P.cellUniformVec j v = 0 := by
         simp only [cellUniformVec]
-        rw [if_neg]
+        rw [ite_eq_right]
         rw [← hk]; exact fun h => hjk h.symm
       rw [this, mul_zero]
     · intro h; exact absurd (Finset.mem_univ k) h
@@ -490,11 +490,11 @@ theorem adj_mulVec_cellUniformVec (P : EquitablePartition G I) (i : I) :
     apply Finset.sum_congr rfl
     intro z _
     by_cases hz : P.cells z = i
-    · rw [if_pos hz, if_pos hz]
+    · rw [ite_eq_left hz, ite_eq_left hz]
       by_cases hci : (Real.sqrt (P.cellCard i) : ℂ) = 0
       · rw [hci]; simp
       · field_simp
-    · rw [if_neg hz, if_neg hz, mul_zero, zero_div]
+    · rw [ite_eq_right hz, ite_eq_right hz, mul_zero, zero_div]
   rw [hLHS]
   congr 1
   -- `branching i v = Q k i` since `cells v = k`.
@@ -518,7 +518,7 @@ theorem adj_mulVec_cellUniformVec_eq (P : EquitablePartition G I) (i : I) :
         = P.quotient k i / (Real.sqrt (P.cellCard i) : ℂ) := by
     rw [Finset.sum_eq_single k]
     · have hvk : P.cellUniformVec k v = (1 : ℂ) / (Real.sqrt (P.cellCard k) : ℂ) := by
-        simp only [cellUniformVec]; rw [if_pos hk.symm]
+        simp only [cellUniformVec]; rw [ite_eq_left hk.symm]
       rw [hvk]
       have hkpos : (0 : ℝ) < P.cellCard k := by
         unfold cellCard; rw [Nat.cast_pos, Finset.card_pos]; exact ⟨v, by simp [hk.symm]⟩
@@ -528,7 +528,7 @@ theorem adj_mulVec_cellUniformVec_eq (P : EquitablePartition G I) (i : I) :
       field_simp
     · intro j _ hjk
       have : P.cellUniformVec j v = 0 := by
-        simp only [cellUniformVec]; rw [if_neg]; rw [← hk]; exact fun h => hjk h.symm
+        simp only [cellUniformVec]; rw [ite_eq_right]; rw [← hk]; exact fun h => hjk h.symm
       rw [this, mul_zero]
     · intro h; exact absurd (Finset.mem_univ k) h
   rw [hRHS]
@@ -542,11 +542,11 @@ theorem adj_mulVec_cellUniformVec_eq (P : EquitablePartition G I) (i : I) :
     apply Finset.sum_congr rfl
     intro z _
     by_cases hz : P.cells z = i
-    · rw [if_pos hz, if_pos hz]
+    · rw [ite_eq_left hz, ite_eq_left hz]
       by_cases hci : (Real.sqrt (P.cellCard i) : ℂ) = 0
       · rw [hci]; simp
       · field_simp
-    · rw [if_neg hz, if_neg hz, mul_zero, zero_div]
+    · rw [ite_eq_right hz, ite_eq_right hz, mul_zero, zero_div]
   rw [hLHS]
   congr 1
   have := P.quotient_apply k i v hk.symm
@@ -646,7 +646,7 @@ structure Refines {I' : Type w} [Fintype I'] [DecidableEq I']
 
 /-- Any refinement of an equitable partition is itself equitable. -/
 def refine {I' : Type w} [Fintype I'] [DecidableEq I']
-    (P : EquitablePartition G I) (cells' : V → I')
+    (_P : EquitablePartition G I) (cells' : V → I')
     (huniform' :
       ∀ (i' j' : I') (x y : V), cells' x = i' → cells' y = i' →
         (∑ z, (if cells' z = j' then G.adj x z else 0))

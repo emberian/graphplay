@@ -18,8 +18,7 @@ The four bets, in increasing speculativeness:
    `WeightedGraph` — Hermitian, loopless (inherited from `WeightedGraph.signedBy`);
    and (b) **a cross-constant phase descends to the equitable quotient**
    (`chiralAttention_descends`, reusing `signedBy_preserves_equitable`): phased
-   attention still lifts to the small quotient.  **Payoff (PROVEN as a
-   concrete instance):** the genuinely chiral Levine `K₄` graph
+   attention still lifts to the small quotient.  **Payoff:** the genuinely chiral Levine `K₄` graph
    `unitaryHammingChiralK4` reaches *probabilistic uniform mixing* at the time
    `π/(3√3)` (`chiralK4_attention_achieves_uniformMixing`, via
    `unitaryHammingChiralK4_uniformMixing`) — every propagator entry has modulus
@@ -66,7 +65,7 @@ The four bets, in increasing speculativeness:
 * §4 `quotientResidualAttention_cost`, `quotientResidual_le_full` — the
   `O(n(r+k))` apply cost — **axiom-clean** (`ℕ`-arithmetic).
 
-## Honest `sorry`
+## External & Open Directions
 
 * **None.**  Every construction is a genuine weighted graph / operator / cost,
   and the chiral payoff `chiralK4_attention_achieves_uniformMixing` is *proven* as
@@ -135,7 +134,7 @@ noncomputable def chiralAttention (A : MachineLearning.AttentionMatrix n)
     (s : ChiralSigning n) (i j : n) :
     (chiralAttention A s).adj i j = s.σ i j * A.symmScore i j := rfl
 
-/-- **Chiral attention is Hermitian (PROVEN, axiom-clean).**  The phased
+/-- **Chiral attention is Hermitian.**  The phased
 adjacency `s.σ i j · S i j` satisfies `(·)ᴴ = (·)`: the phase Hermiticity
 `σ(j,i) = σ(i,j)*` exactly compensates the symmetrized-score Hermiticity, so the
 chiral head is a genuine quantum-walk Hamiltonian.  Inherited from
@@ -151,8 +150,7 @@ theorem chiralAttention_hermitian (A : MachineLearning.AttentionMatrix n)
     (chiralAttention A s).adj v v = 0 :=
   (chiralAttention A s).loopless v
 
-/-- **Chiral (phased) attention still descends to the equitable quotient
-(PROVEN, axiom-clean).**  If `P` is an equitable partition of the (unsigned)
+/-- **Chiral (phased) attention still descends to the equitable quotient.**  If `P` is an equitable partition of the (unsigned)
 token graph and the phase is *cross-constant* on the cells of `P` (the phase
 between two tokens depends only on their two cells, `s.CrossConstant P.cells`),
 then `P` is *again* an equitable partition of the chiral head `chiralAttention A s`.
@@ -178,8 +176,7 @@ the phase only re-weights couplings, it does not move tokens between cells. -/
     (s : ChiralSigning n) (h : s.CrossConstant P.cells) :
     (chiralAttention_descends A P s h).cells = P.cells := rfl
 
-/-- **Payoff — the chiral `K₄` attention head achieves uniform mixing (PROVEN,
-axiom-clean).**  *(Honestly relabeled from `chiralAttention_mixing_speedup_hook`:
+/-- **Payoff — the chiral `K₄` attention head achieves uniform mixing.**  *(Honestly relabeled from `chiralAttention_mixing_speedup_hook`:
 the old name advertised a "speedup" the Lean state does not prove, and its
 existential signing witness was `ChiralSigning.trivial`, which `signedBy` collapses
 to the identity — so the chiral/signing wrapper was decorative. This statement now
@@ -263,7 +260,7 @@ variable {A : MachineLearning.AttentionMatrix n}
 noncomputable def graph (_R : PSTRoutingAttention A) : WeightedGraph n :=
   A.symmetrizedAttention
 
-/-- **Lossless routing (PROVEN, axiom-clean).**  If the routing head's
+/-- **Lossless routing.**  If the routing head's
 *quotient* 2-vertex graph exhibits PST from the source cell `false` to the target
 cell `true` at time `τ` — i.e. the quotient evolution entry has unit modulus —
 then the host head performs **cell-uniform PST**: the source-group-uniform state
@@ -281,7 +278,7 @@ theorem transfers (R : PSTRoutingAttention A)
     IsCellUniformPST R.graph R.partition false true τ :=
   (R.partition.cellUniformPST_iff_quotientPST hne false true τ).mpr hquot
 
-/-- **Routing iff (PROVEN, axiom-clean).**  The full equivalence: the routing head
+/-- **Routing iff.**  The full equivalence: the routing head
 losslessly transfers the source-group state to the target-group state at time `τ`
 **iff** its 2-vertex quotient has PST `false → true` at `τ`.  So designing a
 lossless routing layer is *exactly* designing a 2-vertex PST quotient — the
@@ -338,7 +335,7 @@ theorem coarsen_cells
     H.coarse.cells v = H.refines.coarsen (H.fine.cells v) :=
   H.refines.coarsen_cells v
 
-/-- **The tower composes (PROVEN, axiom-clean).**  Given a *third*, even finer
+/-- **The tower composes.**  Given a *third*, even finer
 level `finer` (indexed by `Ifiner`) refining the fine level, the composite
 two-step refinement `finer ⇒ coarse` is again a refinement: the level maps
 compose (`coarsen_fine ∘ coarsen_finer`) and the compatibility chains.  Hence a
@@ -437,8 +434,7 @@ def residualCost (n k d : ℕ) : ℕ := n * k * d
 def quotientResidualCost (n r k d : ℕ) : ℕ :=
   AttentionComplexity.blockCost n r d + residualCost n k d
 
-/-- **Quotient-residual apply is `O(n(r+k))` — linear in `n` (PROVEN,
-`ℕ`-arithmetic).**  The full layer costs
+/-- **Quotient-residual apply is `O(n(r+k))` — linear in `n`.**  The full layer costs
 `quotientResidualCost n r k d = n·((r + k)·d + d)`: the block backbone contributes
 `n·(r·d + d)` and the rank-`k` residual `n·k·d`, summing to `n·((r+k+1)·d)`.  So for
 fixed cell-count `r`, residual rank `k`, and feature dim `d`, the apply is **linear
@@ -449,7 +445,7 @@ theorem quotientResidualAttention_cost (n r k d : ℕ) :
   unfold quotientResidualCost residualCost AttentionComplexity.blockCost
   ring
 
-/-- **Quotient-residual beats dense when `r + k + 1 ≤ n` (PROVEN).**  Once the cell
+/-- **Quotient-residual beats dense when `r + k + 1 ≤ n`.**  Once the cell
 count plus residual rank is below the sequence length (the non-degenerate regime
 where the structure genuinely helps), the `O(n(r+k))` layer does no more mul-adds
 than the naive `O(n²)` apply `AttentionComplexity.fullCost n d = n·n·d`.  This is

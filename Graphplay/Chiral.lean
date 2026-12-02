@@ -357,7 +357,7 @@ def unitaryHammingChiralK4 : WeightedGraph (Fin 4) where
     by_cases hij : i = j
     · subst hij; simp
     · have hji : ¬ j = i := fun h => hij h.symm
-      rw [if_neg hji, if_neg hij, unitaryHammingChiralK4Signing.herm i j,
+      rw [ite_eq_right hji, ite_eq_right hij, unitaryHammingChiralK4Signing.herm i j,
         star_star]
   loopless v := by simp
 
@@ -420,9 +420,9 @@ theorem chiralExpSmulOne {n : Type*} [Fintype n] [DecidableEq n] (w : ℂ) :
     intro v; ext i j
     by_cases h : i = j
     · subst h; simp
-    · simp [Matrix.one_apply, Matrix.diagonal_apply, h]
+    · simp [h]
   rw [key w, Matrix.exp_diagonal, key (Complex.exp w)]
-  congr 1; funext i; simp [Pi.exp_def, Complex.exp_eq_exp_ℂ]
+  congr 1; funext i; simp [Complex.exp_eq_exp_ℂ]
 
 /-- **Exponential of a scaled involution.**  For an involution `J` (`J² = I`),
 `exp(w • J) = cosh w · I + sinh w · J`.  This is the matrix analogue of the
@@ -549,11 +549,11 @@ theorem unitaryHammingChiralK4_uniformMixing (i j : Fin 4) :
   simp only [Matrix.add_apply, Matrix.smul_apply, smul_eq_mul, Matrix.one_apply]
   by_cases hij : i = j
   · subst hij
-    rw [if_pos rfl]
+    rw [ite_eq_left rfl]
     have hB0 : chiralK4Matrix i i = 0 := by fin_cases i <;> simp [chiralK4Matrix]
     rw [hB0, mul_zero, add_zero, mul_one, Complex.norm_real, Real.norm_eq_abs]
     norm_num
-  · rw [if_neg hij]
+  · rw [ite_eq_right hij]
     have hBnorm : ‖chiralK4Matrix i j‖ = 1 := by
       fin_cases i <;> fin_cases j <;>
         simp_all [chiralK4Matrix, Complex.norm_I]

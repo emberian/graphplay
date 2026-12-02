@@ -623,29 +623,29 @@ theorem hofstadter_chip_family
           subst hi; subst hj
           simp
         · -- neither special edge: both `A i j` and `A j i` are `1`
-          rw [if_neg h01]
+          rw [ite_eq_right h01]
           have hji01 : ¬ (j = 0 ∧ i = 1) := by
             rintro ⟨hj, hi⟩; exact h10 ⟨hi, hj⟩
           have hji10 : ¬ (j = 1 ∧ i = 0) := by
             rintro ⟨hj, hi⟩; exact h01 ⟨hi, hj⟩
-          rw [if_neg hji01, if_neg hji10, if_neg h10, star_one]
+          rw [ite_eq_right hji01, ite_eq_right hji10, ite_eq_right h10, star_one]
     · -- diag: `A i i = 1` since `i = 0 ∧ i = 1` and `i = 1 ∧ i = 0` are false
       intro i
       show A i i = 1
       simp only [A]
-      rw [if_neg (by rintro ⟨h0, h1⟩; rw [h0] at h1; exact absurd h1 (by decide)),
-        if_neg (by rintro ⟨h0, h1⟩; rw [h0] at h1; exact absurd h1 (by decide))]
+      rw [ite_eq_right (by rintro ⟨h0, h1⟩; rw [h0] at h1; exact absurd h1 (by decide)),
+        ite_eq_right (by rintro ⟨h0, h1⟩; rw [h0] at h1; exact absurd h1 (by decide))]
   · -- Wilson loop of the triangle `[0,1,2]` is `A 0 1 · A 1 2 · A 2 0 = z · 1 · 1 = z`
     show (List.zip [(0 : Fin 3), 1, 2] ([(1 : Fin 3), 2] ++ [0])).foldr
         (fun pair acc => A pair.1 pair.2 * acc) 1 = z
     show A 0 1 * (A 1 2 * (A 2 0 * 1)) = z
-    have e01 : A 0 1 = z := by simp only [A]; rw [if_pos (by decide)]
+    have e01 : A 0 1 = z := by simp only [A]; rw [ite_eq_left (by decide)]
     have e12 : A 1 2 = 1 := by
       simp only [A]
-      rw [if_neg (by decide), if_neg (by decide)]
+      rw [ite_eq_right (by decide), ite_eq_right (by decide)]
     have e20 : A 2 0 = 1 := by
       simp only [A]
-      rw [if_neg (by decide), if_neg (by decide)]
+      rw [ite_eq_right (by decide), ite_eq_right (by decide)]
     rw [e01, e12, e20]; ring
 
 /-! ## §6.  Gauge transformations as bundle automorphisms

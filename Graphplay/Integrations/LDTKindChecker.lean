@@ -188,9 +188,11 @@ the proven theory by a *checked* correspondence. -/
 /-- Cellwise coercion of a computable state to a `Set` state. -/
 def toAbs (a : AbsF V k) : Abs V k := fun i => ↑(a i)
 
+omit [Fintype V] in
 @[simp] theorem mem_toAbs {a : AbsF V k} {i : Fin k} {v : V} :
     v ∈ toAbs a i ↔ v ∈ a i := Finset.mem_coe
 
+omit [Fintype V] in
 /-- `supports` (the executable, `Finset` support test) agrees exactly with the inner
 existential of the `Set` operator `acStep`, read at the coerced state.  Pure unfolding:
 both say *"some allowed tuple of `C`, live under the current domains, places `v` at
@@ -215,7 +217,7 @@ theorem acStepF_mem_iff (Fs : List (Finset (Fin k → V))) (a : AbsF V k)
     v ∈ acStepF Fs a i ↔
       v ∈ acStep {S : Set (Str V k) | ∃ C ∈ Fs, S = ↑C} (toAbs a) i := by
   rw [mem_acStepF]
-  simp only [acStep, Set.mem_setOf_eq, mem_toAbs]
+  simp only [acStep, Set.mem_ofPred_eq, mem_toAbs]
   constructor
   · rintro ⟨hv, hsupp⟩
     refine ⟨hv, ?_⟩

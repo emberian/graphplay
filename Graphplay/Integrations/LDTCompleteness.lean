@@ -99,7 +99,7 @@ def xorCs : Set (Set (Str Bool 3)) := {xC1, xC2, xC3}
 theorem xor_unique : famCons xorCs = {fun _ => false} := by
   ext t
   simp only [famCons, xorCs, Set.mem_insert_iff, Set.mem_singleton_iff,
-    forall_eq_or_imp, forall_eq, xC1, xC2, xC3, Set.mem_setOf_eq]
+    forall_eq_or_imp, forall_eq, xC1, xC2, xC3, Set.mem_ofPred_eq]
   constructor
   · rintro ⟨h1, h2, h3⟩
     -- t 0 = t 1 = t 2 =: b, and b ⊕ b ⊕ b = b = false.
@@ -125,7 +125,7 @@ theorem acStep_xor_stuck : acStep xorCs (⊤ : Abs Bool 3) = ⊤ := by
   funext i
   ext v
   simp only [acStep, xorCs, xC1, xC2, xC3, Set.top_eq_univ, Pi.top_apply,
-    Set.mem_setOf_eq, Set.mem_univ, true_and, iff_true, Set.mem_insert_iff,
+    Set.mem_ofPred_eq, Set.mem_univ, true_and, iff_true, Set.mem_insert_iff,
     Set.mem_singleton_iff, forall_eq_or_imp, forall_eq, forall_const]
   fin_cases i <;> cases v <;> refine ⟨?_, ?_, ?_⟩ <;> decide
 
@@ -167,7 +167,7 @@ def chainCs : Set (Set (Str Bool 2)) := {cU0, cE01}
 theorem chain_unique : famCons chainCs = {fun _ => false} := by
   ext t
   simp only [famCons, chainCs, Set.mem_insert_iff, Set.mem_singleton_iff,
-    forall_eq_or_imp, forall_eq, cU0, cE01, Set.mem_setOf_eq]
+    forall_eq_or_imp, forall_eq, cU0, cE01, Set.mem_ofPred_eq]
   constructor
   · rintro ⟨h0, h01⟩
     have h1 : t 1 = false := by rw [← h01]; exact h0
@@ -183,7 +183,7 @@ theorem acStep_chain_step1 :
       = (fun i => if i = 0 then ({false} : Set Bool) else Set.univ) := by
   funext i; ext v
   simp only [acStep, chainCs, cU0, cE01, Set.top_eq_univ, Pi.top_apply,
-    Set.mem_setOf_eq, Set.mem_univ, true_and, Set.mem_insert_iff,
+    Set.mem_ofPred_eq, Set.mem_univ, true_and, Set.mem_insert_iff,
     Set.mem_singleton_iff, forall_eq_or_imp, forall_eq, forall_const]
   fin_cases i <;> cases v <;> simp <;> decide
 
@@ -193,7 +193,7 @@ theorem acStep_chain_step2 :
     acStep chainCs (fun i => if i = 0 then ({false} : Set Bool) else Set.univ)
       = (fun _ => {false}) := by
   funext i; ext v
-  simp only [acStep, chainCs, cU0, cE01, Set.mem_setOf_eq, Set.mem_insert_iff,
+  simp only [acStep, chainCs, cU0, cE01, Set.mem_ofPred_eq, Set.mem_insert_iff,
     Set.mem_singleton_iff, forall_eq_or_imp, forall_eq]
   fin_cases i <;> cases v <;> simp <;> decide
 

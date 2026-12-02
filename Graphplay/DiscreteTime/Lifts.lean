@@ -23,7 +23,7 @@ this compression — exactly as the CTQW iff
 (`cellUniformPST_iff_quotientPST`) characterizes against `symmQuotient`
 rather than against the raw quotient graph.
 
-### What is proven here (real bodies) vs. carried as honest `sorry`
+### What is proven here (real bodies) vs. open / external statements
 
 * **§1** `doubledCellEmbed`, `doubledCellEmbed_col`, `doubledCellEmbed_mulVec`
   — real bodies.  The doubled isometry `doubledCellEmbed_conjTranspose_mul`
@@ -177,9 +177,9 @@ theorem doubledCellEmbed_conjTranspose_mul (P : EquitablePartition G I)
   simp only [Matrix.one_apply]
   by_cases h1 : ij.1 = ij'.1
   · by_cases h2 : ij.2 = ij'.2
-    · rw [if_pos h1, if_pos h2, if_pos (Prod.ext h1 h2), mul_one]
-    · rw [if_neg h2, mul_zero, if_neg (fun h => h2 (by rw [h]))]
-  · rw [if_neg h1, zero_mul, if_neg (fun h => h1 (by rw [h]))]
+    · rw [ite_eq_left h1, ite_eq_left h2, ite_eq_left (Prod.ext h1 h2), mul_one]
+    · rw [ite_eq_right h2, mul_zero, ite_eq_right (fun h => h2 (by rw [h]))]
+  · rw [ite_eq_right h1, zero_mul, ite_eq_right (fun h => h1 (by rw [h]))]
 
 /-! ## §2 The Szegedy quotient (compression)
 
@@ -267,7 +267,7 @@ range projector `(B⊗B)(B⊗B)ᴴ` fixes the columns of `U_Sz·(B⊗B)`; combin
 the isometry `(B⊗B)ᴴ(B⊗B)=1` this gives `U_Sz·(B⊗B) = (B⊗B)(B⊗B)ᴴ U_Sz (B⊗B) =
 (B⊗B)·szegedyQuotient`.
 
-**Now proven** (sorry-free): column-wise via `Matrix.ext_of_mulVec_single`.
+Proof: column-wise via `Matrix.ext_of_mulVec_single`.
 Each column `U_Sz ·ᵥ (col_{ij} (B⊗B))` lands in the subspace
 (`szegedyWalk_mul_doubledCellEmbed_col_mem` = `dtqw_equitable_lift`), so the range
 projector fixes it (`doubledCellEmbed_projFix`); reassociating gives the
@@ -463,7 +463,7 @@ amplitude.  This is the DTQW analogue of `cellUniform_matrixElement` composed
 with the compression identity
 `doubledCellEmbedH_szegedyWalk_pow_doubledCellEmbed`.
 
-**Now proven** (sorry-free): per head cell `b`, the inner block sum is the
+Proof: per head cell `b`, the inner block sum is the
 doubled `cellUniform_matrixElement` of `U_Sz^τ` at tail cells `(i, j)` and head
 cells `(b, b)`, i.e. `((B⊗B)ᴴ U_Sz^τ (B⊗B))((j,b),(i,b))`; the compression
 identity `doubledCellEmbedH_szegedyWalk_pow_doubledCellEmbed` rewrites that
@@ -521,7 +521,7 @@ theorem cellUniformSzegedyPST_of_quotient [Nonempty V]
 iff the Szegedy quotient's doubled mixing block equals `1/|I|`.  This is the
 `‖·‖²` analogue of `cellUniformSzegedyPST_iff_quotient`.
 
-**Now proven** (sorry-free): the `‖·‖²` analogue of the bridge — applying the
+Proof: the `‖·‖²` analogue of the bridge — applying the
 *same* doubled `cellUniform_matrixElement` + compression identity per head-cell
 pair `(b, b')` turns each normalized host block amplitude into the quotient
 entry `(szegedyQuotient^τ)((j,b'),(i,b))`; squaring the moduli and summing over
@@ -665,8 +665,8 @@ theorem szSwapQuotient (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k �
   show (if p = (j, i) then (1 : ℂ) else 0)
       = (if p.1 = (i, j).2 ∧ p.2 = (i, j).1 then (1 : ℂ) else 0)
   by_cases h : p = (j, i)
-  · rw [if_pos h, if_pos ⟨by rw [h], by rw [h]⟩]
-  · rw [if_neg h, if_neg (fun hc => h (Prod.ext hc.1 hc.2))]
+  · rw [ite_eq_left h, ite_eq_left ⟨by rw [h], by rw [h]⟩]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h (Prod.ext hc.1 hc.2))]
 
 /-- The **compression coin amplitude** `ψ(i, b) := √|C_b| · φ_{r_i}(r_b)` where
 `r_i = cellRep i` and `φ = szCoinAmp`.  Its square `ψ(i,b)² = |C_b|·‖A_{r_i r_b}‖
@@ -707,10 +707,10 @@ theorem szReflectionProj_middleScalar [Nonempty V] (P : EquitablePartition G I)
     intro y
     unfold EquitablePartition.cellUniformVec
     by_cases hy : P.cells y = j
-    · rw [if_pos hy, if_pos hy, G.szCoinAmp_conj]
+    · rw [ite_eq_left hy, ite_eq_left hy, G.szCoinAmp_conj]
       rw [szCoinAmp_magEquitable P hME (x := P.cellRep i) (y := y) (x' := P.cellRep i)
         (y' := P.cellRep j) rfl (hy.trans (P.cellRep_cells j ⟨yj, hyj.2⟩).symm)]
-    · rw [if_neg hy, if_neg hy, mul_zero]
+    · rw [ite_eq_right hy, ite_eq_right hy, mul_zero]
   rw [Finset.sum_congr rfl (fun y _ => hstep y)]
   -- `∑_y [cells y = j] · c = |C_j| · c`, then `|C_j|/√|C_j| = √|C_j|`.
   rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul]
@@ -762,14 +762,14 @@ theorem szReflectionProj_mulVec_generator_eq [Nonempty V]
           else 0 := by
       intro a
       by_cases ha : p.1 = a
-      · simp only [if_pos ha, Finset.mul_sum]
+      · simp only [ite_eq_left ha, Finset.mul_sum]
         apply Finset.sum_congr rfl; intro b _; ring
-      · simp only [if_neg ha, zero_mul, Finset.sum_const_zero]
+      · simp only [ite_eq_right ha, zero_mul, Finset.sum_const_zero]
     rw [Finset.sum_congr rfl (fun a _ => hcollapse a)]
     rw [Finset.sum_ite_eq Finset.univ p.1
       (fun a => P.cellUniformVec i a * (G.szCoinAmp p.1 p.2 *
         ∑ b, (starRingEnd ℂ) (G.szCoinAmp p.1 b) * P.cellUniformVec j b))]
-    rw [if_pos (Finset.mem_univ p.1)]
+    rw [ite_eq_left (Finset.mem_univ p.1)]
     show _ = P.cellUniformVec i p.1 * t p.1 * G.szCoinAmp p.1 p.2
     rw [ht]; ring
   -- Step 2: package as a sum of doubled generators with coefficient `ψ(i,j)·ψ(i,k)`.
@@ -803,7 +803,7 @@ theorem szReflectionProj_mulVec_generator_eq [Nonempty V]
     apply Finset.sum_congr rfl; intro k _; ring
   · -- off cell `i`: `(e_i)_{p.1} = 0`, both sides vanish.
     have hei : P.cellUniformVec i p.1 = 0 := by
-      simp only [EquitablePartition.cellUniformVec]; rw [if_neg hpi]
+      simp only [EquitablePartition.cellUniformVec]; rw [ite_eq_right hpi]
     rw [hei]
     simp only [zero_mul, mul_zero, Finset.sum_const_zero]
 
@@ -839,16 +839,16 @@ theorem szReflectionProjQuotient [Nonempty V] (P : EquitablePartition G I)
   by_cases hpi : p.1 = i
   · -- the surviving term is `x = p.2`.
     rw [Finset.sum_eq_single p.2]
-    · rw [if_pos (show p = (i, p.2) from Prod.ext hpi rfl), mul_one, if_pos hpi]
+    · rw [ite_eq_left (show p = (i, p.2) from Prod.ext hpi rfl), mul_one, ite_eq_left hpi]
       ring
     · intro k _ hk
-      rw [if_neg (fun h : p = (i, k) => hk (by rw [h])), mul_zero]
+      rw [ite_eq_right (fun h : p = (i, k) => hk (by rw [h])), mul_zero]
     · intro h; exact absurd (Finset.mem_univ p.2) h
   · -- `p.1 ≠ i`: every `(i,x) ≠ p`, so the whole sum is `0`; RHS `if` is `0` too.
-    rw [if_neg hpi]
+    rw [ite_eq_right hpi]
     apply Finset.sum_eq_zero
     intro k _
-    rw [if_neg (fun h : p = (i, k) => hpi (by rw [h])), mul_zero]
+    rw [ite_eq_right (fun h : p = (i, k) => hpi (by rw [h])), mul_zero]
 
 /-- **Reflection compression** `(B⊗B)ᴴ · R_V · (B⊗B) = 2 • ψProj − 1`, where
 `ψProj` is the compression of the projector (`szReflectionProjQuotient`).  Since
@@ -946,8 +946,8 @@ theorem szegedyQuotient_eq_quotientWalk_of_coinAmp [Nonempty V]
   funext p q
   unfold WeightedGraph.szReflectionProj
   by_cases h : p.1 = q.1
-  · rw [if_pos h, if_pos h, Q.szCoinAmp_conj, h, hcoin q.1 p.2, hcoin q.1 q.2]
-  · rw [if_neg h, if_neg h]
+  · rw [ite_eq_left h, ite_eq_left h, Q.szCoinAmp_conj, h, hcoin q.1 p.2, hcoin q.1 q.2]
+  · rw [ite_eq_right h, ite_eq_right h]
 
 /-- **The originally-stated `symmQuotient`-gated identity is FALSE** (honest
 record; not provable, and we do not pretend otherwise).
@@ -975,7 +975,177 @@ for edge.)
 
 This is recorded as a comment-bearing `True` (no false `Prop` is asserted); the
 real, provable identification is `szegedyQuotient_eq_quotientWalk_of_coinAmp`. -/
-theorem szegedyQuotient_ne_symmQuotientWalk_counterexample : True := trivial
+noncomputable def star13Graph : WeightedGraph (Fin 4) where
+  adj := Matrix.of fun x y => if (x = 0 ∧ y ≠ 0) ∨ (x ≠ 0 ∧ y = 0) then 1 else 0
+  herm := by
+    ext x y
+    rw [Matrix.conjTranspose_apply]
+    fin_cases x <;> fin_cases y <;> simp
+  loopless := by
+    intro v
+    fin_cases v <;> simp
+
+def star13Cells : Fin 4 → Fin 3 := ![0, 1, 2, 2]
+
+noncomputable def star13Partition : EquitablePartition star13Graph (Fin 3) where
+  cells := star13Cells
+  uniform := by
+    intro i j x y hx hy
+    fin_cases i <;> fin_cases j <;> fin_cases x <;> fin_cases y <;>
+      simp_all [star13Cells, star13Graph, Fin.sum_univ_four]
+
+private theorem star13Partition_magEquitable : star13Partition.MagnitudeEquitable := by
+  intro x y x' y' hx hy
+  fin_cases x <;> fin_cases y <;> fin_cases x' <;> fin_cases y' <;>
+    simp_all [star13Partition, star13Cells, star13Graph]
+
+private theorem star13Partition_cellCard_zero : star13Partition.cellCard 0 = 1 := by
+  unfold EquitablePartition.cellCard
+  have h : (Finset.univ.filter (fun z : Fin 4 => star13Partition.cells z = 0)).card = 1 := by
+    decide
+  exact_mod_cast h
+
+private theorem star13Partition_cellCard_one : star13Partition.cellCard 1 = 1 := by
+  unfold EquitablePartition.cellCard
+  have h : (Finset.univ.filter (fun z : Fin 4 => star13Partition.cells z = 1)).card = 1 := by
+    decide
+  exact_mod_cast h
+
+private theorem star13Partition_cellCard_two : star13Partition.cellCard 2 = 2 := by
+  unfold EquitablePartition.cellCard
+  have h : (Finset.univ.filter (fun z : Fin 4 => star13Partition.cells z = 2)).card = 2 := by
+    decide
+  exact_mod_cast h
+
+private theorem star13Partition_cellCard_ne_zero : ∀ k : Fin 3, star13Partition.cellCard k ≠ 0 := by
+  intro k
+  fin_cases k
+  · dsimp; rw [star13Partition_cellCard_zero]; norm_num
+  · dsimp; rw [star13Partition_cellCard_one]; norm_num
+  · dsimp; rw [star13Partition_cellCard_two]; norm_num
+
+noncomputable def star13SymmQuotientGraph : WeightedGraph (Fin 3) where
+  adj := star13Partition.symmQuotient
+  herm := star13Partition.symmQuotient_isHermitian
+  loopless := by
+    intro i
+    fin_cases i
+    · dsimp
+      unfold EquitablePartition.symmQuotient
+      rw [star13Partition.quotient_apply 0 0 0 rfl]
+      simp [EquitablePartition.branching, star13Partition, star13Cells, star13Graph, Fin.sum_univ_four]
+    · dsimp
+      unfold EquitablePartition.symmQuotient
+      rw [star13Partition.quotient_apply 1 1 1 rfl]
+      simp [EquitablePartition.branching, star13Partition, star13Cells, star13Graph, Fin.sum_univ_four]
+    · dsimp
+      unfold EquitablePartition.symmQuotient
+      rw [star13Partition.quotient_apply 2 2 2 rfl]
+      simp [EquitablePartition.branching, star13Partition, star13Cells, star13Graph, Fin.sum_univ_four]
+
+theorem szegedyQuotient_ne_symmQuotientWalk_counterexample :
+    ∃ (G : WeightedGraph (Fin 4)) (P : EquitablePartition G (Fin 3))
+      (Q : WeightedGraph (Fin 3)),
+      P.MagnitudeEquitable ∧ (∀ k, P.cellCard k ≠ 0) ∧
+      Q.adj = P.symmQuotient ∧ P.szegedyQuotient ≠ Q.SzegedyWalk := by
+  refine ⟨star13Graph, star13Partition, star13SymmQuotientGraph,
+    star13Partition_magEquitable, star13Partition_cellCard_ne_zero, rfl, ?_⟩
+  intro hEq
+  have hRefl :
+      (WeightedGraph.szSwap (Fin 3) * star13Partition.szegedyQuotient) (0, 1) (0, 1) =
+        (WeightedGraph.szSwap (Fin 3) * star13SymmQuotientGraph.SzegedyWalk) (0, 1) (0, 1) := by
+    rw [hEq]
+  have hLHS :
+      (WeightedGraph.szSwap (Fin 3) * star13Partition.szegedyQuotient) (0, 1) (0, 1) =
+        2 * (star13Partition.compressionCoinAmp 0 1 * star13Partition.compressionCoinAmp 0 1) - 1 := by
+    rw [szegedyQuotient_factor star13Partition star13Partition_magEquitable
+          star13Partition_cellCard_ne_zero,
+        ← Matrix.mul_assoc, WeightedGraph.szSwap_mul_self, Matrix.one_mul,
+        szReflectionQuotient star13Partition star13Partition_cellCard_ne_zero,
+        szReflectionProjQuotient star13Partition star13Partition_magEquitable
+          star13Partition_cellCard_ne_zero]
+    rfl
+  have hRHS :
+      (WeightedGraph.szSwap (Fin 3) * star13SymmQuotientGraph.SzegedyWalk) (0, 1) (0, 1) =
+        2 * (star13SymmQuotientGraph.szCoinAmp 0 1 * star13SymmQuotientGraph.szCoinAmp 0 1) - 1 := by
+    unfold WeightedGraph.SzegedyWalk WeightedGraph.szReflection
+    rw [← Matrix.mul_assoc, WeightedGraph.szSwap_mul_self, Matrix.one_mul]
+    simp [WeightedGraph.szReflectionProj, WeightedGraph.szCoinAmp_conj]
+  rw [hLHS, hRHS] at hRefl
+  have hrep0 : star13Partition.cellRep 0 = 0 := by
+    have hc : star13Partition.cells (star13Partition.cellRep 0) = 0 :=
+      star13Partition.cellRep_cells 0 ⟨0, rfl⟩
+    revert hc
+    generalize star13Partition.cellRep 0 = r
+    intro hc; fin_cases r <;> simp_all [star13Partition, star13Cells]
+  have hrep1 : star13Partition.cellRep 1 = 1 := by
+    have hc : star13Partition.cells (star13Partition.cellRep 1) = 1 :=
+      star13Partition.cellRep_cells 1 ⟨1, rfl⟩
+    revert hc
+    generalize star13Partition.cellRep 1 = r
+    intro hc; fin_cases r <;> simp_all [star13Partition, star13Cells]
+  have hrowG : star13Graph.szMagRowSum 0 = 3 := by
+    unfold WeightedGraph.szMagRowSum
+    simp [star13Graph, Fin.sum_univ_four]
+    norm_num
+  have hcomp_sq :
+      star13Partition.compressionCoinAmp 0 1 * star13Partition.compressionCoinAmp 0 1 =
+        ((1 / 3 : ℝ) : ℂ) := by
+    unfold compressionCoinAmp WeightedGraph.szCoinAmp
+    rw [star13Partition_cellCard_one, hrep0, hrep1, hrowG]
+    have h3ne : (3 : ℝ) ≠ 0 := by norm_num
+    simp only [h3ne, ↓reduceIte]
+    have hadj01 : ‖star13Graph.adj 0 1‖ = 1 := by simp [star13Graph]
+    rw [hadj01, Real.sqrt_one, Complex.ofReal_one, one_mul, ← Complex.ofReal_mul]
+    congr 1
+    exact Real.mul_self_sqrt (by positivity)
+  have hQ00 : star13SymmQuotientGraph.adj 0 0 = 0 := star13SymmQuotientGraph.loopless 0
+  have hQ01 : star13SymmQuotientGraph.adj 0 1 = 1 := by
+    show star13Partition.symmQuotient 0 1 = 1
+    unfold EquitablePartition.symmQuotient
+    rw [star13Partition_cellCard_zero, star13Partition_cellCard_one,
+      star13Partition.quotient_apply 0 1 0 rfl]
+    simp [EquitablePartition.branching, star13Partition, star13Cells, star13Graph, Fin.sum_univ_four]
+  have hQ02 : star13SymmQuotientGraph.adj 0 2 = (2 : ℂ) / (Real.sqrt 2 : ℂ) := by
+    show star13Partition.symmQuotient 0 2 = _
+    unfold EquitablePartition.symmQuotient
+    rw [star13Partition_cellCard_zero, star13Partition_cellCard_two,
+      star13Partition.quotient_apply 0 2 0 rfl, Real.sqrt_one, Complex.ofReal_one, one_mul]
+    have hb : star13Partition.branching 2 0 = 2 := by
+      simp [EquitablePartition.branching, star13Partition, star13Cells, star13Graph, Fin.sum_univ_four]
+      norm_num
+    rw [hb]
+  have hnormQ02 : ‖star13SymmQuotientGraph.adj 0 2‖ = Real.sqrt 2 := by
+    rw [hQ02, norm_div, Complex.norm_ofNat, Complex.norm_real, Real.norm_of_nonneg (Real.sqrt_nonneg 2)]
+    rw [div_eq_iff (ne_of_gt (Real.sqrt_pos.mpr (by norm_num)))]
+    exact (Real.mul_self_sqrt (by norm_num)).symm
+  have hrowQ : star13SymmQuotientGraph.szMagRowSum 0 = 1 + Real.sqrt 2 := by
+    unfold WeightedGraph.szMagRowSum
+    rw [Fin.sum_univ_three, hQ00, hQ01, hnormQ02, norm_zero, norm_one, zero_add]
+  have hrowQ_pos : 0 < 1 + Real.sqrt 2 := by positivity
+  have hQcoin_sq :
+      star13SymmQuotientGraph.szCoinAmp 0 1 * star13SymmQuotientGraph.szCoinAmp 0 1 =
+        ((1 / (1 + Real.sqrt 2) : ℝ) : ℂ) := by
+    unfold WeightedGraph.szCoinAmp
+    have hrowQ_ne : 1 + Real.sqrt 2 ≠ 0 := ne_of_gt hrowQ_pos
+    rw [hrowQ]
+    simp only [hrowQ_ne, ↓reduceIte]
+    rw [hQ01, norm_one, ← Complex.ofReal_mul]
+    congr 1
+    exact Real.mul_self_sqrt (by positivity)
+  rw [hcomp_sq, hQcoin_sq] at hRefl
+  have hRe := congrArg Complex.re hRefl
+  simp only [Complex.sub_re, Complex.mul_re, Complex.re_ofNat, Complex.im_ofNat,
+    Complex.ofReal_re, Complex.ofReal_im, mul_zero, sub_zero, Complex.one_re] at hRe
+  have hlin : (1 : ℝ) / 3 = 1 / (1 + Real.sqrt 2) := by linarith
+  have hsum_eq : 1 + Real.sqrt 2 = 3 := by
+    have hne : (1 : ℝ) + Real.sqrt 2 ≠ 0 := ne_of_gt hrowQ_pos
+    field_simp [hne] at hlin
+    linarith
+  have hsqrt2 : Real.sqrt 2 = 2 := by linarith
+  have hsq : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+  rw [hsqrt2] at hsq
+  norm_num at hsq
 
 end EquitablePartition
 

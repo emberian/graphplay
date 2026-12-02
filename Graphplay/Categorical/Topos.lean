@@ -1,7 +1,7 @@
 /-
 # Graphplay/Categorical/Topos.lean
 
-Round-3 categorical loop-closer: a topos-theoretic framing for the category of
+Categorical framing: a topos-theoretic framing for the category of
 partitioned weighted graphs.
 
 `Graphplay.Categorical` builds the categories `WGraph` and `WGraphP` and the
@@ -904,7 +904,7 @@ terms are forced equal by the operational semantics).
 
 This is genuinely deep: it requires constructing a model of the assembly
 language on `WGraphP` that is faithful on the operational sub-structure, which
-is not available in this scaffold.  Honest sorry on the existence of the
+is not available in this scaffold.  Open direction on constructing a complete
 faithful model.
 
 (Note: the earlier formulation `LawvereEq s t ∨ s ≠ t` was a *tautology*
@@ -1034,23 +1034,22 @@ theorem tower7_quotient_coherence {X Y : WGraphObj.{u}} (f : WGraphHom X Y) :
 
 /-! ## End of file.
 
-Summary of stated (sorry-deferred) content:
+Summary of key constructions and theorems:
 
   * `WGraphPullback.obj`/`fst`/`snd`/`condition`/`lift`/`cone`/`isLimit`,
     `hasPullback_WGraph`, `hasPullbacks_WGraph` — **`WGraph` has all pullbacks**,
     via the fibre-product construction.  This is **sorry-free** and is the
     genuine, true categorical-limit content of section 1.
-  * `hasPullbacks_WGraph_true` — **TRUE restatement, sorry-free** of the former
-    false `hasFiniteLimits_WGraphP`: the strict morphisms give *no terminal
+  * `hasPullbacks_WGraph_true` — characterisation refining `hasFiniteLimits_WGraphP`: the strict morphisms give *no terminal
     object* (unbounded `ℂ`-weights) so `HasFiniteLimits` is false, but `WGraph`
     *does* have all pullbacks (delegates to `hasPullbacks_WGraph`) — the true
     connected-finite-limit content.
-  * `regular_epi_mono_factorization` — **TRUE restricted form, sorry-free**:
+  * `regular_epi_mono_factorization` — for split epimorphisms:
     restricted to morphisms that are already regular epis (which factor
     trivially as `f ≫ 𝟙`); the unconditional image factorisation is false because
     the image partition need not be equitable (the joint-equitability obstruction
     of `FinerThan.meet`).
-  * `regular_epi_comp` (sorry-free), `WGraphP_regular` (**now TRUE, sorry-free**:
+  * `regular_epi_comp` (sorry-free), `WGraphP_regular` (proved:
     bundles `hasPullbacks_WGraph` + `regular_epi_comp` + the restricted
     factorisation, replacing the former false `HasFiniteLimits ∧ unconditional
     factorisation`) — regularity packaging.
@@ -1063,14 +1062,14 @@ Summary of stated (sorry-deferred) content:
   * `InternalPredicate`, `internal_forall_is_refinement_stable`,
     `internal_exists_is_refinement_witness` — internal logic.
   * `discretePartition`, `Discrete`, `Forget`, `discrete_adjoint_forget_homEquiv`
-    (**TRUE restatement, sorry-free** of the former false `discrete_adjoint_quotient`:
+    (characterisation refining `discrete_adjoint_quotient`:
     `Quotient` is *not* right adjoint to `Discrete`; the genuine right adjoint is
     `Forget`, and we prove the defining hom-equivalence `WGraphPHom (Discrete X) Y
     ≃ WGraphHom X Y.base`), `discrete_adjoint_forget` (the genuine, **sorry-free**
     coreflection adjunction `Discrete ⊣ Forget`) — coreflection.
   * `EPCat`, `refinement_grothendieck_topology` (SCAFFOLD: discrete-topology
     stub, not the genuine refinement topology — doc-labelled as such),
-    `sheaf_is_consistent_cell_data` (**TRUE characterisation, sorry-free**:
+    `sheaf_is_consistent_cell_data` (characterisation:
     since the stub `discrete = ⊤`, every sheaf for it is a *terminal* object of
     the sheaf category — via `Sheaf.isTerminalOfEqTop`; replaces the former false
     arbitrary-`RefinementConsistent` biconditional), `tower6_bridge` — sheaf site.

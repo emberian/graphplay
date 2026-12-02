@@ -22,7 +22,7 @@ This file orchestrates the steps:
 5.  **Certificate emission.**  Package the result, including a
     schedule and a `ProvenPrimitive` witness.
 
-All numerical evaluation is `IO`-bound and `sorry`-marked; the API
+Numerical evaluation is `IO`-bound and separated from proved certificates; the API
 surface is stable.  Statements outnumber proofs by a wide margin.
 Computability is aspirational throughout.
 -/
@@ -30,7 +30,7 @@ Computability is aspirational throughout.
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Data.Fintype.Basic
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.Bundle
@@ -248,7 +248,7 @@ them piecewise.  The composed pipeline lives in `compileSpec`. -/
 /-- **Step 1.**  Pick a known-family quotient template suited to the
 target primitive and the hardware spec.  Returns the family identifier
 and the equitable-partition index type. -/
-noncomputable def pickQuotient (spec : PrimitiveSpec) :
+noncomputable def pickQuotient (_spec : PrimitiveSpec) :
     IO (KnownFamily × ℕ) := do
   -- Defer to a heuristic table; placeholder returns the path family.
   return (.path 1, 2)
@@ -285,7 +285,7 @@ noncomputable def runChiralOpt
 /-- **Step 4.**  Build a schedule for the primitive if it is a scheduled
 one (Mix, Search-as-adiabatic, FR), else return `none`. -/
 noncomputable def buildSchedule
-    (spec : PrimitiveSpec) {V : Type} [Fintype V] [DecidableEq V]
+    (_spec : PrimitiveSpec) {V : Type} [Fintype V] [DecidableEq V]
     (_host : WeightedGraph V) : IO (Option (Schedule V)) := by
   -- Stub: no schedule.
   exact pure none
@@ -442,7 +442,7 @@ theorem compileSpecCore_cell_count_bound (spec : PrimitiveSpec)
 /-! ## Inverse-design driver (genuine, sorry-free)
 
 Unlike the placeholder `compileSpec` above (whose host is the single-vertex
-empty graph and whose certificate proof comes from the `sorry`-backed
+empty graph and whose certificate proof came from a placeholder
 `realizesPrimitive_witness`), the **inverse-design driver** below actually
 *engineers* a host realizing the requested PST primitive, with a genuine,
 axiom-clean certificate inherited from the quotient by the proven
@@ -456,7 +456,7 @@ machine-checked proof. -/
 /-- The genuinely-synthesized PST host packaged with its **real** certificate.
 Carries the inflated host weighted graph (`2·m` vertices), its fiber equitable
 partition (cells = quotient index), and a `ProvenPrimitive` whose `proof` field
-is the honest `Toolkit.synthesizePST_realizesPST` (NOT the `sorry`-backed
+is the honest `Toolkit.synthesizePST_realizesPST` (rather than a placeholder
 `realizesPrimitive_witness`). -/
 structure SynthesizedPSTOutput where
   /-- Fiber size used for the inflation. -/

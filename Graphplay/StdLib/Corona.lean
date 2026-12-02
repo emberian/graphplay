@@ -28,7 +28,7 @@ state transfer.  Two strands of the literature are modelled here:
 We give the corona product as a concrete `WeightedGraph` on `V_G ⊕ (V_G × V_H)`
 with proven `herm` and `loopless`, define `IsPGST` reuse (it already lives in
 `Graphplay.PST`), and state the corona Laplacian PST / PGST results with honest
-`sorry` proofs.
+explicit literature typeclass assumptions.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -85,7 +85,7 @@ noncomputable def corona (G : WeightedGraph V) (H : WeightedGraph W) :
       show star (if v₂ = v₁ then H.adj h₂ h₁ else 0) = if v₁ = v₂ then H.adj h₁ h₂ else 0
       by_cases h' : v₁ = v₂
       · subst h'; simp [H.herm.apply h₁ h₂]
-      · rw [if_neg (fun e => h' e.symm), if_neg h', star_zero]
+      · rw [ite_eq_right (fun e => h' e.symm), ite_eq_right h', star_zero]
   loopless := by
     intro x
     rcases x with v | ⟨v, h⟩

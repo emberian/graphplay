@@ -99,7 +99,7 @@ private instance nullSingletonClass_of_noAtoms [NoAtoms μ] :
     rw [measure_toMeasurable] at ht_lt
     by_cases hxt : x ∈ t
     · exact (measure_mono (Set.singleton_subset_iff.mpr hxt)).not_gt ht_lt
-    · have hadd := measure_inter_add_diff (μ := μ) (toMeasurable μ {x}) ht_meas
+    · have hadd := measure_inter_add_sdiff (μ := μ) (toMeasurable μ {x}) ht_meas
       rw [Set.inter_eq_right.mpr hts, measure_toMeasurable] at hadd
       have hle : μ {x} ≤ μ (toMeasurable μ {x} \ t) :=
         measure_mono (Set.singleton_subset_iff.mpr ⟨subset_toMeasurable μ {x} rfl, hxt⟩)
@@ -163,19 +163,19 @@ theorem pointSpectrum_subset_spectrum (W : Graphon Ω μ) :
   intro hunit
   -- `(algebraMap ℂ _ lam - W.op) v = lam • v - W.op v = 0` while `v ≠ 0`.
   have hker : (algebraMap ℂ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) lam - W.op) v = 0 := by
-    rw [ContinuousLinearMap.sub_apply, hv_eig, Algebra.algebraMap_eq_smul_one]
+    rw [sub_apply, hv_eig, Algebra.algebraMap_eq_smul_one]
     show (lam • ContinuousLinearMap.id ℂ (Lp ℂ 2 μ)) v - lam • v = 0
-    rw [ContinuousLinearMap.smul_apply, ContinuousLinearMap.id_apply, sub_self]
+    rw [smul_apply, ContinuousLinearMap.id_apply, sub_self]
   obtain ⟨u, hu⟩ := hunit
   have hinj : Function.Injective (algebraMap ℂ ((Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) lam - W.op) := by
     rw [← hu]
     intro a b hab
     have : (↑u⁻¹ * ↑u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) a
         = (↑u⁻¹ * ↑u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) b := by
-      simp only [ContinuousLinearMap.mul_apply]
+      simp only [mul_apply_eq_comp]
       rw [show (u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) a = (u : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) b
         from hab]
-    rwa [u.inv_mul, ContinuousLinearMap.one_apply, ContinuousLinearMap.one_apply] at this
+    rwa [u.inv_mul, one_apply_eq_self, one_apply_eq_self] at this
   exact hv_ne (hinj (by rw [hker, map_zero]))
 
 /-- The point, continuous, and residual spectrum together cover the spectrum
@@ -204,7 +204,7 @@ theorem residualSpectrum_empty (W : Graphon Ω μ) :
   -- self-adjointness via the orthogonal-complement characterisation of
   -- range closure.
   ext lam
-  simp only [residualSpectrum, Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false]
+  simp only [residualSpectrum, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
   rintro ⟨hspec, hnp, hndense⟩
   -- The operator `T = W.op - lam • id`.
   set T : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) :=
@@ -235,7 +235,7 @@ theorem residualSpectrum_empty (W : Graphon Ω μ) :
   -- `T v = 0` gives `W.op v = lam • v`, so `lam ∈ pointSpectrum`, contradicting `hnp`.
   have heig : W.op v = lam • v := by
     have : T v = 0 := hker
-    rw [hT, ContinuousLinearMap.sub_apply, ContinuousLinearMap.smul_apply,
+    rw [hT, sub_apply, smul_apply,
       ContinuousLinearMap.id_apply, sub_eq_zero] at this
     exact this
   exact hnp ⟨v, hv_ne, heig⟩
@@ -293,6 +293,7 @@ restriction of `W.op` to `P.cellUniformSubspace` has only point spectrum,
 and that point spectrum equals the spectrum of the finite Hermitian matrix
 `P.quotient`. -/
 
+omit [IsFiniteMeasure μ] in
 /-- The cell-uniform sector is finite-dimensional, isomorphic to `ℂ^I`. -/
 theorem cellUniformSubspace_finiteDimensional
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
@@ -307,7 +308,7 @@ spectrum is exactly the spectrum of the finite matrix `P.quotient`.
 
 This is the analytic content of the headline lifting theorem combined with
 the fact that `cellUniformSubspace` is finite-dimensional. -/
-theorem cellUniform_pointSpectrum [IsFiniteMeasure μ]
+theorem cellUniform_pointSpectrum
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
     spectrum ℂ (Matrix.toEuclideanLin P.symmQuotient) ⊆ W.pointSpectrum := by
   -- by `op_restrict_eq_quotient`, any eigenvector of `P.symmQuotient` on `ℂ^I`
@@ -471,7 +472,7 @@ theorem isStepGraphon_hasPointSpectrum (W : Graphon Ω μ)
   -- finite-dimensional and every spectral point is an eigenvalue
   obtain ⟨J, _, _, P, hP⟩ := hW
   -- the whole space `L²(μ)` equals the (finite-dim) cell-uniform subspace.
-  haveI : FiniteDimensional ℂ (Lp ℂ 2 μ) := by
+  have : FiniteDimensional ℂ (Lp ℂ 2 μ) := by
     have hfd : FiniteDimensional ℂ P.cellUniformSubspace :=
       cellUniformSubspace_finiteDimensional P
     have : FiniteDimensional ℂ (⊤ : Submodule ℂ (Lp ℂ 2 μ)) := hP ▸ hfd
@@ -479,7 +480,7 @@ theorem isStepGraphon_hasPointSpectrum (W : Graphon Ω μ)
   -- pure point: continuousSpectrum is empty since every spectral point is an eigenvalue.
   rw [HasPointSpectrum]
   ext lam
-  simp only [continuousSpectrum, Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false]
+  simp only [continuousSpectrum, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
   rintro ⟨hspec, hnp, _⟩
   exact hnp (spectrum_subset_pointSpectrum_of_finiteDimensional W hspec)
 
@@ -635,7 +636,7 @@ the tail sector — a multiplication-operator fact (**Reed–Simon** I, Thm. VII
 *not* a Tamon-group result (the Tamon-group result, Bernard–Tamon–Vinet–Xie
 arXiv:2211.14704, is the *opposite*: finite-graph PST persists).  It requires the
 spectral theory of multiplication operators for the concrete `K_n + path-n` graphon
-limit — beyond Mathlib v4.30.0, and strictly stronger than the abstract
+limit — beyond Mathlib v4.36.0, and strictly stronger than the abstract
 `SpectralMeasureSelfAdjoint` existence interface (which supplies a single
 no-eigenvector vector on an *abstract* Hilbert space, not a whole `W.op`-invariant
 subspace realised by an actual graphon integral operator).  We package it as a
@@ -666,11 +667,11 @@ has both a non-trivial cell-uniform PST sector **and** a continuous tail sector.
 Conditional on the named external interface `[XieTamonContinuousTail]` (Reed–Simon
 multiplication-operator spectral theory, I Thm. VII.5; concrete family
 Bernard–Tamon–Vinet–Xie arXiv:2211.14704); `#print axioms`-clean. -/
-theorem xieTamon_exists_continuous_tail [XieTamonContinuousTail] :
+theorem xieTamon_exists_continuous_tail (h : XieTamonContinuousTail) :
     ∃ (Ω : Type) (_ : MeasurableSpace Ω) (μ : Measure Ω) (_ : IsFiniteMeasure μ)
       (W : Graphon Ω μ),
       W.HasContinuousSpectrum ∧ W.HasContinuousTailSector :=
-  XieTamonContinuousTail.exists_continuous_tail
+  h.exists_continuous_tail
 
 /-! ## 4. PST under a continuous spectrum: the cell-uniform sector decouples
 
@@ -777,7 +778,7 @@ theorem isWavePacketTransfer_pointSpectrum
       have hu := congrFun (congrArg
         (fun (T : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) => (T : Lp ℂ 2 μ → Lp ℂ 2 μ))
         (W.evolve_isUnitary τ)) phi0
-      simp only [ContinuousLinearMap.coe_comp', Function.comp_apply,
+      simp only [ContinuousLinearMap.coe_comp, Function.comp_apply,
         ContinuousLinearMap.id_apply] at hu
       rw [hu]
     have h2 : ((‖W.evolve τ phi0‖ : ℂ)) ^ 2 = ((‖phi0‖ : ℂ)) ^ 2 := by
@@ -835,7 +836,7 @@ normalised L²-states `φ₀ ⊥ φ₁` exhibit wave-packet PST at time `τ`, th
 *return amplitude* `⟨φ₀, W.evolve τ φ₀⟩` is **zero**: the evolved state has left
 the initial direction entirely (it sits on the `φ₁` ray).
 
-**False→true migration.**  The original headline here —
+**Formulation note.**  The original headline here —
 *"if `pointSpectrum W = ∅` then no wave-packet PST between orthogonal states at
 any `τ ≠ 0`"* — is **FALSE** as stated, and the "BLOCKED on spectral measures"
 note was masking a genuine counterexample, not just a missing Mathlib lemma:
@@ -872,7 +873,7 @@ theorem wavePacketTransfer_imp_returnAmplitude_zero
       have hu := congrFun (congrArg
         (fun (T : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) => (T : Lp ℂ 2 μ → Lp ℂ 2 μ))
         (W.evolve_isUnitary τ)) phi0
-      simp only [ContinuousLinearMap.coe_comp', Function.comp_apply,
+      simp only [ContinuousLinearMap.coe_comp, Function.comp_apply,
         ContinuousLinearMap.id_apply] at hu
       rw [hu]
     have h2 : ((‖W.evolve τ phi0‖ : ℂ)) ^ 2 = ((‖phi0‖ : ℂ)) ^ 2 := by
@@ -919,16 +920,16 @@ theorem constant_quotient_apply [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
         =ᵐ[μ] fun z => (if P.cells z = j then c else 0) := by
       filter_upwards [hx, hne] with z hzc hzne
       by_cases hzj : P.cells z = j
-      · rw [if_pos hzj, if_pos hzj, hzc (Ne.symm hzne)]
-      · rw [if_neg hzj, if_neg hzj]
+      · rw [ite_eq_left hzj, ite_eq_left hzj, hzc (Ne.symm hzne)]
+      · rw [ite_eq_right hzj, ite_eq_right hzj]
     rw [integral_congr_ae hae]
     -- `∫ z, [cells z = j] • c = (∫ z, [cells z = j]) • c = c · μ(C_j)`.
     have hind : (fun z => (if P.cells z = j then c else 0))
         = fun z => (P.cell j).indicator (fun _ => c) z := by
       funext z; unfold GraphonEquitablePartition.cell
       by_cases hzj : P.cells z = j
-      · rw [if_pos hzj, Set.indicator_of_mem (show z ∈ P.cells ⁻¹' {j} from hzj)]
-      · rw [if_neg hzj, Set.indicator_of_notMem (show z ∉ P.cells ⁻¹' {j} from hzj)]
+      · rw [ite_eq_left hzj, Set.indicator_of_mem (show z ∈ P.cells ⁻¹' {j} from hzj)]
+      · rw [ite_eq_right hzj, Set.indicator_of_notMem (show z ∉ P.cells ⁻¹' {j} from hzj)]
     rw [hind, MeasureTheory.integral_indicator_const _ (P.measurableSet_cell j),
       Complex.real_smul]
     show ((μ.real (P.cell j) : ℝ) : ℂ) * c = c * ((μ (P.cell j)).toReal : ℂ)
@@ -937,7 +938,7 @@ theorem constant_quotient_apply [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
   obtain ⟨x₀, hx₀good, hx₀mem⟩ : ∃ x₀, (∫ z, (if P.cells z = j then W.kernel x₀ z else 0) ∂μ)
       = c * (μ (P.cell j)).toReal ∧ x₀ ∈ P.cell i := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     -- then `C_i ⊆ {x | slice ≠ c·μ(C_j)}`, contradicting `C_i` positive and the good set co-null.
     have hsub : P.cell i ⊆ {x | ¬ (∫ z, (if P.cells z = j then W.kernel x z else 0) ∂μ)
         = c * (μ (P.cell j)).toReal} := fun x hx hslice => hcon x hslice hx
@@ -1005,18 +1006,18 @@ theorem exp_smul_idempotent (E : Matrix I I ℂ) (hE : E * E = E) (z : ℂ) :
   have hsumCorr : Summable (fun n : ℕ => if n = 0 then (1 - E : Matrix I I ℂ) else 0) := by
     apply summable_of_ne_finset_zero (s := {0})
     intro n hn
-    rw [if_neg (by simpa using hn)]
+    rw [ite_eq_right (by simpa using hn)]
   have hfeq : (fun n => ((Nat.factorial n : ℚ)⁻¹) • (z • E) ^ n)
       = fun n => (((Nat.factorial n : ℚ)⁻¹) • z ^ n) • E
           + (if n = 0 then (1 - E : Matrix I I ℂ) else 0) := by
     funext n
     cases n with
     | zero =>
-      rw [if_pos rfl, pow_zero, pow_zero, Nat.factorial_zero, Nat.cast_one, inv_one,
+      rw [ite_eq_left rfl, pow_zero, pow_zero, Nat.factorial_zero, Nat.cast_one, inv_one,
         one_smul, one_smul, one_smul]
       abel
     | succ m =>
-      rw [hpow m, if_neg (Nat.succ_ne_zero m), add_zero, smul_assoc]
+      rw [hpow m, ite_eq_right (Nat.succ_ne_zero m), add_zero, smul_assoc]
   rw [hexp, hfeq, hsumG.tsum_add hsumCorr]
   rw [Summable.tsum_smul_const hsumScalar E]
   rw [(hasSum_ite_eq 0 (1 - E)).tsum_eq]
@@ -1025,6 +1026,7 @@ theorem exp_smul_idempotent (E : Matrix I I ℂ) (hE : E * E = E) (z : ℂ) :
   rw [hscalarval, sub_smul, one_smul]
   abel
 
+omit [IsFiniteMeasure μ] in
 /-- `√μ_k · √μ_k = μ_k` (as a complex scalar); cells have positive mass. -/
 theorem sqrt_cellMass_mul_self (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (k : I) :
     (Real.sqrt (P.cellMass k) : ℂ) * (Real.sqrt (P.cellMass k) : ℂ) = (P.cellMass k : ℂ) := by
@@ -1038,6 +1040,7 @@ noncomputable def constRankOne (P : @GraphonEquitablePartition Ω _ μ I _ _ W) 
   fun i j => (Real.sqrt (P.cellMass i) : ℂ) * (Real.sqrt (P.cellMass j) : ℂ)
     / ((∑ k : I, P.cellMass k : ℝ) : ℂ)
 
+omit [IsFiniteMeasure μ] in
 /-- `constRankOne` is genuinely idempotent: `E * E = E` (because `ψ` is a unit
 vector, `Σ_k μ_k / s = 1`). -/
 theorem constRankOne_idem [Nonempty I] (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
@@ -1134,13 +1137,13 @@ unit-modulus condition. -/
 theorem constant_graphon_pst_trivial [NoAtoms μ]
     (W : Graphon Ω μ) (c : ℂ) (hW : W.IsConstant c)
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (i j : I) (τ : ℝ) (hτ : τ ≠ 0)
+    (i j : I) (τ : ℝ) (_hτ : τ ≠ 0)
     (hnd : 2 * Real.sqrt (P.cellMass i) * Real.sqrt (P.cellMass j) < ∑ k : I, P.cellMass k) :
     IsCellUniformPST W P i j τ → i = j := by
   classical
   intro hpst
   by_contra hij
-  haveI : Nonempty I := ⟨i⟩
+  have : Nonempty I := ⟨i⟩
   set s : ℝ := ∑ k : I, P.cellMass k with hs_def
   have hs_pos : 0 < s := Finset.sum_pos (fun k _ => P.cellMass_pos k) ⟨i, Finset.mem_univ i⟩
   -- cell-uniform PST reduces to finite PST on the Hermitian symmetric quotient
@@ -1252,7 +1255,7 @@ theorem U_col_orthonormal (i j : I) :
   rw [← hij]
 
 /-- The continuous-time evolution `exp(-(iτ)•H)`. -/
-noncomputable def evolve (hH : H.IsHermitian) (τ : ℝ) : Matrix I I ℂ :=
+noncomputable def evolve (_hH : H.IsHermitian) (τ : ℝ) : Matrix I I ℂ :=
   NormedSpace.exp (-(Complex.I * (τ : ℂ)) • H)
 
 /-- **Spectral-evolution bridge.**  The `(u,v)` entry of `exp(-(iτ)•H)` is the
@@ -1316,16 +1319,16 @@ theorem proj_diag (lam : ℝ) (u : I) :
   rw [proj, projDiag, Complex.ofReal_sum]
   refine Finset.sum_congr rfl (fun k _ => ?_)
   by_cases h : hH.eigenvalues k = lam
-  · simp only [h, if_true]
+  · simp only [h, ite_true]
     rw [Complex.star_def, Complex.mul_conj, Complex.normSq_eq_norm_sq]
-  · simp only [h, if_false, Complex.ofReal_zero]
+  · simp only [h, ite_false, Complex.ofReal_zero]
 
 /-- The diagonal projector entry is nonnegative. -/
 theorem projDiag_nonneg (lam : ℝ) (u : I) : 0 ≤ projDiag hH lam u := by
   rw [projDiag]; apply Finset.sum_nonneg; intro k _
   by_cases h : hH.eigenvalues k = lam
-  · simp only [h, if_true]; positivity
-  · simp only [h, if_false, le_refl]
+  · simp only [h, ite_true]; positivity
+  · simp only [h, ite_false, le_refl]
 
 /-- The projector matrix is self-adjoint: `(E_λ)_{v,u} = conj (E_λ)_{u,v}`. -/
 theorem proj_conjTranspose_apply (lam : ℝ) (a b : I) :
@@ -1333,8 +1336,8 @@ theorem proj_conjTranspose_apply (lam : ℝ) (a b : I) :
   unfold proj; rw [star_sum]
   refine Finset.sum_congr rfl (fun k _ => ?_)
   by_cases h : hH.eigenvalues k = lam
-  · simp only [h, if_true]; rw [star_mul', star_star, mul_comm]
-  · simp only [h, if_false, star_zero]
+  · simp only [h, ite_true]; rw [star_mul', star_star, mul_comm]
+  · simp only [h, ite_false, star_zero]
 
 /-- The `(u,w)` entry of `E_λ E_μ` collapses to the diagonal-supported sum. -/
 theorem proj_mul_entry (lam mu : ℝ) (u w : I) :
@@ -1356,29 +1359,29 @@ theorem proj_mul_entry (lam mu : ℝ) (u w : I) :
         = ∑ l, (if hH.eigenvalues l = mu then U hH u k * star (U hH w l) else 0) *
               (if k = l then (1:ℂ) else 0) := by
       refine Finset.sum_congr rfl (fun l _ => ?_)
-      simp only [hk, if_true]
+      simp only [hk, ite_true]
       by_cases hl : hH.eigenvalues l = mu
-      · simp only [hl, if_true]
+      · simp only [hl, ite_true]
         rw [← U_col_orthonormal hH k l, Finset.mul_sum]
         refine Finset.sum_congr rfl (fun x _ => ?_); ring
-      · simp only [hl, if_false]
+      · simp only [hl, ite_false]
         rw [zero_mul, Finset.sum_eq_zero]; intro x _; ring
     rw [step, Finset.sum_eq_single k]
-    · simp only [if_true, mul_one]
+    · simp only [ite_true, mul_one]
       by_cases hl : hH.eigenvalues k = mu
-      · rw [if_pos hl, if_pos (And.intro hk hl)]
-      · rw [if_neg hl, if_neg (fun hc => hl hc.2)]
-    · intro l _ hkl; rw [if_neg (Ne.symm hkl), mul_zero]
+      · rw [ite_eq_left hl, ite_eq_left (And.intro hk hl)]
+      · rw [ite_eq_right hl, ite_eq_right (fun hc => hl hc.2)]
+    · intro l _ hkl; rw [ite_eq_right (Ne.symm hkl), mul_zero]
     · intro h; exact absurd (Finset.mem_univ k) h
-  · simp only [hk, false_and, if_false, zero_mul, Finset.sum_const_zero]
+  · simp only [hk, false_and, ite_false, zero_mul, Finset.sum_const_zero]
 
 /-- **Idempotency** of the spectral projector: `E_λ E_λ = E_λ`. -/
 theorem proj_idem (lam : ℝ) : proj hH lam * proj hH lam = proj hH lam := by
   ext u w; rw [proj_mul_entry]; unfold proj
   refine Finset.sum_congr rfl (fun k _ => ?_)
   by_cases h : hH.eigenvalues k = lam
-  · simp only [h, and_self, if_true]
-  · simp only [h, false_and, if_false]
+  · simp only [h, and_self, ite_true]
+  · simp only [h, false_and, ite_false]
 
 /-- **Orthogonality** of distinct spectral projectors: `E_λ E_μ = 0` for `λ ≠ μ`. -/
 theorem proj_orthogonal (lam mu : ℝ) (hne : lam ≠ mu) :
@@ -1387,8 +1390,8 @@ theorem proj_orthogonal (lam mu : ℝ) (hne : lam ≠ mu) :
   rw [Matrix.zero_apply, Finset.sum_eq_zero]
   intro k _
   by_cases h : hH.eigenvalues k = lam
-  · rw [if_neg]; rintro ⟨h1, h2⟩; exact hne (h1.symm.trans h2)
-  · rw [if_neg]; rintro ⟨h1, _⟩; exact h h1
+  · rw [ite_eq_right]; rintro ⟨h1, h2⟩; exact hne (h1.symm.trans h2)
+  · rw [ite_eq_right]; rintro ⟨h1, _⟩; exact h h1
 
 /-- The `(u,v)` entry of the evolution expands as a sum over eigenvalues. -/
 theorem evolve_eq_projSum (τ : ℝ) (u v : I) :
@@ -1403,8 +1406,8 @@ theorem evolve_eq_projSum (τ : ℝ) (u v : I) :
   rw [proj, Finset.mul_sum, Finset.sum_filter]
   refine Finset.sum_congr rfl (fun k _ => ?_)
   by_cases h : hH.eigenvalues k = lam
-  · simp only [h, if_true]; ring
-  · simp only [h, if_false, mul_zero]
+  · simp only [h, ite_true]; ring
+  · simp only [h, ite_false, mul_zero]
 
 /-- The evolution expands as `U(τ) = ∑_λ e^{-iτλ} E_λ`. -/
 theorem evolve_eq_sum_proj (τ : ℝ) :
@@ -1439,7 +1442,7 @@ theorem evolve_conjTranspose (τ : ℝ) :
   congr 1
   rw [Matrix.conjTranspose_smul, hH.eq]
   congr 1
-  simp only [star_neg, star_mul', Complex.star_def, map_mul, Complex.conj_I,
+  simp only [star_neg, star_mul', Complex.star_def, Complex.conj_I,
     Complex.conj_ofReal]
   push_cast
   ring

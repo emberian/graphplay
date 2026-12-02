@@ -91,6 +91,7 @@ noncomputable def eIdx (V : Type*) [Fintype V] :
 theorem eigenvalues_eq_eigenvalues₀ (A : Matrix V V ℂ) (hA : A.IsHermitian) (i : V) :
     hA.eigenvalues i = hA.eigenvalues₀ (eIdx V i) := rfl
 
+omit [DecidableEq V] in
 /-- The squared-norm denominator is positive for `x ≠ 0`. -/
 theorem normSq_pos_of_ne_zero (x : V → ℂ) (hx : x ≠ 0) : 0 < ∑ u, ‖x u‖ ^ 2 := by
   obtain ⟨i, hi⟩ := Function.ne_iff.mp hx
@@ -146,7 +147,7 @@ theorem eigenvalues₀_last_eq_zero
     exact (ofLp_injective (p := 2) this).symm
   have hdne : ∃ i₀, d i₀ ≠ 0 := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     apply hv₁
     have hy0 : y = 0 := by
       rw [hexp]; refine Finset.sum_eq_zero fun i _ => ?_
@@ -187,6 +188,7 @@ theorem eigenvalues_secondVert (A : Matrix V V ℂ) (hA : A.IsHermitian)
     hA.eigenvalues (secondVert V h) = hA.eigenvalues₀ ⟨Fintype.card V - 2, by omega⟩ := by
   rw [eigenvalues_eq_eigenvalues₀, secondVert, Equiv.apply_symm_apply]
 
+omit [DecidableEq V] in
 theorem eIdx_botVert (h : 2 ≤ Fintype.card V) :
     eIdx V (botVert V h) = ⟨Fintype.card V - 1, by omega⟩ := by
   rw [botVert, Equiv.apply_symm_apply]
@@ -202,7 +204,7 @@ theorem secondEigenvalue_le_of_ne_bot (A : Matrix V V ℂ) (hA : A.IsHermitian)
   show (eIdx V i).1 ≤ Fintype.card V - 2
   have hlt : (eIdx V i).1 < Fintype.card V := (eIdx V i).2
   by_contra hcon
-  push_neg at hcon
+  push Not at hcon
   -- `card - 2 < eIdx i` and `eIdx i < card` forces `eIdx i = card - 1 = eIdx botVert`.
   have hval : (eIdx V i).1 = Fintype.card V - 1 := by omega
   apply hi
@@ -218,7 +220,7 @@ orthogonality to `v₁` forces the bottom eigencoordinate of `x` to vanish. -/
 theorem botCoord_eq_zero_of_constraint
     (A : Matrix V V ℂ) (hA : A.IsHermitian) (h : 2 ≤ Fintype.card V)
     (v₁ : V → ℂ) (hv₁ : v₁ ≠ 0) (hbot : A *ᵥ v₁ = 0)
-    (hmin : ∀ i, 0 ≤ hA.eigenvalues i)
+    (_hmin : ∀ i, 0 ≤ hA.eigenvalues i)
     (hpos : 0 < hA.eigenvalues₀ ⟨Fintype.card V - 2, by omega⟩)
     (x : V → ℂ) (hortho : ∑ u, (star v₁ u) * x u = 0) :
     inner ℂ (hA.eigenvectorBasis (botVert V h)) (toLp 2 x : EuclideanSpace ℂ V) = 0 := by
@@ -339,16 +341,16 @@ theorem rayleigh_eigenvector (A : Matrix V V ℂ) (hA : A.IsHermitian) (j : V) :
   have hden : (∑ u, ‖v u‖ ^ 2) = 1 := by
     rw [normSq_eq_sum A hA v, htoLp]
     rw [Finset.sum_eq_single j]
-    · rw [hite j j, if_pos rfl]; norm_num
+    · rw [hite j j, ite_eq_left rfl]; norm_num
     · intro i _ hij
-      rw [hite i j, if_neg hij]; simp
+      rw [hite i j, ite_eq_right hij]; simp
     · intro hj; exact absurd (Finset.mem_univ j) hj
   have hnum : (star v ⬝ᵥ (A *ᵥ v)).re = hA.eigenvalues j := by
     rw [hermitianForm_re_eq_sum A hA v, htoLp]
     rw [Finset.sum_eq_single j]
-    · rw [hite j j, if_pos rfl]; norm_num
+    · rw [hite j j, ite_eq_left rfl]; norm_num
     · intro i _ hij
-      rw [hite i j, if_neg hij]; simp
+      rw [hite i j, ite_eq_right hij]; simp
     · intro hj; exact absurd (Finset.mem_univ j) hj
   rw [hnum, hden, div_one]
 
@@ -357,6 +359,7 @@ theorem rayleigh_eigenvector (A : Matrix V V ℂ) (hA : A.IsHermitian) (j : V) :
 The dot-product constraint `∑ star(v₁ u) * x u` is the Euclidean inner product
 `⟨v₁, x⟩` (in the `toLp` model). -/
 
+omit [DecidableEq V] in
 theorem constraint_eq_inner (v₁ x : V → ℂ) :
     (∑ u, (star v₁ u) * x u)
       = inner ℂ (toLp 2 v₁ : EuclideanSpace ℂ V) (toLp 2 x : EuclideanSpace ℂ V) := by
@@ -430,13 +433,13 @@ theorem exists_null_witness
         have hp := congrArg (fun z => inner ℂ z vb) hw0
         simp only [inner_zero_left] at hp
         rw [hw, inner_sub_left, inner_smul_left, inner_smul_left, hvb, hvs, hite b b,
-          hite s b, if_pos rfl, if_neg (Ne.symm hbs)] at hp
+          hite s b, ite_eq_left rfl, ite_eq_right (Ne.symm hbs)] at hp
         simpa using hp
       have hpbz : pb = 0 := by
         have hp := congrArg (fun z => inner ℂ z vs) hw0
         simp only [inner_zero_left] at hp
         rw [hw, inner_sub_left, inner_smul_left, inner_smul_left, hvb, hvs, hite b s,
-          hite s s, if_neg hbs, if_pos rfl] at hp
+          hite s s, ite_eq_right hbs, ite_eq_left rfl] at hp
         simpa using hp
       exact hboth ⟨hpbz, hpsz⟩
     · -- constraint: `⟨v₁, w⟩ = ps ⟨v₁,vb⟩ − pb ⟨v₁,vs⟩ = ps·pb − pb·ps = 0`.
@@ -560,7 +563,7 @@ theorem inf_rayleighSetMat_eq_secondEigenvalue₀
         rw [hxs, rayleigh_eigenvector A hA s, hs, eigenvalues_secondVert A hA h]
       exact ⟨xs, hxs_ne, hortho, hval.symm⟩
     · -- Case A: `lam2 = 0`; a `0`-eigenvector orthogonal to `v₁` realises `0`.
-      push_neg at hpos
+      push Not at hpos
       have hlam2_zero : lam2 = 0 := le_antisymm hpos hlam2_nonneg
       obtain ⟨x, hxne, hxor, hxnull⟩ := exists_null_witness A hA h v₁ hv₁ hbot hmin hlam2_zero
       have hval : (star x ⬝ᵥ (A *ᵥ x)).re / ∑ u, ‖x u‖ ^ 2 = lam2 := by

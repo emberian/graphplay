@@ -37,7 +37,7 @@ import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Topology.MetricSpace.Basic
 import Mathlib.Analysis.Complex.Exponential
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Finset.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
@@ -266,7 +266,7 @@ theorem WeightedGraph.adj_preservesCellUniform'
     apply Finset.sum_congr rfl
     intro j _
     by_cases hj : ∃ z, P.cells z = j
-    · rw [dif_pos hj]
+    · rw [dite_eq_left hj]
       simp only [EquitablePartition.branching]
       rw [show (∑ z, if P.cells z = j then G.adj w z else 0)
             = ∑ z ∈ Finset.univ.filter (fun z => P.cells z = j), G.adj w z from
@@ -276,7 +276,7 @@ theorem WeightedGraph.adj_preservesCellUniform'
       rw [Finset.mem_filter] at hz
       have : ψ z = ψ hj.choose := hψ z hj.choose (by rw [hz.2, hj.choose_spec])
       rw [this]
-    · rw [dif_neg hj, mul_zero]
+    · rw [dite_eq_right hj, mul_zero]
       have hempty : (Finset.univ.filter (fun z => P.cells z = j)) = ∅ := by
         rw [Finset.filter_eq_empty_iff]
         intro z _ hz; exact hj ⟨z, hz⟩
@@ -463,7 +463,7 @@ theorem markedSetProjector_mulVec
   simp only [markedSetProjector, Matrix.mulVec, dotProduct, Matrix.of_apply]
   rw [Finset.sum_eq_single x]
   · by_cases hx : x ∈ M <;> simp [hx]
-  · intro b _ hb; rw [if_neg (by tauto), zero_mul]
+  · intro b _ hb; rw [ite_eq_right (by tauto), zero_mul]
   · intro h; exact absurd (Finset.mem_univ x) h
 
 /-- **The marked-set projector preserves the cell-uniform subspace when the
@@ -480,9 +480,9 @@ theorem markedSetProjector_preservesCellUniform'
   intro ψ hψ x y hxy
   rw [markedSetProjector_mulVec, markedSetProjector_mulVec]
   by_cases hx : x ∈ M
-  · rw [if_pos hx, if_pos ((hM x y hxy).mp hx)]
+  · rw [ite_eq_left hx, ite_eq_left ((hM x y hxy).mp hx)]
     exact hψ x y hxy
-  · rw [if_neg hx, if_neg (fun hy => hx ((hM x y hxy).mpr hy))]
+  · rw [ite_eq_right hx, ite_eq_right (fun hy => hx ((hM x y hxy).mpr hy))]
 
 /-- The **adiabatic search schedule**.  Linearly interpolates between
 `H_initial = - G.adj` (or, in a richer variant, the graph Laplacian) and

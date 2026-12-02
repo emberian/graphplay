@@ -179,10 +179,10 @@ theorem norm_one_eq_exp_pm_arccos_re {μ : ℂ} (hμ : ‖μ‖ = 1) :
     conv_lhs => rw [hpolar]
     congr 1
     rw [show (if true then (1:ℂ) else -1) = 1 from rfl, harg]
-    push_cast; ring
+    ring
   · -- `Im μ < 0`: `arg μ ∈ (−π, 0)`, so `arccos (Re μ) = −arg μ`, sign `−`.
     refine ⟨false, ?_⟩
-    push_neg at him
+    push Not at him
     have hargneg : Complex.arg μ < 0 := Complex.arg_neg_iff.2 him
     have hpiltarg : -Real.pi < Complex.arg μ := Complex.neg_pi_lt_arg μ
     -- `arccos (Re μ) = arccos (cos (arg μ)) = |arg μ| = −arg μ` since `arg μ < 0`.

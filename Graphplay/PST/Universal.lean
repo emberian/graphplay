@@ -401,7 +401,7 @@ theorem globallyUniversal_classification (G : WeightedGraph V)
   obtain ⟨u, v, huv⟩ := exists_pair_ne V
   obtain ⟨w, hw⟩ : ∃ w : V, w ∉ ({u, v} : Finset V) := by
     by_contra hno
-    push_neg at hno
+    push Not at hno
     have hsub : (Finset.univ : Finset V) ⊆ {u, v} := fun x _ => hno x
     have hle := Finset.card_le_card hsub
     rw [Finset.card_univ, Finset.card_pair huv] at hle
@@ -726,7 +726,7 @@ theorem switchingUnitary_of_isPST (G : WeightedGraph V) {u v : V} {τ : ℝ}
      swaps_state := fun w => by
        by_cases hw : w = v
        · subst hw; simp
-       · rw [if_neg hw]
+       · rw [ite_eq_right hw]
          exact evolve_eq_zero_of_isPST G τ u v h w hw }⟩
 
 /-- **Multiple state transfer ⇒ a common switching unitary.**  If `G` exhibits
@@ -771,13 +771,13 @@ noncomputable def periodicityBlock (G : WeightedGraph V) (K : Finset V) (τ : �
 theorem periodicityBlock_apply_mem (G : WeightedGraph V) (K : Finset V) (τ : ℝ)
     {i j : V} (hi : i ∈ K) (hj : j ∈ K) :
     periodicityBlock G K τ i j = G.evolve τ i j := by
-  unfold periodicityBlock; rw [if_pos ⟨hi, hj⟩]
+  unfold periodicityBlock; rw [ite_eq_left ⟨hi, hj⟩]
 
 /-- Off the `K × K` block, the periodicity matrix is zero. -/
 theorem periodicityBlock_apply_not_mem (G : WeightedGraph V) (K : Finset V)
     (τ : ℝ) {i j : V} (h : ¬ (i ∈ K ∧ j ∈ K)) :
     periodicityBlock G K τ i j = 0 := by
-  unfold periodicityBlock; rw [if_neg h]
+  unfold periodicityBlock; rw [ite_eq_right h]
 
 /-- **K-fractional revival.**  Started on the subset `K`, the excitation returns
 to `K` with certainty at time `τ`: every "leak" amplitude `U(τ)_{j,k}` with

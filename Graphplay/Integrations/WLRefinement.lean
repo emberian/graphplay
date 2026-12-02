@@ -484,7 +484,7 @@ theorem trivialCoherentAlgebra_isCoherentAlgebra :
     simp only [Matrix.add_apply, Matrix.smul_apply, Matrix.mul_apply, Matrix.one_apply,
       smul_eq_mul, add_mul, mul_add, ite_mul, mul_ite, mul_zero, zero_mul, mul_one,
       Finset.sum_add_distrib, Finset.sum_ite_eq, Finset.sum_ite_eq', Finset.mem_univ,
-      if_true]
+      ite_true]
     by_cases h : x = y <;> simp [h] <;> ring
   · -- Schur product: entrywise `(aδ+b)(cδ+d) = (ac+ad+bc)δ + bd` since `δ² = δ`.
     rintro A ⟨a, b, hA⟩ B ⟨c, d, hB⟩
@@ -761,21 +761,21 @@ theorem mem_eigenvalueSupport_iff_diag_ne_zero (G : WeightedGraph V) (u : V) (la
         if G.herm.eigenvalues j = lam then ‖Graphplay.PST.eigU G u j‖ ^ 2 else 0 := by
       refine Finset.sum_pos' (fun j _ => ?_) ⟨i, Finset.mem_univ i, ?_⟩
       · by_cases h : G.herm.eigenvalues j = lam
-        · simp only [h, if_true]; positivity
-        · simp only [h, if_false, le_refl]
-      · simp only [hi, if_true]; exact hpos
+        · simp only [h, ite_true]; positivity
+        · simp only [h, ite_false, le_refl]
+      · simp only [hi, ite_true]; exact hpos
     exact ne_of_gt hsum_pos
   · -- contrapositive: no witness ⇒ every summand is `0` ⇒ the sum vanishes.
     intro hsum
     by_contra hcon
-    rw [Set.mem_setOf_eq] at hcon
-    push_neg at hcon
+    rw [Set.mem_ofPred_eq] at hcon
+    push Not at hcon
     apply hsum
     refine Finset.sum_eq_zero (fun j _ => ?_)
     by_cases h : G.herm.eigenvalues j = lam
-    · simp only [h, if_true]
+    · simp only [h, ite_true]
       rw [hcon j h]; simp
-    · simp only [h, if_false]
+    · simp only [h, ite_false]
 
 /-- **PST necessity (eigenvalue-support form).**  PST from `u` to `v` at some
 time forces the two vertices to have **equal eigenvalue supports**:
@@ -815,7 +815,7 @@ theorem pst_requires_eigenSupport
       refine Finset.sum_eq_zero (fun j _ => ?_)
       have hjne : G.herm.eigenvalues j ≠ lam := by
         intro hj; exact hmem ⟨j, hj⟩
-      simp only [hjne, if_false]
+      simp only [hjne, ite_false]
     rw [hzero u, hzero v]
 
 /-- **WL-stable same-colour vertices are graph twins.**  In *this file's*
@@ -869,7 +869,7 @@ theorem noPhantom_zeroEigvec_of_twin_rows
   simp only [Matrix.mulVec, dotProduct, mul_sub, Finset.sum_sub_distrib,
     mul_ite, mul_one, mul_zero, Pi.zero_apply]
   rw [Finset.sum_ite_eq' Finset.univ u, Finset.sum_ite_eq' Finset.univ v]
-  simp only [Finset.mem_univ, if_true]
+  simp only [Finset.mem_univ, ite_true]
   -- Goal: `G.adj w u − G.adj w v = 0`, i.e. `G.adj w u = G.adj w v`,
   -- obtained from `hrows` transported across Hermiticity.
   have hwu : G.adj w u = star (G.adj u w) := by
@@ -1033,7 +1033,7 @@ theorem PST_design_sub_WL
   refine ⟨⟨fun _ => rfl, fun h => h.symm, fun h₁ h₂ => h₁.trans h₂⟩, ?_⟩
   intro u v
   -- `colourEq c u v` is `c u = c v`, decidable since `C` has `DecidableEq`.
-  haveI : Decidable (colourEq c u v) := by unfold colourEq; infer_instance
+  have : Decidable (colourEq c u v) := by unfold colourEq; infer_instance
   exact Decidable.em (colourEq c u v)
 
 /-! ## 10. Engineering use cases

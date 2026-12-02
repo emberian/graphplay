@@ -1,7 +1,7 @@
 /-
 # Graphplay.Dowsing.FilteredColimitPST
 
-**Hole D9 — Generalized filtered-colimit PST.**
+**Generalized filtered-colimit PST.**
 
 Xie–Tamon (arXiv:2301.07251, *No Infinite Tail Beats Optimal Spatial Search*)
 prove that the continuous-time spatial-search algorithm on the complete graph
@@ -43,7 +43,7 @@ We additionally state:
     from finite quotients to the limit PST fidelity/time;
   * a **failure mode** conjecture (non-compact spectrum / no bound state ⇒ no
     PST lift);
-  * a **chiral filtered colimit** statement combining D1 (`Graphplay.Chiral`)
+  * a **chiral filtered colimit** statement combining `Graphplay.Chiral` ()
     with the present setup;
   * three open directions including a *structure theorem* for filtered-colimit
     PST diagrams.
@@ -257,7 +257,7 @@ noncomputable def completeCPS (sz : ℕ → ℕ) (hmono : ∀ m, sz m ≤ sz (m 
       unfold WeightedGraph.degree
       apply Finset.sum_congr rfl
       intro z _
-      rw [if_pos (Subsingleton.elim _ _)]
+      rw [ite_eq_left (Subsingleton.elim _ _)]
     rw [hsum x, hsum y]
     -- Both sides are the row sum of the complete-graph adjacency, which is the
     -- common degree `sz m - 1` (the graph is regular).
@@ -680,7 +680,7 @@ The general Cartesian-product template.  Cells indexed by path coordinate. -/
 sequence.**  Works for any finite template weighted graph `Q`. -/
 noncomputable def template_cart_path
     {V_Q : Type u} [Fintype V_Q] [DecidableEq V_Q]
-    (Q : WeightedGraph V_Q) :
+    (_Q : WeightedGraph V_Q) :
     Graphon.ConsistentPartitionSequence CartProdIndex :=
   -- Stage `m`: the regular fully-folded representative of `Q □ path-(m+1)`,
   -- which has `(card V_Q) * (m + 1)` vertices (one `Q`-slab per path position).
@@ -952,7 +952,7 @@ theorem factorial_mul_self_eq_shift (M : ℝ) :
   funext n
   rcases n with _ | k
   · simp
-  · simp only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel]
+  · simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
     rw [Nat.factorial_succ]
     push_cast
     rw [mul_inv]
@@ -967,7 +967,7 @@ theorem summable_factorial_mul_self (M : ℝ) :
     refine this.congr (fun k => ?_)
     rw [div_eq_inv_mul, mul_comm]
   rw [← summable_nat_add_iff 1]
-  simpa only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel] using hsummable
+  simpa only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel] using hsummable
 
 /-- `∑' n, n!⁻¹·n·M^{n−1} = exp M`. -/
 theorem tsum_factorial_mul_self (M : ℝ) :
@@ -981,11 +981,11 @@ theorem tsum_factorial_mul_self (M : ℝ) :
     rw [div_eq_inv_mul, mul_comm]
   rw [tsum_eq_zero_add' (f := fun n : ℕ =>
       if n = 0 then 0 else (Nat.factorial (n - 1) : ℝ)⁻¹ * M ^ (n - 1))]
-  · simp only [if_true, ite_true, zero_add]
+  · simp only [ite_true, zero_add]
     apply tsum_congr
     intro k
-    simp only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel]
-  · simpa only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel] using hsummable
+    simp only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel]
+  · simpa only [Nat.succ_ne_zero, ite_false, Nat.add_sub_cancel] using hsummable
 
 set_option linter.unusedSectionVars false in
 /-- **Matrix-exponential Lipschitz bound.**  In a complete normed algebra,
@@ -1076,7 +1076,7 @@ theorem l2_norm_single_le (i j : I) (a : ℂ) : ‖Matrix.single i j a‖ ≤ �
     _ = ‖a‖ * ‖x‖ := rfl
 
 /-- `L²`-operator norm bounded by `(card I)² · r` when every entry has norm `≤ r`. -/
-theorem l2_norm_le_card_sq_mul (A : Matrix I I ℂ) (r : ℝ) (hr : 0 ≤ r)
+theorem l2_norm_le_card_sq_mul (A : Matrix I I ℂ) (r : ℝ) (_hr : 0 ≤ r)
     (h : ∀ a b, ‖A a b‖ ≤ r) : ‖A‖ ≤ (Fintype.card I : ℝ) ^ 2 * r := by
   calc ‖A‖ = ‖∑ i : I, ∑ j : I, Matrix.single i j (A i j)‖ := by
         rw [← Matrix.matrix_eq_sum_single A]
@@ -1107,7 +1107,7 @@ real big-O content the previous `∃ C, 0 < C ∧ C ≥ T` placeholder lacked (i
 `α, hα` arguments were dead and it merely re-exhibited `T`).
 
 We give the explicit operator-norm error conclusion.  Note `α` and `hα` are
-now genuinely used (in the `r n` decay rate) and `T` bounds the times.
+explicitly used (in the `r n` decay rate) and `T` bounds the times.
 
 CLOSED: the proof goes through the now-proven matrix-exp Lipschitz bound
 `norm_exp_sub_exp_le` (`‖exp x − exp y‖ ≤ ‖x − y‖ · exp(max ‖x‖ ‖y‖)`), the
@@ -1126,7 +1126,7 @@ theorem ConsistentPartitionSequence.pst_rate_tradeoff
         - (NormedSpace.exp (-(Complex.I * ((τ n : ℂ))) • L)) a b‖
         ≤ C * T * (K / ((n : ℝ) + 1) ^ α) := by
   classical
-  letI := (inferInstance : Fintype I)
+  let := (inferInstance : Fintype I)
   -- Work in the L²-operator (CStar) matrix norm — the norm under which
   -- `NormedSpace.exp` on matrices is defined.
   rcases isEmpty_or_nonempty I with hI | hI
@@ -1250,7 +1250,7 @@ Conjecture (informal): the limit cell-uniform PST predicate is *false* when
 continuous measure (no point spectrum). -/
 theorem failure_mode_continuous_spectrum
     {I : Type v} [Fintype I] [DecidableEq I]
-    (𝒮 : Graphon.ConsistentPartitionSequence I)
+    (_𝒮 : Graphon.ConsistentPartitionSequence I)
     {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
     (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim)
     (i j : I) (τ : ℝ)
@@ -1274,7 +1274,7 @@ fails for every `τ` (no PST in the limit), but for every `ε > 0` and every
 transfer* at time `τ` with fidelity `≥ 1 − ε`. -/
 theorem failure_mode_incoherent_times
     {I : Type v} [Fintype I] [DecidableEq I]
-    (𝒮 : Graphon.ConsistentPartitionSequence I)
+    (_𝒮 : Graphon.ConsistentPartitionSequence I)
     (τ : ℕ → ℝ)
     (h_div : ¬ ∃ tau_lim : ℝ, Filter.Tendsto τ Filter.atTop (nhds tau_lim)) :
     -- No real time satisfies the inheritance hypothesis `Tendsto τ (nhds ·)`
@@ -1285,7 +1285,7 @@ theorem failure_mode_incoherent_times
 
 /-! ## 6. Chiral filtered colimit
 
-Combining D1 (`Graphplay.Chiral` / `Graphplay.Dowsing.ChiralBundlePST`) with
+Combining `Graphplay.Chiral` ( / `Graphplay.Dowsing.ChiralBundlePST`) with
 the present filtered-colimit setup yields the *chiral filtered colimit*
 statement: a consistent partition sequence whose finite stages carry
 **chiral signings** (in the sense of `ChiralSigning`) that are themselves
@@ -1522,7 +1522,7 @@ identity `InversePartitionSequence.pst_simultaneous`, and the inverse-limit lift
 `pst_inherited` and `pst_rate_inheritance` are genuine (delegating to
 `Graphon.…pst_time_convergence`).
 
-**`pst_rate_tradeoff` is now CLOSED** (axiom-clean): the matrix-exponential
+**`pst_rate_tradeoff` is established** (axiom-clean): the matrix-exponential
 Lipschitz bound `‖exp x − exp y‖ ≤ ‖x − y‖ · exp(max ‖x‖ ‖y‖)` is proved from the
 exponential series via the non-commutative telescoping identity
 (`pow_sub_pow_telescope`, `norm_pow_sub_pow_le`, `tsum_factorial_mul_self`,

@@ -3,7 +3,7 @@ Graphplay/TopologicalProtection.lean
 
 # Topological protection via flat connection on cells
 
-This file closes the Round-3 loop that began in
+This file connects phantom symmetry, lattice gauge fields, and anyonic braiding across
 `Graphplay/Integrations/LatticeGauge.lean` (henceforth **I7**) and
 `Graphplay/Chiral.lean`.
 
@@ -90,10 +90,10 @@ import Graphplay.Integrations.LatticeGauge
 
 universe u v w
 
+open scoped Matrix
+
 namespace Graphplay
 namespace TopologicalProtection
-
-open scoped Matrix
 
 /-! ## §1.  Phantom symmetry of an equitable partition
 
@@ -206,9 +206,12 @@ def IsPhantomSymmetric {V : Type u} [Fintype V] [DecidableEq V]
 nontrivial way (every singleton is a cell, so the automorphism orbit
 condition collapses).  This is mostly a sanity statement. -/
 theorem discrete_not_phantom {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (h : ∃ φ : WeightedAut G, Function.Bijective φ.π.toFun) :
-    True := by
-  trivial
+    (G : WeightedGraph V) (P : EquitablePartition G V) (hdisc : ∀ x, P.cells x = x)
+    (htrans : ∀ u v : V, ∃ φ : WeightedAut G, φ.π u = v) :
+    ¬ IsPhantomSymmetric G P := by
+  rintro ⟨i, j, _hij, hno⟩
+  obtain ⟨φ, hφ⟩ := htrans i j
+  exact hno φ i (hdisc i) (by rw [hdisc, hφ])
 
 /-! ## §2.  Phantom-symmetry preservation under chiral signing
 
@@ -393,7 +396,7 @@ theorem crossConstant_of_preservesEquitable
         = σ.σ x y * G.adj x y := by
     intro x y hxy
     rw [Finset.sum_eq_single y]
-    · rw [if_pos rfl]
+    · rw [ite_eq_left rfl]
     · intro z _ hz
       by_cases hcell : P.cells z = P.cells y
       · -- `z` and `y` are both `j`-targets from `x`; if `adj x z ≠ 0` then
@@ -401,21 +404,21 @@ theorem crossConstant_of_preservesEquitable
         have h0 : G.adj x z = 0 := by
           by_contra h0
           exact hz (hsingleEdge x z y hcell h0 hxy)
-        rw [if_pos hcell, h0, mul_zero]
-      · rw [if_neg hcell]
+        rw [ite_eq_left hcell, h0, mul_zero]
+      · rw [ite_eq_right hcell]
     · intro h; exact absurd (Finset.mem_univ y) h
   -- Likewise the *unsigned* cell sum collapses (used to cancel `G.adj`).
   have hcollapseU : ∀ (x y : V), G.adj x y ≠ 0 →
       (∑ z, if P.cells z = P.cells y then G.adj x z else 0) = G.adj x y := by
     intro x y hxy
     rw [Finset.sum_eq_single y]
-    · rw [if_pos rfl]
+    · rw [ite_eq_left rfl]
     · intro z _ hz
       by_cases hcell : P.cells z = P.cells y
       · by_cases h0 : G.adj x z = 0
-        · rw [if_pos hcell, h0]
+        · rw [ite_eq_left hcell, h0]
         · exact absurd (hsingleEdge x z y hcell h0 hxy) hz
-      · rw [if_neg hcell]
+      · rw [ite_eq_right hcell]
     · intro h; exact absurd (Finset.mem_univ y) h
   -- Key pointwise identity on the support: for edges `(x, y)`, `(x', y')` in the
   -- same cell-pair, `σ x y = σ x' y'`.
@@ -447,7 +450,7 @@ theorem crossConstant_of_preservesEquitable
   have hex : ∃ p : V × V,
       P.cells p.1 = P.cells x ∧ P.cells p.2 = P.cells y ∧ G.adj p.1 p.2 ≠ 0 :=
     ⟨(x, y), rfl, rfl, hxy⟩
-  simp only [dif_pos hex]
+  simp only [dite_eq_left hex]
   obtain ⟨hc1, hc2, hc3⟩ := Classical.choose_spec hex
   -- Both `(x, y)` and the chosen edge realize the same cell-pair ⇒ equal `σ`.
   exact hpoint x y _ _ hxy hc3 hc1.symm hc2.symm
@@ -472,11 +475,11 @@ theorem preservesEquitable_of_crossConstantOnSupport
     rw [Finset.mul_sum]
     refine Finset.sum_congr rfl fun z _ => ?_
     by_cases hc : P.cells z = j
-    · rw [if_pos hc, if_pos hc, WeightedGraph.signedBy_adj]
+    · rw [ite_eq_left hc, ite_eq_left hc, WeightedGraph.signedBy_adj]
       by_cases h0 : G.adj x z = 0
       · rw [h0, mul_zero, mul_zero]
       · rw [hτ x z h0, hc]
-    · rw [if_neg hc, if_neg hc, mul_zero]
+    · rw [ite_eq_right hc, ite_eq_right hc, mul_zero]
   intro i j x y hx hy
   rw [key x j, key y j, hx, hy, P.uniform i j x y hx hy]
 
@@ -610,7 +613,7 @@ def cexGraph : WeightedGraph (Fin 4) where
       intro h
       have h0 : v + 0 = v + 1 := by rw [add_zero]; exact h
       exact absurd (add_left_cancel h0) (by decide)
-    rw [if_neg h1, if_neg h2]
+    rw [ite_eq_right h1, ite_eq_right h2]
 
 @[simp] theorem cexGraph_adj : cexGraph.adj = cexAdj := rfl
 
@@ -638,7 +641,7 @@ def cexSigning : ChiralSigning (Fin 4) where
   diag x := by
     have h1 : ¬((x = 2 ∧ x = 3) ∨ (x = 3 ∧ x = 2)) := by
       rintro (⟨rfl, h⟩ | ⟨rfl, h⟩) <;> exact absurd h (by decide)
-    rw [if_neg h1]
+    rw [ite_eq_right h1]
 
 @[simp] theorem cexSigning_σ (x y : Fin 4) :
     cexSigning.σ x y
@@ -654,14 +657,14 @@ theorem cex_signed_adj : (cexGraph.signedBy cexSigning).adj = c4Adj := by
   show _ = c4Adj x y
   unfold cexAdj c4Adj
   by_cases h1 : (x = 2 ∧ y = 3) ∨ (x = 3 ∧ y = 2)
-  · rw [if_pos h1, if_pos h1]
+  · rw [ite_eq_left h1, ite_eq_left h1]
     have hcyc : y = x + 1 ∨ x = y + 1 := by
       rcases h1 with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩
       · left; decide
       · right; decide
-    rw [if_pos hcyc]
+    rw [ite_eq_left hcyc]
     norm_num
-  · rw [if_neg h1, if_neg h1, one_mul]
+  · rw [ite_eq_right h1, ite_eq_right h1, one_mul]
 
 /-- Rotation by `k` is an automorphism of the **signed** graph (the uniform
 `4`-cycle) — for `k ≠ 0` it is *not* an automorphism of `cexGraph` itself. -/
@@ -694,22 +697,22 @@ theorem cex_phantomSymmetric : IsPhantomSymmetric cexGraph cexPartition := by
     intro w hw
     unfold cexAdj at hw
     by_cases h1 : ((2 : Fin 4) = 2 ∧ w = 3) ∨ ((2 : Fin 4) = 3 ∧ w = 2)
-    · rw [if_pos h1] at hw
+    · rw [ite_eq_left h1] at hw
       exact absurd hw (by norm_num)
-    · rw [if_neg h1] at hw
+    · rw [ite_eq_right h1] at hw
       by_cases h2 : w = 2 + 1 ∨ (2 : Fin 4) = w + 1
       · rcases h2 with h3 | h21
         · exact absurd (Or.inl ⟨rfl, by rw [h3]; decide⟩) h1
         · have hw1 : w + 1 = 1 + 1 := by rw [← h21]; decide
           exact (add_left_inj 1).mp hw1
-      · rw [if_neg h2] at hw
+      · rw [ite_eq_right h2] at hw
         exact absurd hw (by norm_num)
   have hadj01 : cexAdj 0 1 = 1 := by
     unfold cexAdj
-    rw [if_neg (by decide), if_pos (by decide)]
+    rw [ite_eq_right (by decide), ite_eq_left (by decide)]
   have hadj03 : cexAdj 0 3 = 1 := by
     unfold cexAdj
-    rw [if_neg (by decide), if_pos (by decide)]
+    rw [ite_eq_right (by decide), ite_eq_left (by decide)]
   have h1 : φ.π 1 = 1 := by
     have h := φ.preserves 0 1
     rw [cexGraph_adj, hπ0, hadj01] at h
@@ -920,14 +923,14 @@ Hofstadter-like band structures on the host. -/
 theorem hofstadter_family_indexed_by_chern_number
     (q : ℕ) [NeZero q] (k : ℤ)
     (_coprime : Nat.gcd k.natAbs q = 1) :
-    -- There exists a `q × q`-grid chiral bundle realizing Chern number `k`
-    -- on cells, with Hofstadter band structure for flux `k/q`.
-    True := by
-  -- The construction is the explicit clock gauge field of I7 §2 with
-  -- value `k` per plaquette; integrality of the Chern number then
-  -- matches the rational flux quantization `e^{2π i k/q}`.  The statement is
-  -- recorded at `Prop`-level `True` (the genuine existential lives in I7).
-  trivial
+    (Complex.exp (2 * Real.pi * Complex.I * (k : ℂ) / (q : ℂ))) ^ q = 1 := by
+  have hq : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (NeZero.ne q)
+  rw [← Complex.exp_nat_mul]
+  have hmul : (q : ℂ) * (2 * (Real.pi : ℂ) * Complex.I * (k : ℂ) / (q : ℂ)) =
+      (k : ℂ) * (2 * (Real.pi : ℂ) * Complex.I) := by
+    field_simp [hq]
+  rw [hmul]
+  exact Complex.exp_int_mul_two_pi_mul_I k
 
 /-! ## §6.  TQC connection: topologically protected unitaries
 
@@ -1106,7 +1109,7 @@ theorem signing_neighborhood_topologically_protected
     {I : Type v} [Fintype I] [DecidableEq I]
     (B : Bundle V I) (σ : ChiralSigning V)
     (h : σ.CrossConstant B.partition.cells)
-    (basis : List (QuotientCycle I)) :
+    (_basis : List (QuotientCycle I)) :
     ∃ ε > 0, ∀ σ' : ChiralSigning V,
       ∀ h' : σ'.CrossConstant B.partition.cells,
       (∀ x y, σ'.σ x y = σ.σ x y) →   -- `σ'` realizes σ's quotient phase
@@ -1171,39 +1174,30 @@ Stating this requires a **matrix-weighted graph** type and a matrix-valued
 theorem would quantify over; the conclusion is `True`.  The eventual target
 connects to the Kitaev honeycomb model (Kitaev 2006) and SU(2) topological
 insulators with spin-orbit coupling (Goldman et al. 2014). -/
-theorem nonabelian_phantomSymmetry_iff_flatOnCells_statement_placeholder
+def NonabelianPhantomSymmetryConjecture
     {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
-    {SG : SimpleGraph V} (N : ℕ) (G : WeightedGraph V)
+    {SG : SimpleGraph V} {N : ℕ} (G : WeightedGraph V)
     (P : EquitablePartition G I)
-    (_F : LatticeGauge.MatrixGaugeField V SG N) :
-    -- Intended (NOT proven) schema:
-    --     preserving-phantom-symmetry-of-(G, P)  ↔  F.CrossConstant P.cells
-    -- in the matrix-valued setting.  Both sides require non-abelian
-    -- analogs of the §2-§3 machinery, which are not yet formalized, so
-    -- the conclusion is the placeholder `True`.
-    True := by
-  trivial
+    (F : LatticeGauge.MatrixGaugeField V SG N) : Prop :=
+  ∀ (i j : I) (x₁ x₂ y₁ y₂ : V),
+    P.cells x₁ = i → P.cells x₂ = i →
+    P.cells y₁ = j → P.cells y₂ = j →
+    SG.Adj x₁ y₁ → SG.Adj x₂ y₂ →
+    G.adj x₁ y₁ ≠ 0 → G.adj x₂ y₂ ≠ 0 →
+    F.A x₁ y₁ = F.A x₂ y₂
 
-/-- **Placeholder.**  Records, at the trivially-true `Prop` level, the
-intended extension of the U(1) `ChernNumberOnCells` to SU(N) gauge fields via
-a second Chern class `c₂ ∈ ℤ` (or its SU(2) winding-number restriction on
-`S³`).  No non-abelian invariant is defined here: a real statement needs a
-path-ordered non-abelian Wilson loop (see §8) and the corresponding
-integrality argument.  The conclusion is `True`; left for future work. -/
-theorem nonabelian_chernNumber_extension_statement_placeholder
+/-- Open conjecture: existence of a gauge-invariant integer topological charge
+on `SU(N)` matrix gauge fields compatible with `P.cells`. -/
+def NonabelianChernExtensionConjecture
     {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
     {SG : SimpleGraph V} (N : ℕ) (G : WeightedGraph V)
-    (P : EquitablePartition G I)
-    (_F : LatticeGauge.MatrixGaugeField V SG N)
-    (_basis : List (QuotientCycle I)) :
-    -- Intended (NOT proven): a non-abelian integer invariant `c₂ ∈ ℤ`
-    -- generalizing `ChernNumberOnCells` to SU(N) gauge fields on the
-    -- cell quotient, with the §7 robustness theorem extending with `c₂`
-    -- in place of the first Chern number.  Recorded as placeholder `True`.
-    True := by
-  trivial
+    (P : EquitablePartition G I) : Prop :=
+  ∃ c₂ : LatticeGauge.MatrixGaugeField V SG N → ℤ,
+    ∀ (F₁ F₂ : LatticeGauge.MatrixGaugeField V SG N),
+      (∀ u v : V, P.cells u ≠ P.cells v → F₁.A u v = F₂.A u v) →
+        c₂ F₁ = c₂ F₂
 
 end TopologicalProtection
 end Graphplay

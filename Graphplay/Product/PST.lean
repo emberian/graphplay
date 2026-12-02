@@ -92,7 +92,7 @@ attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebr
 theorem kronecker_one_pow (M : Matrix V V ℂ) (n : ℕ) :
     (M ⊗ₖ (1 : Matrix W W ℂ)) ^ n = (M ^ n) ⊗ₖ (1 : Matrix W W ℂ) := by
   induction n with
-  | zero => simp [Matrix.one_kronecker_one]
+  | zero => simp
   | succ k ih =>
     rw [pow_succ, pow_succ, ih, ← Matrix.mul_kronecker_mul, Matrix.one_mul]
 
@@ -100,10 +100,11 @@ theorem kronecker_one_pow (M : Matrix V V ℂ) (n : ℕ) :
 theorem one_kronecker_pow (M : Matrix W W ℂ) (n : ℕ) :
     ((1 : Matrix V V ℂ) ⊗ₖ M) ^ n = (1 : Matrix V V ℂ) ⊗ₖ (M ^ n) := by
   induction n with
-  | zero => simp [Matrix.one_kronecker_one]
+  | zero => simp
   | succ k ih =>
     rw [pow_succ, pow_succ, ih, ← Matrix.mul_kronecker_mul, Matrix.one_mul]
 
+omit [Fintype V] [DecidableEq V] [Fintype W] in
 /-- Right-Kronecker by the identity, `M ↦ M ⊗ₖ 1`, is continuous. -/
 theorem continuous_kronecker_one :
     Continuous (fun M : Matrix V V ℂ => M ⊗ₖ (1 : Matrix W W ℂ)) := by
@@ -113,6 +114,7 @@ theorem continuous_kronecker_one :
   simp only [Matrix.kronecker_apply]
   exact (continuous_id.matrix_elem i₁ j₁).mul continuous_const
 
+omit [Fintype V] [Fintype W] [DecidableEq W] in
 /-- Left-Kronecker by the identity, `M ↦ 1 ⊗ₖ M`, is continuous. -/
 theorem continuous_one_kronecker :
     Continuous (fun M : Matrix W W ℂ => (1 : Matrix V V ℂ) ⊗ₖ M) := by

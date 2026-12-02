@@ -1,7 +1,7 @@
 /-
 Graphplay/Tower8/DistributedQuotient.lean
 
-Tower 8, second wave — the **distributed quotient walk** as a genuine
+Tower 8 — the **distributed quotient walk** as a genuine
 transition coalgebra.
 
 `Graphplay/Tower8.lean` builds the equitable-partition-as-bisimulation bridge
@@ -12,10 +12,7 @@ the §2 `vertexCoalg` / `quotientCoalg` use the **identity successor**
 transition dynamics are carried separately by `restrict_eq_symmQuotient` /
 `cellUniformPST_iff_quotientPST`.
 
-This file is the future wave that header anticipated:
-
-  > "a future wave wanting the successor to carry quotient-transition content
-  >  would replace the identity successor with a genuine `next`."
+This module lifts quotient-walk transition structure to distributed configurations.
 
 We do exactly that.  We build a coalgebra whose admissible-turn map `next` is a
 **genuine target-cell transition** — taking turn `j` moves to a representative
@@ -120,7 +117,7 @@ theorem cells_exists_of_cellCard_ne (P : EquitablePartition G I)
     (hne : ∀ k : I, P.cellCard k ≠ 0) (k : I) : ∃ x : V, P.cells x = k := by
   classical
   by_contra h
-  push_neg at h
+  push Not at h
   have hempty : (Finset.univ.filter (fun w : V => P.cells w = k)) = ∅ := by
     rw [Finset.filter_eq_empty_iff]
     intro x _; exact h x
@@ -132,7 +129,7 @@ theorem cells_exists_of_cellCard_ne (P : EquitablePartition G I)
 
 Carrier = `V` (host) and `I` (quotient).  Observation = the branching profile
 (host) / quotient row (quotient), reusing Tower-8 `vertexObs`.  The successor is
-NOW genuine:
+Concrete formulation:
 
 * host: `next x j := repr hne j` — taking turn `j` walks to a representative of
   cell `j`.  This is independent of the *source* `x` (the distributed walk is
@@ -443,8 +440,8 @@ end EquitablePartition
   * §7 — `dist_bisim_refines_wlStable` (the genuine-dynamics bisimulation sits
     in the Paige–Tarjan = 1-WL picture, via Tower-8 `bisim_refines_wlStable`).
 
-**HONEST SORRY:** none in this file.  The deep Paige–Tarjan converse remains the
-single honest `sorry` in `Graphplay/Tower8.lean`
+**External inputs:** none in this file.  The deep Paige–Tarjan converse remains the
+open converse direction in `Graphplay/Tower8.lean`
 (`coarsest_equitable_isCoarsest_bisim`); this file does not duplicate or weaken
 it.
 

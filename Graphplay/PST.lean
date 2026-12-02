@@ -75,10 +75,10 @@ theorem cellEmbed_conjTranspose_mul_cellEmbed (P : EquitablePartition G I)
       apply Finset.sum_congr rfl
       intro v _
       by_cases hv : P.cells v = i
-      · rw [if_pos hv, if_pos hv]
+      · rw [ite_eq_left hv, ite_eq_left hv]
         rw [star_div₀, star_one, Complex.star_def, Complex.conj_ofReal]
         ring
-      · rw [if_neg hv, if_neg hv, star_zero, mul_zero]
+      · rw [ite_eq_right hv, ite_eq_right hv, star_zero, mul_zero]
     rw [hsum, ← Finset.sum_filter, Finset.sum_const]
     -- card of filter = |C_i| (as a real cast); need |C_i| • (1/√|C_i|)^2 = 1.
     have hci : (0 : ℝ) < P.cellCard i :=
@@ -100,8 +100,8 @@ theorem cellEmbed_conjTranspose_mul_cellEmbed (P : EquitablePartition G I)
     intro v _
     by_cases hvi : P.cells v = i
     · have hvj : P.cells v ≠ j := fun h => hij (hvi ▸ h)
-      rw [if_neg hvj, mul_zero]
-    · rw [if_neg hvi, star_zero, zero_mul]
+      rw [ite_eq_right hvj, mul_zero]
+    · rw [ite_eq_right hvi, star_zero, zero_mul]
 
 /-- `cellEmbed` applied to a quotient-side vector is the cell-uniform
 combination: `(B *ᵥ w) v = ∑ i, w i · cellUniformVec i v`. -/
@@ -225,11 +225,11 @@ theorem cellUniform_matrixElement (P : EquitablePartition G I)
   simp only [cellEmbed, cellUniformVec]
   by_cases hx : P.cells x = i
   · by_cases hy : P.cells y = j
-    · rw [if_pos ⟨hx, hy⟩, if_pos hx, if_pos hy]
+    · rw [ite_eq_left ⟨hx, hy⟩, ite_eq_left hx, ite_eq_left hy]
       rw [Complex.star_def, map_div₀, map_one, Complex.conj_ofReal]
       ring
-    · rw [if_neg (fun h => hy h.2), if_neg hy, star_zero, zero_mul, zero_mul, zero_div]
-  · rw [if_neg (fun h => hx h.1), if_neg hx, mul_zero, zero_div]
+    · rw [ite_eq_right (fun h => hy h.2), ite_eq_right hy, star_zero, zero_mul, zero_mul, zero_div]
+  · rw [ite_eq_right (fun h => hx h.1), ite_eq_right hx, mul_zero, zero_div]
 
 end EquitablePartition
 

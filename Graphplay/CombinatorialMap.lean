@@ -127,7 +127,7 @@ def numFaces (M : CombinatorialMap V E) : ℕ :=
   M.faceCycles.card + M.faceFixedPoints.card
 
 /-- Number of (undirected) edges: each edge contributes two darts. -/
-def numEdges (M : CombinatorialMap V E) : ℕ :=
+def numEdges (_M : CombinatorialMap V E) : ℕ :=
   Fintype.card E / 2
 
 /-- Number of vertices. -/
@@ -321,8 +321,7 @@ noncomputable def ofPerVertexRotations
         -- `g (g⁻¹ x) = x` for any permutation `g`, via `g * g⁻¹ = 1`.
         have cancel : ∀ (g : Equiv.Perm E) (x : E), g (g⁻¹ x) = x := by
           intro g x
-          have h := congrArg (fun (p : Equiv.Perm E) => p x) (mul_inv_cancel g)
-          simpa [Equiv.Perm.mul_apply] using h
+          simp
         have hv : vert ((rotations (vert e))⁻¹ e) = vert e := by
           by_cases h : (rotations (vert e))⁻¹ e = e
           · rw [h]
@@ -355,7 +354,7 @@ def K2OnSphere : CombinatorialMap (Fin 2) (Fin 2) where
   σ := Equiv.swap 0 1
   ρ := 1
   σ_involutive := by
-    ext x; fin_cases x <;> simp [Equiv.swap_apply_def]
+    ext x; fin_cases x <;> simp
   σ_no_fixed := by
     intro e; fin_cases e <;> decide
   vert := id

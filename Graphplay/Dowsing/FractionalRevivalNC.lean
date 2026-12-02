@@ -112,7 +112,7 @@ constrains the `(v,u)` entry of `U(τ)` (`= β`) while `IsPST` is about the
 two coincide; for a general complex-Hermitian (chiral) adjacency the evolution
 is unitary-but-not-symmetric, and the two entries can differ in modulus. -/
 theorem isPST_of_isFR_pst {G : WeightedGraph V} {u v : V} {τ : ℝ} {β : ℂ}
-    (h : IsFR G u v τ 0 β) (huv : u ≠ v)
+    (h : IsFR G u v τ 0 β) (_huv : u ≠ v)
     (hsymm : G.evolve τ u v = G.evolve τ v u) : IsPST G u v τ := by
   obtain ⟨hnorm, _, hβ, _⟩ := h
   -- `normSq 0 + normSq β = 1` ⇒ `normSq β = 1` ⇒ `‖β‖ = 1`.
@@ -258,7 +258,7 @@ theorem AssociationScheme.entry_idem
     (S : AssociationScheme V d) (i : Fin (d + 1)) (x y : V) :
     (S.A i) x y * (S.A i) x y = (S.A i) x y := by
   have h := S.schur i i
-  rw [if_pos rfl] at h
+  rw [ite_eq_left rfl] at h
   have := congrFun (congrFun h x) y
   simpa [schurProduct] using this
 
@@ -373,7 +373,7 @@ theorem bose_mesner_fr_of_closed_form
     have hwmem : w ∈ Finset.univ \ ({u, v} : Finset V) := by
       simp only [Finset.mem_sdiff, Finset.mem_univ, true_and, Finset.mem_insert,
         Finset.mem_singleton]
-      push_neg; exact ⟨hwu, hwv⟩
+      push Not; exact ⟨hwu, hwv⟩
     have hwnorm : Complex.normSq (G.evolve τ w u) = 0 :=
       (Finset.sum_eq_zero_iff_of_nonneg (fun y _ => Complex.normSq_nonneg _)).mp hrest0 w hwmem
     have hwzero : G.evolve τ w u = 0 := Complex.normSq_eq_zero.mp hwnorm
@@ -389,7 +389,7 @@ The proof in 1907.04729 §3 runs through the primitive-idempotent calculus of
 the commutative Bose-Mesner algebra — simultaneous diagonalization of the
 commuting family `{A₀, …, A_d}` of normal matrices, plus the spectral
 congruences on `τ` that promote the FR-pinned `u`-column to a global operator
-identity.  Mathlib v4.30 has no simultaneous-diagonalization API for commuting
+identity.  Mathlib v4.36.0 has no simultaneous-diagonalization API for commuting
 normal families, so following the repo's `LiteratureInterfaces` design (cf.
 `HammingMixingClassification` in `Graphplay.StdLib.Hamming`) we carry the cited
 theorem as a typeclass whose field is the *verbatim* statement.  The converse
@@ -530,8 +530,8 @@ theorem EquitablePartition.cellUniformAmp_eq_symmQuotientEvolve
     rw [Finset.sum_div]
     refine Finset.sum_congr rfl (fun y _ => ?_)
     by_cases h : P.cells y = k ∧ P.cells x = i
-    · rw [if_pos ⟨h.1, h.2⟩, if_pos ⟨h.2, h.1⟩, hden]
-    · rw [if_neg (fun hc => h ⟨hc.1, hc.2⟩), if_neg (fun hc => h ⟨hc.2, hc.1⟩), zero_div]
+    · rw [ite_eq_left ⟨h.1, h.2⟩, ite_eq_left ⟨h.2, h.1⟩, hden]
+    · rw [ite_eq_right (fun hc => h ⟨hc.1, hc.2⟩), ite_eq_right (fun hc => h ⟨hc.2, hc.1⟩), zero_div]
   rw [hrelabel, P.cellUniform_matrixElement (G.evolve τ) i k]
   -- `Bᴴ (evolve τ) B = exp(s • symmQuotient)`, exactly as in `pst_lift`.
   have hev : G.evolve τ = NormedSpace.exp (s • G.adj) := rfl
@@ -740,7 +740,7 @@ def Graphon.IsFR {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
     (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞)
     (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
     (_disjoint : Disjoint A B)
-    (τ : ℝ) (α β : ℂ) : Prop :=
+    (_τ : ℝ) (α β : ℂ) : Prop :=
   -- Normalisation.
   Complex.normSq α + Complex.normSq β = 1 ∧
   -- The image of the bump state `|A⟩` under the graphon adjacency operator
@@ -830,13 +830,13 @@ def cycleGraph (n : ℕ) : WeightedGraph (Fin n) where
       · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, Or.symm hd⟩
       · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, Or.symm hd⟩
     by_cases h : j ≠ i ∧ ((j.val + 1) % n = i.val ∨ (i.val + 1) % n = j.val)
-    · rw [if_pos h, if_pos (hguard.mp h), star_one]
-    · rw [if_neg h, if_neg (fun c => h (hguard.mpr c)), star_zero]
+    · rw [ite_eq_left h, ite_eq_left (hguard.mp h), star_one]
+    · rw [ite_eq_right h, ite_eq_right (fun c => h (hguard.mpr c)), star_zero]
   loopless := by
     intro v
     -- The `i ≠ j` guard fails on the diagonal, so every diagonal entry is `0`.
     show (if v ≠ v ∧ _ then (1:ℂ) else 0) = 0
-    rw [if_neg]
+    rw [ite_eq_right]
     rintro ⟨hne, _⟩
     exact hne rfl
 
@@ -1126,7 +1126,7 @@ theorem K2_evolve_apply (τ : ℝ) (a b : Fin 2) :
   fin_cases a <;> fin_cases b <;>
     simp only [Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
       Matrix.empty_val', Matrix.cons_val_fin_one, Matrix.of_apply,
-      Fin.zero_eta, Fin.mk_one, reduceIte, Fin.reduceEq, if_true, if_false]
+      Fin.zero_eta, Fin.mk_one, Fin.reduceEq, ite_true, ite_false]
   · exact hdval
   · exact hoval
   · exact hoval
@@ -1164,18 +1164,18 @@ private theorem hammingGraph_succ_adj (n : ℕ) (x y : Fin (n + 1) → Fin 2) :
   · by_cases ht : Fin.tail x = Fin.tail y
     · have hdt : hammingDist (Fin.tail x) (Fin.tail y) = 0 :=
         (hammingDist_eq_zero_iff _ _).mpr ht
-      simp only [if_pos h0, if_pos ht, hdt]
+      simp only [ite_eq_left h0, ite_eq_left ht, hdt]
       norm_num
-    · simp only [if_pos h0, if_neg ht, zero_add]
+    · simp only [ite_eq_left h0, ite_eq_right ht, zero_add]
   · by_cases ht : Fin.tail x = Fin.tail y
     · have hdt : hammingDist (Fin.tail x) (Fin.tail y) = 0 :=
         (hammingDist_eq_zero_iff _ _).mpr ht
-      simp only [if_neg h0, if_pos ht, hdt, add_zero]
+      simp only [ite_eq_right h0, ite_eq_left ht, hdt, add_zero]
       norm_num
     · have hdt : hammingDist (Fin.tail x) (Fin.tail y) ≠ 0 :=
         fun h => ht ((hammingDist_eq_zero_iff _ _).mp h)
-      simp only [if_neg h0, if_neg ht, add_zero]
-      rw [if_neg (by omega : ¬(1 + hammingDist (Fin.tail x) (Fin.tail y) = 1))]
+      simp only [ite_eq_right h0, ite_eq_right ht, add_zero]
+      rw [ite_eq_right (by omega : ¬(1 + hammingDist (Fin.tail x) (Fin.tail y) = 1))]
 
 /-- **The `H(n, 2) = Q_n` propagator product formula.**  The `(x, y)` amplitude
 of the hypercube quantum walk is `(cos τ)^(n−d) · (−i sin τ)^d` for
@@ -1209,12 +1209,12 @@ theorem hammingGraph_two_evolve_apply :
         hammingDist_succ x y]
       have hle := hammingDist_le (Fin.tail x) (Fin.tail y)
       by_cases h0 : x 0 = y 0
-      · simp only [if_pos h0, zero_add]
+      · simp only [ite_eq_left h0, zero_add]
         have hexp : n + 1 - hammingDist (Fin.tail x) (Fin.tail y)
             = (n - hammingDist (Fin.tail x) (Fin.tail y)) + 1 := by omega
         rw [hexp]
         ring
-      · simp only [if_neg h0]
+      · simp only [ite_eq_right h0]
         have hexp : n + 1 - (1 + hammingDist (Fin.tail x) (Fin.tail y))
             = n - hammingDist (Fin.tail x) (Fin.tail y) := by omega
         rw [hexp]
@@ -1305,7 +1305,7 @@ theorem hammingGraph_two_no_nontrivial_fr (n : ℕ) (hn : 2 ≤ n) :
   -- a one-coordinate flip of `u` avoiding `v` (u has `n ≥ 2` distinct neighbours)
   obtain ⟨i, hi⟩ : ∃ i : Fin n, Function.update u i (flip2 (u i)) ≠ v := by
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     have h01 : (⟨0, by omega⟩ : Fin n) ≠ ⟨1, by omega⟩ := Fin.ne_of_val_ne (by norm_num)
     have heq := (hcon ⟨0, by omega⟩).trans (hcon ⟨1, by omega⟩).symm
     have h0 := congrFun heq ⟨0, by omega⟩
@@ -1368,11 +1368,11 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
       by_cases hxy : x = y
       · subst hxy
         rw [(hammingDist_eq_zero_iff x x).mpr rfl, Nat.sub_zero, pow_zero, mul_one,
-          if_pos rfl, mul_one, if_neg (fun h : (0 : ℕ) = hammingDist u v => hr0 h.symm),
+          ite_eq_left rfl, mul_one, ite_eq_right (fun h : (0 : ℕ) = hammingDist u v => hr0 h.symm),
           mul_zero, add_zero, hα']
       · have hd0 : hammingDist x y ≠ 0 :=
           fun h => hxy ((hammingDist_eq_zero_iff x y).mp h)
-        rw [hs, Complex.ofReal_zero, mul_zero, zero_pow hd0, mul_zero, if_neg hxy,
+        rw [hs, Complex.ofReal_zero, mul_zero, zero_pow hd0, mul_zero, ite_eq_right hxy,
           mul_zero, hβ0, zero_mul, add_zero]
     · by_cases hc : Real.cos τ = 0
       · -- antipodal regime: `U(τ) = (−i sin τ)ⁿ • A_n`, `α = 0`, `v = ū`
@@ -1400,15 +1400,15 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
           smul_eq_mul]
         rw [hammingGraph_two_evolve_apply, hα0, zero_mul, zero_add, hrn]
         by_cases hd : hammingDist x y = n
-        · rw [hd, Nat.sub_self, pow_zero, one_mul, if_pos rfl, mul_one, hβval]
-        · rw [if_neg hd, mul_zero, hc, Complex.ofReal_zero,
+        · rw [hd, Nat.sub_self, pow_zero, one_mul, ite_eq_left rfl, mul_one, hβval]
+        · rw [ite_eq_right hd, mul_zero, hc, Complex.ofReal_zero,
             zero_pow (show n - hammingDist x y ≠ 0 by have := hammingDist_le x y; omega),
             zero_mul]
       · -- `sin τ · cos τ ≠ 0`: FR is impossible (every entry of the column is nonzero)
         exfalso
         obtain ⟨w, hwu, hwv⟩ : ∃ w : Fin n → Fin 2, w ≠ u ∧ w ≠ v := by
           by_contra hcon
-          push_neg at hcon
+          push Not at hcon
           have hsub : (Finset.univ : Finset (Fin n → Fin 2)) ⊆ {u, v} := by
             intro w _
             rcases eq_or_ne w u with h | h
@@ -1442,13 +1442,13 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
         smul_eq_mul, mul_ite, mul_one, mul_zero]
     refine ⟨hnorm, ?_, ?_, ?_⟩
     · -- `U(τ)_{uu} = α`
-      rw [hent u u, if_pos rfl, (hammingDist_eq_zero_iff u u).mpr rfl,
-        if_neg (fun h : (0 : ℕ) = hammingDist u v => hr0 h.symm), add_zero]
+      rw [hent u u, ite_eq_left rfl, (hammingDist_eq_zero_iff u u).mpr rfl,
+        ite_eq_right (fun h : (0 : ℕ) = hammingDist u v => hr0 h.symm), add_zero]
     · -- `U(τ)_{vu} = β`
-      rw [hent v u, if_neg (fun h => huv h.symm), if_pos (hammingDist_symm v u), zero_add]
+      rw [hent v u, ite_eq_right (fun h => huv h.symm), ite_eq_left (hammingDist_symm v u), zero_add]
     · -- annihilation off `{u, v}`
       intro w hwu hwv
-      rw [hent w u, if_neg hwu, zero_add]
+      rw [hent w u, ite_eq_right hwu, zero_add]
       by_cases hβ0 : β = 0
       · rw [hβ0, ite_self]
       · -- with `β ≠ 0` the closed form forces a degenerate regime
@@ -1465,8 +1465,8 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
               have := (hammingDist_eq_zero_iff u u).mpr rfl
               omega
             have he := hent u (Function.update u ⟨0, hi0⟩ (flip2 (u ⟨0, hi0⟩)))
-            rw [hammingGraph_two_evolve_apply, hd1, pow_one, if_neg hne,
-              if_neg (by omega : ¬(1 : ℕ) = hammingDist u v), add_zero] at he
+            rw [hammingGraph_two_evolve_apply, hd1, pow_one, ite_eq_right hne,
+              ite_eq_right (by omega : ¬(1 : ℕ) = hammingDist u v), add_zero] at he
             rcases mul_eq_zero.mp he with h | h
             · exact Or.inr (Complex.ofReal_eq_zero.mp (pow_eq_zero_iff'.mp h).1)
             · rcases mul_eq_zero.mp h with h' | h'
@@ -1479,7 +1479,7 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
               exact flip2_ne (u ⟨0, hi0⟩) (congrFun h ⟨0, hi0⟩).symm
             have he := hent u (hammingAntipode n u)
             rw [hammingGraph_two_evolve_apply, hd, Nat.sub_self, pow_zero, one_mul,
-              if_neg hne, if_neg (fun hh : (n : ℕ) = hammingDist u v => hr hh.symm),
+              ite_eq_right hne, ite_eq_right (fun hh : (n : ℕ) = hammingDist u v => hr hh.symm),
               add_zero] at he
             rcases mul_eq_zero.mp (pow_eq_zero_iff'.mp he).1 with h' | h'
             · exact absurd (neg_eq_zero.mp h') Complex.I_ne_zero
@@ -1491,8 +1491,8 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
             fun h => huv ((hammingDist_eq_zero_iff v u).mp h).symm
           have he := hent v u
           rw [hammingGraph_two_evolve_apply, hs, Complex.ofReal_zero, mul_zero,
-            zero_pow hdvu, mul_zero, if_neg (fun h => huv h.symm),
-            if_pos (hammingDist_symm v u), zero_add] at he
+            zero_pow hdvu, mul_zero, ite_eq_right (fun h => huv h.symm),
+            ite_eq_left (hammingDist_symm v u), zero_add] at he
           exact hβ0 he.symm
         · -- `cos τ = 0` pins `v = ū`; then `d(w, u) = n` would force `w = ū = v`
           have hrn : hammingDist u v = n := by
@@ -1502,7 +1502,7 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
             have he := hent v u
             rw [hammingGraph_two_evolve_apply, hc, Complex.ofReal_zero,
               zero_pow (show n - hammingDist v u ≠ 0 by omega), zero_mul,
-              if_neg (fun h => huv h.symm), if_pos hdvu, zero_add] at he
+              ite_eq_right (fun h => huv h.symm), ite_eq_left hdvu, zero_add] at he
             exact hβ0 he.symm
           have hvant : v = hammingAntipode n u :=
             eq_antipode_of_hammingDist_eq n u v hrn
@@ -1514,7 +1514,7 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
               rw [hammingDist_symm]; exact hwr
             rw [eq_antipode_of_hammingDist_eq n u w hwn]
             exact hvant.symm
-          rw [if_neg hnot]
+          rw [ite_eq_right hnot]
 
 /-- **Conjecture (CCTVZ §4–5, general alphabet `q ≥ 3`).**  The closed-form FR
 characterization proved above for `q = 2` (`hammingGraph_fr_iff`), conjectured

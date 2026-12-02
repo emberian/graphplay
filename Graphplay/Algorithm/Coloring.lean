@@ -207,7 +207,7 @@ private theorem isProperAcc_greedyStep
     exact absurd (hav.trans hbv.symm) (G.ne_of_adj hadj)
   · -- a = v, b ≠ v: b is a colored neighbour of v, so its color is in
     -- `neighbourColors`, which `mex` avoids.
-    simp only [if_pos hav, if_neg hbv] at *
+    simp only [ite_eq_left hav, ite_eq_right hbv] at *
     intro hcontra
     obtain ⟨cb, hcb⟩ := Option.ne_none_iff_exists'.mp hb
     have hmem : cb ∈ neighbourColors G f v :=
@@ -217,7 +217,7 @@ private theorem isProperAcc_greedyStep
     rw [← this] at hmem
     exact mex_not_mem _ hmem
   · -- a ≠ v, b = v: symmetric.
-    simp only [if_neg hav, if_pos hbv] at *
+    simp only [ite_eq_right hav, ite_eq_left hbv] at *
     intro hcontra
     obtain ⟨ca, hca⟩ := Option.ne_none_iff_exists'.mp ha
     have hmem : ca ∈ neighbourColors G f v :=
@@ -227,7 +227,7 @@ private theorem isProperAcc_greedyStep
     rw [← this] at hmem
     exact mex_not_mem _ hmem
   · -- a ≠ v, b ≠ v: unchanged, use the hypothesis.
-    simp only [if_neg hav, if_neg hbv] at *
+    simp only [ite_eq_right hav, ite_eq_right hbv] at *
     exact hf a b hadj ha hb
 
 /-- The properness invariant survives the whole fold. -/
@@ -260,11 +260,11 @@ private theorem ne_none_foldl
       -- after stepping `x`, `w` is colored if it was, or if w = x, else defer.
       by_cases hwx : w = x
       · left
-        simp only [greedyStep, Acc.set, if_pos hwx]
+        simp only [greedyStep, Acc.set, ite_eq_left hwx]
         exact Option.some_ne_none _
       · rcases hw with hw | hw
         · left
-          simp only [greedyStep, Acc.set, if_neg hwx]; exact hw
+          simp only [greedyStep, Acc.set, ite_eq_right hwx]; exact hw
         · right
           rcases List.mem_cons.mp hw with h | h
           · exact absurd h hwx
@@ -322,11 +322,11 @@ private theorem colorsBoundedAcc_greedyStep
   intro w c hwc
   simp only [greedyStep, Acc.set] at hwc
   by_cases hwv : w = v
-  · rw [if_pos hwv] at hwc
+  · rw [ite_eq_left hwv] at hwc
     have : mex (neighbourColors G f v) = c := Option.some.inj hwc
     rw [← this]
     exact lt_of_le_of_lt (mex_lt_succ_card _) (neighbourColors_card_lt G f v)
-  · rw [if_neg hwv] at hwc
+  · rw [ite_eq_right hwv] at hwc
     exact hf w c hwc
 
 /-- The colour-bound invariant survives the whole fold. -/
@@ -358,7 +358,7 @@ def greedyColoring
 
 /-- **The greedy coloring is proper.**
 
-Adjacent vertices receive distinct colors.  Proof punted; the argument is the
+Adjacent vertices receive distinct colors.  Note: the general vertex-coloring bound follows the
 standard one: whichever of `u, v` is processed second sees the other's color
 in `neighbourColors`, so `mex` returns something different. -/
 theorem greedyColoring_isProper

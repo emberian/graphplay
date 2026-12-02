@@ -55,14 +55,12 @@ variable {E : Type v} [Fintype E] [DecidableEq E]
 /-- `g (g⁻¹ x) = x` for any permutation `g` (via `g * g⁻¹ = 1`). -/
 private theorem perm_apply_inv {α : Type _} (g : Equiv.Perm α) (x : α) :
     g (g⁻¹ x) = x := by
-  have h := congrArg (fun (p : Equiv.Perm α) => p x) (mul_inv_cancel g)
-  simpa [Equiv.Perm.mul_apply] using h
+  simp
 
 /-- `g⁻¹ (g x) = x` for any permutation `g` (via `g⁻¹ * g = 1`). -/
 private theorem perm_inv_apply {α : Type _} (g : Equiv.Perm α) (x : α) :
     g⁻¹ (g x) = x := by
-  have h := congrArg (fun (p : Equiv.Perm α) => p x) (inv_mul_cancel g)
-  simpa [Equiv.Perm.mul_apply] using h
+  simp
 
 /-- The underlying (oriented) combinatorial map. -/
 def underlying (M : SignedCombinatorialMap V E) : CombinatorialMap V E :=
@@ -132,14 +130,14 @@ def rotatePerm (M : SignedCombinatorialMap V E) : Equiv.Perm (E × Bool) where
     intro x
     obtain ⟨e, o⟩ := x
     cases o <;>
-      simp only [if_true, if_false, Prod.mk.injEq, and_true]
+      simp only [ite_true, Prod.mk.injEq, and_true]
     · exact perm_apply_inv M.ρ e
     · exact perm_inv_apply M.ρ e
   right_inv := by
     intro x
     obtain ⟨e, o⟩ := x
     cases o <;>
-      simp only [if_true, if_false, Prod.mk.injEq, and_true]
+      simp only [ite_true, Prod.mk.injEq, and_true]
     · exact perm_inv_apply M.ρ e
     · exact perm_apply_inv M.ρ e
 

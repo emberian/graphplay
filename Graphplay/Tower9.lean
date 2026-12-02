@@ -67,7 +67,7 @@ References: Tarski 1955; Cousot–Cousot POPL'77/'79; Ranzato–Tapparo, Inf. Co
 import Graphplay.Integrations.LatticeDeduction
 import Mathlib.Order.FixedPoints
 import Mathlib.Order.GaloisConnection.Basic
-import Mathlib.Data.Setoid.Basic
+import Mathlib.Order.Setoid.Basic
 
 namespace Graphplay
 namespace Tower9
@@ -247,7 +247,7 @@ theorem ldt_lossy [Nonempty V] (h2 : 2 ≤ k) :
   -- Evaluate the function equality at cell ⟨1,h1⟩ ≠ ⟨0,h0⟩: LHS `α ∅ = ∅`,
   -- RHS = `univ`; so `∅ = univ`, contradiction (V nonempty).
   have e1 := congrFun hcontra ⟨1, h1⟩
-  rw [if_neg (by simp [Fin.ext_iff])] at e1
+  rw [ite_eq_right (by simp [Fin.ext_iff])] at e1
   simp only [alpha, Set.image_empty] at e1
   exact Set.empty_ne_univ e1
 

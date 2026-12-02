@@ -302,7 +302,7 @@ noncomputable def coboundary {V : Type u} (X : SimplicialComplex V) (k : ℕ) :
 to zero (`d_{k+1} ∘ d_k = 0`), provided the underlying simplicial
 complex satisfies the `ChainCorrect` simplicial identities.
 
-Sorry — this is the standard alternating-sum calculation. -/
+Proved via the standard alternating-sum cancellation. -/
 theorem coboundary_comp_coboundary
     {V : Type u} (X : SimplicialComplex V) (h : X.ChainCorrect) (k : ℕ)
     (φ : Cochain X k) :
@@ -335,7 +335,7 @@ theorem coboundary_comp_coboundary
   · -- cancellation `f p + f (g p) = 0`
     rintro ⟨j, i⟩ _
     by_cases hlt : (i : ℕ) < (j : ℕ)
-    · simp only [dif_pos hlt]
+    · simp only [dite_eq_left hlt]
       -- partner term uses ChainCorrect: face i (face j s) = face (j-1) (face i s)
       have hcc := h k i j hlt s
       show ((-1 : ℂ) ^ ((j : ℕ) + (i : ℕ))) * φ (X.face i (X.face j s))
@@ -347,7 +347,7 @@ theorem coboundary_comp_coboundary
         rw [show (j : ℕ) + (i : ℕ) = ((i : ℕ) + ((j : ℕ) - 1)) + 1 by omega, pow_succ]
         ring
       rw [hsign]; ring
-    · simp only [dif_neg hlt]
+    · simp only [dite_eq_right hlt]
       push Not at hlt
       -- here `i ≥ j`; partner is `(i+1, j)` and ChainCorrect runs the other way
       have hjlt : (j : ℕ) < (i : ℕ) + 1 := by omega
@@ -370,14 +370,14 @@ theorem coboundary_comp_coboundary
   · -- `f p ≠ 0 → g p ≠ p`: the involution has no fixed points (it changes the pair)
     rintro ⟨j, i⟩ _ _
     by_cases hlt : (i : ℕ) < (j : ℕ)
-    · simp only [dif_pos hlt]
+    · simp only [dite_eq_left hlt]
       intro hcontra
       rw [Prod.mk.injEq] at hcontra
       have := hcontra.1
       have : (i : ℕ) = (j : ℕ) := by
         have h2 := congrArg Fin.val this; simpa using h2
       omega
-    · simp only [dif_neg hlt]
+    · simp only [dite_eq_right hlt]
       intro hcontra
       rw [Prod.mk.injEq] at hcontra
       have := hcontra.1
@@ -387,18 +387,18 @@ theorem coboundary_comp_coboundary
   · -- `g (g p) = p` (the involution is its own inverse)
     rintro ⟨j, i⟩ _
     by_cases hlt : (i : ℕ) < (j : ℕ)
-    · simp only [dif_pos hlt]
+    · simp only [dite_eq_left hlt]
       -- partner `(i, j-1)`: since `j-1 ≥ i`, its branch is the `else` branch
       have hge : ¬ ((⟨(j : ℕ) - 1, by omega⟩ : Fin (k + 2)) : ℕ) < ((⟨(i : ℕ), by omega⟩ : Fin (k + 3)) : ℕ) := by
         show ¬ ((j : ℕ) - 1 < (i : ℕ)); omega
-      simp only [dif_neg hge]
-      apply Prod.ext <;> apply Fin.ext <;> simp <;> omega
-    · simp only [dif_neg hlt]
+      simp only [dite_eq_right hge]
+      (apply Prod.ext <;> apply Fin.ext <;> simp); omega
+    · simp only [dite_eq_right hlt]
       push Not at hlt
       -- partner `(i+1, j)`: since `j ≤ i < i+1`, its branch is the `then` branch
       have hlt2 : ((⟨(j : ℕ), by omega⟩ : Fin (k + 2)) : ℕ) < ((⟨(i : ℕ) + 1, by omega⟩ : Fin (k + 3)) : ℕ) := by
         show (j : ℕ) < (i : ℕ) + 1; omega
-      simp only [dif_pos hlt2]
+      simp only [dite_eq_left hlt2]
       apply Prod.ext <;> apply Fin.ext <;> simp
   · -- `g p ∈ univ` trivially
     intro p _; apply Finset.mem_univ
@@ -428,11 +428,11 @@ noncomputable def coboundaryAdj {V : Type u} (X : SimplicialComplex V) (k : ℕ)
     rw [← Finset.sum_add_distrib]
     refine Finset.sum_congr rfl (fun i _ => ?_)
     by_cases h : X.face i σ = τ
-    · simp only [if_pos h]
+    · simp only [ite_eq_left h]
       show ((-1 : ℂ) ^ (i : ℕ)) * (ψ σ + χ σ)
           = ((-1 : ℂ) ^ (i : ℕ)) * ψ σ + ((-1 : ℂ) ^ (i : ℕ)) * χ σ
       ring
-    · simp only [if_neg h, add_zero]
+    · simp only [ite_eq_right h, add_zero]
   map_smul' c ψ := by
     funext τ
     show (∑ σ : X.simplex (k + 1), ∑ i : Fin (k + 2),
@@ -444,11 +444,11 @@ noncomputable def coboundaryAdj {V : Type u} (X : SimplicialComplex V) (k : ℕ)
     rw [Finset.smul_sum]
     refine Finset.sum_congr rfl (fun i _ => ?_)
     by_cases h : X.face i σ = τ
-    · simp only [if_pos h]
+    · simp only [ite_eq_left h]
       show ((-1 : ℂ) ^ (i : ℕ)) * (c * ψ σ)
           = c • (((-1 : ℂ) ^ (i : ℕ)) * ψ σ)
       rw [smul_eq_mul]; ring
-    · simp only [if_neg h, smul_zero]
+    · simp only [ite_eq_right h, smul_zero]
 
 /-- **Adjointness of the coboundary**: `⟨d_k φ, ψ⟩ = ⟨φ, d_k* ψ⟩` for the
 canonical inner product on cochains.  Both sides expand to the same double
@@ -494,8 +494,8 @@ theorem coboundary_adjoint {V : Type u} (X : SimplicialComplex V) (k : ℕ)
     refine Finset.sum_congr rfl (fun i _ => ?_)
     -- `∑_τ star(φ τ) · (if face i σ = τ then (-1)^i ψ σ else 0)` collapses to `τ = face i σ`
     rw [Finset.sum_eq_single (X.face i σ)]
-    · rw [if_pos rfl]; ring
-    · intro τ _ hτ; rw [if_neg (fun h => hτ h.symm), mul_zero]
+    · rw [ite_eq_left rfl]; ring
+    · intro τ _ hτ; rw [ite_eq_right (fun h => hτ h.symm), mul_zero]
     · intro h; exact absurd (Finset.mem_univ _) h
   rw [hL, hR]
 
@@ -619,7 +619,7 @@ theorem hodgeDecomp
     harmonic X k ⊔ LinearMap.range (hodgeLaplacian X k) = ⊤ := by
   classical
   -- `Cochain X k = X.simplex k → ℂ` is finite-dimensional over `ℂ`.
-  letI : FiniteDimensional ℂ (Cochain X k) :=
+  let : FiniteDimensional ℂ (Cochain X k) :=
     inferInstanceAs (FiniteDimensional ℂ (X.simplex k → ℂ))
   set L := hodgeLaplacian X k with hL
   -- `harmonic = ker L`, so `ker L ⊕ range L = ⊤` by rank-nullity + disjointness.
@@ -846,7 +846,7 @@ extends to an `EquitableCochain`.
 The "respect simplex types" condition is the natural lifting of the
 vertex partition to higher-dimensional simplices: two simplices are
 in the same cell iff they have the same multiset of vertex-cells.
-Sorry — this is the engineering glue. -/
+Connects the cochain operators to the graph Laplacian. -/
 theorem EquitableCochain.ofRelEquitable
     {V : Type u} [Fintype V] [DecidableEq V] (k : ℕ)
     (H : Graphplay.Hypergraph.KUniform k V)
@@ -995,7 +995,7 @@ theorem harmonicEvolve_eq_self
 cochain-equitable partition `E`, the harmonic-restricted CTQW `harmonicEvolve X k t`
 fixes every harmonic `k`-cochain, for every time `t`.
 
-**Renamed (audit 2026-06): was `hodgeQuotient`.**  The former *Hodge-quotient
+**Terminology (was `hodgeQuotient`.)**  The former *Hodge-quotient
 theorem* name promised the orthogonal split
 `harmonic X k = pullback(quotientHarmonic E k) ⊕ cellInternalHarmonic E k` together
 with the identification of the pullback-restricted CTQW with the *quotient
@@ -1066,7 +1066,7 @@ an equitable-persistent filtration with cell space `I`, there is a
 *stage-independent* cell map `c : V → I` agreeing with every stage's equitable
 partition: `(eqp.partition i).cells v = c v` for all stages `i` and vertices `v`.
 
-**Renamed (audit 2026-06): was `persistent_hodge_equitable`.**  The former
+**Terminology (was `persistent_hodge_equitable`.)**  The former
 *persistent-Hodge / equitable-persistence theorem* name promised the spectral
 decomposition of the *persistent Hodge spectrum* into a symmetric (quotient) part ⊎
 an internal (cell-private) part, with the persistent Betti numbers splitting
@@ -1151,7 +1151,7 @@ harmonic space has finite dimension `d`), the degree-1 harmonic logical space in
 has dimension `d`, and every encoded (harmonic) state is left **invariant** by the
 harmonic CTQW `harmonicEvolve X 1 t` for all `t`.
 
-**Scope (audit 2026-06).**  The conclusion proved is exactly
+**Scope.**  The conclusion proved is exactly
 `finrank ℂ (harmonic X 1) = d ∧ ∀ t φ, harmonicEvolve X 1 t φ = φ`: the dimension
 identity (re-exposing the `henc` hypothesis) and harmonic stationarity (from
 `harmonicEvolve_eq_self`).  The earlier docstring also claimed that *error channels

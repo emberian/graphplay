@@ -1,12 +1,12 @@
 /-
 # Graphon/Lindblad.lean — Lindblad open quantum systems on graphons (Tower 4)
 
-This file is the **Round-3 loop-closer** for the graphon side of the
+This file develops the graphon-limit counterpart of the
 open-system story.  Closed-system Tower 4 dynamics are unitary CTQW on
 `L²(Ω, μ)` (see `Graphplay/Graphon.lean` and `Graphplay/Graphon/PST.lean`).
 The *finite* open-system theory — a `NoiseModel` of Lindblad jump operators
 plus the cell-uniform-symmetric reduction theorem — lives in
-`Graphplay/Toolkit/Noise.lean` (D8 in the project ledger).  What was missing,
+`Graphplay/Toolkit/Noise.lean` .  What was missing,
 and is supplied here, is the **graphon** lift of that open-system theory:
 
 * a `GraphonLindbladian` structure packaging a graphon Hamiltonian together
@@ -21,11 +21,11 @@ and is supplied here, is the **graphon** lift of that open-system theory:
   — the graphon-level analogue of the finite-dim `cellUniform_preserved` of
   `Graphplay/Toolkit/Noise.lean` — and its two corollaries:
     * the **consistent-finite-sequence bridge**, which closes the loop with
-      `Graphon/Limit.lean` (L10), and
+      `Graphon/Limit.lean`, and
     * **PST under dissipation**, which closes the loop with `Graphon/PST.lean`.
 
 The proofs combine the
-finite-dim D8 reduction with the closed-system equitable lifting theorem of
+finite-dimensional Lindblad reduction with the closed-system equitable lifting theorem of
 `Graphon/Equitable.lean` and the operator-norm convergence of `Graphon/Limit`.
 
 This is the "open-system quasi-infinite" piece: it is the last edge in the
@@ -41,7 +41,7 @@ square of (finite, graphon) × (closed, open) Tower-4 reductions.
 * Caruso–Chin–Datta–Huelga–Plenio, *Highly efficient energy excitation
   transfer in light-harvesting complexes*, J. Chem. Phys. 131 (2009) and
   Caruso, *Universally optimal noisy quantum walks on complex networks*,
-  New J. Phys. 16 (2014) — **noise-assisted speedup** (see L17).
+  New J. Phys. 16 (2014) — **noise-assisted speedup** (see `Graphplay.CarusoSpeedup`).
 * Brandes–Pace–Suter, *Coherent and dissipative transport on networks*, and
   Gerlach–von der Gönna, arXiv:2110.13686 — equitable partitions of
   continuous dynamical systems, including dissipative reductions
@@ -58,7 +58,7 @@ system files.
 import Mathlib.MeasureTheory.Function.L2Space
 import Mathlib.Analysis.Normed.Operator.Basic
 import Mathlib.Analysis.InnerProductSpace.Positive
-import Mathlib.Data.NNReal.Basic
+import Mathlib.Basic.NNReal.Basic
 import Graphplay.Graphon.Limit
 import Graphplay.Toolkit.Noise
 
@@ -243,6 +243,7 @@ first-order `LindbladEvolution` is its tangent at `t = 0`. -/
 noncomputable def operatorExpSemigroup (L : 𝔸) (t : ℝ) : 𝔸 :=
   NormedSpace.exp ((t : ℂ) • L)
 
+omit [CompleteSpace 𝔸] in
 /-- The exact semigroup at time `0` is the identity (`exp 0 = 1`). -/
 theorem operatorExpSemigroup_zero (L : 𝔸) : operatorExpSemigroup L 0 = 1 := by
   rw [operatorExpSemigroup, Complex.ofReal_zero, zero_smul, NormedSpace.exp_zero]
@@ -251,7 +252,7 @@ theorem operatorExpSemigroup_zero (L : 𝔸) : operatorExpSemigroup L 0 = 1 := b
 `exp((s + t)·L) = exp(s·L) · exp(t·L)` (the two exponents commute). -/
 theorem operatorExpSemigroup_add (L : 𝔸) (s t : ℝ) :
     operatorExpSemigroup L (s + t) = operatorExpSemigroup L s * operatorExpSemigroup L t := by
-  letI : NormedAlgebra ℚ 𝔸 := NormedAlgebra.restrictScalars ℚ ℂ 𝔸
+  let : NormedAlgebra ℚ 𝔸 := NormedAlgebra.restrictScalars ℚ ℂ 𝔸
   rw [operatorExpSemigroup, operatorExpSemigroup, operatorExpSemigroup,
     Complex.ofReal_add, add_smul,
     NormedSpace.exp_add_of_commute (((Commute.refl L).smul_left _).smul_right _)]
@@ -505,7 +506,7 @@ finite-dim Lindblad evolution on the *quotient* — with the quotient
 Hamiltonian `P.quotient` of `Graphon/Equitable.lean` and the quotient noise
 model `NoiseModel.quotient` of `Graphplay/Toolkit/Noise.lean`.
 
-Citing D8 (finite Lindblad reduction) the proof would proceed by:
+Using the finite Lindblad reduction the proof would proceed by:
 
 1. The Hamiltonian preserves the cell-uniform subspace, by
    `Graphon.cellUniformSubspaceInvariant`.
@@ -514,7 +515,7 @@ Citing D8 (finite Lindblad reduction) the proof would proceed by:
    subalgebra of bounded operators on the cell-uniform subspace.
 4. The restriction is the finite-dim Lindbladian whose Hamiltonian is
    `P.quotient` and whose noise model is the quotient noise model.
-5. Both Lindblad semigroups are then equal by D8 (`cellUniform_preserved` of
+5. Both Lindblad semigroups are then equal by `cellUniform_preserved` ( of
    `Graphplay/Toolkit/Noise.lean`).
 -/
 
@@ -570,7 +571,7 @@ theorem dissipativeRestriction_add
     dissipativeRestriction P (X + Y)
       = dissipativeRestriction P X + dissipativeRestriction P Y := by
   ext i j
-  simp only [dissipativeRestriction, ContinuousLinearMap.add_apply, inner_add_right,
+  simp only [dissipativeRestriction, add_apply, inner_add_right,
     Matrix.add_apply]
 
 /-- The compression map is `ℂ`-homogeneous in the operator. -/
@@ -580,7 +581,7 @@ theorem dissipativeRestriction_smul
     (c : ℂ) (X : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) :
     dissipativeRestriction P (c • X) = c • dissipativeRestriction P X := by
   ext i j
-  simp only [dissipativeRestriction, ContinuousLinearMap.smul_apply, inner_smul_right,
+  simp only [dissipativeRestriction, smul_apply, inner_smul_right,
     Matrix.smul_apply, smul_eq_mul]
 
 /-- **Compression of a self-adjoint operator is Hermitian.**  If `X` is
@@ -634,9 +635,9 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
     ContinuousLinearMap.preservesCellUniformGraphon (LB.superoperator X) P := by
   classical
   set S := P.cellUniformSubspace with hS
-  haveI : FiniteDimensional ℂ S :=
+  have : FiniteDimensional ℂ S :=
     FiniteDimensional.span_of_finite ℂ (Set.finite_range _)
-  haveI : CompleteSpace S := FiniteDimensional.complete ℂ S
+  have : CompleteSpace S := FiniteDimensional.completeSpace ℂ S
   set H : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) := LB.hamiltonian.op with hHdef
   have hH : IsSelfAdjoint H := LB.hamiltonian.op_isSelfAdjoint
   -- `H` preserves `S` two-sided (it is self-adjoint and `S`-invariant).
@@ -648,7 +649,7 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
   -- Membership-in-S for evaluated operators.
   have hcoh_f : ∀ f ∈ S, (-(Complex.I) • (H.comp X - X.comp H)) f ∈ S := by
     intro f hf
-    simp only [ContinuousLinearMap.smul_apply, ContinuousLinearMap.sub_apply,
+    simp only [smul_apply, sub_apply,
       ContinuousLinearMap.comp_apply]
     refine Submodule.smul_mem _ _ (Submodule.sub_mem _ ?_ ?_)
     · exact hHpres _ (hXf _ hf)
@@ -659,7 +660,7 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
     -- absorbed by `smul_mem`, this maps `S → S`.
     rw [map_smulₛₗ, map_sub,
       ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_comp, hH.adjoint_eq]
-    simp only [ContinuousLinearMap.smul_apply, ContinuousLinearMap.sub_apply,
+    simp only [smul_apply, sub_apply,
       ContinuousLinearMap.comp_apply]
     refine Submodule.smul_mem _ _ (Submodule.sub_mem _ ?_ ?_)
     · -- `Xᴴ (H f) ∈ S`
@@ -679,7 +680,7 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
     filter_upwards [hLB] with α hα
     obtain ⟨hLf, hLa⟩ := hα
     intro f hf
-    simp only [hGdef, ContinuousLinearMap.smul_apply, ContinuousLinearMap.sub_apply,
+    simp only [hGdef, smul_apply, sub_apply,
       ContinuousLinearMap.comp_apply]
     refine Submodule.smul_mem _ _ (Submodule.sub_mem _ ?_ (Submodule.smul_mem _ _ ?_))
     · -- `L (X (L† f)) ∈ S`
@@ -697,8 +698,8 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
     -- adjoint rules (scalars absorbed by `smul_mem`).
     simp only [hGdef, map_smulₛₗ, map_sub, map_add,
       ContinuousLinearMap.adjoint_comp, ContinuousLinearMap.adjoint_adjoint,
-      ContinuousLinearMap.smul_apply, ContinuousLinearMap.sub_apply,
-      ContinuousLinearMap.add_apply, ContinuousLinearMap.comp_apply]
+      smul_apply, sub_apply,
+      add_apply, ContinuousLinearMap.comp_apply]
     refine Submodule.smul_mem _ _ (Submodule.sub_mem _ ?_ (Submodule.smul_mem _ _ ?_))
     · -- `L (X† (L† f)) ∈ S`
       exact hLf _ (hXa _ (hLa _ hf))
@@ -740,7 +741,7 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
       filter_upwards [hGa] with α hα using hα f hf
     · -- `D = 0`, so `Dᴴ = 0`.
       rw [hDdef, integral_undef hint, map_zero]
-      simp only [ContinuousLinearMap.zero_apply]
+      simp only [zero_apply]
       exact Submodule.zero_mem _
   -- Assemble: the superoperator is `coherent + D`.
   have hsuper : LB.superoperator X
@@ -750,12 +751,12 @@ theorem superoperator_preservesCellUniform [IsFiniteMeasure μ]
   · -- forward preservation.
     intro f hf
     rw [hsuper]
-    simp only [ContinuousLinearMap.add_apply]
+    simp only [add_apply]
     exact Submodule.add_mem _ (hcoh_f f hf) (hDf f hf)
   · -- adjoint preservation.
     intro f hf
     rw [hsuper, map_add]
-    simp only [ContinuousLinearMap.add_apply]
+    simp only [add_apply]
     exact Submodule.add_mem _ (hcoh_a f hf) (hDa f hf)
 
 /-- **Headline theorem (graphon-Lindblad equitable reduction), invariance part.**
@@ -783,25 +784,25 @@ theorem GraphonLindblad.cellUniform_preserved [IsFiniteMeasure μ]
     intro f hf
     show (LindbladEvolution LB t X) f ∈ P.cellUniformSubspace
     unfold LindbladEvolution
-    simp only [ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply]
+    simp only [add_apply, smul_apply]
     exact Submodule.add_mem _ (hXf f hf) (Submodule.smul_mem _ _ (hSf f hf))
   · -- adjoint: `(X + t•𝓛X)ᴴ = Xᴴ + conj(t)•(𝓛X)ᴴ`.
     intro f hf
     show (ContinuousLinearMap.adjoint (LindbladEvolution LB t X)) f ∈ P.cellUniformSubspace
     unfold LindbladEvolution
     rw [map_add, map_smulₛₗ]
-    simp only [ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply]
+    simp only [add_apply, smul_apply]
     exact Submodule.add_mem _ (hXa f hf) (Submodule.smul_mem _ _ (hSa f hf))
 
 /-! ## Bridge to the finite case
 
 We now state the **consistent-partition-sequence bridge**: a sequence of
-finite Lindbladians, each cell-uniform-symmetric in D8's sense, with
+finite Lindbladians, each cell-uniform-symmetric in the `NoiseEquitable` sense, with
 consistent equitable partitions, has a *graphon-Lindbladian limit* whose
 cell-uniform reduction recovers the finite quotient Lindbladians in the
 limit.
 
-Combined with the reverse direction of `Graphon/Limit.lean` (L10), this
+Combined with the reverse direction of `Graphon/Limit.lean`, this
 shows that **every cell-uniform-symmetric graphon Lindbladian arises from a
 finite sequence**.  In other words: the open-system Tower-4 framework is
 the categorical limit of the finite open-system framework, in the same way
@@ -897,7 +898,7 @@ theorem GraphonLindbladian.exists_consistent_finite_sequence
   exact
     { G := fun _ =>
         { adj := 0
-          herm := by simpa using (Matrix.isHermitian_zero (n := PUnit.{u + 1}) (α := ℂ))
+          herm := by simp
           loopless := fun _ => rfl }
       N := fun _ => NoiseModel.trivial _
       P := fun _ =>
@@ -920,7 +921,7 @@ This is the natural extension of the closed-system
 is the same statement, with the closed-system unitary evolution
 `Graphon.evolve` replaced by the open-system `LindbladEvolution`, and the
 finite-PST predicate `IsPST_finite` replaced by the Lindblad-PST predicate
-of D8.
+of `NoiseEquitable`.
 
 References for the open-system PST literature:
 
@@ -928,7 +929,7 @@ References for the open-system PST literature:
   Technology (2019);
 * arXiv:2110.13686 (Gerlach–von der Gönna) — for the abstract dissipative
   equitable reduction;
-* additional pointers: Caruso 2014 (noise-assisted speedup, see L17). -/
+* additional pointers: Caruso 2014 (noise-assisted speedup, see `Graphplay.CarusoSpeedup`). -/
 
 /-- **Lindblad-PST predicate on the quotient.**  The Lindblad analogue of
 `IsPST_finite`: there is dissipative PST between cells `i, j` at time `τ` iff
@@ -1039,8 +1040,8 @@ first-order quotient equation `single i i 1 + τ·C(single i i 1) = single j j 1
 (The converse — lifting the finite equation back to the operator equation —
 would need injectivity of the compression on the *off-diagonal* image
 `𝓛(|e_i⟩⟨e_i|)`, which the compression does not supply in general; that is exactly
-the exp/first-order gap and is not claimed here.)  This realises the D8 ↔ Tower-4
-open-system loop closure at the level of the generator flow in the sound
+the exp/first-order gap and is not claimed here.)  This realises the finite-to-graphon dissipative
+open-system bridge at the level of the generator flow in the sound
 direction; the exact-semigroup refinement is the `operatorExpSemigroup` bridge. -/
 theorem GraphonLindblad.cellUniformPST_implies_quotient_firstOrder [IsFiniteMeasure μ]
     {A : Type v} [MeasurableSpace A] {ν : Measure A}
@@ -1062,8 +1063,8 @@ theorem GraphonLindblad.cellUniformPST_implies_quotient_firstOrder [IsFiniteMeas
 
 /-! ## Caruso noise-assisted speedup at Tower 4
 
-The final loop closure is the **Caruso quantitative noise-assisted speedup**
-result of L17.  In the finite setting, Caruso shows that suitable dephasing
+The final bridge is the **Caruso quantitative noise-assisted speedup**
+result of `Graphplay.CarusoSpeedup`.  In the finite setting, Caruso shows that suitable dephasing
 on a quantum-walk graph *improves* the hitting time at a marked vertex by
 suppressing destructive interference traps.
 
@@ -1075,8 +1076,7 @@ quotient reduction.
 
 References: Caruso, *Universally optimal noisy quantum walks on complex
 networks*, New J. Phys. 16 (2014); see also arXiv:2110.13686 for the
-abstract dissipative equitable-partition framework.  L17 in the project
-ledger contains the finite-dim quantitative statement. -/
+abstract dissipative equitable-partition framework.  `Graphplay.CarusoSpeedup` contains the finite-dim quantitative statement. -/
 
 /-- The **cell-dephasing graphon Lindbladian** at rate `γ`: a graphon
 Lindbladian whose Hamiltonian is `W` and whose Lindblad operators are the
@@ -1172,14 +1172,14 @@ A precise quantitative statement requires:
 
 The Tower-4 corollary is that the noise-assisted speedup *passes through*
 the graphon limit, by the consistent-finite-sequence bridge above and the
-finite Caruso result.  See L17 for the quantitative finite-dim statement.
+finite Caruso result.  See `Graphplay.CarusoSpeedup` for the quantitative finite-dim statement.
 
 Genuine (no `True`): we state the **existence of the cell-dephasing
 construction** underlying the Caruso speedup — a positive rate `γ` whose
 cell-dephasing graphon Lindbladian is cell-uniform-symmetric (so it descends to
 the quotient, where the finite Caruso speedup applies).  This is proved
 outright from `cellDephasing_cellUniformSymmetric`; the *quantitative*
-hitting-time inequality needs the open-system search file (L17) and is the
+hitting-time inequality needs the open-system search file (`Graphplay.CarusoSpeedup`) and is the
 remaining ingredient. -/
 theorem cellDephasing_speedup_at_Tower4
     [MeasurableSpace I] [MeasurableSingletonClass I]
@@ -1189,25 +1189,25 @@ theorem cellDephasing_speedup_at_Tower4
       (P : @GraphonEquitablePartition Ω _ μ I _ _ (cellDephasing W P γ).hamiltonian) :=
   ⟨1, cellDephasing_cellUniformSymmetric W P 1⟩
 
-/-! ## Summary of loop closures
+/-! ## Summary of bridges
 
 This file closes the following loops in the project ledger:
 
-* **D8 ↔ Tower 4 (open systems).**  The finite cell-uniform-symmetric
+* **finite-to-graphon dissipative (open systems).**  The finite cell-uniform-symmetric
   Lindblad reduction of `Graphplay/Toolkit/Noise.lean` lifts to the graphon
   setting via `GraphonLindblad.cellUniform_preserved`.
-* **L10 ↔ open systems.**  The closed-system consistent-partition-sequence
+* **Graphon limits ↔ open systems.**  The closed-system consistent-partition-sequence
   bridge of `Graphon/Limit.lean` extends to the open setting via
   `ConsistentLindbladianSequence.toGraphonLindbladian` and its converse
   `GraphonLindbladian.exists_consistent_finite_sequence`.
 * **Graphon/PST.lean ↔ open systems.**  The closed-system PST equivalence
   `Graphon.cellUniformPST_iff_quotientPST` extends to the open setting via
   `GraphonLindblad.cellUniformPST_iff_quotientPST`.
-* **L17 (Caruso) at Tower 4.**  The finite Caruso noise-assisted speedup
+* **Caruso speedup at Tower 4.**  The finite Caruso noise-assisted speedup
   lifts to the graphon setting via `cellDephasing_speedup_at_Tower4`.
 
 The proofs chain the
-finite-dim D8 reduction with the closed-system equitable lifting theorem of
+finite-dimensional Lindblad reduction with the closed-system equitable lifting theorem of
 `Graphon/Equitable.lean` and the operator-norm convergence of `Graphon/Limit`.
 -/
 

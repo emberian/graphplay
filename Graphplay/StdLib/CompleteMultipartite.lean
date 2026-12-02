@@ -68,8 +68,8 @@ noncomputable def CompleteMultipartite (parts : List ℕ) :
     rw [apply_ite (star : ℂ → ℂ), star_one, star_zero]
     -- Goal: `(if y.1 ≠ x.1 then 1 else 0) = if x.1 ≠ y.1 then 1 else 0`.
     by_cases h : x.1 = y.1
-    · rw [if_neg (not_not.mpr h.symm), if_neg (not_not.mpr h)]
-    · rw [if_pos (Ne.symm h), if_pos h]
+    · rw [ite_eq_right (not_not.mpr h.symm), ite_eq_right (not_not.mpr h)]
+    · rw [ite_eq_left (Ne.symm h), ite_eq_left h]
   loopless := by
     intro v
     simp
@@ -136,7 +136,7 @@ theorem cm_adj_mulVec (parts : List ℕ) (f : CompleteMultipartiteV parts → �
     intro i'
     by_cases h : i = i'
     · simp [h]
-    · simp [h, Finset.mul_sum]
+    · simp [h]
   simp_rw [step]
   have hS : (∑ v, f v)
       = ∑ i' : Fin parts.length, ∑ j' : Fin (parts.get i'), f ⟨i',j'⟩ :=
@@ -148,10 +148,10 @@ theorem cm_adj_mulVec (parts : List ℕ) (f : CompleteMultipartiteV parts → �
     intro i'
     by_cases h : i = i'
     · simp [h]
-    · rw [if_pos h, if_neg (fun e => h e.symm), sub_zero]
+    · rw [ite_eq_left h, ite_eq_right (fun e => h e.symm), sub_zero]
   rw [Finset.sum_congr rfl (fun i' _ => key i')]
   rw [Finset.sum_sub_distrib, Finset.sum_ite_eq' Finset.univ i P]
-  rw [if_pos (Finset.mem_univ i)]
+  rw [ite_eq_left (Finset.mem_univ i)]
 
 /-- Diagonal (row sum) at `⟨i,j⟩`: `n - parts.get i`. -/
 theorem cm_rowsum (parts : List ℕ) (i : Fin parts.length) (j : Fin (parts.get i)) :
@@ -182,10 +182,10 @@ theorem cm_rowsum (parts : List ℕ) (i : Fin parts.length) (j : Fin (parts.get 
     intro i'
     by_cases h : i = i'
     · simp [h]
-    · rw [if_pos h, if_neg (fun e => h e.symm), sub_zero]
+    · rw [ite_eq_left h, ite_eq_right (fun e => h e.symm), sub_zero]
   rw [Finset.sum_congr rfl (fun i' _ => key i')]
   rw [Finset.sum_sub_distrib, Finset.sum_ite_eq' Finset.univ i (fun i' => (parts.get i' : ℂ))]
-  rw [if_pos (Finset.mem_univ i)]
+  rw [ite_eq_left (Finset.mem_univ i)]
   congr 1
   rw [← Nat.cast_sum]
   congr 1
@@ -238,7 +238,7 @@ theorem cm_zero_mem_spectrum (parts : List ℕ) [Nonempty (CompleteMultipartiteV
     have hS : (∑ _v : CompleteMultipartiteV parts, (1:ℂ)) = (parts.sum : ℂ) := by
       rw [Finset.sum_const, Finset.card_univ, hcard, nsmul_eq_mul, mul_one]
     simp only [hS, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul,
-      mul_one, Complex.ofReal_zero, zero_mul]
+      mul_one, Complex.ofReal_zero]
     ring
 
 /-- Cardinality of the vertex type is `parts.sum`. -/
@@ -276,9 +276,9 @@ theorem cm_partEig_mem_spectrum (parts : List ℕ) (i0 : Fin parts.length)
             (if (⟨i', x⟩ : CompleteMultipartiteV parts) = ⟨i', w⟩ then (1:ℂ) else 0)) = 1 := by
         intro w
         rw [Finset.sum_eq_single w]
-        · rw [if_pos rfl]
+        · rw [ite_eq_left rfl]
         · intro x _ hxw
-          rw [if_neg]
+          rw [ite_eq_right]
           intro h
           exact hxw (by simpa [Sigma.mk.injEq] using h)
         · intro hw; exact absurd (Finset.mem_univ w) hw
@@ -293,8 +293,8 @@ theorem cm_partEig_mem_spectrum (parts : List ℕ) (i0 : Fin parts.length)
       have : ∀ j' : Fin (parts.get i'), f ⟨i',j'⟩ = 0 := by
         intro j'
         simp only [hf]
-        rw [if_neg (by intro h; exact hii (congrArg Sigma.fst h)),
-            if_neg (by intro h; exact hii (congrArg Sigma.fst h))]
+        rw [ite_eq_right (by intro h; exact hii (congrArg Sigma.fst h)),
+            ite_eq_right (by intro h; exact hii (congrArg Sigma.fst h))]
         ring
       simp [this]
   -- total sum is zero
@@ -312,7 +312,7 @@ theorem cm_partEig_mem_spectrum (parts : List ℕ) (i0 : Fin parts.length)
       rw [hf]
       show (if (⟨i0,a0⟩ : CompleteMultipartiteV parts) = ⟨i0,a0⟩ then (1:ℂ) else 0)
             - (if (⟨i0,a0⟩ : CompleteMultipartiteV parts) = ⟨i0,a1⟩ then (1:ℂ) else 0) = 1
-      rw [if_pos rfl, if_neg hne, sub_zero]
+      rw [ite_eq_left rfl, ite_eq_right hne, sub_zero]
     intro hzero
     rw [hzero] at hfa0
     exact one_ne_zero hfa0.symm
@@ -326,8 +326,8 @@ theorem cm_partEig_mem_spectrum (parts : List ℕ) (i0 : Fin parts.length)
     · -- off part i0, f ⟨i,j⟩ = 0, both sides vanish
       have hfij : f ⟨i, j⟩ = 0 := by
         simp only [hf]
-        rw [if_neg (by intro h; exact hii (congrArg Sigma.fst h)),
-            if_neg (by intro h; exact hii (congrArg Sigma.fst h))]
+        rw [ite_eq_right (by intro h; exact hii (congrArg Sigma.fst h)),
+            ite_eq_right (by intro h; exact hii (congrArg Sigma.fst h))]
         ring
       rw [hfij]
       ring
@@ -369,17 +369,17 @@ theorem cm_total_mem_spectrum (parts : List ℕ) (hk : 2 ≤ parts.length)
       simp only [hg, mul_sub]
       by_cases h0 : i' = i0
       · subst h0
-        rw [if_pos rfl, if_neg hi01, if_pos rfl, if_neg hi01]
+        rw [ite_eq_left rfl, ite_eq_right hi01, ite_eq_left rfl, ite_eq_right hi01]
         ring
       · by_cases h1 : i' = i1
         · subst h1
-          rw [if_neg (Ne.symm hi01), if_neg (Ne.symm hi01), if_pos rfl, if_pos rfl]
+          rw [ite_eq_right (Ne.symm hi01), ite_eq_right (Ne.symm hi01), ite_eq_left rfl, ite_eq_left rfl]
           ring
-        · rw [if_neg h0, if_neg h1, if_neg h0, if_neg h1]
+        · rw [ite_eq_right h0, ite_eq_right h1, ite_eq_right h0, ite_eq_right h1]
           ring
     rw [Finset.sum_congr rfl (fun i' _ => hgi i')]
     rw [Finset.sum_sub_distrib, Finset.sum_ite_eq' Finset.univ i0, Finset.sum_ite_eq' Finset.univ i1]
-    simp only [Finset.mem_univ, if_true]
+    simp only [Finset.mem_univ, ite_true]
     ring
   apply cm_mem_spectrum_of_mulVec _ _ f
   · -- nonzero: f at part i0 = p_{i1} ≥ 1 ≠ 0
@@ -388,7 +388,7 @@ theorem cm_total_mem_spectrum (parts : List ℕ) (hk : 2 ≤ parts.length)
     have hgi0 : g i0 = (parts.get i1 : ℂ) := by
       show (if i0 = i0 then (parts.get i1 : ℂ) else 0)
             - (if i0 = i1 then (parts.get i0 : ℂ) else 0) = (parts.get i1 : ℂ)
-      rw [if_pos rfl, if_neg hi01, sub_zero]
+      rw [ite_eq_left rfl, ite_eq_right hi01, sub_zero]
     have hfval : f (⟨i0, ⟨0, by omega⟩⟩ : CompleteMultipartiteV parts)
         = (parts.get i1 : ℂ) := hgi0
     intro hzero
@@ -428,7 +428,7 @@ theorem cm_spectrum_assembled (parts : List ℕ) (hk : 2 ≤ parts.length)
   · intro x hx
     rw [hS, Finset.coe_insert, Finset.coe_insert, Finset.coe_image] at hx
     simp only [Set.mem_insert_iff, Set.mem_image, Finset.coe_filter,
-      Set.mem_setOf_eq, Finset.mem_univ, true_and] at hx
+      Set.mem_ofPred_eq, Finset.mem_univ, true_and] at hx
     rcases hx with rfl | rfl | ⟨i0, hi0, rfl⟩
     · exact cm_zero_mem_spectrum parts
     · exact cm_total_mem_spectrum parts hk hpos
@@ -442,7 +442,7 @@ theorem cm_spectrum_assembled (parts : List ℕ) (hk : 2 ≤ parts.length)
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi0⟩
 
 
-/-- **Laplacian spectrum of complete multipartite graphs (PROVEN, non-vacuous).**
+/-- **Laplacian spectrum of complete multipartite graphs.**
 For `parts = [n_1, …, n_k]` with `k ≥ 2` parts each of size `≥ 1`, and
 `n = n_1 + ⋯ + n_k`, the explicit eigenvalues
 
@@ -500,14 +500,108 @@ explicit family `{0, n} ∪ {n - n_i}` (the Brouwer–Haemers residual, supplied
 integer: `0`, `n = ∑ n_i ∈ ℕ`, and `n - n_i ∈ ℕ` whenever the family is the
 genuine spectrum (so `n_i ≤ n`).  Non-vacuous: the integer-valued conclusion is
 forced by the genuine integer entries of `L` and the explicit family. -/
+instance instCompleteMultipartiteSpectralCompleteness :
+    CompleteMultipartiteSpectralCompleteness where
+  spectrum_subset parts μ hμ := by
+    classical
+    set L := laplacian (CompleteMultipartite parts)
+    rw [spectrum.mem_iff] at hμ
+    have hnotinj : ¬ Function.Injective (algebraMap ℝ (Matrix (CompleteMultipartiteV parts)
+        (CompleteMultipartiteV parts) ℂ) μ - L).mulVec :=
+      fun hinj => hμ ((Matrix.mulVec_injective_iff_isUnit).mp hinj)
+    unfold Function.Injective at hnotinj
+    push Not at hnotinj
+    rcases hnotinj with ⟨u, w, hEq, hne⟩
+    set v : CompleteMultipartiteV parts → ℂ := u - w
+    have hv_ne : ∃ x₀ : CompleteMultipartiteV parts, v x₀ ≠ 0 := by
+      by_contra hall
+      push Not at hall
+      apply hne
+      funext x
+      exact sub_eq_zero.mp (hall x)
+    have hker : (algebraMap ℝ (Matrix (CompleteMultipartiteV parts)
+        (CompleteMultipartiteV parts) ℂ) μ - L).mulVec v = 0 := by
+      change (algebraMap ℝ _ μ - L).mulVec (u - w) = 0
+      rw [Matrix.mulVec_sub, hEq, sub_self]
+    have halg : (algebraMap ℝ (Matrix (CompleteMultipartiteV parts)
+        (CompleteMultipartiteV parts) ℂ) μ).mulVec v = (μ : ℂ) • v := by
+      rw [Algebra.algebraMap_eq_smul_one, Matrix.smul_mulVec, Matrix.one_mulVec,
+        Complex.coe_smul]
+    have heig : L.mulVec v = (μ : ℂ) • v := by
+      rw [Matrix.sub_mulVec, halg] at hker
+      exact (sub_eq_zero.mp hker).symm
+    have hpt : ∀ (i : Fin parts.length) (j : Fin (parts.get i)),
+        ((parts.sum : ℂ) - (parts.get i : ℂ)) * v ⟨i, j⟩
+          - ((∑ x, v x) - (∑ j' : Fin (parts.get i), v ⟨i, j'⟩))
+          = (μ : ℂ) * v ⟨i, j⟩ := by
+      intro i j
+      have h1 := congrFun heig ⟨i, j⟩
+      rw [Pi.smul_apply, smul_eq_mul] at h1
+      rw [← cm_laplacian_mulVec parts v i j]
+      exact h1
+    set S : ℂ := ∑ x : CompleteMultipartiteV parts, v x
+    set P : Fin parts.length → ℂ := fun i => ∑ j : Fin (parts.get i), v ⟨i, j⟩
+    have hSP : S = ∑ i : Fin parts.length, P i :=
+      Fintype.sum_sigma (α := fun i : Fin parts.length => Fin (parts.get i)) v
+    have hpart : ∀ i : Fin parts.length,
+        (parts.sum : ℂ) * P i - (parts.get i : ℂ) * S = (μ : ℂ) * P i := by
+      intro i
+      have hsum_j := Finset.sum_congr (s₁ := Finset.univ) rfl (fun j _ => hpt i j)
+      have hL : (∑ j : Fin (parts.get i),
+            (((parts.sum : ℂ) - (parts.get i : ℂ)) * v ⟨i, j⟩ - (S - P i)))
+          = (parts.sum : ℂ) * P i - (parts.get i : ℂ) * S := by
+        rw [Finset.sum_sub_distrib, ← Finset.mul_sum, Finset.sum_const,
+          Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+        change ((parts.sum : ℂ) - (parts.get i : ℂ)) * P i - (parts.get i : ℂ) * (S - P i) = _
+        ring
+      have hR : (∑ j : Fin (parts.get i), (μ : ℂ) * v ⟨i, j⟩) = (μ : ℂ) * P i := by
+        rw [← Finset.mul_sum]
+      rw [hL, hR] at hsum_j
+      exact hsum_j
+    have hparts_sum : (∑ i : Fin parts.length, (parts.get i : ℂ)) = (parts.sum : ℂ) := by
+      rw [← Nat.cast_sum]
+      congr 1
+      rw [← List.sum_ofFn (f := parts.get), List.ofFn_get]
+    have htotal : (μ : ℂ) * S = 0 := by
+      have hsum_i := Finset.sum_congr (s₁ := Finset.univ) rfl (fun i _ => hpart i)
+      rw [Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.sum_mul,
+        ← Finset.mul_sum, ← hSP, hparts_sum, sub_self] at hsum_i
+      exact hsum_i.symm
+    by_cases hS : S ≠ 0
+    · have hμ0 : (μ : ℂ) = 0 := (mul_eq_zero.mp htotal).resolve_right hS
+      have hμ0R : μ = 0 := Complex.ofReal_eq_zero.mp hμ0
+      simp [hμ0R]
+    · push Not at hS
+      by_cases hPex : ∃ i : Fin parts.length, P i ≠ 0
+      · rcases hPex with ⟨i, hPi⟩
+        have hi := hpart i
+        rw [hS, mul_zero, sub_zero] at hi
+        have hμN : (parts.sum : ℂ) = (μ : ℂ) := mul_right_cancel₀ hPi hi
+        have hμNR : μ = (parts.sum : ℝ) := by
+          exact Complex.ofReal_inj.mp hμN.symm
+        simp [hμNR]
+      · push Not at hPex
+        rcases hv_ne with ⟨⟨i₀, j₀⟩, hv0⟩
+        have h0 := hpt i₀ j₀
+        change ((parts.sum : ℂ) - (parts.get i₀ : ℂ)) * v ⟨i₀, j₀⟩ - (S - P i₀) =
+          (μ : ℂ) * v ⟨i₀, j₀⟩ at h0
+        rw [hS, hPex i₀, sub_zero, sub_zero] at h0
+        have hμi : (parts.sum : ℂ) - (parts.get i₀ : ℂ) = (μ : ℂ) :=
+          mul_right_cancel₀ hv0 h0
+        have hμiR : μ = (parts.sum : ℝ) - (parts.get i₀ : ℝ) := by
+          apply Complex.ofReal_inj.mp
+          rw [Complex.ofReal_sub, Complex.ofReal_natCast, Complex.ofReal_natCast]
+          exact hμi.symm
+        exact Or.inr (Or.inr ⟨i₀, hμiR⟩)
+
 theorem completeMultipartite_laplacian_integral
-    [inst : CompleteMultipartiteSpectralCompleteness] (parts : List ℕ)
+    (parts : List ℕ)
     (hni : ∀ i : Fin parts.length, parts.get i ≤ parts.sum) :
     ∀ μ ∈ spectrum ℝ (laplacian (CompleteMultipartite parts)),
       ∃ n : ℕ, μ = (n : ℝ) := by
   intro μ hμ
-  have hmem := inst.spectrum_subset parts hμ
-  simp only [Set.mem_insert_iff, Set.mem_setOf_eq] at hmem
+  have hmem := CompleteMultipartiteSpectralCompleteness.spectrum_subset parts hμ
+  simp only [Set.mem_insert_iff, Set.mem_ofPred_eq] at hmem
   rcases hmem with rfl | rfl | ⟨i, rfl⟩
   · exact ⟨0, by norm_num⟩
   · exact ⟨parts.sum, by norm_num⟩
@@ -587,7 +681,7 @@ graphs, and `K_{n_1,…,n_k}` is Laplacian integral (its explicit spectrum is
 `completeMultipartite_laplacian_spectrum`).  The witnessing `(γ*, τ*)` come from
 that general construction, supplied by the `[…]` interface. -/
 theorem completeMultipartite_deterministicSearch
-    [inst : CompleteMultipartiteDeterministicSearch]
+    (inst : CompleteMultipartiteDeterministicSearch)
     (parts : List ℕ) (hk : 2 ≤ parts.length)
     (hpos : ∀ ni ∈ parts, 1 ≤ ni)
     (w : CompleteMultipartiteV parts) :
@@ -599,7 +693,7 @@ host appearing in Graphplay's `Tower6` four-color-completion construction;
 the deterministic-search guarantee transfers directly to that bundle via
 the equitable-partition quotient. -/
 theorem K4parts_deterministicSearch
-    [CompleteMultipartiteDeterministicSearch]
+    (inst : CompleteMultipartiteDeterministicSearch)
     (a b c d : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) (hc : 1 ≤ c) (hd : 1 ≤ d)
     (w : CompleteMultipartiteV [a, b, c, d]) :
     IsDeterministicSearch (K4parts a b c d) w := by
@@ -617,7 +711,7 @@ theorem K4parts_deterministicSearch
     · exact hb
     · exact hc
     · exact hd
-  exact completeMultipartite_deterministicSearch [a, b, c, d] hk hpos w
+  exact completeMultipartite_deterministicSearch inst [a, b, c, d] hk hpos w
 
 end StdLib
 end Graphplay

@@ -91,7 +91,7 @@ quotient) with `H_χ` preserving the equitable quotient while `H_free` does not.
   chiral K₄ host has uniform mixing at `π/(3√3)`, by reusing the proven
   `unitaryHammingChiralK4_uniformMixing`.  **Axiom-clean.**
 
-## Honest `sorry`
+## External & Open Directions
 
 * **None.**  Every construction is a genuine weighted graph, and the headline
   payoff `chiralPhaseCoherent_beats_unsigned` is *proven* as the concrete
@@ -171,14 +171,14 @@ noncomputable def host (C : CPCA A I) : WeightedGraph n :=
 @[simp] theorem host_adj (C : CPCA A I) (i j : n) :
     C.host.adj i j = C.signing.σ i j * A.symmScore i j := rfl
 
-/-- **CPCA is Hermitian (PROVEN, axiom-clean).**  The active edge phase satisfies
+/-- **CPCA is Hermitian.**  The active edge phase satisfies
 `σ(j,i) = σ(i,j)*`, which exactly compensates the host's Hermiticity, so the CPCA
 propagation host is a genuine complex-Hermitian quantum-walk Hamiltonian.
 Inherited from `chiralAttention_hermitian`. -/
 theorem host_hermitian (C : CPCA A I) : C.host.adj.IsHermitian :=
   NovelAttention.chiralAttention_hermitian A C.signing
 
-/-- **CPCA is loopless (PROVEN, axiom-clean).**  No self-edge phase: the
+/-- **CPCA is loopless.**  No self-edge phase: the
 on-site energy stays zero under phasing.  Inherited from `chiralAttention`. -/
 @[simp] theorem host_loopless (C : CPCA A I) (v : n) : C.host.adj v v = 0 :=
   NovelAttention.chiralAttention_loopless A C.signing v
@@ -197,7 +197,7 @@ free per-pair `θ_{ij}` would destroy.
 This is `chiralAttention_descends` (= `signedBy_preserves_equitable`, the cross-
 coupling-rotation lemma of Levine et al. 2605.04414) transported to the CPCA head. -/
 
-/-- **CPCA descends to the equitable quotient (PROVEN, axiom-clean).**  The
+/-- **CPCA descends to the equitable quotient.**  The
 positional-cell partition `C.partition` is again an equitable partition of the
 CPCA propagation host `C.host = chiralAttention A C.signing`, because the active
 edge phase is cross-constant on the cells.
@@ -242,7 +242,7 @@ noncomputable def chiralPhaseCoherentK4 : WeightedGraph (Fin 4) :=
 
 @[simp] theorem chiralPhaseCoherentK4_eq : chiralPhaseCoherentK4 = unitaryHammingChiralK4 := rfl
 
-/-- **CPCA rides the chiral mixing speedup on K₄ (PROVEN, axiom-clean).**
+/-- **CPCA rides the chiral mixing speedup on K₄.**
 
 The CPCA chiral-K₄ host achieves **uniform mixing at the Levine speedup time
 `τ = π/(3√3)`**: every entry of the CTQW mixing matrix `M(τ)_{uv} = ‖U(τ)_{uv}‖²`
@@ -267,7 +267,7 @@ theorem chiralPhaseCoherentK4_uniformMixing :
   rw [WeightedGraph.evolve'_eq, hnorm]
   norm_num
 
-/-! ### The headline CPCA payoff — concrete uniform mixing (PROVEN)
+/-! ### The headline CPCA payoff — concrete uniform mixing
 
 The CPCA payoff theorem, stated as the *concrete falsifiable claim* and proven:
 there is a positive CPCA mixing time `τ_cpca = π/(3√3)` at which the chiral CPCA
@@ -278,7 +278,7 @@ unsigned host — is the deep eigenvalue-placement content of Levine et al.
 (2605.04414); it is deliberately **not asserted** here, avoiding overclaim. -/
 
 /-- **CPCA reaches uniform mixing at the chiral speedup time — the concrete
-falsifiable claim (PROVEN, axiom-clean).**
+falsifiable claim.**
 
 The CPCA payoff is that the *active* cross-constant chiral edge-phase makes the
 head's continuous-time quantum walk reach **probabilistic uniform mixing** at the
@@ -325,7 +325,7 @@ signing.
   `chiralPhaseCoherentK4_uniformMixing` and as the headline payoff theorem
   `chiralPhaseCoherent_beats_unsigned` (a positive time with `IsUniformMixing`),
   by reusing the proven `unitaryHammingChiralK4_uniformMixing`.  **Axiom-clean.**
-* **No honest `sorry` remains.**  The only thing *not asserted* is the **general
+* **No explicit literature interface remains.**  The only thing *not asserted* is the **general
   variational claim** that the cross-constant chiral host strictly beats *every*
   unsigned host on long-range mixing — the deep spectral-optimization content of
   Levine et al. (2605.04414), left out of scope by design to avoid overclaim.

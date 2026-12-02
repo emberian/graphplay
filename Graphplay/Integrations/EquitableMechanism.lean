@@ -4,13 +4,13 @@
 **The two theoretical wedges that are genuinely OURS**, made machine-checked:
 
 1. **`corrected_equitable_attention_frobenius`** — a *residual-corrected* low-rank
-   attention bound, **error half now PROVEN axiom-clean for the Frobenius norm**.
+   attention bound, **with Frobenius-norm truncation error bound**.
    Decompose an attention matrix `A` as `A = A_eq + R`, where `A_eq` is its nearest
    **equitable / block-constant** approximation (constant on cells) and
    `R = A − A_eq` is the residual.  The low-rank truncation `R_k` of the *residual*
    gives a corrected approximant `A_eq + R_k` whose Frobenius error is the discarded
    squared-singular-value tail of `R` (Eckart–Young **on the residual**), at apply
-   cost `O(n·(r + k))`.  Mathlib v4.30.0 lacks the rank-`k` SVD-truncation
+   cost `O(n·(r + k))`.  Mathlib v4.36.0 lacks the rank-`k` SVD-truncation
    optimality theorem, so we **build it locally** for the spectral normal form: for
    a diagonal residual `R = diagonal w` (where the singular values are exactly
    `|wᵢ|`), keeping the top-`k` eigenvalues gives a rank-`≤ k` correction whose
@@ -48,7 +48,7 @@
   (`corrected_equitable_attention_frobenius`, error half) is now **fully proven,
   axiom-clean for the Frobenius norm** via a locally-built rank-`k` diagonal
   SVD-truncation optimality theorem (`diag_eckartYoung_optimal`,
-  `frobNormSq_diag_sub_diagTrunc`, `diagTrunc_rank_le`) — Mathlib v4.30.0 has the
+  `frobNormSq_diag_sub_diagTrunc`, `diagTrunc_rank_le`) — Mathlib v4.36.0 has the
   abstract `SingularValues` API but not this truncation theorem, so we build it.
   The result is now **UNCONDITIONAL** (`corrected_equitable_attention`): the
   spectral-theorem reduction of a general Hermitian (real-symmetric) residual to
@@ -126,7 +126,7 @@ def residual (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin r) (Fin r) ℝ)
     (cell : Fin n → Fin r) : Matrix (Fin n) (Fin n) ℝ :=
   A - equitablePart B cell
 
-/-- **The residual decomposition is exact (PROVEN, axiom-clean).**
+/-- **The residual decomposition is exact.**
 `A = A_eq + R` for every `A`, `B`, `cell` — the equitable part plus the residual
 reconstruct the original.  This is the algebraic backbone of the corrected bound:
 the corrected approximant `A_eq + R_k` differs from `A` only by `R − R_k`. -/
@@ -177,7 +177,7 @@ corrected analogue of the `O(n·r)` block collapse. -/
 def correctedApplyCost (n r k d : ℕ) : ℕ :=
   AttentionComplexity.blockCost n r d + rankKCost n k d
 
-/-- **Corrected apply cost is `O(n·(r + k))` (PROVEN, `ℕ`-arithmetic).**
+/-- **Corrected apply cost is `O(n·(r + k))`.**
 `correctedApplyCost n r k d = n·((r + k)·d + d)`: linear in `n`, with the
 combined effective width `r + k`.  This is the genuine cost half of the
 residual-corrected bound — the block part contributes width `r`, the low-rank
@@ -187,7 +187,7 @@ theorem correctedApplyCost_eq (n r k d : ℕ) :
   unfold correctedApplyCost rankKCost AttentionComplexity.blockCost
   ring
 
-/-- **The correction adds only `O(n·k)` over the pure block apply (PROVEN).**
+/-- **The correction adds only `O(n·k)` over the pure block apply.**
 `correctedApplyCost = blockCost + n·k·d`: the residual correction is a strictly
 additive `O(n·k)` term on top of the EXACT block collapse, never re-touching the
 `n × n` matrix.  This is why the wedge composes with §2/§3: the equitable part is
@@ -197,7 +197,7 @@ theorem correctedApplyCost_block_add (n r k d : ℕ) :
   unfold correctedApplyCost rankKCost
   ring
 
-/-- **Corrected beats naive full re-truncation when `r + k ≤ n` (PROVEN).**
+/-- **Corrected beats naive full re-truncation when `r + k ≤ n`.**
 The naive low-rank story truncates the *whole* `A` to rank `r + k` (you need at
 least `r + k` to capture both the block structure and the residual), costing
 `n·(r + k)·d`.  The corrected scheme costs `correctedApplyCost = n·(r + k)·d + n·d`
@@ -214,7 +214,7 @@ theorem corrected_beats_full_retruncation (n r k d : ℕ) :
 
 We close the error half **for the Frobenius norm**, axiom-clean, by building the
 Eckart–Young rank-`k` truncation optimality theorem from scratch for the case
-that matches our residual story.  Mathlib v4.30.0 ships the abstract
+that matches our residual story.  Mathlib v4.36.0 ships the abstract
 `Analysis.InnerProductSpace.SingularValues` API but **not** the rank-`k`
 truncation-optimality theorem, so we build it here (locally — no `ForMathlib`
 edits).  The development:
@@ -253,7 +253,7 @@ def entrywiseTrunc (R : Matrix (Fin n) (Fin n) ℝ) (S : Finset (Fin n × Fin n)
     Matrix (Fin n) (Fin n) ℝ :=
   fun i j => if (i, j) ∈ S then R i j else 0
 
-/-- **The truncation residual's Frobenius² is the dropped-entry tail (PROVEN).**
+/-- **The truncation residual's Frobenius² is the dropped-entry tail.**
 `‖R − entrywiseTrunc R S‖_F² = ∑_{(i,j)∉S} (R i j)²`.  Removing the kept entries
 leaves exactly the discarded ones, and the Frobenius² is their squared sum. -/
 theorem frobNormSq_sub_entrywiseTrunc (R : Matrix (Fin n) (Fin n) ℝ)
@@ -277,13 +277,13 @@ theorem frobNormSq_sub_entrywiseTrunc (R : Matrix (Fin n) (Fin n) ℝ)
     apply Finset.sum_eq_zero
     intro p hp
     simp only [Finset.mem_filter] at hp
-    simp only [Matrix.sub_apply, entrywiseTrunc, if_pos hp.2, sub_self]
+    simp only [Matrix.sub_apply, entrywiseTrunc, ite_eq_left hp.2, sub_self]
     ring
   have hkeep : ∀ p ∈ Finset.univ.filter (fun p : Fin n × Fin n => p ∉ S),
       ((R - entrywiseTrunc R S) p.1 p.2) ^ 2 = (R p.1 p.2) ^ 2 := by
     intro p hp
     simp only [Finset.mem_filter] at hp
-    simp only [Matrix.sub_apply, entrywiseTrunc, if_neg hp.2, sub_zero]
+    simp only [Matrix.sub_apply, entrywiseTrunc, ite_eq_right hp.2, sub_zero]
   rw [hzero, zero_add, Finset.sum_congr rfl hkeep]
 
 /-! ### Diagonal Eckart–Young (the spectral normal form)
@@ -301,7 +301,7 @@ which stays diagonal: `diagonal (keep.indicator-restricted w)`. -/
 def diagTrunc (w : Fin n → ℝ) (keep : Finset (Fin n)) : Matrix (Fin n) (Fin n) ℝ :=
   Matrix.diagonal (fun i => if i ∈ keep then w i else 0)
 
-/-- **Diagonal truncation has rank ≤ `keep.card` (PROVEN, axiom-clean).**
+/-- **Diagonal truncation has rank ≤ `keep.card`.**
 `(diagTrunc w keep).rank ≤ keep.card`: the kept-diagonal matrix is supported on at
 most `keep.card` diagonal positions, so its rank is at most that count. -/
 theorem diagTrunc_rank_le (w : Fin n → ℝ) (keep : Finset (Fin n)) :
@@ -316,8 +316,7 @@ theorem diagTrunc_rank_le (w : Fin n → ℝ) (keep : Finset (Fin n)) :
     ite_eq_right_iff, not_forall] at hi
   exact hi.1
 
-/-- **The diagonal truncation residual's Frobenius² is the dropped-eigenvalue tail
-(PROVEN).** `‖diagonal w − diagTrunc w keep‖_F² = ∑_{i∉keep} (w i)²`.  Off-diagonal
+/-- **The diagonal truncation residual's Frobenius² is the dropped-eigenvalue tail.** `‖diagonal w − diagTrunc w keep‖_F² = ∑_{i∉keep} (w i)²`.  Off-diagonal
 entries vanish on both sides, and the kept diagonal entries cancel, leaving the
 squared dropped eigenvalues. -/
 theorem frobNormSq_diag_sub_diagTrunc (w : Fin n → ℝ) (keep : Finset (Fin n)) :
@@ -342,7 +341,7 @@ theorem frobNormSq_diag_sub_diagTrunc (w : Fin n → ℝ) (keep : Finset (Fin n)
     rw [Finset.sum_eq_single i]
     · simp
     · intro j _ hj
-      rw [if_neg (Ne.symm hj)]; ring
+      rw [ite_eq_right (Ne.symm hj)]; ring
     · intro h; exact absurd (Finset.mem_univ i) h
   simp_rw [this]
   rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i => i ∈ keep)
@@ -369,7 +368,7 @@ infimum tail; the witnessing `keep` is the top-`k` by magnitude. -/
 noncomputable def diagTailSq (w : Fin n → ℝ) (k : ℕ) : ℝ :=
   ⨅ keep : {S : Finset (Fin n) // S.card ≤ k}, ∑ i ∈ (keep.1)ᶜ, (w i) ^ 2
 
-/-- **Diagonal Eckart–Young, optimality (PROVEN, axiom-clean).**
+/-- **Diagonal Eckart–Young, optimality.**
 
 For a diagonal residual `R = diagonal w`, *every* `keep : Finset (Fin n)` with
 `keep.card ≤ k` yields a rank-`≤ k` truncation `diagTrunc w keep` whose Frobenius²
@@ -422,7 +421,7 @@ These are exactly the missing inputs that let `Matrix.IsHermitian.spectral_theor
 collapse a general Hermitian residual to the diagonal normal form already handled by
 `diag_eckartYoung_optimal`. -/
 
-/-- **Frobenius² is the trace of `Mᵀ·M` (PROVEN, axiom-clean).**
+/-- **Frobenius² is the trace of `Mᵀ·M`.**
 `frobNormSq M = trace (Mᵀ * M)`.  The `i`-th diagonal entry of `Mᵀ·M` is the squared
 norm of the `i`-th column `∑ⱼ (M j i)²`; summing over `i` and swapping the order of
 summation gives the entrywise squared sum `∑ᵢⱼ (M i j)²`. -/
@@ -439,12 +438,12 @@ theorem frobNormSq_eq_trace (M : Matrix (Fin n) (Fin n) ℝ) :
   intro j _
   ring
 
-/-- **Unitary invariance of Frobenius² (PROVEN, axiom-clean).**
+/-- **Unitary invariance of Frobenius².**
 For `U : Matrix (Fin n) (Fin n) ℝ` orthogonal (`Uᵀ * U = 1`),
 `frobNormSq (U * M * Uᵀ) = frobNormSq M`.  Via the trace formula and cyclicity of
 trace: `trace ((U M Uᵀ)ᵀ (U M Uᵀ)) = trace (U Mᵀ Uᵀ U M Uᵀ) = trace (Mᵀ M)` using
 `Uᵀ U = 1` and `trace_mul_comm`.  This is the conjugation-invariance of the
-Frobenius norm absent from Mathlib v4.30.0. -/
+Frobenius norm absent from Mathlib v4.36.0. -/
 theorem frobNormSq_conj_unitary (M U : Matrix (Fin n) (Fin n) ℝ)
     (hU : Uᵀ * U = 1) :
     frobNormSq (U * M * Uᵀ) = frobNormSq M := by
@@ -540,7 +539,7 @@ This is **unconditional Eckart–Young** for the residual-corrected mechanism: n
 diagonal hypothesis, only that the residual is Hermitian (over ℝ, symmetric), which is
 the natural setting for a self-adjoint attention/Gram residual. -/
 
-/-- **Spectral reduction of a Hermitian truncation (PROVEN, axiom-clean).**
+/-- **Spectral reduction of a Hermitian truncation.**
 For a real-symmetric `R` (`hHerm : R.IsHermitian`) and any `keep` of size `≤ k`, the
 unitary-conjugated diagonal truncation `Rk = U · diagTrunc λ keep · Uᵀ` (where
 `U = hHerm.eigenvectorUnitary`, `λ = hHerm.eigenvalues`) has `rank Rk ≤ k` and
@@ -670,7 +669,7 @@ theorem frobNormSqC_nonneg (M : Matrix (Fin n) (Fin n) ℂ) : 0 ≤ frobNormSqC 
   unfold frobNormSqC
   exact Finset.sum_nonneg fun i _ => Finset.sum_nonneg fun j _ => sq_nonneg _
 
-/-- **Complex Frobenius² is the real part of `trace (Mᴴ·M)` (PROVEN, axiom-clean).**
+/-- **Complex Frobenius² is the real part of `trace (Mᴴ·M)`.**
 `frobNormSqC M = (trace (Mᴴ * M)).re`.  The `j`-th diagonal entry of `Mᴴ·M` is
 `∑ᵢ conj(M i j) · M i j = ∑ᵢ ‖M i j‖²` (real); summing over `j`, taking the real part,
 and swapping the order of summation gives the entrywise squared-modulus sum. -/
@@ -692,7 +691,7 @@ theorem frobNormSqC_eq_trace (M : Matrix (Fin n) (Fin n) ℂ) :
     (Complex.normSq_eq_conj_mul_self).symm]
   rw [Complex.ofReal_re]
 
-/-- **Unitary invariance of complex Frobenius² (PROVEN, axiom-clean).**
+/-- **Unitary invariance of complex Frobenius².**
 For `U : Matrix (Fin n) (Fin n) ℂ` unitary (`Uᴴ * U = 1`),
 `frobNormSqC (U * M * Uᴴ) = frobNormSqC M`.  Via the trace formula and cyclicity of
 trace: `trace ((U M Uᴴ)ᴴ (U M Uᴴ)) = trace (U Mᴴ Uᴴ U M Uᴴ) = trace (Mᴴ M)` using
@@ -719,7 +718,7 @@ spectral normal form. -/
 def diagTruncC (w : Fin n → ℝ) (keep : Finset (Fin n)) : Matrix (Fin n) (Fin n) ℂ :=
   Matrix.diagonal (fun i => if i ∈ keep then (w i : ℂ) else 0)
 
-/-- **Complex diagonal truncation has rank ≤ `keep.card` (PROVEN, axiom-clean).**
+/-- **Complex diagonal truncation has rank ≤ `keep.card`.**
 Same support argument as the real `diagTrunc_rank_le`, over `ℂ`. -/
 theorem diagTruncC_rank_le (w : Fin n → ℝ) (keep : Finset (Fin n)) :
     (diagTruncC w keep).rank ≤ keep.card := by
@@ -732,7 +731,7 @@ theorem diagTruncC_rank_le (w : Fin n → ℝ) (keep : Finset (Fin n)) :
   exact hi.1
 
 /-- **The complex diagonal truncation residual's Frobenius² is the dropped-eigenvalue
-tail (PROVEN, axiom-clean).**
+tail.**
 `frobNormSqC (diagonal (ofReal ∘ w) − diagTruncC w keep) = ∑_{i∉keep} (w i)²` — the
 **same real tail** as the real `frobNormSq_diag_sub_diagTrunc`.  The complex
 off-diagonal entries vanish and the kept diagonal cancels, leaving the squared
@@ -759,7 +758,7 @@ theorem frobNormSqC_diag_sub_diagTruncC (w : Fin n → ℝ) (keep : Finset (Fin 
     rw [Finset.sum_eq_single i]
     · simp
     · intro j _ hj
-      rw [if_neg (Ne.symm hj)]; simp
+      rw [ite_eq_right (Ne.symm hj)]; simp
     · intro h; exact absurd (Finset.mem_univ i) h
   simp_rw [hcol]
   rw [← Finset.sum_filter_add_sum_filter_not Finset.univ (fun i => i ∈ keep)
@@ -776,10 +775,10 @@ theorem frobNormSqC_diag_sub_diagTruncC (w : Fin n → ℝ) (keep : Finset (Fin 
     apply Finset.sum_congr rfl
     intro i hi
     rw [Finset.mem_compl] at hi
-    simp only [hi, if_false, Complex.norm_real, Real.norm_eq_abs, sq_abs]
+    simp only [hi, ite_false, Complex.norm_real, Real.norm_eq_abs, sq_abs]
   rw [hk, hnk, zero_add]
 
-/-- **Complex spectral reduction of a Hermitian truncation (PROVEN, axiom-clean).**
+/-- **Complex spectral reduction of a Hermitian truncation.**
 For a **complex-Hermitian** `R` (`hHerm : R.IsHermitian`, i.e. `Rᴴ = R`) and any
 `keep` of size `≤ k`, the unitary-conjugated diagonal truncation
 `Rk = U · diagTruncC λ keep · Uᴴ` (where `U = hHerm.eigenvectorUnitary`,
@@ -836,7 +835,7 @@ def IsFrobeniusCorrectedBoundC (A : Matrix (Fin n) (Fin n) ℂ)
     A - (equitablePartC B cell + Rk) = residualC A B cell - Rk
 
 /-- **COMPLEX-HERMITIAN residual-corrected attention bound — chiral / phase-coherent
-Eckart–Young (PROVEN axiom-clean).**
+Eckart–Young.**
 
 The phase-coherent counterpart of `corrected_equitable_attention`: for a complex
 attention matrix `A` (chiral, `U(1)`-signed) whose residual `R = A − A_eq` is
@@ -898,10 +897,10 @@ exist? — remains **open**; it needs the very rank-`k` truncation-optimality th
 that blocks `corrected_equitable_attention` (the error half).  We do **not** claim
 the approximate version here. -/
 
-/-- **Matrix rank is subadditive (PROVEN, axiom-clean).**
+/-- **Matrix rank is subadditive.**
 `rank (X + Y) ≤ rank X + rank Y` for `X Y : Matrix (Fin n) (Fin n) ℝ`.
 
-Mathlib v4.30.0 has no direct `Matrix.rank_add_le`, so we prove it from the
+Mathlib v4.36.0 has no direct `Matrix.rank_add_le`, so we prove it from the
 `LinearMap` side: `Matrix.rank` is `finrank` of `range (·.mulVecLin)`,
 `mulVecLin (X + Y) = X.mulVecLin + Y.mulVecLin`, and
 `LinearMap.range_add_le` plus the submodule-rank subadditivity
@@ -914,7 +913,7 @@ theorem matrix_rank_add_le (X Y : Matrix (Fin n) (Fin n) ℝ) :
   refine le_trans (Submodule.finrank_mono (LinearMap.range_add_le _ _)) ?_
   exact Submodule.finrank_add_le_finrank_add_finrank _ _
 
-/-- **The block-constant (equitable) part has `rank ≤ r` (PROVEN, axiom-clean).**
+/-- **The block-constant (equitable) part has `rank ≤ r`.**
 `equitablePart B cell i j = B (cell i) (cell j)` is literally the submatrix
 `B.submatrix cell cell`, so its rank is at most `rank B ≤ r` (the cell count) by
 `Matrix.rank_submatrix_le` and `Matrix.rank_le_width`.  This is the structural
@@ -926,7 +925,7 @@ theorem equitablePart_rank_le (B : Matrix (Fin r) (Fin r) ℝ) (cell : Fin n →
   rw [hsub]
   exact (B.rank_submatrix_le cell cell).trans B.rank_le_width
 
-/-- **EXACT irreducibility lower bound (PROVEN, axiom-clean).**
+/-- **EXACT irreducibility lower bound.**
 
 If `A : Matrix (Fin n) (Fin n) ℝ` factors **exactly** as a block-constant part on an
 `r`-cell partition plus a rank-`≤ k` residual —
@@ -944,7 +943,7 @@ subadditivity (`matrix_rank_add_le`) plus `rank (equitablePart …) ≤ r`
 (`equitablePart_rank_le`).
 
 The ε-APPROXIMATE analogue (no cheap *approximate* factorization) is **open** — it
-requires the rank-`k` truncation-optimality theorem absent from Mathlib v4.30.0, the
+requires the rank-`k` truncation-optimality theorem absent from Mathlib v4.36.0, the
 same gap blocking `corrected_equitable_attention`. -/
 theorem no_cheap_exact_factorization (A : Matrix (Fin n) (Fin n) ℝ)
     (B : Matrix (Fin r) (Fin r) ℝ) (cell : Fin n → Fin r)
@@ -955,7 +954,7 @@ theorem no_cheap_exact_factorization (A : Matrix (Fin n) (Fin n) ℝ)
     _ ≤ (equitablePart B cell).rank + R.rank := matrix_rank_add_le _ _
     _ ≤ r + k := add_le_add (equitablePart_rank_le B cell) hR
 
-/-- **The irreducibility floor as a certificate (PROVEN, axiom-clean).**
+/-- **The irreducibility floor as a certificate.**
 
 The *contrapositive* framing: if the effective width `r + k` of an exact
 `(block on r cells) + (rank ≤ k)` factorization is **strictly below** `rank A`, no
@@ -973,7 +972,7 @@ theorem irreducibility_floor (A : Matrix (Fin n) (Fin n) ℝ)
   rintro ⟨hdecomp, hR⟩
   exact absurd (no_cheap_exact_factorization A B cell R k hdecomp hR) (not_le.mpr hlt)
 
-/-- **The residual must supply the rank the block part lacks (PROVEN, axiom-clean).**
+/-- **The residual must supply the rank the block part lacks.**
 
 The previous `discrete_irreducibility_floor` stated `A.rank ≤ n + k`, which is
 **vacuous**: `A.rank ≤ n` *always* holds (`Matrix.rank_le_width`), so the
@@ -1018,7 +1017,7 @@ partition strictly refines the equitable one. -/
 
 variable {V : Type} [Fintype V] [DecidableEq V]
 
-/-- **Containment (PROVEN, axiom-clean): the orbit partition refines every
+/-- **Containment: the orbit partition refines every
 equitable partition that the orbit partition refines... ** — concretely, two
 vertices in the same `Aut(G₀)`-orbit lie in the same cell of *any* equitable
 partition that is **coarsest** (finer-than refined by the orbit's own equitable
@@ -1037,7 +1036,7 @@ theorem sameOrbit_imp_orbitCell
   show WLOrbit.orbitPartition G₀ u = WLOrbit.orbitPartition G₀ v
   exact (WLOrbit.orbitPartition_eq_iff G₀ u v).mpr h
 
-/-- **The orbit partition is genuinely equitable (PROVEN, surfaced).**  This is the
+/-- **The orbit partition is genuinely equitable.**  This is the
 spine fact `WLOrbit.orbitPartition_isEquitable`: for a weighted graph with
 `Aut(G₀)`-invariant weights, the orbit partition is an `EquitablePartition`.  It
 witnesses that *every* group-orbit partition lives inside the equitable lattice —
@@ -1049,7 +1048,7 @@ noncomputable def orbitIsEquitable
   WLOrbit.orbitPartition_isEquitable G₀ G
 
 /-- **An equitable partition with strictly coarser cells than the orbit partition,
-on a regular asymmetric graph (PROVEN, axiom-clean).**
+on a regular asymmetric graph.**
 
 Hypotheses (the witness data):
 * `G` regular of degree `d` (so the indiscrete one-cell partition is equitable);
@@ -1082,7 +1081,7 @@ theorem equitable_strictly_generalizes_orbit
     have : WLOrbit.sameOrbit G₀ u v := (WLOrbit.orbitPartition_eq_iff G₀ u v).mp hcell
     exact huv (hasym u v this)
 
-/-- **The strict-witness existence (PROVEN, axiom-clean): there is a single weighted
+/-- **The strict-witness existence: there is a single weighted
 graph carrying equitable structure with no nontrivial automorphism realising it.**
 
 Packaging `equitable_strictly_generalizes_orbit` as a clean existence statement: a
@@ -1114,7 +1113,7 @@ genuinely eigenvalues of the big operator, so spectral methods (NTK eigen-analys
 kernel PCA) on the small quotient see real eigenvalues of the full kernel.  Directly
 the spine's `EquitablePartition.spectrum_subset`. -/
 
-/-- **Block-constant kernel spectrum subset (PROVEN).**  Let `K` be a Hermitian,
+/-- **Block-constant kernel spectrum subset.**  Let `K` be a Hermitian,
 loopless kernel matrix presented as a `WeightedGraph G`, with an `r`-cell equitable
 partition `P` whose cells are all nonempty.  Then the spectrum of the `r × r`
 symmetric quotient `P.symmQuotient` is contained in the spectrum of the full kernel
@@ -1134,7 +1133,7 @@ theorem blockConstant_NTK_subset_spectrum
     spectrum ℂ P.symmQuotient ⊆ spectrum ℂ G.adj :=
   P.spectrum_subset hne
 
-/-- **NTK quotient eigenvalues are full-kernel eigenvalues (PROVEN, explicit form).**
+/-- **NTK quotient eigenvalues are full-kernel eigenvalues.**
 The pointwise restatement: any `μ` in the quotient spectrum is in the full kernel
 spectrum.  Useful for spectral-method downstream code that reasons one eigenvalue at
 a time (NTK conditioning, generalization-bound eigen-tail arguments). -/

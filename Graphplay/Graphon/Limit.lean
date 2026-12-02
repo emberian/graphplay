@@ -148,7 +148,7 @@ equitable partition `P`, the approximating partitions can be chosen to refine th
 cells of `P`, producing a *finite equitable spine* — a `ConsistentPartitionSequence`
 whose quotient matrices converge to `P.quotient`.
 
-This theorem is **proven in the literature but absent from Mathlib v4.30.0**.  We
+This theorem is **proven in the literature but absent from Mathlib v4.36.0**.  We
 package it as a **`Prop`-valued typeclass** `LovaszSzegedyLimit Ω μ I` carrying the
 single field `stepping_limit` — the exact cited statement.  Every limit theorem
 *takes* `[LovaszSzegedyLimit Ω μ I]` and derives its conclusion from
@@ -184,8 +184,8 @@ noncomputable def stepGraphonOfCells
     -- `I × I` (each fibre `g⁻¹{(a,b)} = (c∘fst)⁻¹{a} ∩ (c∘snd)⁻¹{b}` is
     -- measurable since `c` is `⊤`-measurable).  Composing with the matrix
     -- evaluation `Q : (I × I, ⊤) → ℂ` (measurable from `⊤`) gives the kernel.
-    letI : MeasurableSpace I := ⊤
-    letI : MeasurableSpace (I × I) := ⊤
+    let : MeasurableSpace I := ⊤
+    let : MeasurableSpace (I × I) := ⊤
     have hcfst : Measurable (fun p : Ω × Ω => c p.1) := hc.comp measurable_fst
     have hcsnd : Measurable (fun p : Ω × Ω => c p.2) := hc.comp measurable_snd
     -- target the *full* discrete σ-algebra `⊤` on `I × I` (forced by the `letI`
@@ -450,12 +450,12 @@ theorem ConsistentPartitionSequence.pst_time_convergence
     (hmass : Plim.cellMass i = Plim.cellMass j)
     (h_pst : ∀ n, IsPST_finite (𝒮.quotient n) i j (τ n)) :
     IsCellUniformPST Wlim Plim i j τlim := by
-  -- ANALYTIC CORE (now PROVEN): the finite-PST condition is closed under the
+  -- ANALYTIC CORE : the finite-PST condition is closed under the
   -- matrix + time limit, so finite-PST passes from `𝒮.quotient n` to the limit
   -- `Plim.quotient`.
   have hlim_raw : IsPST_finite Plim.quotient i j τlim :=
     IsPST_finite_of_tendsto h_lim i j hτ h_pst
-  -- RAW → SYMMETRIC QUOTIENT BRIDGE (now CLOSED, given the cell-mass equality
+  -- RAW → SYMMETRIC QUOTIENT BRIDGE (given the cell-mass equality
   -- `μ_i = μ_j` at the transferring cells, added as an explicit hypothesis).
   -- `cellUniformPST_iff_quotientPST` routes the conclusion through
   -- `Plim.symmQuotient = D^{1/2} Q D^{-1/2}`; the entrywise conjugation
@@ -485,11 +485,11 @@ theorem ConsistentPartitionSequence.mixing_time_convergence
     (hmass : ∀ j, Plim.cellMass i = Plim.cellMass j)
     (h_mix : ∀ n, IsUniformMixing_finite (𝒮.quotient n) i (τ n)) :
     IsCellUniformGraphonMixing Wlim Plim i τlim := by
-  -- ANALYTIC CORE (now PROVEN): finite uniform mixing is closed under the matrix +
+  -- ANALYTIC CORE : finite uniform mixing is closed under the matrix +
   -- time limit, so it passes from `𝒮.quotient n` to `Plim.quotient`.
   have hlim_raw : IsUniformMixing_finite Plim.quotient i τlim :=
     IsUniformMixing_finite_of_tendsto h_lim i hτ h_mix
-  -- RAW → SYMMETRIC QUOTIENT BRIDGE (now CLOSED, given the cell-mass equality
+  -- RAW → SYMMETRIC QUOTIENT BRIDGE (given the cell-mass equality
   -- `μ_i = μ_j` for every target cell `j`, added as an explicit hypothesis — uniform
   -- mixing ranges over all cells, so all transferring masses must agree).  Same
   -- entrywise-conjugation mechanism as `pst_time_convergence`: by
@@ -621,7 +621,7 @@ search analogue of the closed-condition continuity lemma
 equivalence. -/
 theorem ConsistentPartitionSequence.search_time_convergence
     {I : Type v} [Fintype I] [DecidableEq I]
-    (𝒮 : ConsistentPartitionSequence I)
+    (_𝒮 : ConsistentPartitionSequence I)
     {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
     (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim)
     (H : ℕ → Matrix I I ℂ)
@@ -635,7 +635,7 @@ theorem ConsistentPartitionSequence.search_time_convergence
 
 /-! ## Concrete corollary: the `K_n + path-n` continuous-tail obstruction
 
-**Correct attribution (sign + citation, M2 fix).**  The relevant Tamon-group
+**Attribution.**  The relevant Tamon-group
 result on the `K_n + path-n` family is **Bernard–Tamon–Vinet–Xie**,
 arXiv:2211.14704 (Lin. Alg. Appl. 2025): on the *finite* graph (`K_n` with an
 attached path), PST between the apex vertices **survives** the tail — a
@@ -658,7 +658,7 @@ converging, the `limit_exists` data), so an arbitrary unrelated graphon no longe
 inhabits the field — and (iii) gate the no-PST on the named continuous-tail
 hypothesis, correctly cited.  The genuine analytic content (the half-line tail
 construction + the Reed–Simon continuous-spectrum impossibility proof) is external
-to Mathlib v4.30.0. -/
+to Mathlib v4.36.0. -/
 
 /-- **The continuous-tail no-PST obstruction on the `K_n + path-n` limit
 (external typeclass).**

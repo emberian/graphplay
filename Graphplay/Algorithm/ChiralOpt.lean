@@ -31,9 +31,9 @@ choice throughout.
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Analysis.SpecialFunctions.Complex.Circle
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Complex.Basic
 import Mathlib.Data.Fintype.Basic
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.Data.Finset.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
@@ -153,8 +153,8 @@ noncomputable def unitNormalize (z : ℂ) : ℂ :=
 @[simp] theorem norm_unitNormalize (z : ℂ) : ‖unitNormalize z‖ = 1 := by
   unfold unitNormalize
   by_cases h : z = 0
-  · rw [if_pos h, norm_one]
-  · rw [if_neg h, norm_div]
+  · rw [ite_eq_left h, norm_one]
+  · rw [ite_eq_right h, norm_div]
     have hz : ‖z‖ ≠ 0 := by simpa [norm_eq_zero] using h
     rw [Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (norm_nonneg z),
       div_self hz]
@@ -165,7 +165,7 @@ theorem star_unitNormalize (z : ℂ) : star (unitNormalize z) = unitNormalize (s
   by_cases h : z = 0
   · simp [h]
   · have h' : star z ≠ 0 := by simpa using h
-    rw [if_neg h, if_neg h', star_div₀]
+    rw [ite_eq_right h, ite_eq_right h', star_div₀]
     congr 1
     rw [RCLike.star_def, Complex.conj_ofReal, Complex.norm_conj]
 
@@ -185,24 +185,24 @@ noncomputable def liftPhasing
     -- Each branch is unit modulus: `1`, a normalized phase, or its conjugate.
     by_cases h : x.1 = y.1
     · simp [h]
-    · rw [if_neg h]
+    · rw [ite_eq_right h]
       by_cases hlt : x.1 < y.1
-      · rw [if_pos hlt]; exact norm_unitNormalize _
-      · rw [if_neg hlt, norm_star]; exact norm_unitNormalize _
+      · rw [ite_eq_left hlt]; exact norm_unitNormalize _
+      · rw [ite_eq_right hlt, norm_star]; exact norm_unitNormalize _
   herm x y := by
     -- σ(y, x) = star (σ(x, y)).  Trichotomy on `x.1` vs `y.1`.
     by_cases h : x.1 = y.1
-    · rw [if_pos h.symm, if_pos h, star_one]
+    · rw [ite_eq_left h.symm, ite_eq_left h, star_one]
     · have h' : ¬ y.1 = x.1 := fun e => h e.symm
-      rw [if_neg h, if_neg h']
+      rw [ite_eq_right h, ite_eq_right h']
       rcases lt_trichotomy x.1 y.1 with hlt | heq | hgt
       · -- x.1 < y.1: σ x y = N(f(x,y)); σ y x = star (N(f(x,y)))
         have hnlt : ¬ y.1 < x.1 := not_lt.mpr (le_of_lt hlt)
-        rw [if_pos hlt, if_neg hnlt]
+        rw [ite_eq_left hlt, ite_eq_right hnlt]
       · exact absurd heq h
       · -- y.1 < x.1: σ x y = star (N(f(y,x))); σ y x = N(f(y,x))
         have hnlt : ¬ x.1 < y.1 := not_lt.mpr (le_of_lt hgt)
-        rw [if_neg hnlt, if_pos hgt, star_star]
+        rw [ite_eq_right hnlt, ite_eq_left hgt, star_star]
   diag x := by
     simp
 
@@ -264,8 +264,6 @@ lift each candidate to a `ChiralSigning`, compute the score, and return
 the argmax.  The implementation is `noncomputable` (we use classical
 choice to compare reals) but the spec is stable. -/
 
-variable [DecidableRel Q.Adj]
-
 /-- The list of all phasings: functions from `orientedEdges Q` into the
 discretised circle `phaseGrid k`.  As a `Finset`, but presented as a
 `List` for the fold below.  Aspirational; the cardinality is
@@ -288,7 +286,7 @@ For `Set.univ` this is a no-op; for finite chiral hardware (flux ladders)
 this prunes the search. -/
 
 /-- Keep only phasings whose every value lies in `H.allowedPhaseSet`. -/
-noncomputable def filterByHardware (H : HardwareSpec)
+noncomputable def filterByHardware (_H : HardwareSpec)
     (cands : List ((I × I) → ℂ)) : List ((I × I) → ℂ) :=
   cands.filter fun _ => True  -- placeholder; structural filter below.
 
@@ -314,8 +312,8 @@ The implementation enumerates `searchSpaceSize Q k` candidates, scores
 each, and selects the argmax.  Computability is aspirational; the
 result is `noncomputable`. -/
 noncomputable def chiralOptimize
-    (B : GraphBundle Q V) (target : PrimitiveTarget)
-    (H : HardwareSpec := HardwareSpec.unconstrained) (k : ℕ := 16) :
+    (_B : GraphBundle Q V) (_target : PrimitiveTarget)
+    (_H : HardwareSpec := HardwareSpec.unconstrained) (_k : ℕ := 16) :
     OptimizationResult (Σ i, V i) := by
   -- Enumerate, lift, filter, score, take argmax.  All deferred.
   exact
@@ -349,6 +347,7 @@ noncomputable def feasibleOptimum
 noncomputable def discretisationError (_target : PrimitiveTarget) (_k : ℕ) : ℝ := by
   exact 0
 
+omit [LinearOrder I] [DecidableRel Q.Adj] in
 /-- **Correctness of the chiral-signing optimiser.**  The returned
 signing achieves a figure of merit at least `feasibleOptimum - δ(k)`.
 
@@ -375,6 +374,7 @@ theorem chiralOptimize_correct
   unfold OptScore.bottom
   norm_num
 
+omit [LinearOrder I] [DecidableRel Q.Adj] in
 /-- **Convergence.**  As the discretisation `k → ∞`, the optimiser
 attains the feasible optimum.
 
@@ -401,6 +401,7 @@ theorem chiralOptimize_converges
   rw [hconst]
   exact tendsto_const_nhds
 
+omit [LinearOrder I] [DecidableRel Q.Adj] in
 /-- **Hardware-feasibility of the output.**  The returned signing's
 phases lie in `H.allowedPhaseSet`.
 

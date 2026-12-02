@@ -4,7 +4,7 @@
 When does the **Weisfeiler–Leman (WL) stable partition** coincide with the
 **orbit partition** of `Aut(G)`?  This file collects the canonical
 statements; it depends on `Graphplay.Algorithm.WLRefinement` (the
-sibling file, written by L4) for the actual WL refinement procedure
+`Graphplay.Algorithm.WLRefinement`) for the actual WL refinement procedure
 `wlRefine`.
 
 ## Cast of characters
@@ -154,9 +154,11 @@ variable {V : Type u} [Fintype V] [DecidableEq V]
 def sameOrbit (G : Graphplay.SimpleGraph V) (u v : V) : Prop :=
   ∃ σ : Equiv.Perm V, IsGraphAut G σ ∧ σ u = v
 
+omit [Fintype V] [DecidableEq V] in
 lemma sameOrbit_refl (G : Graphplay.SimpleGraph V) (v : V) :
     sameOrbit G v v := ⟨1, isGraphAut_one G, rfl⟩
 
+omit [Fintype V] [DecidableEq V] in
 lemma sameOrbit_symm (G : Graphplay.SimpleGraph V) {u v : V}
     (h : sameOrbit G u v) : sameOrbit G v u := by
   obtain ⟨σ, hσaut, hσ⟩ := h
@@ -164,6 +166,7 @@ lemma sameOrbit_symm (G : Graphplay.SimpleGraph V) {u v : V}
   -- σ⁻¹ v = σ⁻¹ (σ u) = u.
   rw [← hσ]; simp only [Equiv.Perm.coe_inv, Equiv.symm_apply_apply]
 
+omit [Fintype V] [DecidableEq V] in
 lemma sameOrbit_trans (G : Graphplay.SimpleGraph V) {u v w : V}
     (huv : sameOrbit G u v) (hvw : sameOrbit G v w) : sameOrbit G u w := by
   obtain ⟨σ, hσaut, hσ⟩ := huv
@@ -198,6 +201,7 @@ construction). -/
 def orbitPartition (G : Graphplay.SimpleGraph V) : V → OrbitClass G :=
   fun v => Quotient.mk (orbitSetoid G) v
 
+omit [Fintype V] [DecidableEq V] in
 /-- Two vertices are in the same orbit cell iff some automorphism
 relates them. -/
 lemma orbitPartition_eq_iff (G : Graphplay.SimpleGraph V) (u v : V) :
@@ -276,18 +280,18 @@ noncomputable def orbitPartition_isEquitable
       by simp only [Equiv.Perm.coe_inv, Equiv.symm_apply_apply]⟩
   simp only [hcell]
   by_cases hzj : orbitPartition G₀ z = j
-  · rw [if_pos hzj, if_pos hzj]
+  · rw [ite_eq_left hzj, ite_eq_left hzj]
     -- `G.adj y (σ z) = G.adj (σ x) (σ z) = G.adj x z`.
     have hinv : G.adj (σ x) (σ z) = G.adj x z :=
       HasAutInvariantWeights.invariant σ hσaut x z
     have : G.adj y (σ z) = G.adj x z := by
       rw [← hσ]; exact hinv
     rw [this]
-  · rw [if_neg hzj, if_neg hzj]
+  · rw [ite_eq_right hzj, ite_eq_right hzj]
 
 /-! ## §3. WL-stable refines orbit -/
 
-/- *Opaque interface to `WLRefinement`.*  The sibling file `L4`
+/- *Opaque interface to `WLRefinement`.*  `Graphplay.Algorithm.WLRefinement`
 provides `wlRefine` and its fixed point.  We declare here only the
 *statement-level* facts we need, parameterized by an opaque
 `WLStable` predicate.  Once `WLRefinement.lean` lands these can be
@@ -383,7 +387,7 @@ theorem wlStable_refines_orbit
   intro v
   have hi : ∃ w, P.cells w = P.cells v := ⟨v, rfl⟩
   simp only []
-  rw [dif_pos hi]
+  rw [dite_eq_left hi]
   exact href (Classical.choose hi) v (Classical.choose_spec hi)
 
 /-! ## §4. Phantom symmetry -/
@@ -480,7 +484,7 @@ theorem cfiExists_phantomFree :
   -- `G₀` is the *edgeless* graph, so `support_faithful` reads `0 ≠ 0 ↔ False`,
   -- which holds — the edgeless `G₀` is the only companion the zero weighting
   -- can faithfully serve.
-  haveI : HasAutInvariantWeights G₀ G :=
+  have : HasAutInvariantWeights G₀ G :=
     { invariant := fun _ _ _ _ => rfl
       support_faithful := by
         intro x y
@@ -498,7 +502,7 @@ theorem cfiExists_phantomFree :
   -- No phantom symmetry: the finest-equitable `P` refines the (equitable) orbit
   -- partition, so a same-WL-colour pair is in the same orbit — contradiction.
   rintro ⟨u, v, hcol, hno⟩
-  haveI : Nonempty V := ⟨u⟩
+  have : Nonempty V := ⟨u⟩
   obtain ⟨φ, hφ⟩ := wlStable_refines_orbit G₀ G (EquitablePartition.discrete G) hStable
   have horb : orbitPartition G₀ u = orbitPartition G₀ v := by
     rw [← hφ u, ← hφ v, hcol]
@@ -631,8 +635,8 @@ noncomputable def cfiWeighted (G : Graphplay.SimpleGraph (Fin 6))
     ext i j
     dsimp [Matrix.conjTranspose, Matrix.transpose, Matrix.map]
     by_cases h : G.Adj j i
-    · rw [if_pos h, if_pos (G.symm h)]; simp
-    · rw [if_neg h, if_neg (fun hc => h (G.symm hc))]; simp
+    · rw [ite_eq_left h, ite_eq_left (G.symm h)]; simp
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h (G.symm hc))]; simp
   loopless := by intro v; simp [G.irrefl v]
 
 /-! ## §6. Reverse direction: when WL = orbit
@@ -721,7 +725,7 @@ theorem babai_mathon_rank3_no_phantom
     (G₀ : Graphplay.SimpleGraph V)
     (G : Graphplay.WeightedGraph V)
     [HasAutInvariantWeights G₀ G]
-    (hRank3 : IsRank3 G₀)
+    (_hRank3 : IsRank3 G₀)
     {I : Type w} [Fintype I] [DecidableEq I]
     (P : EquitablePartition G I)
     (hStable : IsWLStable G P) :
@@ -734,7 +738,7 @@ theorem babai_mathon_rank3_no_phantom
   -- Babai–Mathon argument uses; `hRank3` is not needed for this definitional
   -- form.  See Brouwer–Cohen–Neumaier §1.10 for the classical rank-3 content.)
   rintro ⟨u, v, hcol, hno⟩
-  haveI : Nonempty V := ⟨u⟩
+  have : Nonempty V := ⟨u⟩
   obtain ⟨φ, hφ⟩ := wlStable_refines_orbit G₀ G P hStable
   have horb : orbitPartition G₀ u = orbitPartition G₀ v := by
     rw [← hφ u, ← hφ v, hcol]
@@ -764,7 +768,7 @@ theorem no_phantom_for_finest_equitable
   -- partition, so a same-WL-colour pair is automatically in the same orbit,
   -- contradicting phantom symmetry.
   rintro ⟨u, v, hcol, hno⟩
-  haveI : Nonempty V := ⟨u⟩
+  have : Nonempty V := ⟨u⟩
   obtain ⟨φ, hφ⟩ := wlStable_refines_orbit G₀ G P hStable
   have horb : orbitPartition G₀ u = orbitPartition G₀ v := by
     rw [← hφ u, ← hφ v, hcol]
@@ -882,10 +886,10 @@ lemma map_ite_row_multiset {V : Type u} [Fintype V] [DecidableEq V]
         + Multiset.replicate (Fintype.card V - d) 0 := by
         congr 1
         · rw [Multiset.map_congr rfl
-            (fun w hw => by rw [hf w, if_pos (Multiset.mem_filter.mp hw).2]),
+            (fun w hw => by rw [hf w, ite_eq_left (Multiset.mem_filter.mp hw).2]),
             Multiset.map_const', hcard1]
         · rw [Multiset.map_congr rfl
-            (fun w hw => by rw [hf w, if_neg (Multiset.mem_filter.mp hw).2]),
+            (fun w hw => by rw [hf w, ite_eq_right (Multiset.mem_filter.mp hw).2]),
             Multiset.map_const', hcard2]
 
 /-- On the 0/1 weighting of a **2-regular** graph on `Fin 6`, the weighted
@@ -1031,8 +1035,8 @@ theorem kWL_eq_kAritySameOrbit
     ∃ k₀ : ℕ, ∀ k, k₀ ≤ k →
       ∀ {I : Type} [Fintype I] [DecidableEq I]
         (colour : (Fin k → V) → I) (_h : IsKWLStable G k colour)
-        (hsep : ∀ u v : Fin k → V, colour u = colour v → kAritySameOrbit G₀ k u v)
-        (hinv : ∀ u v : Fin k → V, kAritySameOrbit G₀ k u v → colour u = colour v),
+        (_hsep : ∀ u v : Fin k → V, colour u = colour v → kAritySameOrbit G₀ k u v)
+        (_hinv : ∀ u v : Fin k → V, kAritySameOrbit G₀ k u v → colour u = colour v),
       ∀ u v : Fin k → V, colour u = colour v ↔ kAritySameOrbit G₀ k u v := by
   -- The CFI threshold is `k₀ = |V|`; above it the canonical k-WL
   -- colouring is orbit-separating (`hsep`) and is always Aut-invariant (`hinv`),
@@ -1121,7 +1125,7 @@ unconditional `k = 1` instance is `cfi_1wl_indistinguishable`.
 demand ≥ 2 distinct `k`-tuples, which fails at `k = 0` — `Fin 0 → V` is a
 singleton — and `k ≥ 2` is exactly the classical CFI regime, the
 `(k+1)`-pebble / `k`-WL hierarchy where the lower bound has content.) -/
-theorem cfi_kwl_lower_bound [CaiFurerImmerman] :
+theorem cfi_kwl_lower_bound (h : CaiFurerImmerman) :
     ∀ k : ℕ, 2 ≤ k → ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
       (G H : Graphplay.SimpleGraph V),
       (¬ Nonempty (toMathlib G ≃g toMathlib H)) ∧
@@ -1139,7 +1143,7 @@ theorem cfi_kwl_lower_bound [CaiFurerImmerman] :
                 kWlStepRelabel e (kWlWeightedStep GW k cG t))
             = Finset.univ.val.map
                 (fun t : Fin k → V => kWlWeightedStep HW k cH t) :=
-  CaiFurerImmerman.cfi_lower_bound
+  h.cfi_lower_bound
 
 /-! ## §8. PST engineering via phantom symmetry
 
@@ -1189,7 +1193,7 @@ theorem bachman_tamon_pst_via_phantom
   -- orbit, while phantom symmetry exhibits a same-colour pair in *distinct*
   -- orbits.  We discharge the (impossible) goal from that contradiction.
   obtain ⟨u, v, hcol, hno⟩ := hPhantom
-  haveI : Nonempty V := ⟨u⟩
+  have : Nonempty V := ⟨u⟩
   obtain ⟨φ, hφ⟩ := wlStable_refines_orbit G₀ G P hStable
   -- Same WL colour ⇒ same orbit, contradicting `hno`.
   have horb : orbitPartition G₀ u = orbitPartition G₀ v := by

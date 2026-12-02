@@ -14,9 +14,7 @@ compiler emits *numerical* quotient matrices.  Here we instead emit:
   `cells := fun x => x.1` whose quotient agrees with the spec's quotient
   matrix.
 
-The certificate is produced by `fiberPartition` from
-`Graphplay.GraphBundle` (sibling worktree A2; we import as if the API is
-stable).  All constructions in this file are concrete and the structural
+The certificate mirrors `fiberPartition` from `Graphplay.Bundle`.  All constructions in this file are concrete and the structural
 proof obligations (Hermitian/loopless fibers, biregular weighted couplings,
 the equitable fiber partition) are discharged in full against the genuine
 weighted host.
@@ -24,7 +22,7 @@ weighted host.
 import Graphplay.Toolkit.Spec
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.ConjTranspose
-import Mathlib.Data.Complex.Basic
+import Mathlib.Basic.Complex.Basic
 import Mathlib.Data.Matrix.Basic
 import Mathlib.Combinatorics.SimpleGraph.Basic
 
@@ -99,7 +97,7 @@ theorem toMatrixℂ_isHermitian (m : List (List Float)) (n : Nat) :
   by_cases h : i = j
   · subst h; simp
   · have h' : ¬ j = i := fun hh => h hh.symm
-    simp only [if_neg h, if_neg h', Complex.star_def,
+    simp only [ite_eq_right h, ite_eq_right h',
       Complex.conj_ofReal]
     congr 1
     unfold symEntry
@@ -165,11 +163,7 @@ instance (s : CompilerSpec) (i : Fin s.templateSize) :
 
 /-! ## `GraphBundle` shim
 
-The full `Graphplay.GraphBundle` API lives in `Graphplay/Bundle.lean` (sibling
-worktree A2).  To avoid a hard cross-worktree dependency in this draft we
-restate the *interface* below and provide a `bundleSpec` term that conforms
-to it.  When the worktrees merge, `Graphplay.GraphBundle` from `Bundle.lean`
-should be substituted in place of `HostBundle`. -/
+We state a self-contained bundle interface `HostBundle` below (matching `Graphplay.GraphBundle` in `Graphplay/Bundle.lean`) tailored directly to `CompilerSpec`. -/
 
 /-- Local mirror of `Graphplay.GraphBundle.GraphBundle`. -/
 structure HostBundle {I : Type u} [Fintype I] [DecidableEq I]
@@ -275,7 +269,7 @@ noncomputable def HostBundle.total
     intro v
     -- Diagonal-of-diagonal: `(fiber v.1).adj v.2 v.2 = 0` from `(fiber).loopless`.
     show (if hvv : v.1 = v.1 then (B.fiber v.1).adj v.2 (hvv ▸ v.2) else _) = 0
-    rw [dif_pos rfl]
+    rw [dite_eq_left rfl]
     exact (B.fiber v.1).loopless v.2
 
 /-- The fiber-partition certificate: every spec induces an equitable partition
@@ -316,15 +310,15 @@ noncomputable def CompilerSpec.fiberPartitionCert (s : CompilerSpec) :
       rw [hstrip]
       by_cases hij : x.1 = j
       · -- `i = j`: diagonal block.  Fibers are edgeless ⇒ every entry is `0`.
-        rw [if_pos hij]
+        rw [ite_eq_left hij]
         apply Finset.sum_eq_zero
         intro w _
         show (if hxy : x.1 = j then (B.fiber x.1).adj x.2 (hxy ▸ w) else _) = 0
-        rw [dif_pos hij]
+        rw [dite_eq_left hij]
         -- `B.fiber x.1` has zero adjacency.
         rfl
       · -- `i ≠ j`: off-diagonal, governed by the weighted coupling.
-        rw [if_neg hij]
+        rw [ite_eq_right hij]
         have hsum :
             (∑ w : s.fiberType j, B.total.adj x ⟨j, w⟩)
               = ∑ w : s.fiberType j,
@@ -333,21 +327,21 @@ noncomputable def CompilerSpec.fiberPartitionCert (s : CompilerSpec) :
           intro w _
           show (if hxy : x.1 = j then _ else
             (if hadj : Q.Adj x.1 j then B.coupling hadj x.2 w else 0)) = _
-          rw [dif_neg hij]
+          rw [dite_eq_right hij]
         rw [hsum]
         by_cases hadj : Q.Adj x.1 j
-        · rw [if_pos hadj]
+        · rw [ite_eq_left hadj]
           -- Each coupling entry is `couplingWeight x.1 j`; the row sum is
           -- `|V j| * couplingWeight x.1 j`.
           have hone : (∑ w : s.fiberType j,
               (if h : Q.Adj x.1 j then B.coupling h x.2 w else 0))
                 = ∑ _w : s.fiberType j, s.couplingWeight x.1.val j.val := by
-            apply Finset.sum_congr rfl; intro w _; rw [dif_pos hadj]; rfl
+            apply Finset.sum_congr rfl; intro w _; rw [dite_eq_left hadj]; rfl
           rw [hone, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-        · rw [if_neg hadj]
+        · rw [ite_eq_right hadj]
           apply Finset.sum_eq_zero
           intro w _
-          rw [dif_neg hadj]
+          rw [dite_eq_right hadj]
     · -- Off-`j` fibers contribute nothing thanks to the `z.1 = j` indicator.
       intro k _ hk
       apply Finset.sum_eq_zero

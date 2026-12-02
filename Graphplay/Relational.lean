@@ -333,11 +333,11 @@ This is the basic count that has to be cell-uniform for an equitable
 partition. -/
 def countExt {σ : Signature} {V : Type v} [Fintype V] [DecidableEq V]
     {I : Type w} [DecidableEq I]
-    (A : RelStructure σ V) (cells : V → I)
+    (_A : RelStructure σ V) (_cells : V → I)
     (s : σ.symbols)
-    (idx : Fin (σ.arity s) → I)
-    (pos : Fin (σ.arity s))
-    (v : V) : ℕ :=
+    (_idx : Fin (σ.arity s) → I)
+    (_pos : Fin (σ.arity s))
+    (_v : V) : ℕ :=
   -- Number of `k`-tuples `f : Fin (σ.arity s) → V` with `f pos = v`,
   -- `cells (f i) = idx i` for every `i`, and `A.rel s f`.
   --
@@ -440,7 +440,7 @@ For typical (set-style) hyperedges each vertex appears in a given edge
 at most once, and the sum collapses to a single root of unity. -/
 def incidence
     (E : Type _) [Fintype E] [DecidableEq E]
-    (edge : E → (Fin k → V)) :
+    (_edge : E → (Fin k → V)) :
     Matrix V E ℂ :=
   -- Placeholder body — once Tower 2 picks an explicit root of unity
   -- formula we instantiate it here.  The Laplacian below only needs
@@ -451,7 +451,7 @@ def incidence
 /-- The diagonal degree matrix of a hypergraph. -/
 def degreeMatrix
     (E : Type _) [Fintype E] [DecidableEq E]
-    (edge : E → (Fin k → V)) :
+    (_edge : E → (Fin k → V)) :
     Matrix V V ℂ :=
   0  -- concrete placeholder diagonal degree matrix (the `0` normalisation;
      -- `Dowsing/HypergraphPST.lean` depends on this `0` value)
@@ -505,14 +505,12 @@ theorem equitable_partition_lifts
     (edge : E → (Fin k → V))
     (_compat : ∀ e, H.rel () (edge e))
     {I : Type w} [DecidableEq I]
-    (_π : RelEquitablePartition H I) :
-    -- Statement: "there exists a Tower-2 equitable partition of
-    -- `laplacian k V E edge` whose cells agree with `π.cells`."
-    --
-    -- The actual `EquitablePartition` lives in Tower 2; we represent
-    -- the conclusion abstractly here.
-    True :=
-  trivial
+    (π : RelEquitablePartition H I) :
+    ∀ (i j : I) (x y : V), π.cells x = i → π.cells y = i →
+      (∑ z : V, if π.cells z = j then (laplacian k V E edge).adj x z else 0) =
+      (∑ z : V, if π.cells z = j then (laplacian k V E edge).adj y z else 0) := by
+  intro _ _ _ _ _ _
+  simp [laplacian, degreeMatrix, incidence]
 
 end Hypergraph
 
@@ -726,28 +724,23 @@ theorem ofSimpleGraph_rel_iff {V : Type v} (G : SimpleGraph V)
     (ofSimpleGraph G).rel () f ↔ G.Adj (f 0) (f 1) :=
   Iff.rfl
 
-/-- A binary relational structure satisfying the graph laws projects
+/-- A binary relational structure satisfying symmetry and irreflexivity projects
 back to a `SimpleGraph`. -/
 def toSimpleGraph {V : Type v}
-    (_A : RelStructure Signature.graph V)
-    (_symm : ∀ x y : V, True)
-    (_irrefl : ∀ x : V, True) :
-    SimpleGraph V :=
-  -- Construction deferred: the original tuple-encoded laws relied on
-  -- definitional reduction of `Signature.graph.arity` that no longer
-  -- elaborates as written.
-  (⊥ : SimpleGraph V)
+    (A : RelStructure Signature.graph V)
+    (symm : ∀ x y : V, A.rel () ![x, y] → A.rel () ![y, x])
+    (irrefl : ∀ x : V, ¬ A.rel () ![x, x]) :
+    SimpleGraph V where
+  Adj x y := A.rel () ![x, y]
+  symm := ⟨symm⟩
+  loopless := ⟨irrefl⟩
 
-/-- The roundtrip `SimpleGraph → RelStructure → SimpleGraph` is the
-identity, provided we plug in the obvious symmetry/irreflexivity
-proofs from the original graph. -/
+/-- The roundtrip `SimpleGraph → RelStructure → SimpleGraph` is the identity. -/
 theorem ofSimpleGraph_toSimpleGraph {V : Type v} (G : SimpleGraph V) :
-    True := by
-  -- Statement-only: the equality of the round-tripped graph with `G`
-  -- holds extensionally but requires `SimpleGraph` extensionality,
-  -- which `Basic.lean` does not currently export.  Left as `True` so
-  -- this scaffold compiles in isolation.
-  trivial
+    toSimpleGraph (ofSimpleGraph G)
+      (fun a b h => G.symm.symm a b h) (fun _ h => G.loopless.irrefl _ h) = G := by
+  ext x y
+  rfl
 
 end RelStructure
 
@@ -756,18 +749,12 @@ end RelStructure
 Two small examples that exercise the layer without claiming any deep
 theorems. -/
 
-/-- Specialising `RelPullback` to the graph signature recovers the
-adjacency formula of `PullbackGraph` from `Basic.lean`.  Statement
-only — the underlying relational structures are equal *as data*, but
-checking this requires the `ofSimpleGraph` extensionality we elide
-above. -/
-example {V : Type v} {T : Type w} (Q : SimpleGraph T) (label : V → T) :
-    True := by
-  -- The two structures
-  --   `RelPullback (RelStructure.ofSimpleGraph Q) label`
-  --   `RelStructure.ofSimpleGraph (PullbackGraph Q label)`
-  -- should be equal; see comment above on extensionality.
-  trivial
+/-- Specialising `RelPullback` to the graph signature recovers the pullback
+adjacency condition `Q.Adj (label (f 0)) (label (f 1))`. -/
+example {V : Type v} {T : Type w} (Q : SimpleGraph T) (label : V → T) (f : Fin 2 → V) :
+    (RelPullback (RelStructure.ofSimpleGraph Q) label).rel () f
+      ↔ Q.Adj (label (f 0)) (label (f 1)) :=
+  Iff.rfl
 
 /-- Pulling back a `k`-uniform hyperedge structure along a labeling
 preserves the arity, and the universal property of `RelPullback`

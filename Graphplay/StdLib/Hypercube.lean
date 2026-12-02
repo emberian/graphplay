@@ -139,7 +139,7 @@ theorem hammingDist_eq_one_iff_xor (n : ℕ) (x y : Fin (2^n)) :
             · exact absurd (hmem.mpr hb) he
           have hij : i.val ≠ j := fun h => he (Fin.ext h.symm)
           simp [hb, hij]
-      · push_neg at hj
+      · push Not at hj
         have h1 : (x.val ^^^ y.val).testBit j = false :=
           Nat.testBit_lt_two_pow
             (lt_of_lt_of_le hzlt (Nat.pow_le_pow_right (by norm_num) hj))
@@ -154,7 +154,7 @@ theorem hammingDist_eq_one_iff_xor (n : ℕ) (x y : Fin (2^n)) :
       (Nat.pos_of_ne_zero hne)).mp hand
     have hilt : i < n := by
       by_contra hge
-      push_neg at hge
+      push Not at hge
       have : (2:ℕ)^n ≤ 2^i := Nat.pow_le_pow_right (by norm_num) hge
       omega
     rw [Finset.card_eq_one]
@@ -180,8 +180,8 @@ noncomputable def Hypercube (n : ℕ) : WeightedGraph (Fin (2^n)) where
         = if hammingDist n x y = 1 then (1 : ℂ) else 0
     rw [hammingDist_comm n y x]
     by_cases h : hammingDist n x y = 1
-    · rw [if_pos h]; simp
-    · rw [if_neg h]; simp
+    · rw [ite_eq_left h]; simp
+    · rw [ite_eq_right h]; simp
   loopless := by
     intro v
     -- `hammingDist v v = 0 ≠ 1`.
@@ -268,7 +268,7 @@ theorem hcEquiv_succ (n : ℕ) (x : Fin (2^(n+1))) :
   · rfl
   · have hmod : (Fin.cast (by ring : (2:ℕ)^(n+1) = 2 * 2^n) x).modNat = lowPart n x := by
       apply Fin.ext
-      simp only [lowPart, Fin.modNat, Fin.coe_cast]
+      simp only [lowPart, Fin.modNat, Fin.val_cast]
     rw [hmod]
 
 theorem hcEquiv_fst (n : ℕ) (x : Fin (2^(n+1))) :
@@ -336,7 +336,7 @@ theorem lowPart_eq_of_hammingDist_zero (n : ℕ) (x y : Fin (2^(n+1)))
   intro i
   by_cases hi : i < n
   · have := hbits ⟨i, hi⟩; unfold bitOf at this; exact this
-  · push_neg at hi
+  · push Not at hi
     rw [Nat.testBit_lt_two_pow, Nat.testBit_lt_two_pow]
     · exact lt_of_lt_of_le (lowPart n y).isLt (Nat.pow_le_pow_right (by norm_num) hi)
     · exact lt_of_lt_of_le (lowPart n x).isLt (Nat.pow_le_pow_right (by norm_num) hi)
@@ -371,22 +371,22 @@ theorem hypercubeIso_adj : ∀ (n : ℕ) (x y : Fin (2^n)),
       have hK2 : ∀ a b : Fin 2, K2.adj a b = (if a = b then 0 else 1) := by
         intro a b
         fin_cases a <;> fin_cases b <;>
-          simp [K2_adj, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons]
+          simp [K2_adj, Matrix.cons_val_zero, Matrix.cons_val_one]
       rw [hammingDist_succ, hK2, hIH]
       by_cases htop : topBit n x = topBit n y
       · have htf : topFin n x = topFin n y := (topFin_eq_iff n x y).mpr htop
-        simp only [htf, if_true, ite_self, zero_add, htop, ne_eq, not_true_eq_false, if_false]
+        simp only [htf, ite_true, ite_self, zero_add, htop, ne_eq, not_true_eq_false, ite_false]
       · have htf : topFin n x ≠ topFin n y := fun h => htop ((topFin_eq_iff n x y).mp h)
-        simp only [htf, if_false, add_zero, htop, ne_eq, not_false_eq_true, if_true]
+        simp only [htf, ite_false, add_zero, htop, ne_eq, not_false_eq_true, ite_true]
         by_cases hlp : lowPart n x = lowPart n y
-        · rw [hlp, if_pos rfl, hammingDist_self]; norm_num
+        · rw [hlp, ite_eq_left rfl, hammingDist_self]; norm_num
         · have hne_hc : hcEquiv n (lowPart n x) ≠ hcEquiv n (lowPart n y) :=
             fun h => hlp (hinj.mp h)
-          rw [if_neg hne_hc]
+          rw [ite_eq_right hne_hc]
           have hdpos : hammingDist n (lowPart n x) (lowPart n y) ≠ 0 :=
             fun h0 => hlp (lowPart_eq_of_hammingDist_zero n x y h0)
           have hne1 : 1 + hammingDist n (lowPart n x) (lowPart n y) ≠ 1 := by omega
-          rw [if_neg hne1]
+          rw [ite_eq_right hne1]
 
 /-- The adjacency of `Hypercube n` is the `hcEquiv`-submatrix of the product
 adjacency (matrix form of `hypercubeIso_adj`). -/
@@ -497,7 +497,7 @@ theorem hcEquiv_xorFlip : ∀ (n : ℕ) (u : Fin (2^n)),
           · exact absurd h hbu
         have h1 : (xorFlip (n+1) u).val / 2^n = 1 := by
           apply hbx.mp; rw [hflip, htb]; rfl
-        rw [if_pos (hcond.mpr h0)]
+        rw [ite_eq_left (hcond.mpr h0)]
         apply Fin.ext
         simpa [topFin] using h1
       | true =>
@@ -508,7 +508,7 @@ theorem hcEquiv_xorFlip : ∀ (n : ℕ) (u : Fin (2^n)),
           rcases Nat.le_one_iff_eq_zero_or_eq_one.mp (Nat.lt_succ_iff.mp hx2) with h | h
           · exact h
           · exact absurd h hbx
-        rw [if_neg (fun h => by rw [hcond] at h; omega)]
+        rw [ite_eq_right (fun h => by rw [hcond] at h; omega)]
         apply Fin.ext
         simpa [topFin] using h0
     · -- low part: bitwise complement commutes with truncation
@@ -545,7 +545,7 @@ transports entrywise across the isomorphism (`HypercubeIso.evolve_intertwine`),
 and the antipodal PST holds on the product model unconditionally
 (`HypercubeProduct.isPST_hypercubeP_antipode`); the antipode notions agree under
 the isomorphism (`HypercubeIso.hcEquiv_origin_antipode`). -/
-theorem hypercube_PST_antipodal (n : ℕ) (h : 1 ≤ n) :
+theorem hypercube_PST_antipodal (n : ℕ) (_h : 1 ≤ n) :
     IsPST (Hypercube n)
       (hypercubeOrigin n) (hypercubeAntipode n) (Real.pi / 2) := by
   unfold IsPST
@@ -665,7 +665,7 @@ theorem K2_evolve_mod (a b : Fin 2) :
   unfold WeightedGraph.evolve
   rw [K2_adj, exp_smul_X_lit2]
   fin_cases a <;> fin_cases b <;> simp only [Matrix.cons_val', Matrix.cons_val_zero,
-    Matrix.cons_val_one, Matrix.head_cons, Matrix.head_fin_const, Matrix.empty_val',
+    Matrix.cons_val_one, Matrix.empty_val',
     Matrix.cons_val_fin_one, Matrix.of_apply, Fin.zero_eta, Fin.mk_one]
   · rw [hdval, hnorm_diag]
   · exact hoval
@@ -714,7 +714,7 @@ factorization `WeightedGraph.evolve_cartesianProduct_apply`).  Via the graph
 isomorphism `HypercubeIso.hcEquiv` and the entrywise evolution transport
 `HypercubeIso.evolve_intertwine`, every mixing entry of `Q_n` equals
 `(2^{-n/2})² = 2^{-n} = 1/|V|`, which is exactly uniform mixing. -/
-theorem hypercube_uniformMixing (n : ℕ) (h : 1 ≤ n) :
+theorem hypercube_uniformMixing (n : ℕ) (_h : 1 ≤ n) :
     IsUniformMixing (Hypercube n) (Real.pi / 4) := by
   intro u v
   -- mixing entry = ‖U(π/4) u v‖²; transport to the product model, where every

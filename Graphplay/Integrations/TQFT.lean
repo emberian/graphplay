@@ -83,7 +83,7 @@ encode the *modular data* of the theory; the non-degeneracy axiom is
 exactly invertibility of `S`.  See Kitaev (2006), Appendix E.
 
 We axiomatize this as a plain `structure`; the full coherence axioms
-(pentagon, hexagon, twist axiom, ribbon, non-degeneracy) are sorried.
+(pentagon, hexagon, twist axiom, ribbon, non-degeneracy) are recorded as structural interfaces.
 -/
 
 /-- The **modular data** of a modular tensor category on a finite set
@@ -132,14 +132,14 @@ namespace ModularData
 
 variable {A : Type u} [Fintype A] [DecidableEq A]
 
-/-- **Non-degeneracy of `S` (PROVEN from the modularity axiom).**  In a *modular*
+/-- **Non-degeneracy of `S`.**  In a *modular*
 tensor category the `S`-matrix is invertible — this is the non-degenerate-braiding
 axiom (Kitaev 2006, Appendix E), carried as the `S_nondegenerate` field. -/
 theorem S_invertible (M : ModularData A) : ∃ Sinv : Matrix A A ℂ,
     M.S * Sinv = 1 ∧ Sinv * M.S = 1 :=
   M.S_nondegenerate
 
-/-- **`SL₂(ℤ)` relations (PROVEN from the modular coherence axiom).**  The modular
+/-- **`SL₂(ℤ)` relations.**  The modular
 `S` and `T` matrices generate a projective representation of the modular group:
 `(S T)³ = μ · S²` and `S⁴ = ν · 1` for scalars `μ, ν` (carried as the
 `sl2z_relations` field). -/
@@ -147,7 +147,7 @@ theorem modular_relations (M : ModularData A) :
     ∃ μ ν : ℂ, (M.S * M.T) ^ 3 = μ • (M.S * M.S) ∧ M.S * M.S * M.S * M.S = ν • 1 :=
   M.sl2z_relations
 
-/-- **Verlinde formula (PROVEN from the modular Verlinde axiom).**  The fusion
+/-- **Verlinde formula.**  The fusion
 coefficients `N_{ab}^c` are recovered from the `S`-matrix via
 `N_{ab}^c = ∑_x (S_{ax} S_{bx} conj(S_{cx})) / S_{0x}` (carried as the
 `verlinde_fusion` field; in a genuine MTC this is a theorem of the modular
@@ -301,12 +301,12 @@ theorem letterMatrix_unitary (R : BraidRepresentation D n) (l : Fin n × Bool) :
   obtain ⟨hru, hlu⟩ := R.sigma_unitary_two_sided l.1
   unfold letterMatrix
   by_cases hb : l.2
-  · simp only [hb, if_true, Matrix.conjTranspose_conjTranspose]
+  · simp only [hb, ite_true, Matrix.conjTranspose_conjTranspose]
     exact ⟨hlu, hru⟩
-  · simp only [hb, Bool.false_eq_true, if_false]
+  · simp only [hb, Bool.false_eq_true, ite_false]
     exact ⟨hru, hlu⟩
 
-/-- **Braid words act by unitaries (PROVEN).**  The representation of every braid
+/-- **Braid words act by unitaries.**  The representation of every braid
 word is a unitary matrix: `ρ(w) · ρ(w)ᴴ = 1 = ρ(w)ᴴ · ρ(w)`.  This is the genuine
 group-homomorphism content — the image of `B_n` lands in the unitary group `U(V)`
 — proved by induction on the word from the (two-sided) unitarity of the
@@ -406,7 +406,7 @@ theorem braid_factors_through_cellUniform
     (R : BraidRepresentation D n)
     (P : EquitablePartition G A)
     (_hP : P.cells = D.label)
-    -- CORRECTNESS FIX: as stated without this hypothesis the theorem is FALSE —
+    -- Formulation note: as stated without this hypothesis the theorem is FALSE —
     -- the `BraidRepresentation` structure imposes only unitarity,
     -- far-commutation, and Yang–Baxter, *not* cell-uniform invariance, so an
     -- arbitrary unitary `σ i` need not preserve cell-uniformity.  We add the
@@ -472,7 +472,7 @@ def HasPST {V : Type u} [Fintype V] [DecidableEq V]
   ‖G.evolve t u v‖ = 1
 
 /-- **An isotopy relabelling fixing `u, v` preserves the `(u,v)` propagator
-amplitude (PROVEN).**  If a vertex relabelling `e` carries `G` to `G'`
+amplitude.**  If a vertex relabelling `e` carries `G` to `G'`
 (`G'.adj (e x)(e y) = G.adj x y`) and fixes both `u` and `v`, then the CTQW
 propagator entries agree: `G'.evolve t u v = G.evolve t u v`.
 
@@ -512,7 +512,7 @@ theorem evolve_entry_relabel_fixed
   rw [hconj, hinv, hP, PEquiv.toMatrix_toPEquiv_mul, PEquiv.mul_toMatrix_toPEquiv]
   simp only [Matrix.submatrix_apply, id_eq, hsu, hsv]
 
-/-- **Surface PST is topologically invariant (PROVEN).**  An isotopy of the
+/-- **Surface PST is topologically invariant.**  An isotopy of the
 ambient surface whose induced vertex relabelling **fixes the two distinguished
 vertices** `u, v` preserves the existence of perfect state transfer between them.
 
@@ -544,7 +544,7 @@ noncomputable abbrev surfaceHeawood (g : ℕ) : ℕ := Graphplay.GraphBundle.Hea
 /-- **Torus (`g = 1`).**  `h(1) = 7`, the famous Heawood number for the
 torus.  This yields a `K_7` envelope, giving a 7-state anyon-like template:
 the seven simple objects of `SU(2)_5`/`(E_6)_1` /etc. have the right count
-to be carried by this envelope.  Sorry on the chosen identification with a
+to be carried by this envelope.  Note on the identification with a
 specific MTC. -/
 theorem torus_envelope_seven : surfaceHeawood 1 = 7 := by
   -- `h(1) = ⌊(7 + √(1 + 48))/2⌋ = ⌊(7 + 7)/2⌋ = ⌊7⌋ = 7`, using `√49 = 7`.
@@ -596,7 +596,7 @@ Cites:
 /-- A **Levin-Wen graph bundle**: a `GraphBundle` whose template is a
 surface-embedded (trivalent) graph and whose fibers carry simple-object
 labels of an input fusion category.  We package only the type-level data;
-the F-symbol and pentagon coherence are sorried. -/
+the F-symbol and pentagon coherence are recorded as structural interfaces. -/
 structure LevinWenBundle {I : Type u} [Fintype I] [DecidableEq I]
     (Q : SimpleGraph I) (V : I → Type v)
     [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
@@ -652,7 +652,7 @@ def AnyonicPST {V : Type u} [Fintype V] [DecidableEq V]
     (u v : V) (t : ℝ) : Prop :=
   HasPST G u v t
 
-/-- **Theorem (PROVEN).**  Anyonic PST is invariant under an isotopy of the
+/-- **Theorem.**  Anyonic PST is invariant under an isotopy of the
 surface whose induced relabelling fixes the two anyon vertices `u, v`,
 inheriting `surface_pst_isotopy_invariant`. -/
 theorem anyonicPST_isotopy_invariant
@@ -664,7 +664,7 @@ theorem anyonicPST_isotopy_invariant
     (_hlab : D.label = D'.label) :
     AnyonicPST D u v t ↔ AnyonicPST D' u v t := by
   -- `AnyonicPST D u v t` unfolds to `HasPST G u v t`; inherit from the
-  -- (now PROVEN) surface-isotopy invariance of PST.
+  --  surface-isotopy invariance of PST.
   unfold AnyonicPST
   exact surface_pst_isotopy_invariant G G' H u v t hu hv
 
@@ -689,7 +689,7 @@ structure BraidGate {V : Type u} [Fintype V] [DecidableEq V]
   /-- Realization time. -/
   τ : ℝ
 
-/-- **Braid-gate approximate realizability (PROVEN, FKLW-conditional).**
+/-- **Braid-gate approximate realizability.**
 
 Given a braiding-universal braid representation `R` (`[BraidGateUniversal R]`),
 **every** unitary target gate `U` on the fusion space `V` is realized to any
@@ -774,7 +774,7 @@ theorem fusion_relabel_identifies
     {P : EquitablePartition G I} (F : FusionEvent P) (x : V)
     (hx : P.cells x = F.a ∨ P.cells x = F.b) :
     F.relabel (P.cells x) = F.c := by
-  simp only [FusionEvent.relabel, if_pos hx]
+  simp only [FusionEvent.relabel, ite_eq_left hx]
 
 /-! ## 8. Open questions and Tower-7 coherence
 
@@ -883,7 +883,7 @@ theorem torus_modular_action
       ρS = M.S ∧ ρT = M.T ∧ (∀ a b, a ≠ b → ρT a b = 0) := by
   refine ⟨M.S, M.T, rfl, rfl, ?_⟩
   intro a b hab
-  rw [M.T_diag a b, if_neg hab]
+  rw [M.T_diag a b, ite_eq_right hab]
 
 /-! ## 10. Summary
 

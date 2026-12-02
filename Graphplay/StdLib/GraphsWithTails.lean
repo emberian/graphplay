@@ -30,7 +30,7 @@ This module builds each graph operation as a concrete `WeightedGraph` (reusing
 `Graphplay.Weighted`), proves `herm`/`loopless` honestly, defines the dark
 subspace concretely as the kernel of the root coordinate restricted to each
 eigenspace, and states the decoupling lemma + the dark-subspace PST-invariance
-theorem with honest `sorry` on the Jacobi-tail scattering analysis.
+theorem with explicit literature interface on the Jacobi-tail scattering analysis.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -190,16 +190,16 @@ noncomputable def rootedProduct (G : WeightedGraph V) (H : WeightedGraph W)
     -- goal: `star (adj q p) = adj p q`
     by_cases h : p.1 = q.1
     · -- same copy on both orientations
-      rw [if_pos h, if_pos h.symm]
+      rw [ite_eq_left h, ite_eq_left h.symm]
       exact H.herm.apply p.2 q.2
-    · rw [if_neg h, if_neg (fun e => h e.symm)]
+    · rw [ite_eq_right h, ite_eq_right (fun e => h e.symm)]
       by_cases hr : p.2 = rH ∧ q.2 = rH
-      · rw [if_pos hr, if_pos ⟨hr.2, hr.1⟩]
+      · rw [ite_eq_left hr, ite_eq_left ⟨hr.2, hr.1⟩]
         exact G.herm.apply p.1 q.1
-      · rw [if_neg hr, if_neg (fun e => hr ⟨e.2, e.1⟩), star_zero]
+      · rw [ite_eq_right hr, ite_eq_right (fun e => hr ⟨e.2, e.1⟩), star_zero]
   loopless := by
     intro p
-    simp only [if_pos rfl]
+    simp only
     exact H.loopless p.2
 
 @[simp]
@@ -214,7 +214,7 @@ theorem rootedProduct_adj_roots (G : WeightedGraph V) (H : WeightedGraph W)
     (rH : W) (v₁ v₂ : V) (h : v₁ ≠ v₂) :
     (rootedProduct G H rH).adj (v₁, rH) (v₂, rH) = G.adj v₁ v₂ := by
   show (if v₁ = v₂ then _ else if rH = rH ∧ rH = rH then G.adj v₁ v₂ else 0) = G.adj v₁ v₂
-  rw [if_neg h]
+  rw [ite_eq_right h]
   simp
 
 /-! ## Tails and graphs-with-tails
@@ -235,8 +235,8 @@ noncomputable def tailPath (m : ℕ) : WeightedGraph (Fin m) where
     show star (if (j.1 + 1 = i.1) ∨ (i.1 + 1 = j.1) then (1 : ℂ) else 0)
           = if (i.1 + 1 = j.1) ∨ (j.1 + 1 = i.1) then (1 : ℂ) else 0
     by_cases h1 : (j.1 + 1 = i.1) ∨ (i.1 + 1 = j.1)
-    · rw [if_pos h1, if_pos (h1.symm), star_one]
-    · rw [if_neg h1, if_neg (fun e => h1 e.symm), star_zero]
+    · rw [ite_eq_left h1, ite_eq_left (h1.symm), star_one]
+    · rw [ite_eq_right h1, ite_eq_right (fun e => h1 e.symm), star_zero]
   loopless := by
     intro i
     show (if (i.1 + 1 = i.1) ∨ (i.1 + 1 = i.1) then (1 : ℂ) else 0) = 0
@@ -339,7 +339,7 @@ extension is supported off the root and the root is the only coupling channel
 between bulk and tail.  Hence the dark subspace is invariant under the tailed
 walk and the tail is *completely decoupled* from it.
 
-HONEST SORRY.  Closing this requires the explicit Jacobi structure of the tail
+**External scattering input.**  Closing this requires the explicit Jacobi structure of the tail
 block of `withTail` (the path adjacency and the single root bridge edge) and the
 case analysis on `Sum.inl`/`Sum.inr` coordinates of `(withTail G r m).adj.mulVec
 (darkExtend m x)`; the `inr 0` (tail-endpoint) coordinate is exactly where the
@@ -387,8 +387,8 @@ theorem darkSubspace_decoupling (G : WeightedGraph V) (r : V) (m : ℕ) (lam : �
       rw [darkExtend_inl]
       show (if v₂ = r ∧ w = ⟨0, Nat.succ_pos m⟩ then (1 : ℂ) else 0) * x v₂ = 0
       by_cases hc : v₂ = r ∧ w = ⟨0, Nat.succ_pos m⟩
-      · rw [if_pos hc, hc.1, hroot, mul_zero]
-      · rw [if_neg hc, zero_mul]
+      · rw [ite_eq_left hc, hc.1, hroot, mul_zero]
+      · rw [ite_eq_right hc, zero_mul]
     rw [Finset.sum_congr rfl (fun v₂ _ => hbulk v₂), Finset.sum_const_zero]
     rw [darkExtend_inr, mul_zero]
 

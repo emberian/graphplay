@@ -44,7 +44,7 @@ Proof status (honest):
   to `-1` at `τ = π/√2`).
 * `cos_path_angle_irrational` (the Niven number-theoretic core of the negative
   side) is **fully proved**.
-* **The negative side is now PROVEN** (axiom-clean): `P₄` no-PST
+* **Negative direction:** `P₄` no-PST
   (`path_P4_no_PST`) and the long-path no-PST (`path_long_no_PST_residual`,
   `n ≥ 4`) are closed via the now-complete Godsil bridge — see the section
   "The Godsil-bridge no-PST classification" below.  The two exact spectral
@@ -110,8 +110,8 @@ noncomputable def Path (n : ℕ) : WeightedGraph (Fin (n + 1)) where
     -- real entries `0,1`, and the defining disjunction is symmetric in `k,l`.
     refine Matrix.IsHermitian.ext (fun k l => ?_)
     by_cases h : (k.val + 1 = l.val) ∨ (l.val + 1 = k.val)
-    · rw [if_pos h, if_pos (Or.symm h)]; simp
-    · rw [if_neg h, if_neg (fun hc => h (Or.symm hc))]; simp
+    · rw [ite_eq_left h, ite_eq_left (Or.symm h)]; simp
+    · rw [ite_eq_right h, ite_eq_right (fun hc => h (Or.symm hc))]; simp
   loopless := by
     intro v
     simp
@@ -166,8 +166,8 @@ private theorem UP3_mul_inv : UP3 * UP3inv = 1 := by
   have h2 : r2 * r2 = 2 := r2_sq
   ext i j
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.one_apply, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-    first | linear_combination (1/2 : ℂ) * h2 | ring | norm_num
+    simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+    first | linear_combination (1/2 : ℂ) * h2 | ring
 
 set_option maxHeartbeats 1000000 in
 private theorem UP3_isUnit : IsUnit UP3 :=
@@ -177,9 +177,9 @@ private theorem UP3_isUnit : IsUnit UP3 :=
     have h2 : r2 * r2 = 2 := r2_sq
     ext i j
     fin_cases i <;> fin_cases j <;>
-      simp [Matrix.one_apply, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
       first | linear_combination (1/4 : ℂ) * h2 | linear_combination (-1/4 : ℂ) * h2
-            | ring | norm_num⟩, rfl⟩
+            | ring⟩, rfl⟩
 
 private theorem UP3inv_eq : UP3⁻¹ = UP3inv :=
   Matrix.inv_eq_right_inv UP3_mul_inv
@@ -200,7 +200,7 @@ private theorem path2_eq_conj_diag :
   fin_cases i <;> fin_cases j <;>
     simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
     first | linear_combination (1/2 : ℂ) * h2 | linear_combination (-1/2 : ℂ) * h2
-          | ring | norm_num
+          | ring
 
 /-- Scaled diagonalization: `s • A = U·diag(s√2, 0, -s√2)·U⁻¹`. -/
 private theorem smul_path2_eq_conj_diag (s : ℂ) :
@@ -243,7 +243,7 @@ private theorem exp_smul_path2_entry02 (s : ℂ) :
     ext i j; fin_cases i <;> fin_cases j <;>
       simp [Matrix.diagonal, Matrix.cons_val_zero, Matrix.cons_val_one]]
   rw [Matrix.mul_fin_three, Matrix.mul_fin_three]
-  simp [Matrix.cons_val_zero, Matrix.cons_val_one, NormedSpace.exp_zero]
+  simp [Matrix.cons_val_zero, NormedSpace.exp_zero]
   ring
 
 /-- At `s = -i(π/√2)` the `(0,2)` entry of `exp(s•A(P₃))` equals `-1`. -/
@@ -270,7 +270,7 @@ private theorem path2_entry02_at_time :
     push_cast; ring
   have he2 : NormedSpace.exp (-(-(Complex.I * (Real.pi : ℂ)))) = -1 := by
     rw [neg_neg, ← Complex.exp_eq_exp_ℂ,
-      show Complex.I * (Real.pi : ℂ) = (Real.pi : ℝ) * Complex.I by push_cast; ring,
+      show Complex.I * (Real.pi : ℂ) = (Real.pi : ℝ) * Complex.I by ring,
       Complex.exp_ofReal_mul_I, Real.cos_pi, Real.sin_pi]
     push_cast; ring
   rw [he1, he2]
@@ -278,7 +278,7 @@ private theorem path2_entry02_at_time :
 
 end P3Diag
 
-/-- **`P₃` endpoint PST — PROVEN.**  `‖exp(-i(π/√2)·A(P₃))₀₂‖ = 1`.
+/-- **`P₃` endpoint PST.**  `‖exp(-i(π/√2)·A(P₃))₀₂‖ = 1`.
 
 The `3×3` path Hamiltonian has spectrum `{√2, 0, -√2}`; diagonalizing
 `A = U·diag(√2,0,-√2)·U⁻¹` (explicit eigenvector matrix `U`) and exponentiating
@@ -430,7 +430,7 @@ private theorem X2_entry01_at_time :
 
 end P2Diag
 
-/-- **`P₂ = K₂` endpoint PST — PROVEN.**  `‖exp(-i(π/2)·A(P₂))₀₁‖ = 1`.
+/-- **`P₂ = K₂` endpoint PST.**  `‖exp(-i(π/2)·A(P₂))₀₁‖ = 1`.
 
 The `2×2` path Hamiltonian `A(P₂) = !![0,1;1,0]` (Pauli-`X`) has spectrum
 `{+1, -1}`; diagonalizing `X = U·diag(1,-1)·U⁻¹` and exponentiating, the
@@ -541,7 +541,7 @@ axiom-clean:
 
 * **(ii) endpoint full support** — every eigenvalue lies in the eigenvalue
   support of the endpoint `0` (`path_endpoint_fullSupport`).  This is the piece
-  the prior wave flagged as "needs the explicit eigenvector
+  an earlier approach required "needs the explicit eigenvector
   `ψ_k(1) = sin(kπ/(n+1)) ≠ 0`"; we obtain it **spectrum-free** through a general
   **controllability / Krylov bridge**: the endpoint is a *cyclic vector* for the
   path adjacency matrix (its Krylov matrix is upper-triangular with unit diagonal,
@@ -565,8 +565,8 @@ theorem Path_adj_eq_pathGraph (n : ℕ) :
   rw [SimpleGraph.adjMatrix_apply, Path]
   simp only
   by_cases h : k.val + 1 = l.val ∨ l.val + 1 = k.val
-  · rw [if_pos h, if_pos (by rw [SimpleGraph.pathGraph_adj]; exact h)]
-  · rw [if_neg h, if_neg (by rw [SimpleGraph.pathGraph_adj]; exact h)]
+  · rw [ite_eq_left h, ite_eq_left (by rw [SimpleGraph.pathGraph_adj]; exact h)]
+  · rw [ite_eq_right h, ite_eq_right (by rw [SimpleGraph.pathGraph_adj]; exact h)]
 
 /-- `Path n` adjacency is symmetric (`Aᵀ = A`): the defining disjunction
 `k+1=l ∨ l+1=k` is symmetric in `k, l`. -/
@@ -575,8 +575,8 @@ theorem Path_adj_isSymm (n : ℕ) : (Path n).adj.IsSymm := by
   show (if (l.val + 1 = k.val ∨ k.val + 1 = l.val) then (1:ℂ) else 0)
       = (if (k.val + 1 = l.val ∨ l.val + 1 = k.val) then (1:ℂ) else 0)
   by_cases h : k.val + 1 = l.val ∨ l.val + 1 = k.val
-  · rw [if_pos h, if_pos (Or.symm h)]
-  · rw [if_neg h, if_neg (fun hc => h (Or.symm hc))]
+  · rw [ite_eq_left h, ite_eq_left (Or.symm h)]
+  · rw [ite_eq_right h, ite_eq_right (fun hc => h (Or.symm hc))]
 
 /-- The characteristic polynomial of `Path n` is the scaled Chebyshev poly. -/
 theorem Path_charpoly_eq_cheby (n : ℕ) :
@@ -742,8 +742,8 @@ private theorem path_adj_mulVec_apply (n : ℕ) (v : Fin (n+1) → ℂ) (i : Fin
   have hadj : (Path n).adj i j = if (i.val + 1 = j.val ∨ j.val + 1 = i.val) then (1:ℂ) else 0 := rfl
   rw [hadj]
   by_cases h : i.val + 1 = j.val ∨ j.val + 1 = i.val
-  · rw [if_pos h, if_pos h, one_mul]
-  · rw [if_neg h, if_neg h, zero_mul]
+  · rw [ite_eq_left h, ite_eq_left h, one_mul]
+  · rw [ite_eq_right h, ite_eq_right h, zero_mul]
 
 /-- `kvec n (k+1) = (Path n).adj *ᵥ kvec n k`. -/
 private theorem kvec_succ (n k : ℕ) :
@@ -764,18 +764,18 @@ private theorem kvec_eq_zero_of_gt (n : ℕ) : ∀ (k : ℕ) (i : Fin (n+1)), k 
     intro i hi
     show ((Path n).adj ^ 0) i (0 : Fin (n+1)) = 0
     rw [pow_zero, Matrix.one_apply]
-    rw [if_neg (by intro h; rw [h] at hi; exact absurd hi (by simp))]
+    rw [ite_eq_right (by intro h; rw [h] at hi; exact absurd hi (by simp))]
   | succ m ih =>
     intro i hi
     rw [kvec_succ, path_adj_mulVec_apply]
     apply Finset.sum_eq_zero
     intro j _
     by_cases h : i.val + 1 = j.val ∨ j.val + 1 = i.val
-    · rw [if_pos h]
+    · rw [ite_eq_left h]
       apply ih
       -- j is a neighbor of i, and i.val > m+1, so j.val > m.
       omega
-    · rw [if_neg h]
+    · rw [ite_eq_right h]
 
 
 /-- **Claim B (unit leading coordinate).**  `kvec n k ⟨k, _⟩ = 1` for `k ≤ n`:
@@ -789,26 +789,26 @@ private theorem kvec_diag (n : ℕ) :
   | zero =>
     intro _
     show ((Path n).adj ^ 0) ⟨0, by omega⟩ (0 : Fin (n+1)) = 1
-    rw [pow_zero, Matrix.one_apply, if_pos (by rfl)]
+    rw [pow_zero, Matrix.one_apply, ite_eq_left (by rfl)]
   | succ m ih =>
     intro hk
     rw [kvec_succ, path_adj_mulVec_apply]
     -- the only nonzero summand is j = ⟨m, _⟩ (the predecessor); it equals 1.
     rw [Finset.sum_eq_single (⟨m, by omega⟩ : Fin (n+1))]
     · -- value at j = ⟨m,_⟩: neighbor of i = ⟨m+1,_⟩, and kvec n m ⟨m⟩ = 1.
-      rw [if_pos (Or.inr rfl)]
+      rw [ite_eq_left (Or.inr rfl)]
       exact ih (by omega)
     · -- every other j gives a zero summand.
       intro j _ hj
       by_cases h : (m+1) + 1 = j.val ∨ j.val + 1 = (m+1)
-      · rw [if_pos h]
+      · rw [ite_eq_left h]
         -- a neighbor j ≠ ⟨m⟩ of ⟨m+1⟩ must have j.val = m+2 > m, so kvec = 0.
         apply kvec_eq_zero_of_gt
         -- j.val = m+2 (since j.val = m would be ⟨m⟩, excluded; j.val+1=m+1 ⇒ j.val=m)
         have hjm : j.val ≠ m := by
           intro hc; apply hj; apply Fin.ext; exact hc
         omega
-      · rw [if_neg h]
+      · rw [ite_eq_right h]
     · intro hc; exact absurd (Finset.mem_univ _) hc
 
 
@@ -841,7 +841,7 @@ the endpoint `0` is a cyclic vector for the path adjacency matrix.  (Upper-trian
 with unit diagonal ⇒ determinant is the product of the diagonal entries `= 1`.) -/
 theorem path_krylov_det (n : ℕ) :
     (krylovMatrix (Path n) (0 : Fin (n+1))).det = 1 := by
-  rw [Matrix.det_of_upperTriangular (path_krylov_blockTriangular n)]
+  rw [Matrix.det_of_isUpperTriangular (path_krylov_blockTriangular n)]
   rw [Finset.prod_eq_one]
   intro i _
   exact path_krylov_diag n i
@@ -906,12 +906,12 @@ theorem path_no_PST_of_ge_three (n : ℕ) (hn : 3 ≤ n) :
     rw [show (0:ℝ) = (0:ℝ) from rfl] at hpst
     unfold IsPST at hpst
     rw [(Path n).evolve_zero, Matrix.one_apply,
-      if_neg (by intro h; have := Fin.val_eq_of_eq h; simp [Fin.last] at this; omega)] at hpst
+      ite_eq_right (by intro h; have := Fin.val_eq_of_eq h; simp [Fin.last] at this; omega)] at hpst
     rw [norm_zero] at hpst
     exact zero_ne_one hpst
   · exact path_no_PST_pos_of_ge_three n hn τ hpos hpst
 
-/-- **`P₄` has NO endpoint PST — PROVEN** (corrected statement; an earlier draft of
+/-- **`P₄` has NO endpoint PST** (corrected statement; an earlier draft of
 this file falsely asserted `P₄` PST at `τ = π/√5`).
 
 The `4×4` path Hamiltonian has spectrum `{±φ, ±1/φ}` with `φ = (1+√5)/2`; the
@@ -931,7 +931,7 @@ theorem path_P4_no_PST :
     ∀ τ : ℝ, ¬ IsPST (Path 3) (0 : Fin 4) (Fin.last 3) τ :=
   path_no_PST_of_ge_three 3 (by norm_num)
 
-/-- **Long-path no-PST — PROVEN (the Godsil PST⇒ratio obstruction, now assembled).**
+/-- **Long-path no-PST (the Godsil PST⇒ratio obstruction, now assembled).**
 For `n ≥ 4` the path eigenvalues `2 cos((k+1)π/(n+2))` are *not* rationally
 commensurable (the number-theoretic core, proved in
 `Graphplay.PST.Cospectrality.pathEigenvalue_not_arithmeticProgression` via Niven),
@@ -1034,7 +1034,7 @@ theorem exp_submatrix_equiv {V W : Type u} [Fintype V] [Fintype W] [DecidableEq 
   have hcont : Continuous (Matrix.reindexAlgEquiv ℂ ℂ e.symm) :=
     LinearMap.continuous_of_finiteDimensional (Matrix.reindexAlgEquiv ℂ ℂ e.symm).toLinearMap
   have hsm : ∀ X : Matrix V V ℂ, X.submatrix e e = (Matrix.reindexAlgEquiv ℂ ℂ e.symm) X := by
-    intro X; rw [Matrix.reindexAlgEquiv_apply, Matrix.reindex_apply, Equiv.symm_symm]
+    intro X; simp only [Matrix.coe_reindexAlgEquiv, Matrix.reindex_apply, Equiv.symm_symm]
   rw [hsm M, hsm (NormedSpace.exp M)]
   exact (NormedSpace.map_exp (Matrix.reindexAlgEquiv ℂ ℂ e.symm) hcont M).symm
 
@@ -1079,7 +1079,7 @@ theorem isPST_exists_Path_iff (n : ℕ) (hn : 1 ≤ n) :
   constructor
   · rintro ⟨τ, hpst⟩
     by_contra hcon
-    push_neg at hcon
+    push Not at hcon
     obtain ⟨h1, h2⟩ := hcon
     -- `n ≥ 1`, `n ≠ 1`, `n ≠ 2` ⇒ `n ≥ 3`, so no PST.
     exact path_no_PST_of_ge_three n (by omega) τ hpst
@@ -1092,7 +1092,7 @@ admits endpoint-to-endpoint PST between `pathLeft` (`= 0`) and `pathRight`
 (`= n - 1`) at some time iff `n ∈ {2, 3}`.
 
 This is the relocated and now-**closed** statement of the former
-`Graphplay.PST.isPST_exists_path_iff` sorry: `pathGraph n` and `Path (n-1)` have
+`Graphplay.PST.isPST_exists_path_iff`: `pathGraph n` and `Path (n-1)` have
 equal adjacency (both are the 0/1 nearest-neighbour matrix on `Fin n`), their
 endpoints `pathLeft`/`pathRight` coincide with `0`/`Fin.last (n-1)`, and the
 classification then transports across `isPST_congr_adj` from `isPST_exists_Path_iff`.
@@ -1143,12 +1143,12 @@ noncomputable def WeightedPath (n : ℕ) (J : Fin n → ℝ) :
     by_cases h1 : k.val + 1 = l.val
     · -- `k+1 = l`: both entries equal `J⟨k⟩`.
       have hne : ¬ l.val + 1 = k.val := by omega
-      rw [dif_pos h1, dif_neg hne, dif_pos h1]; simp
+      rw [dite_eq_left h1, dite_eq_right hne, dite_eq_left h1]; simp
     · by_cases h2 : l.val + 1 = k.val
       · -- `l+1 = k`: both entries equal `J⟨l⟩`.
-        rw [dif_pos h2, dif_neg h1, dif_pos h2]; simp
+        rw [dite_eq_left h2, dite_eq_right h1, dite_eq_left h2]; simp
       · -- neither: both entries are `0`.
-        rw [dif_neg h2, dif_neg h1, dif_neg h1, dif_neg h2]; simp
+        rw [dite_eq_right h2, dite_eq_right h1, dite_eq_right h1, dite_eq_right h2]; simp
   loopless := by
     intro v
     -- `v.val + 1 = v.val` is impossible; `v.val + 1 = v.val` likewise.
@@ -1188,7 +1188,7 @@ class CLWPathPST : Prop where
 couplings `J_k = √(k(n - k + 1))` exhibits PST between the two endpoints `0` and
 `n` at time `τ = π / 2`, for every `n ≥ 1`.  Axiom-clean and honestly conditional
 on the cited external `[CLWPathPST]` (arXiv:quant-ph/0411020, Thm 1). -/
-theorem weightedPath_PST [h : CLWPathPST] (n : ℕ) (hn : 1 ≤ n) :
+theorem weightedPath_PST (h : CLWPathPST) (n : ℕ) (hn : 1 ≤ n) :
     IsPST (CLWPath n) (0 : Fin (n + 1)) (Fin.last n) (Real.pi / 2) :=
   h.pst n hn
 
@@ -1197,9 +1197,9 @@ theorem weightedPath_PST [h : CLWPathPST] (n : ℕ) (hn : 1 ≤ n) :
 More generally *any* mirror-symmetric coupling profile whose single-excitation
 spectrum has integer commensurable gaps yields PST (Karbach–Stolze 2005, Yung
 2006); here specialized to CLW. -/
-theorem weightedPath_PST_modulus_eq_one [CLWPathPST] (n : ℕ) (hn : 1 ≤ n) :
+theorem weightedPath_PST_modulus_eq_one (h : CLWPathPST) (n : ℕ) (hn : 1 ≤ n) :
     ‖(CLWPath n).evolve (Real.pi / 2) 0 (Fin.last n)‖ = 1 :=
-  weightedPath_PST n hn
+  weightedPath_PST h n hn
 
 /-! ## Convenience aliases -/
 
@@ -1232,7 +1232,8 @@ def WeightedPath.adjMatrixℚ (n : ℕ) (J : Fin n → ℚ) :
 example : (Path.adjMatrixℚ 4) ⟨0, by decide⟩ ⟨1, by decide⟩ = 1 := by decide
 
 /-- Smoke test: `Path 4` is loopless (zero diagonal). -/
-example : Matrix.trace (Path.adjMatrixℚ 4) = 0 := by native_decide
+example : Matrix.trace (Path.adjMatrixℚ 4) = 0 := by
+  simp [Matrix.trace, Matrix.diag, Path.adjMatrixℚ]
 
 #eval (Path.adjMatrixℚ 4) ⟨0, by decide⟩ ⟨1, by decide⟩
 #eval Matrix.trace (Path.adjMatrixℚ 4)

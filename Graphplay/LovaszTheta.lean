@@ -57,9 +57,9 @@ import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.PosDef
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Combinatorics.SimpleGraph.Clique
-import Mathlib.Combinatorics.SimpleGraph.Coloring.VertexColoring
-import Mathlib.Data.Real.Basic
-import Mathlib.Data.Real.StarOrdered
+import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
+import Mathlib.Basic.Real.Basic
+import Mathlib.Algebra.Order.Star.Real
 import Mathlib.Analysis.InnerProductSpace.Basic
 import Mathlib.Analysis.Matrix.Spectrum
 import Mathlib.Combinatorics.SimpleGraph.LapMatrix
@@ -211,7 +211,7 @@ theorem one_le_lovaszTheta
       have hge := hPSD.dotProduct_mulVec_nonneg w
       -- evaluate the quadratic form
       have heval : (star w) ⬝ᵥ (X *ᵥ w) = X i i + X j j - 2 * X i j := by
-        have hstar : star w = w := by rw [hw]; simp [star_sub]
+        have hstar : star w = w := by rw [hw]; simp
         rw [hstar, hw]
         simp only [sub_dotProduct, single_dotProduct, Matrix.mulVec_sub,
           Matrix.mulVec_single_one, Pi.sub_apply, Matrix.col_apply, one_mul]
@@ -269,7 +269,7 @@ theorem lovaszTheta_le_card
       set w : V → ℝ := Pi.single i (1:ℝ) - Pi.single j (1:ℝ) with hw
       have hge := hPSD.dotProduct_mulVec_nonneg w
       have heval : (star w) ⬝ᵥ (X *ᵥ w) = X i i + X j j - 2 * X i j := by
-        have hstar : star w = w := by rw [hw]; simp [star_sub]
+        have hstar : star w = w := by rw [hw]; simp
         rw [hstar, hw]
         simp only [sub_dotProduct, single_dotProduct, Matrix.mulVec_sub,
           Matrix.mulVec_single_one, Pi.sub_apply, Matrix.col_apply, one_mul]
@@ -489,7 +489,7 @@ hypotheses (`hweak`, `hslater`), exactly as the sibling
 facts about the real Lovász SDP, not derivable in this file without re-deriving
 the very identity.  Given them, the equality `lovaszTheta G = sInf D` follows
 by bridging both sides to the abstract `⨆/⨅` of `strong_duality`. -/
-theorem lovaszTheta_eq_dualSDP [LovaszSDPDuality]
+theorem lovaszTheta_eq_dualSDP
     {V : Type} [Fintype V] [DecidableEq V] [Nonempty V]
     (G : SimpleGraph V) [DecidableRel G.Adj]
     (hweak : ∀ (X : {X : Matrix V V ℝ // lovaszThetaFeasible G X})
@@ -499,8 +499,8 @@ theorem lovaszTheta_eq_dualSDP [LovaszSDPDuality]
         ∃ (X : {X : Matrix V V ℝ // lovaszThetaFeasible G X})
           (M : {M : Matrix V V ℝ // lovaszDualFeasible G M}),
           lovaszDualObjective M.2.1 - (∑ i, ∑ j, X.1 i j) < ε)
-    (hPne : Nonempty {X : Matrix V V ℝ // lovaszThetaFeasible G X})
-    (hDne : Nonempty {M : Matrix V V ℝ // lovaszDualFeasible G M}) :
+    (_hPne : Nonempty {X : Matrix V V ℝ // lovaszThetaFeasible G X})
+    (_hDne : Nonempty {M : Matrix V V ℝ // lovaszDualFeasible G M}) :
     lovaszTheta G = sInf
       { v : ℝ | ∃ M : Matrix V V ℝ, ∃ hM : lovaszDualFeasible G M,
           v = lovaszDualObjective hM.1 } := by
@@ -672,7 +672,7 @@ theorem alpha_le_lovaszTheta
     · -- empty vertex type: feasible set forces trace 1 = 0, contradiction, so set empty
       have hempty : { v : ℝ | ∃ X : Matrix V V ℝ, lovaszThetaFeasible G X ∧
           v = ∑ i, ∑ j, X i j } = ∅ := by
-        ext v; simp only [Set.mem_setOf_eq, Set.mem_empty_iff_false, iff_false]
+        ext v; simp only [Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
         rintro ⟨X, ⟨_, _, htr, _⟩, _⟩
         simp only [Finset.univ_eq_empty, Finset.sum_empty] at htr
         exact one_ne_zero htr.symm
@@ -1075,39 +1075,226 @@ theorem EquitablePartition.discrete_toWeighted_quotientLTGraph_eq
     exact ⟨G.ne_of_adj hadj, Or.inl ((hQne i j).mpr hadj)⟩
 
 /-- **Equitable-quotient monotonicity interface for `ϑ`** (Bachman–Tamon
-arXiv:1108.0339, §4).  The external `cellInflate`-feasibility-lift
-content: a feasible `X̃` for the quotient `G/P` lifts, via the block-diagonal
-`cellInflate` map (normalised by the cell count), to a feasible point for `G`
-with the same objective — so `ϑ(G/P) ≤ ϑ(G)`, and equitable coarsening can only
-decrease (or preserve) the LT number.  The lift preserves PSD, scales the trace
-by the cell count, and vanishes on edges of `G` via the branching condition.
-
-`Prop`-valued typeclass assumption: no instance (the
-`cellInflate` feasibility-lift argument is deep, not in Mathlib, and has no other
-assigned interface).  Local class. -/
+arXiv:1108.0339, §4).  When every cell of an equitable partition `P` is nonempty
+(`∀ i, 0 < P.cellCard i` — essential, since empty cells would add isolated
+vertices to `I` and inflate `ϑ(G/P)` past `ϑ(G)`), any Lovász-`ϑ` feasible matrix
+`X̃` on the quotient `G/P` lifts via a section embedding `E : Matrix V I ℝ`
+(`X = E X̃ Eᵀ`) to a feasible matrix on `G` with identical objective, yielding
+`ϑ(G/P) ≤ ϑ(G)` unconditionally (`instLovaszEquitableQuotientMonotone`). -/
 class LovaszEquitableQuotientMonotone
     {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
     (G : SimpleGraph V) [DecidableRel G.Adj]
     (P : EquitablePartition (SimpleGraph.toWeighted G) I)
     [DecidableRel P.quotientLTGraph.Adj] : Prop where
-  /-- `ϑ` of the quotient graph lower-bounds `ϑ` of the original
-  (Bachman–Tamon §4 cellInflate lift). -/
-  quotient_le : lovaszTheta P.quotientLTGraph ≤ lovaszTheta G
+  /-- `ϑ` of the quotient graph lower-bounds `ϑ` of the host whenever all cells
+  are nonempty. -/
+  quotient_le : (∀ i, 0 < P.cellCard i) → lovaszTheta P.quotientLTGraph ≤ lovaszTheta G
+
+/-- **Unconditional proof of `LovaszEquitableQuotientMonotone`.**
+Given `hne : ∀ i, 0 < P.cellCard i`, pick a representative `r i ∈ C_i` for each
+cell (`P.cells (r i) = i`, so `r : I → V` is injective) and define `E u i = 1`
+if `u = r i` else `0`.  For any feasible `X̃` on `P.quotientLTGraph`, the
+congruent lift `X = E * X̃ * Eᴴ` is Hermitian PSD (`mul_mul_conjTranspose_same`),
+has unit trace and unchanged total sum by injectivity of `r`, and vanishes on
+every host edge `G.Adj u v` because `G.Adj (r i) (r j)` forces a positive
+branching weight `P.quotient i j ≥ 1 ≠ 0` and `i ≠ j`, hence `P.quotientLTGraph.Adj i j`. -/
+instance instLovaszEquitableQuotientMonotone
+    {V : Type u} [Fintype V] [DecidableEq V]
+    {I : Type v} [Fintype I] [DecidableEq I]
+    (G : SimpleGraph V) [DecidableRel G.Adj]
+    (P : EquitablePartition (SimpleGraph.toWeighted G) I)
+    [DecidableRel P.quotientLTGraph.Adj] :
+    LovaszEquitableQuotientMonotone G P where
+  quotient_le hne := by
+    classical
+    have hex : ∀ i : I, ∃ w : V, P.cells w = i := by
+      intro i
+      have hpos : 0 < (Finset.univ.filter (fun w : V => P.cells w = i)).card := by
+        have h := hne i
+        unfold EquitablePartition.cellCard at h
+        exact_mod_cast h
+      obtain ⟨w, hw⟩ := Finset.card_pos.mp hpos
+      exact ⟨w, (Finset.mem_filter.mp hw).2⟩
+    let r : I → V := fun i => (hex i).choose
+    have hr : ∀ i : I, P.cells (r i) = i := fun i => (hex i).choose_spec
+    have hr_inj : Function.Injective r := by
+      intro i j hij
+      calc i = P.cells (r i) := (hr i).symm
+        _ = P.cells (r j) := by rw [hij]
+        _ = j := hr j
+    set SI : Set ℝ :=
+      { v : ℝ | ∃ X : Matrix I I ℝ, lovaszThetaFeasible P.quotientLTGraph X ∧
+          v = ∑ i, ∑ j, X i j }
+    set SV : Set ℝ :=
+      { v : ℝ | ∃ X : Matrix V V ℝ, lovaszThetaFeasible G X ∧
+          v = ∑ u, ∑ w, X u w }
+    by_cases hI : Nonempty I
+    · have hV : Nonempty V := ⟨r hI.some⟩
+      have hSI_ne : SI.Nonempty := by
+        obtain ⟨X0, hX0⟩ := lovaszThetaFeasible_nonempty P.quotientLTGraph
+        exact ⟨∑ i, ∑ j, X0 i j, X0, hX0, rfl⟩
+      have hSV_bdd : BddAbove SV := by
+        refine ⟨(Fintype.card V : ℝ), ?_⟩
+        rintro val ⟨X, ⟨hHerm, hPSD, htr, _⟩, rfl⟩
+        have hsymm : ∀ u w, X w u = X u w := fun u w => by
+          have := hHerm.apply w u
+          simpa [Matrix.conjTranspose_apply] using this.symm
+        have hentry : ∀ u w, X u w ≤ (X u u + X w w) / 2 := by
+          intro u w
+          set vec : V → ℝ := Pi.single u (1 : ℝ) - Pi.single w (1 : ℝ) with hvec
+          have hge := hPSD.dotProduct_mulVec_nonneg vec
+          have heval : (star vec) ⬝ᵥ (X *ᵥ vec) = X u u + X w w - 2 * X u w := by
+            have hstar : star vec = vec := by rw [hvec]; simp
+            rw [hstar, hvec]
+            simp only [sub_dotProduct, single_dotProduct, Matrix.mulVec_sub,
+              Matrix.mulVec_single_one, Pi.sub_apply, Matrix.col_apply, one_mul]
+            rw [hsymm u w]
+            ring
+          rw [heval] at hge
+          linarith
+        calc ∑ u, ∑ w, X u w
+            ≤ ∑ u, ∑ w, (X u u + X w w) / 2 :=
+              Finset.sum_le_sum fun u _ => Finset.sum_le_sum fun w _ => hentry u w
+          _ = (Fintype.card V : ℝ) := by
+              have hsplit : ∀ u, ∑ w, (X u u + X w w) / 2
+                  = (Fintype.card V : ℝ) * (X u u) / 2 + (1 / 2) := by
+                intro u
+                simp only [add_div, Finset.sum_add_distrib, Finset.sum_const,
+                  Finset.card_univ, nsmul_eq_mul]
+                rw [← Finset.sum_div, htr]
+                ring
+              rw [Finset.sum_congr rfl fun u _ => hsplit u, Finset.sum_add_distrib,
+                Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+              have hsum2 : ∑ u, (Fintype.card V : ℝ) * X u u / 2
+                  = (Fintype.card V : ℝ) / 2 := by
+                rw [show (fun u => (Fintype.card V : ℝ) * X u u / 2)
+                      = (fun u => (Fintype.card V : ℝ) / 2 * X u u) from
+                    funext fun u => by ring]
+                rw [← Finset.mul_sum, htr, mul_one]
+              rw [hsum2]
+              ring
+      have hsub : SI ⊆ SV := by
+        rintro val ⟨Xt, ⟨hHt, hPSDt, htrt, hedget⟩, rfl⟩
+        let E : Matrix V I ℝ := Matrix.of fun u i => if u = r i then 1 else 0
+        let X : Matrix V V ℝ := E * Xt * Eᴴ
+        have hX_apply : ∀ u w : V,
+            X u w = ∑ i : I, ∑ j : I, if u = r i ∧ w = r j then Xt i j else 0 := by
+          intro u w
+          dsimp only [X]
+          rw [Matrix.mul_apply]
+          have h1 : ∀ j : I, (E * Xt) u j * Eᴴ j w =
+              ∑ i : I, (if u = r i ∧ w = r j then Xt i j else 0) := by
+            intro j
+            rw [Matrix.mul_apply, Finset.sum_mul]
+            apply Finset.sum_congr rfl
+            intro i _
+            by_cases hu : u = r i <;> by_cases hw : w = r j <;>
+              simp [E, Matrix.conjTranspose_apply, hu, hw]
+          rw [Finset.sum_congr rfl fun j _ => h1 j, Finset.sum_comm]
+        have hX_psd : X.PosSemidef := hPSDt.mul_mul_conjTranspose_same E
+        have hX_herm : X.IsHermitian := hX_psd.isHermitian
+        have hX_tr : ∑ u : V, X u u = 1 := by
+          simp_rw [hX_apply]
+          rw [Finset.sum_comm]
+          have hdiag_i : ∀ i : I,
+              (∑ x : V, ∑ j : I, if x = r i ∧ x = r j then Xt i j else 0) = Xt i i := by
+            intro i
+            rw [Finset.sum_comm, Finset.sum_eq_single i]
+            · simp
+            · intro j _ hji
+              apply Finset.sum_eq_zero
+              intro x _
+              have hne_r : r i ≠ r j := fun h => hji (hr_inj h.symm)
+              by_cases hxi : x = r i
+              · subst hxi; simp [hne_r]
+              · simp [hxi]
+            · intro hi; exact absurd (Finset.mem_univ i) hi
+          rw [Finset.sum_congr rfl fun i _ => hdiag_i i, htrt]
+        have hX_edge : ∀ u w : V, G.Adj u w → X u w = 0 := by
+          intro u w hadj
+          rw [hX_apply]
+          apply Finset.sum_eq_zero; intro i _
+          apply Finset.sum_eq_zero; intro j _
+          by_cases huv : u = r i ∧ w = r j
+          · rcases huv with ⟨hu, hw⟩
+            subst hu; subst hw
+            simp only [and_self, ↓reduceIte]
+            have hij : i ≠ j := fun h => G.ne_of_adj hadj (by rw [h])
+            have hQij : P.quotient i j ≠ 0 := by
+              rw [P.quotient_apply i j (r i) (hr i)]
+              unfold EquitablePartition.branching
+              intro hzero
+              have hre0 : (∑ z : V, if P.cells z = j then
+                  (SimpleGraph.toWeighted G).adj (r i) z else 0).re = 0 := by
+                rw [hzero]; rfl
+              rw [Complex.re_sum] at hre0
+              have hnonneg : ∀ z ∈ (Finset.univ : Finset V),
+                  0 ≤ (if P.cells z = j then (SimpleGraph.toWeighted G).adj (r i) z else 0).re := by
+                intro z _
+                by_cases hzj : P.cells z = j <;>
+                  by_cases hadjz : G.Adj (r i) z <;>
+                  simp [SimpleGraph.toWeighted, SimpleGraph.adjMatrix_apply, hzj, hadjz]
+              have hle1 : (1 : ℝ) ≤ ∑ z : V,
+                  (if P.cells z = j then (SimpleGraph.toWeighted G).adj (r i) z else 0).re := by
+                calc (1 : ℝ)
+                    = (if P.cells (r j) = j then
+                        (SimpleGraph.toWeighted G).adj (r i) (r j) else 0).re := by
+                      simp [hr j, SimpleGraph.toWeighted, SimpleGraph.adjMatrix_apply, hadj]
+                  _ ≤ _ := Finset.single_le_sum hnonneg (Finset.mem_univ (r j))
+              linarith
+            exact hedget i j ⟨hij, Or.inl hQij⟩
+          · exact ite_eq_right_iff.mpr fun h => absurd h huv
+        have hX_obj : ∑ i : I, ∑ j : I, Xt i j = ∑ u : V, ∑ w : V, X u w := by
+          simp_rw [hX_apply]
+          have h1 : ∀ u : V, (∑ w : V, ∑ i : I, ∑ j : I,
+              if u = r i ∧ w = r j then Xt i j else 0) =
+              ∑ i : I, ∑ j : I, ∑ w : V,
+              if u = r i ∧ w = r j then Xt i j else 0 := by
+            intro u
+            rw [Finset.sum_comm]
+            apply Finset.sum_congr rfl; intro i _
+            rw [Finset.sum_comm]
+          rw [Finset.sum_congr rfl fun u _ => h1 u, Finset.sum_comm]
+          apply Finset.sum_congr rfl; intro i _
+          rw [Finset.sum_comm]
+          apply Finset.sum_congr rfl; intro j _
+          symm
+          rw [Finset.sum_eq_single (r i)]
+          · rw [Finset.sum_eq_single (r j)]
+            · simp
+            · intro w _ hw; simp [hw]
+            · intro hw; exact absurd (Finset.mem_univ (r j)) hw
+          · intro u _ hu
+            apply Finset.sum_eq_zero; intro w _; simp [hu]
+          · intro hu; exact absurd (Finset.mem_univ (r i)) hu
+        exact ⟨X, ⟨hX_herm, hX_psd, hX_tr, hX_edge⟩, hX_obj⟩
+      exact csSup_le_csSup hSV_bdd hSI_ne hsub
+    · have : IsEmpty I := not_nonempty_iff.mp hI
+      have : IsEmpty V := ⟨fun v => isEmptyElim (P.cells v)⟩
+      have hSI_emp : SI = ∅ := by
+        ext val; simp only [SI, Set.mem_empty_iff_false, iff_false]
+        rintro ⟨X, ⟨_, _, htr, _⟩, _⟩
+        simp at htr
+      have hSV_emp : SV = ∅ := by
+        ext val; simp only [SV, Set.mem_empty_iff_false, iff_false]
+        rintro ⟨X, ⟨_, _, htr, _⟩, _⟩
+        simp at htr
+      unfold lovaszTheta
+      change sSup SI ≤ sSup SV
+      rw [hSI_emp, hSV_emp]
 
 /-- The bridge: `ϑ` of the quotient graph lower-bounds `ϑ` of the
-original.  Equivalently, equitable coarsening can only *decrease* (or
-preserve) the LT number (Bachman–Tamon arXiv:1108.0339 Thm 4.1).  Conditional
-theorem via `[LovaszEquitableQuotientMonotone G P]`. -/
+original whenever every cell is nonempty (Bachman–Tamon arXiv:1108.0339 Thm 4.1). -/
 theorem lovaszTheta_via_equitable_partition
     {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
     (G : SimpleGraph V) [DecidableRel G.Adj]
     (P : EquitablePartition (SimpleGraph.toWeighted G) I)
     [DecidableRel P.quotientLTGraph.Adj]
-    [h : LovaszEquitableQuotientMonotone G P] :
+    (hne : ∀ i, 0 < P.cellCard i) :
     lovaszTheta P.quotientLTGraph ≤ lovaszTheta G :=
-  h.quotient_le
+  LovaszEquitableQuotientMonotone.quotient_le hne
 
 /-! ## Bridge to quantum chromatic numbers (Tower 3)
 

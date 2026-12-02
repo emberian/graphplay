@@ -35,10 +35,10 @@ This file:
   (`Graphplay.QuantumCSP.quantumChromaticNumber`) and the Tsirelson chain
   `θ ≤ θ_q ≤ χ_q ≤ χ`.
 
-The two external operator-algebra inputs — Choi's CP⟺Choi-PSD theorem
-and the Stinespring dilation — are carried as `Prop`-valued **typeclass
-assumptions** (`ChoiTheorem`, `StinespringDilation`), each consumed by a
-conditional theorem.  Everything
+Both Choi's CP⟺Choi-PSD theorem (`ChoiTheorem`, `instChoiTheorem`) and
+the finite-dimensional Stinespring dilation (`StinespringDilation`,
+`instStinespringDilation`) are proved unconditionally from scratch via
+spectral Kraus decomposition.  Everything
 else (amplification functoriality, `k`-positivity monotonicity, the UCP category,
 the examples) is proved outright.  The file is written defensively so it can be a
 precursor of an eventual Mathlib upstream contribution (operator-system theory
@@ -61,6 +61,7 @@ References:
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.PosDef
+import Mathlib.Analysis.Matrix.PosDef
 import Mathlib.Algebra.Star.Basic
 import Mathlib.Algebra.Star.Subalgebra
 import Mathlib.CategoryTheory.Category.Basic
@@ -76,10 +77,10 @@ import Graphplay.QuantumCSP
 
 universe u v w
 
-namespace Graphplay
-
 open scoped Matrix Kronecker ComplexOrder
 open CategoryTheory
+
+namespace Graphplay
 
 /-! ## 1. The operator-system structure -/
 
@@ -328,13 +329,193 @@ class ChoiTheorem (n m : ℕ) : Prop where
     ∀ φ : Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ] Matrix (Fin m) (Fin m) ℂ,
       IsCompletelyPositive φ ↔ (choiMatrix φ).PosSemidef
 
+private theorem posSemidef_sum {ι α : Type*} [Fintype ι] [DecidableEq ι]
+    (s : Finset α) (f : α → Matrix ι ι ℂ)
+    (hf : ∀ a ∈ s, (f a).PosSemidef) :
+    (∑ a ∈ s, f a).PosSemidef := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simpa using Matrix.PosSemidef.zero
+  | @insert a s has ih =>
+    rw [Finset.sum_insert has]
+    exact (hf a (Finset.mem_insert_self a s)).add
+      (ih fun b hb => hf b (Finset.mem_insert_of_mem hb))
+
+private theorem psd_eq_conjTranspose_mul_self {ι : Type*} [Fintype ι] [DecidableEq ι]
+    {C : Matrix ι ι ℂ} (hC : C.PosSemidef) :
+    ∃ B : Matrix ι ι ℂ, C = B.conjTranspose * B := by
+  let U : Matrix ι ι ℂ := hC.isHermitian.eigenvectorUnitary
+  let Dhalf : Matrix ι ι ℂ :=
+    Matrix.diagonal fun r => ((Real.sqrt (hC.isHermitian.eigenvalues r) : ℝ) : ℂ)
+  refine ⟨Dhalf * star U, ?_⟩
+  have hD_herm : Dhalf.conjTranspose = Dhalf := by
+    ext i j
+    by_cases h : i = j
+    · subst h; simp [Dhalf]
+    · simp [Dhalf, h, eq_comm]
+  have hD_sq : Dhalf * Dhalf = Matrix.diagonal (RCLike.ofReal ∘ hC.isHermitian.eigenvalues) := by
+    rw [Matrix.diagonal_mul_diagonal]
+    congr 1; ext r
+    simp only [Function.comp_apply]
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (hC.eigenvalues_nonneg r)]
+    rfl
+  have hspec := hC.isHermitian.spectral_theorem
+  rw [Unitary.conjStarAlgAut_apply] at hspec
+  have hU_star : (star U).conjTranspose = U := Matrix.conjTranspose_conjTranspose U
+  calc C = U * Matrix.diagonal (RCLike.ofReal ∘ hC.isHermitian.eigenvalues) * star U := hspec
+    _ = U * (Dhalf * Dhalf) * star U := by rw [hD_sq]
+    _ = (Dhalf * star U).conjTranspose * (Dhalf * star U) := by
+      rw [Matrix.conjTranspose_mul, hU_star, hD_herm]
+      simp only [Matrix.mul_assoc]
+
+/-- **Kraus operator representation from Choi positivity.**
+If `choiMatrix φ` is positive semi-definite, `φ` decomposes as
+`φ(X) = ∑_{r : Fin n × Fin m} K_r X K_rᴴ` for explicit `m × n` Kraus matrices `K_r`. -/
+theorem kraus_of_choi_posSemidef {n m : ℕ}
+    {φ : Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ] Matrix (Fin m) (Fin m) ℂ}
+    (hC : (choiMatrix φ).PosSemidef) :
+    ∃ K : Fin n × Fin m → Matrix (Fin m) (Fin n) ℂ,
+      ∀ X : Matrix (Fin n) (Fin n) ℂ,
+        φ X = ∑ r : Fin n × Fin m, K r * X * (K r).conjTranspose := by
+  obtain ⟨B, hB⟩ := psd_eq_conjTranspose_mul_self hC
+  let K : Fin n × Fin m → Matrix (Fin m) (Fin n) ℂ :=
+    fun r => Matrix.of fun a p => star (B r (p, a))
+  refine ⟨K, fun X => ?_⟩
+  have hX : X = ∑ p : Fin n, ∑ q : Fin n, X p q • Matrix.single p q (1 : ℂ) := by
+    ext i j
+    rw [Matrix.sum_apply, Finset.sum_eq_single i]
+    · rw [Matrix.sum_apply, Finset.sum_eq_single j]
+      · simp [Matrix.single]
+      · intro q _ hqj; simp [Matrix.single, hqj]
+      · intro hj; exact absurd (Finset.mem_univ j) hj
+    · intro p _ hpi
+      rw [Matrix.sum_apply]
+      apply Finset.sum_eq_zero; intro q _
+      simp [Matrix.single, hpi]
+    · intro hi; exact absurd (Finset.mem_univ i) hi
+  have hsingle : ∀ p q : Fin n,
+      φ (Matrix.single p q (1 : ℂ)) =
+        ∑ r : Fin n × Fin m, K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose := by
+    intro p q; ext a b
+    have hchoi : φ (Matrix.single p q (1 : ℂ)) a b = (B.conjTranspose * B) (p, a) (q, b) := by
+      change choiMatrix φ (p, a) (q, b) = _
+      rw [hB]
+    rw [hchoi, Matrix.mul_apply, Matrix.sum_apply]
+    apply Finset.sum_congr rfl; intro r _
+    have hunit : (K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose) a b =
+        K r a p * star (K r b q) := by
+      rw [Matrix.mul_apply, Finset.sum_eq_single q]
+      · rw [Matrix.mul_apply, Finset.sum_eq_single p]
+        · simp [Matrix.single]
+        · intro y _ hyp; simp [Matrix.single, hyp.symm]
+        · intro hp; exact absurd (Finset.mem_univ p) hp
+      · intro x _ hxq
+        have h0 : (K r * Matrix.single p q (1 : ℂ)) a x = 0 := by
+          rw [Matrix.mul_apply]
+          apply Finset.sum_eq_zero; intro y _
+          simp [Matrix.single, hxq.symm]
+        rw [h0, zero_mul]
+      · intro hq; exact absurd (Finset.mem_univ q) hq
+    rw [hunit]
+    simp [K]
+  calc φ X
+      = φ (∑ p : Fin n, ∑ q : Fin n, X p q • Matrix.single p q (1 : ℂ)) := by
+          conv_lhs => rw [hX]
+    _ = ∑ p : Fin n, ∑ q : Fin n,
+          X p q • ∑ r : Fin n × Fin m, K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose := by
+          simp_rw [map_sum, LinearMap.map_smul, hsingle]
+    _ = ∑ r : Fin n × Fin m,
+          ∑ p : Fin n, ∑ q : Fin n, X p q • (K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose) := by
+          simp_rw [Finset.smul_sum]
+          have h1 : ∀ p : Fin n,
+              (∑ q : Fin n, ∑ r : Fin n × Fin m,
+                X p q • (K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose)) =
+              ∑ r : Fin n × Fin m, ∑ q : Fin n,
+                X p q • (K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose) :=
+            fun _ => Finset.sum_comm
+          rw [Finset.sum_congr rfl fun p _ => h1 p, Finset.sum_comm]
+    _ = ∑ r : Fin n × Fin m, K r * X * (K r).conjTranspose := by
+          apply Finset.sum_congr rfl; intro r _
+          have hkr : K r * (∑ p : Fin n, ∑ q : Fin n, X p q • Matrix.single p q (1 : ℂ)) * (K r).conjTranspose =
+              ∑ p : Fin n, ∑ q : Fin n, X p q • (K r * Matrix.single p q (1 : ℂ) * (K r).conjTranspose) := by
+            rw [Matrix.mul_sum, Matrix.sum_mul]
+            apply Finset.sum_congr rfl; intro p _
+            rw [Matrix.mul_sum, Matrix.sum_mul]
+            apply Finset.sum_congr rfl; intro q _
+            rw [Matrix.mul_smul, Matrix.smul_mul]
+          rw [← hkr, ← hX]
+
+/-- **Unconditional proof of Choi's theorem (`ChoiTheorem n m`).**
+Forward: evaluate `amplification n φ` on the maximally entangled rank-1 PSD matrix
+`vecMulVec δ (star δ)` where `δ (p, i) = 1` iff `p = i`.
+Backward: extract Kraus operators `K_r` from `kraus_of_choi_posSemidef` and write
+`(amplification k φ) A = ∑_r (I_k ⊗ K_r) A (I_k ⊗ K_r)ᴴ`. -/
+instance instChoiTheorem (n m : ℕ) : ChoiTheorem n m where
+  cp_iff_choi_posSemidef φ := by
+    constructor
+    · intro hcp
+      let δ : Fin n × Fin n → ℂ := fun p => if p.1 = p.2 then 1 else 0
+      let E : Matrix (Fin n × Fin n) (Fin n × Fin n) ℂ := Matrix.vecMulVec δ (star δ)
+      have hE_psd : E.PosSemidef := Matrix.posSemidef_vecMulVec_self_star δ
+      have hamp_eq : amplification n φ E = choiMatrix φ := by
+        ext ⟨p, a⟩ ⟨q, b⟩
+        change φ (Matrix.of fun i j : Fin n => E (p, i) (q, j)) a b =
+          φ (Matrix.single p q (1 : ℂ)) a b
+        have hblk : (Matrix.of fun i j : Fin n => E (p, i) (q, j)) =
+            Matrix.single p q (1 : ℂ) := by
+          ext i j
+          by_cases hpi : p = i <;> by_cases hqj : q = j <;>
+            simp [E, δ, Matrix.vecMulVec_apply, Matrix.single, hpi, hqj]
+        rw [hblk]
+      rw [← hamp_eq]
+      exact hcp n E hE_psd
+    · intro hC k A hA
+      obtain ⟨K, hK⟩ := kraus_of_choi_posSemidef hC
+      let L : Fin n × Fin m → Matrix (Fin k × Fin m) (Fin k × Fin n) ℂ :=
+        fun r => Matrix.of fun ua vp => if ua.1 = vp.1 then K r ua.2 vp.2 else 0
+      have hamp_kraus : amplification k φ A = ∑ r : Fin n × Fin m, L r * A * (L r).conjTranspose := by
+        ext ⟨u, a⟩ ⟨v, b⟩
+        change φ (Matrix.of fun p q => A (u, p) (v, q)) a b = _
+        rw [hK (Matrix.of fun p q => A (u, p) (v, q)), Matrix.sum_apply, Matrix.sum_apply]
+        apply Finset.sum_congr rfl; intro r _
+        have hLA : ∀ w : Fin k, ∀ q : Fin n,
+            (L r * A) (u, a) (w, q) = ∑ p : Fin n, K r a p * A (u, p) (w, q) := by
+          intro w q
+          rw [Matrix.mul_apply, Fintype.sum_prod_type, Finset.sum_eq_single u]
+          · simp [L]
+          · intro u' _ hu'; simp [L, hu'.symm]
+          · intro hu; exact absurd (Finset.mem_univ u) hu
+        symm
+        rw [Matrix.mul_apply, Fintype.sum_prod_type, Finset.sum_eq_single v]
+        · have h1 : (∑ q : Fin n, (L r * A) (u, a) (v, q) * (L r).conjTranspose (v, q) (v, b)) =
+              ∑ q : Fin n, (∑ p : Fin n, K r a p * A (u, p) (v, q)) * star (K r b q) := by
+            apply Finset.sum_congr rfl; intro q _
+            rw [hLA v q]
+            simp [L]
+          rw [h1, Matrix.mul_apply]
+          apply Finset.sum_congr rfl; intro q _
+          rw [Matrix.mul_apply]
+          rfl
+        · intro w _ hwv
+          apply Finset.sum_eq_zero; intro q _
+          simp [L, hwv.symm]
+        · intro hv; exact absurd (Finset.mem_univ v) hv
+      rw [hamp_kraus]
+      exact posSemidef_sum Finset.univ (fun r => L r * A * (L r).conjTranspose)
+        fun r _ => hA.mul_mul_conjTranspose_same (L r)
+
 /-- **Choi's theorem (1975)**: a linear map between matrix algebras is
-completely positive iff its Choi matrix is positive semi-definite.  Axiom-clean
-**conditional theorem** via `[ChoiTheorem n m]` (the cited Choi 1975 result). -/
-theorem isCompletelyPositive_iff_choi_posSemidef [h : ChoiTheorem n m]
+completely positive iff its Choi matrix is positive semi-definite. -/
+theorem isCompletelyPositive_iff_choi_posSemidef
     (φ : Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ] Matrix (Fin m) (Fin m) ℂ) :
     IsCompletelyPositive φ ↔ (choiMatrix φ).PosSemidef :=
-  h.cp_iff_choi_posSemidef φ
+  ChoiTheorem.cp_iff_choi_posSemidef φ
+
+/-- Unconditional convenience alias for Choi's theorem. -/
+theorem isCompletelyPositive_iff_choi_posSemidef'
+    (φ : Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ] Matrix (Fin m) (Fin m) ℂ) :
+    IsCompletelyPositive φ ↔ (choiMatrix φ).PosSemidef :=
+  isCompletelyPositive_iff_choi_posSemidef φ
 
 set_option backward.isDefEq.respectTransparency false in
 /-- A k-positive map for `k ≥ 1` is, in particular, positive (the `k = 1`
@@ -365,7 +546,7 @@ theorem IsKPositive.one_le_isPositive
       funext i' j'
       simp only [he, Equiv.uniqueProd_apply]
     rw [hblk]
-    congr 1 <;> simp [he', Equiv.uniqueProd_symm_apply]
+    congr 1
   rw [← hid]
   exact (Matrix.posSemidef_submatrix_equiv e'.symm).mpr hamp
 
@@ -432,63 +613,63 @@ theorem padBlock_eq_conj
     intro q c
     rw [Matrix.mul_apply]
     by_cases hq : (q.1 : ℕ) < k
-    · rw [dif_pos hq, Finset.sum_eq_single (⟨q.1, hq⟩, q.2)]
+    · rw [dite_eq_left hq, Finset.sum_eq_single (⟨q.1, hq⟩, q.2)]
       · rw [padEmbed]
-        rw [if_pos]
+        rw [ite_eq_left]
         · rw [one_mul]
         · simp only [blockCastSucc, Fin.castSucc_mk, Fin.eta, Prod.mk.eta]
       · intro b _ hb
-        rw [padEmbed, if_neg, zero_mul]
+        rw [padEmbed, ite_eq_right, zero_mul]
         intro hcontra
         apply hb
         simp only [blockCastSucc] at hcontra
         have h1 : (b.1 : ℕ) = q.1 := by
           have := congrArg (fun (x : Fin (k+1) × Fin n) => (x.1 : ℕ)) hcontra
-          simpa [Fin.coe_castSucc] using this.symm
+          simpa [Fin.val_castSucc] using this.symm
         have h2 : b.2 = q.2 := (Prod.ext_iff.mp hcontra).2.symm
         exact Prod.ext (Fin.ext h1) h2
       · intro h; exact absurd (Finset.mem_univ _) h
-    · rw [dif_neg hq]
+    · rw [dite_eq_right hq]
       apply Finset.sum_eq_zero
       intro p _
-      rw [padEmbed, if_neg, zero_mul]
+      rw [padEmbed, ite_eq_right, zero_mul]
       intro hcontra
       apply hq
       rw [hcontra]
-      simp [blockCastSucc, Fin.coe_castSucc, p.1.isLt]
+      simp [blockCastSucc, Fin.val_castSucc, p.1.isLt]
   ext qi q'j
   rw [Matrix.mul_apply]
   simp only [Matrix.conjTranspose_apply, hPA, padEmbed]
   by_cases hq : (qi.1 : ℕ) < k
-  · simp only [dif_pos hq]
+  · simp only [dite_eq_left hq]
     by_cases hq' : (q'j.1 : ℕ) < k
     · -- collapse the `c`-sum via the indicator `[q'j = embed c]`.
       rw [Finset.sum_eq_single (⟨q'j.1, hq'⟩, q'j.2)]
-      · rw [if_pos, star_one, mul_one, padBlock, dif_pos hq, dif_pos hq']
+      · rw [ite_eq_left, star_one, mul_one, padBlock, dite_eq_left hq, dite_eq_left hq']
         simp only [blockCastSucc, Fin.castSucc_mk, Fin.eta, Prod.mk.eta]
       · intro c _ hc
-        rw [if_neg, star_zero, mul_zero]
+        rw [ite_eq_right, star_zero, mul_zero]
         intro hcontra
         apply hc
         simp only [blockCastSucc] at hcontra
         have h1 : (c.1 : ℕ) = q'j.1 := by
           have := congrArg (fun (x : Fin (k+1) × Fin n) => (x.1 : ℕ)) hcontra
-          simpa [Fin.coe_castSucc] using this.symm
+          simpa [Fin.val_castSucc] using this.symm
         have h2 : c.2 = q'j.2 := (Prod.ext_iff.mp hcontra).2.symm
         exact Prod.ext (Fin.ext h1) h2
       · intro h; exact absurd (Finset.mem_univ _) h
     · -- `q'j` out of block: every `star (padEmbed q'j c)` vanishes.
-      rw [padBlock, dif_pos hq, dif_neg hq']
+      rw [padBlock, dite_eq_left hq, dite_eq_right hq']
       refine (Finset.sum_eq_zero ?_).symm
       intro c _
-      rw [if_neg, star_zero, mul_zero]
+      rw [ite_eq_right, star_zero, mul_zero]
       intro hcontra
       apply hq'
       rw [hcontra]
-      simp [blockCastSucc, Fin.coe_castSucc, c.1.isLt]
+      simp [blockCastSucc, Fin.val_castSucc, c.1.isLt]
   · -- `qi` out of block: the whole `(padEmbed * A) qi`-row vanishes.
-    simp only [dif_neg hq, zero_mul, Finset.sum_const_zero]
-    rw [padBlock, dif_neg hq]
+    simp only [dite_eq_right hq, zero_mul, Finset.sum_const_zero]
+    rw [padBlock, dite_eq_right hq]
 
 /-- Zero-padding preserves positive semi-definiteness. -/
 theorem padBlock_posSemidef
@@ -515,7 +696,7 @@ theorem amplification_padBlock_submatrix
       = fun i j => A (pa.1, i) (qb.1, j) := by
     funext i j
     simp only [padBlock, Fin.val_castSucc]
-    rw [dif_pos pa.1.isLt, dif_pos qb.1.isLt]
+    rw [dite_eq_left pa.1.isLt, dite_eq_left qb.1.isLt]
   rw [hblk]
 
 /-- **Monotonicity of `k`-positivity**: if `φ` is `(k+1)`-positive then it is
@@ -771,7 +952,7 @@ partitions than `*`-algebras do" — a slack that quantum-graph theory
 exploits to give non-trivial quantum-chromatic-number bounds (cf. §10). -/
 theorem QuantumEquitablePartition.toOperatorSystemPartition
     {n : ℕ} {S : QuantumGraph n} {I : Type _} [Fintype I] [DecidableEq I]
-    (Q : QuantumEquitablePartition n S I) :
+    (_Q : QuantumEquitablePartition n S I) :
     ∃ (m : ℕ) (T : OperatorSystem m),
       Nonempty (OperatorSystem.EquitablePartition S.toOperatorSystem T) := by
   -- An operator-system equitable partition is a UCP retraction `S → T` with a
@@ -915,8 +1096,7 @@ noncomputable def tensor (S : OperatorSystem n) (T : OperatorSystem m) :
             (Matrix.conjTranspose M)
         = Matrix.conjTranspose
             ((Matrix.reindexLinearEquiv ℂ ℂ finProdFinEquiv finProdFinEquiv) M)
-      rw [Matrix.reindexLinearEquiv_apply, Matrix.reindexLinearEquiv_apply,
-        Matrix.conjTranspose_reindex]
+      simp only [Matrix.coe_reindexLinearEquiv, Matrix.conjTranspose_reindex]
 
 @[inherit_doc] infixl:70 " ⊗ₒ " => OperatorSystem.tensor
 
@@ -944,12 +1124,101 @@ class StinespringDilation (n m : ℕ) : Prop where
           π (A * B) = π A * π B) ∧
         (∀ A ∈ S, φ.toLinearMap A = V * π A * Matrix.conjTranspose V)
 
+/-- **Unconditional proof of `StinespringDilation n m` (Stinespring 1955).**
+From the Kraus representation `φ(X) = ∑_{s : Fin (n * m)} K_s X K_sᴴ` produced
+by `instChoiTheorem` + `kraus_of_choi_posSemidef`, set ancilla dimension
+`d = n * m`, `V a (p, s) = K_s a p`, and `π(A) = A ⊗ I_d`.  Then
+`V π(A) Vᴴ = ∑_s K_s A K_sᴴ = φ(A)` for all `A`, `π` is multiplicative on all of
+`M_n(ℂ)`, and unitality `φ(1) = 1` gives `V Vᴴ = V π(1) Vᴴ = φ(1) = 1`. -/
+instance instStinespringDilation (n m : ℕ) : StinespringDilation n m where
+  exists_dilation {S T} φ := by
+    have hC : (choiMatrix φ.toLinearMap).PosSemidef :=
+      (isCompletelyPositive_iff_choi_posSemidef φ.toLinearMap).mp φ.is_cp
+    obtain ⟨K, hK⟩ := kraus_of_choi_posSemidef hC
+    let d : ℕ := n * m
+    let e : Fin n × Fin m ≃ Fin d := finProdFinEquiv
+    let Ks : Fin d → Matrix (Fin m) (Fin n) ℂ := fun s => K (e.symm s)
+    have hKs : ∀ X : Matrix (Fin n) (Fin n) ℂ,
+        φ.toLinearMap X = ∑ s : Fin d, Ks s * X * (Ks s).conjTranspose := by
+      intro X
+      rw [hK X]
+      exact (Equiv.sum_comp e.symm fun r => K r * X * (K r).conjTranspose).symm
+    let V : Matrix (Fin m) (Fin n × Fin d) ℂ :=
+      Matrix.of fun a ps => Ks ps.2 a ps.1
+    let π : Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ]
+        Matrix (Fin n × Fin d) (Fin n × Fin d) ℂ :=
+      { toFun := fun A => Matrix.of fun ps qt => if ps.2 = qt.2 then A ps.1 qt.1 else 0
+        map_add' := fun A B => by
+          ext ps qt; by_cases h : ps.2 = qt.2 <;> simp [h]
+        map_smul' := fun c A => by
+          ext ps qt; by_cases h : ps.2 = qt.2 <;> simp [h] }
+    have hdil_all : ∀ A : Matrix (Fin n) (Fin n) ℂ,
+        φ.toLinearMap A = V * π A * Matrix.conjTranspose V := by
+      intro A
+      rw [hKs A]
+      ext a b
+      rw [Matrix.sum_apply]
+      have hVA : ∀ q : Fin n, ∀ t : Fin d,
+          (V * π A) a (q, t) = (Ks t * A) a q := by
+        intro q t
+        rw [Matrix.mul_apply, Fintype.sum_prod_type]
+        have h1 : ∀ p : Fin n,
+            (∑ s : Fin d, V a (p, s) * π A (p, s) (q, t)) = Ks t a p * A p q := by
+          intro p
+          rw [Finset.sum_eq_single t]
+          · simp [V, π]
+          · intro s _ hst; simp [V, π, hst]
+          · intro ht; exact absurd (Finset.mem_univ t) ht
+        rw [Finset.sum_congr rfl fun p _ => h1 p, Matrix.mul_apply]
+      rw [Matrix.mul_apply, Fintype.sum_prod_type, Finset.sum_comm]
+      apply Finset.sum_congr rfl; intro t _
+      rw [Matrix.mul_apply]
+      apply Finset.sum_congr rfl; intro q _
+      rw [hVA q t]
+      simp [V]
+    have hπ_one : π (1 : Matrix (Fin n) (Fin n) ℂ) = 1 := by
+      ext ⟨p, s⟩ ⟨q, t⟩
+      by_cases hst : s = t <;> by_cases hpq : p = q <;>
+        simp [π, Matrix.one_apply, Prod.ext_iff, hst, hpq]
+    have hiso : V * Matrix.conjTranspose V = (1 : Matrix (Fin m) (Fin m) ℂ) := by
+      calc V * Matrix.conjTranspose V
+          = V * π (1 : Matrix (Fin n) (Fin n) ℂ) * Matrix.conjTranspose V := by
+              rw [hπ_one, Matrix.mul_one]
+        _ = φ.toLinearMap (1 : Matrix (Fin n) (Fin n) ℂ) := (hdil_all 1).symm
+        _ = 1 := φ.map_one
+    have hmul : ∀ A B : Matrix (Fin n) (Fin n) ℂ,
+        A ∈ S.generatedStarAlgebra → B ∈ S.generatedStarAlgebra →
+        π (A * B) = π A * π B := by
+      intro A B _ _
+      ext ⟨p, s⟩ ⟨q, t⟩
+      rw [Matrix.mul_apply, Fintype.sum_prod_type]
+      by_cases hst : s = t
+      · subst hst
+        have h1 : ∀ r : Fin n,
+            (∑ u : Fin d, π A (p, s) (r, u) * π B (r, u) (q, s)) = A p r * B r q := by
+          intro r
+          rw [Finset.sum_eq_single s]
+          · simp [π]
+          · intro u _ hus; simp [π, hus.symm]
+          · intro hs; exact absurd (Finset.mem_univ s) hs
+        rw [Finset.sum_congr rfl fun r _ => h1 r]
+        simp [π, Matrix.mul_apply]
+      · have h0 : π (A * B) (p, s) (q, t) = 0 := by simp [π, hst]
+        rw [h0]
+        symm
+        apply Finset.sum_eq_zero; intro r _
+        apply Finset.sum_eq_zero; intro u _
+        by_cases hsu : s = u
+        · subst hsu; simp [π, hst]
+        · simp [π, hsu]
+    exact ⟨d, V, π, hiso, hmul, fun A _ => hdil_all A⟩
+
 /-- **Stinespring dilation as a UCP morphism** (Stinespring 1955). Every UCP map
 `φ : S → T` between (finite-dimensional) operator systems admits a Stinespring
-dilation triple `(d, V, π)` with `φ(A) = V^† π(A) V`.  Axiom-clean **conditional
-theorem** via `[StinespringDilation n m]` (the cited Stinespring/Paulsen result). -/
+dilation triple `(d, V, π)` with `φ(A) = V π(A) Vᴴ` (where `V` is row-isometric,
+`V Vᴴ = 1`). -/
 theorem UCPMap.stinespring_dilation
-    {n m : ℕ} [h : StinespringDilation n m]
+    {n m : ℕ}
     {S : OperatorSystem n} {T : OperatorSystem m} (φ : UCPMap S T) :
     ∃ (d : ℕ) (V : Matrix (Fin m) (Fin n × Fin d) ℂ)
       (π : Matrix (Fin n) (Fin n) ℂ →ₗ[ℂ]
@@ -962,7 +1231,7 @@ theorem UCPMap.stinespring_dilation
         π (A * B) = π A * π B) ∧
       -- Dilation identity
       (∀ A ∈ S, φ.toLinearMap A = V * π A * Matrix.conjTranspose V) :=
-  h.exists_dilation φ
+  StinespringDilation.exists_dilation φ
 
 end OperatorSystem
 

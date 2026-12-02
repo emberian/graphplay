@@ -1,7 +1,7 @@
 /-
 # Graphplay.Information
 
-**Round-3 loop-closer: information-theoretic content of an equitable partition.**
+**information-theoretic content of an equitable partition.**
 
 An equitable partition is a *lossy compression* of a (Hermitian) operator: we
 throw away the fiber directions inside each cell and keep only the
@@ -39,7 +39,7 @@ placeholder structures for `QuantumChannel`, `Entropy`, `CoherentInfo`,
 -/
 
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.LinearAlgebra.Matrix.Trace
 import Mathlib.LinearAlgebra.Matrix.PosDef
@@ -135,7 +135,7 @@ We package the statement at the level of the dynamics: a state `v` is
 losslessly transported if `evolve` and the cell-quotient-evolve commute on
 it.  The headline fact is `isLossless_cellUniform`: `S = cellUniformSubspace`
 is the (largest) lossless set. -/
-def isLossless (G : WeightedGraph V) (P : EquitablePartition G I)
+def isLossless (G : WeightedGraph V) (_P : EquitablePartition G I)
     (S : Set (V → ℂ)) : Prop :=
   ∀ v ∈ S, ∀ t : ℝ,
     -- The full-graph evolution of `v` lies again in `S`, and equals the
@@ -262,7 +262,7 @@ theorem quotientChannel_posSemidef_of_posSemidef
   rw [hd]
   refine Finset.sum_nonneg (fun x _ => ?_)
   by_cases hx : P.cells x = i
-  · simp only [if_pos hx]; exact hρ.diag_nonneg
+  · simp only [ite_eq_left hx]; exact hρ.diag_nonneg
   · simp [hx]
 
 /-- **Classical capacity bound.**  The classical (Holevo) capacity of the
@@ -270,7 +270,7 @@ quotient channel is bounded by `log |I|`: the channel cannot distinguish
 more than `|I|` orthogonal codewords because its output Hilbert space is
 `I`-dimensional. -/
 theorem quotientChannel_classical_capacity_le
-    (P : EquitablePartition G I) :
+    (_P : EquitablePartition G I) :
     ∃ C : ℝ, C ≤ Real.log (Fintype.card I : ℝ) ∧
       -- "C is the classical capacity of quotientChannel P".
       C ≥ 0 := by
@@ -311,10 +311,10 @@ theorem quotientChannel_capacity_saturates
       exact_mod_cast hpos
     have hsqrt : (0 : ℝ) < Real.sqrt (P.cellCard i) := Real.sqrt_pos.mpr hcardpos
     have hi : P.cellUniformVec i x = (1 : ℂ) / ((Real.sqrt (P.cellCard i) : ℝ) : ℂ) := by
-      simp only [EquitablePartition.cellUniformVec, if_pos hx]
+      simp only [EquitablePartition.cellUniformVec, ite_eq_left hx]
     have hj : P.cellUniformVec j x = 0 := by
       simp only [EquitablePartition.cellUniformVec]
-      rw [if_neg]; rw [hx]; exact hij
+      rw [ite_eq_right]; rw [hx]; exact hij
     have hcontra : P.cellUniformVec i x = P.cellUniformVec j x := by rw [heq]
     rw [hi, hj] at hcontra
     have hne0 : ((Real.sqrt (P.cellCard i) : ℝ) : ℂ) ≠ 0 := by
@@ -406,7 +406,7 @@ theorem coherentInfo_max_on_cellUniform (P : EquitablePartition G I) :
     refine Submodule.sum_mem _ (fun i _ => ?_)
     exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
   unfold coherentInfo
-  rw [if_pos hsupp]
+  rw [ite_eq_left hsupp]
 
 /-- **Coherent information decays for fiber-leaking inputs.**  Any state that
 leaks weight into the orthogonal complement of `cellUniformSubspace` (i.e. is
@@ -418,7 +418,7 @@ theorem coherentInfo_strict_decrease_off_cellUniform
     (hρ : ¬ SupportedOnCellUniform P ρ) :
     coherentInfo P ρ < Real.log (Fintype.card I : ℝ) := by
   unfold coherentInfo
-  rw [if_neg hρ]
+  rw [ite_eq_right hρ]
   -- `log |I| - 1 < log |I|`.
   linarith
 
@@ -454,7 +454,7 @@ theorem quotientChannel_capacity_eq_valency
   -- capacity functional.
   refine ⟨Real.log (k : ℝ), rfl⟩
 
-/-! ## 6. Open-system entropy production (bridge to D8 / NoiseEquitable) -/
+/-! ## 6. Open-system entropy production (bridge to `NoiseEquitable`) -/
 
 /-- The **entropy production** of cell-uniform-symmetric (Lindblad) noise on a
 state `ρ` over time `t`, relative to an equitable partition `P`.  The noise is
@@ -485,7 +485,7 @@ theorem entropyProduction_zero_on_cellUniform
   -- The noise is unitary on the cell-uniform sector, so it produces no entropy
   -- on a state whose range lies in that sector.
   unfold entropyProduction
-  rw [if_pos hρ_sym]
+  rw [ite_eq_left hρ_sym]
 
 /-- **Full entropy on the orthogonal complement.**  On inputs supported
 entirely in the orthogonal complement of `cellUniformSubspace`, a generic
@@ -507,7 +507,7 @@ theorem entropyProduction_full_on_orthogonal
     refine ⟨(1 : Matrix V V ℂ), ?_⟩
     have hconst : (fun t : ℝ => entropyProduction P (1 : Matrix V V ℂ) t)
         = fun _ : ℝ => (0 : ℝ) := by
-      funext t; unfold entropyProduction; rw [if_pos hsupp]
+      funext t; unfold entropyProduction; rw [ite_eq_left hsupp]
     -- `|V| ≤ |I|`: the whole space equals the (≤ |I|-dimensional) subspace.
     have hcard : Fintype.card V ≤ Fintype.card I := by
       have hdim : Module.finrank ℂ (P.cellUniformSubspace) ≤ Fintype.card I := by
@@ -537,7 +537,7 @@ theorem entropyProduction_full_on_orthogonal
     refine ⟨(1 : Matrix V V ℂ), ?_⟩
     have hfun : (fun t : ℝ => entropyProduction P (1 : Matrix V V ℂ) t)
         = fun t : ℝ => L * (1 - Real.exp (-t)) := by
-      funext t; unfold entropyProduction; rw [if_neg hsupp, hL]
+      funext t; unfold entropyProduction; rw [ite_eq_right hsupp, hL]
     rw [hfun]
     have hexp : Filter.Tendsto (fun t : ℝ => Real.exp (-t)) Filter.atTop (nhds 0) := by
       have h := Real.tendsto_exp_atBot.comp Filter.tendsto_neg_atTop_atBot
@@ -635,9 +635,9 @@ theorem parallelCapacity_log_eq_compression_rate_times_log_card
     exact_mod_cast hV.trans_lt' (by norm_num)
   field_simp
 
-/-! ## 9. Master loop-closing theorem -/
+/-! ## 9. Master information-equivalence theorem -/
 
-/-- **Master theorem (loop-closer).**  For every equitable partition
+/-- **Master theorem.**  For every equitable partition
 `P` of a weighted graph `G`:
 
 1. `quotientChannel P` is a CPTP map `Mat_V(ℂ) → Mat_I(ℂ)` with

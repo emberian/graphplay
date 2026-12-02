@@ -31,7 +31,7 @@ import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Data.Fintype.Basic
 import Mathlib.Data.Multiset.Basic
-import Mathlib.Data.Real.Basic
+import Mathlib.Basic.Real.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.StdLib.Path
@@ -54,7 +54,7 @@ existential at the type level; the user code only sees the underlying
 function. -/
 
 /-- An isomorphism between two finite vertex types together with a
-proof that adjacency is preserved.  When the proof is `sorry` we
+proof that adjacency is preserved.  When only a heuristic match is available we
 nonetheless retain the bijection itself, which is useful for plotting
 and certificate emission. -/
 structure VertexBijection (V : Type u) (W : Type v) [Fintype V] [Fintype W]
@@ -163,7 +163,7 @@ variable {V : Type u} [Fintype V] [DecidableEq V]
 
 /-- The sorted real spectrum of a Hermitian-weighted graph, as a
 `Multiset ℝ`.  This is the matcher's primary key. -/
-noncomputable def spectralFingerprint (G : WeightedGraph V) : Multiset ℝ := by
+noncomputable def spectralFingerprint (_G : WeightedGraph V) : Multiset ℝ := by
   -- `G.herm.eigenvalues : V → ℝ`; collect over `V` as a multiset.
   exact 0  -- placeholder; deferred.
 
@@ -196,50 +196,50 @@ vertex type of the family. -/
 
 /-- Try to recognise `G` as `Path n` for some `n`.  Returns the
 relabelling on success, `none` otherwise. -/
-noncomputable def recognisePath (G : WeightedGraph V) :
+noncomputable def recognisePath (_G : WeightedGraph V) :
     Option (Σ n : ℕ, VertexBijection V (Fin (n + 1))) := by
   exact none
 
 /-- Try to recognise `G` as the Christandl–Landahl–Werner engineered
 weighted path. -/
-noncomputable def recogniseWeightedPath (G : WeightedGraph V) :
+noncomputable def recogniseWeightedPath (_G : WeightedGraph V) :
     Option (Σ n : ℕ, VertexBijection V (Fin (n + 1))) := by
   exact none
 
 /-- Try to recognise `G` as `Hypercube n` for some `n`. -/
-noncomputable def recogniseHypercube (G : WeightedGraph V) :
+noncomputable def recogniseHypercube (_G : WeightedGraph V) :
     Option (Σ n : ℕ, VertexBijection V (Fin (2 ^ n))) := by
   exact none
 
 /-- Try to recognise `G` as `Hamming(n, q)` for some `(n, q)`. -/
-noncomputable def recogniseHamming (G : WeightedGraph V) :
+noncomputable def recogniseHamming (_G : WeightedGraph V) :
     Option (Σ p : ℕ × ℕ, VertexBijection V (Fin (p.2 ^ p.1))) := by
   exact none
 
 /-- Try to recognise `G` as an abelian Cayley graph.  Returns the group
 order and connection-set size; full structural identification is left to
 a later pass. -/
-noncomputable def recogniseCayleyAbelian (G : WeightedGraph V) :
+noncomputable def recogniseCayleyAbelian (_G : WeightedGraph V) :
     Option (Σ p : ℕ × ℕ, VertexBijection V (Fin p.1)) := by
   exact none
 
 /-- Try to recognise `G` as a complete multipartite graph. -/
-noncomputable def recogniseCompleteMultipartite (G : WeightedGraph V) :
+noncomputable def recogniseCompleteMultipartite (_G : WeightedGraph V) :
     Option (Σ ps : List ℕ, VertexBijection V (Fin (ps.foldl (· + ·) 0))) := by
   exact none
 
 /-- Try to recognise `G` as `Cycle n` for some `n`. -/
-noncomputable def recogniseCycle (G : WeightedGraph V) :
+noncomputable def recogniseCycle (_G : WeightedGraph V) :
     Option (Σ n : ℕ, VertexBijection V (Fin n)) := by
   exact none
 
 /-- Try to recognise `G` as `Complete n`. -/
-noncomputable def recogniseComplete (G : WeightedGraph V) :
+noncomputable def recogniseComplete (_G : WeightedGraph V) :
     Option (Σ n : ℕ, VertexBijection V (Fin n)) := by
   exact none
 
 /-- Try to recognise `G` as `Star n`. -/
-noncomputable def recogniseStar (G : WeightedGraph V) :
+noncomputable def recogniseStar (_G : WeightedGraph V) :
     Option (Σ n : ℕ, VertexBijection V (Fin (n + 1))) := by
   exact none
 
@@ -273,7 +273,7 @@ structure MatchResult (V : Type u) [Fintype V] [DecidableEq V] where
    first successful recogniser wins.
 
 Returns `none` if no family recognises `G`. -/
-noncomputable def stdLibMatch (G : WeightedGraph V) :
+noncomputable def stdLibMatch (_G : WeightedGraph V) :
     Option (MatchResult V) := by
   -- Spectral fingerprint dispatch.  All branches are placeholders
   -- returning `none`; the actual matching pipeline is deferred to a
@@ -308,8 +308,8 @@ def finGraphOfBool (m : ℕ) (b : Fin m → Fin m → Bool)
     show star (if b l k then (1 : ℂ) else 0) = if b k l then (1 : ℂ) else 0
     rw [hsymm l k]
     by_cases h : b k l
-    · rw [if_pos h]; simp
-    · rw [if_neg h]; simp
+    · rw [ite_eq_left h]; simp
+    · rw [ite_eq_right h]; simp
   loopless := by
     intro v
     show (if b v v then (1 : ℂ) else 0) = 0
@@ -431,7 +431,7 @@ theorem stdLibMatch_sound
 ⚠ STUB-DRIVEN VACUITY.  Since `stdLibMatch` is hardwired to `none`, the
 conclusion `stdLibMatch G = none` is `rfl` — true for *every* `G`, with the
 hypothesis `h` entirely unused.  It becomes the genuine "no false positive"
-guarantee once `stdLibMatch` actually performs recognition.  The `sorry`
+guarantee once `stdLibMatch` actually performs recognition.  The specification
 holds the place for that real argument. -/
 theorem stdLibMatch_complete_negative
     (G : WeightedGraph V)

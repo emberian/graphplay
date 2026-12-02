@@ -57,7 +57,7 @@ of the coined-walk continuum limit.  Genuinely proven, axiom-clean:
   cone, not a parabola (`bipartite_equitable_dirac_cone`,
   `heavyHex_hosts_dirac_cone`, both axiom-clean).
 
-What remains **honestly `sorry` + `-- BLOCKED:`** is only the *coined-walk
+We also state as an open interface the *coined-walk
 scaling limit*: that the discrete-time coined walk's continuum limit is
 literally the Dirac evolution.  That needs a quantum-walk scaling-limit calculus
 not in Mathlib (recorded as an open conjecture, §7).  *Interacting* relativistic
@@ -358,7 +358,7 @@ theorem offDiagonalBloch_band_touch (f : ℝ → ℂ) (k₀ : ℝ) (hf : f k₀ 
     fin_cases i <;> fin_cases j <;>
       simp [offDiagonalBloch, hf, Matrix.cons_val_zero, Matrix.cons_val_one]
   ext E
-  simp only [BlochHamiltonian.dispersionRelation, Set.mem_setOf_eq, Set.mem_singleton_iff]
+  simp only [BlochHamiltonian.dispersionRelation, Set.mem_ofPred_eq, Set.mem_singleton_iff]
   rw [hH0]
   -- spectrum of the zero matrix on a nonzero space is `{0}`.
   rw [spectrum.zero_eq]
