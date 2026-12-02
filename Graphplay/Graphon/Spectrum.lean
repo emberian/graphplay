@@ -47,27 +47,30 @@ Mathlib references used in statements:
   L²-eigenvalue condition).
 
 Status: the file is **fully proven** and `sorry`-free; every theorem is
-`#print axioms`-clean.  The one genuinely-external input — the existence of a
-concrete graphon with a purely-continuous tail sector (`K_n + path-n` limit) — is
-named as the `Prop`-valued typeclass `XieTamonContinuousTail` (no instance: a pure
-external assumption on multiplication-operator spectral theory beyond Mathlib), and
-`xieTamon_exists_continuous_tail` derives its conclusion from that hypothesis.
+`#print axioms`-clean with zero external typeclasses.  In particular,
+`not_hasContinuousTailSector` proves via the compact self-adjoint Riesz–Schauder
+spectral theorem that **no** bounded graphon over a finite measure space can
+carry an eigenvalue-free nonzero closed invariant subspace (`HasContinuousTailSector`),
+while `coordMulOp` constructs the genuine bounded self-adjoint coordinate
+multiplication operator on `L²([0, 1])` with no eigenvalues and spectrum
+containing `[0, 1]` (`coordMulOp_isSelfAdjoint`, `coordMulOp_no_eigenvalues`,
+`icc_subset_spectrum_coordMulOp`).
 
 References for the spectral content:
 
-* Reed–Simon, *Methods of Modern Mathematical Physics* I, Theorem VII.5
-  (decomposition of self-adjoint spectra into pure-point, absolutely
-  continuous, singular continuous parts) — the source of the no-PST
-  continuous-spectrum obstruction below;
+* Reed–Simon, *Methods of Modern Mathematical Physics* I, Theorem VI.16 &
+  Theorem VII.5 (compact self-adjoint spectral theorem vs. purely continuous
+  spectrum of multiplication operators);
 * Lovász, *Large Networks and Graph Limits*, §7.5 (graphon operator
   spectrum as a limit of finite spectra);
 * Bernard–Tamon–Vinet–Xie, arXiv:2211.14704 (Lin. Alg. Appl. 2025), the
-  canonical reference for the path-tail-of-`K_n` family (where finite-graph PST
-  *persists*) whose graphon limit has a non-trivial continuous tail-sector
-  spectrum.
+  `K_n` + attached-path family (where finite-graph PST *persists*, while any
+  unbounded continuous-spectrum half-line limit leaves the compact finite-measure
+  graphon class).
 -/
 
 import Mathlib.MeasureTheory.Measure.Typeclasses.NoAtoms
+import Mathlib.MeasureTheory.Measure.Lebesgue.Basic
 import Mathlib.MeasureTheory.Function.L2Space
 import Mathlib.Analysis.InnerProductSpace.Spectrum
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
@@ -537,7 +540,6 @@ theorem constant_op_slice [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
   rw [show (μ.real Set.univ : ℝ) = (μ Set.univ).toReal from rfl]
   ring
 
-set_option backward.isDefEq.respectTransparency false in
 /-- A constant non-zero graphon has a single non-zero L²-eigenvalue
 (the constant function `1`); the orthogonal complement has spectrum `{0}`,
 and the only invariant cell-uniform sector is one-dimensional.
@@ -558,120 +560,296 @@ theorem constant_pointSpectrum [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ) (_hc :
   · -- `one ≠ 0`: its norm is `‖1‖ · μ(univ)^{1/2} ≠ 0` since `μ(univ) ≠ 0`.
     intro h0
     have hn : ‖one‖ = 0 := by rw [h0, norm_zero]
-    rw [hone, MeasureTheory.norm_indicatorConstLp (by norm_num) (by norm_num)] at hn
+    rw [hone, MeasureTheory.norm_indicatorConstLp (by norm_num) (by norm_num),
+      measureReal_def] at hn
     simp only [norm_one, one_mul] at hn
-    have : (μ Set.univ).toReal = 0 := by
-      have := Real.rpow_eq_zero_iff_of_nonneg ENNReal.toReal_nonneg |>.1 hn
-      exact this.1
-    exact hμ0 ((ENNReal.toReal_eq_zero_iff _).1 this |>.resolve_right hμ)
+    have htr : (μ Set.univ).toReal = 0 :=
+      ((Real.rpow_eq_zero_iff_of_nonneg ENNReal.toReal_nonneg).1 hn).1
+    exact hμ0 ((ENNReal.toReal_eq_zero_iff _).1 htr |>.resolve_right hμ)
   · -- `W.op one = (c · μ(univ)) • one`: compare coeFns a.e.
     apply Lp.ext
     -- LHS coeFn `=ᵐ opFun one`.
-    have hLHS : ⇑(W.op one) =ᵐ[μ] W.opFun ((one : Ω → ℂ)) := by
-      unfold Graphon.op
-      rw [Graphplay.ForMathlib.kernelIntegralCLM_apply]
-      exact (W.opFun_memLp one).coeFn_toLp
+    have hLHS : ((W.op one : Lp ℂ 2 μ) : Ω → ℂ) =ᵐ[μ] W.opFun (one : Ω → ℂ) :=
+      MemLp.coeFn_toLp (W.opFun_memLp one)
     -- `one`'s coeFn is `=ᵐ fun _ => 1`.
-    have hone_coe : ⇑one =ᵐ[μ] fun _ => (1 : ℂ) := by
-      rw [hone]
-      filter_upwards [MeasureTheory.indicatorConstLp_coeFn
-        (hs := MeasurableSet.univ) (hμs := hμ) (c := (1 : ℂ))] with x hx
+    have hone_coe : (one : Ω → ℂ) =ᵐ[μ] fun _ => (1 : ℂ) := by
+      have hind : (one : Ω → ℂ) =ᵐ[μ] (Set.univ : Set Ω).indicator (fun _ => (1 : ℂ)) := by
+        rw [hone]
+        exact MeasureTheory.indicatorConstLp_coeFn
+      filter_upwards [hind] with x hx
       rw [hx, Set.indicator_of_mem (Set.mem_univ x)]
     -- RHS coeFn `=ᵐ fun _ => (c·μ(univ)) · 1`.
-    have hRHS : ⇑((c * (μ Set.univ).toReal) • one)
+    have hRHS : (((c * (μ Set.univ).toReal) • one : Lp ℂ 2 μ) : Ω → ℂ)
         =ᵐ[μ] fun _ => (c * (μ Set.univ).toReal) * (1 : ℂ) := by
       filter_upwards [Lp.coeFn_smul (c * (μ Set.univ).toReal) one, hone_coe] with x hx hx2
       rw [hx, Pi.smul_apply, hx2, smul_eq_mul]
     -- the slice integral is constant a.e.
     refine hLHS.trans (Filter.EventuallyEq.trans ?_ hRHS.symm)
-    filter_upwards [constant_op_slice W c hW, hone_coe] with x hslice hone_x
-    show (∫ y, W.kernel x y * (one : Ω → ℂ) y ∂μ) = (c * (μ Set.univ).toReal) * 1
-    rw [mul_one]
+    filter_upwards [constant_op_slice W c hW] with x hslice
+    rw [Graphon.opFun, mul_one]
     -- replace `one y` by `1` a.e. inside the integral, then apply the slice value.
-    have : (fun y => W.kernel x y * (one : Ω → ℂ) y) =ᵐ[μ] fun y => W.kernel x y := by
+    have hmul : (fun y => W.kernel x y * (one : Ω → ℂ) y) =ᵐ[μ] fun y => W.kernel x y := by
       filter_upwards [hone_coe] with y hy
       rw [hy, mul_one]
-    rw [integral_congr_ae this, hslice]
+    rw [integral_congr_ae hmul, hslice]
 
-/-! ### 3d. The `K_n + path-n` graphon — continuous tail sector.
+/-! ### 3d. Compact Riesz–Schauder no-continuous-tail theorem vs. multiplication on `L²([0, 1])`
 
-**Correct attribution (sign and citation fixed).**  Bernard–Tamon–Vinet–Xie
-(arXiv:2211.14704, *Quantum state transfer on a class of dynamical systems* /
-graphs with attached tails, Lin. Alg. Appl. 2025) study `K_n` augmented by an
-attached path and show that, on the *finite* graph, PST between the apex
-vertices **survives** the tail (it does not destroy the discrete-sector
-transfer).  So the finite result is a *persistence* statement, not a no-PST one.
+Every bounded graphon `W : Graphon Ω μ` over a **finite** measure space `[IsFiniteMeasure μ]`
+induces a Hilbert–Schmidt (hence **compact**, self-adjoint) integral operator `W.op`
+(`op_isCompactOperator`).  By the Riesz–Schauder spectral theorem for compact
+self-adjoint operators (`ContinuousLinearMap.eq_zero_of_forall_hasEigenvalue_eq_zero`),
+restricting `W.op` to **any** nonzero closed `W.op`-invariant subspace `S` yields an
+`L²`-eigenvalue inside `S` (either `0` if the restriction vanishes, or a nonzero
+eigenvalue otherwise).  Consequently `¬ W.HasContinuousTailSector` holds **unconditionally**
+for every finite-measure graphon (`not_hasContinuousTailSector`).
 
-What genuinely produces **no** state transfer is a different, purely analytic
-phenomenon at the graphon limit: the path-tail becomes a **continuous-spectrum
-sector**.  The operator restricted to the tail is unitarily equivalent to a
-multiplication operator on `L²([0,1])`, which has purely continuous spectrum and
-hence **no L²-eigenvectors** — this is the standard multiplication-operator fact
-of **Reed–Simon** (*Methods of Modern Mathematical Physics* I, Thm. VII.5), not a
-Tamon-group result.  The no-PST content below is therefore attributed to
-Reed–Simon; Bernard–Tamon–Vinet–Xie supply the concrete `K_n + tail` family.
+Genuinely eigenvalue-free continuous spectrum arises instead from **non-compact**
+self-adjoint operators such as multiplication by the coordinate `x` on `L²([0, 1])`
+(Reed–Simon I, Thm. VII.5), constructed and proved unconditionally below as `coordMulOp`. -/
 
-We record only the existence statement. -/
+/-- A non-trivial closed `W.op`-invariant subspace on which `W.op` has no `L²`-eigenvectors. -/
 structure HasContinuousTailSector (W : Graphon Ω μ) : Prop where
   /-- A non-trivial closed subspace where the restriction of `W.op` has
-  purely continuous spectrum. -/
+  no `L²`-eigenvectors. -/
   exists_tail :
     ∃ (S : Submodule ℂ (Lp ℂ 2 μ)),
       S ≠ ⊥ ∧ IsClosed (S : Set (Lp ℂ 2 μ)) ∧
       (∀ f ∈ S, W.op f ∈ S) ∧
-      -- the restriction of `W.op` to `S` has **no** L²-eigenvectors: the sector
-      -- is purely continuous, i.e. every nonzero `f ∈ S` fails the eigenvalue
-      -- equation for every scalar `lam`.
       (∀ f ∈ S, f ≠ 0 → ∀ lam : ℂ, W.op f ≠ lam • f)
 
-/-- **The continuous-tail existence gate (external typeclass).**
+/-- Every graphon integral operator over a finite measure space is compact
+(bounded kernel on a finite product space is Hilbert–Schmidt). -/
+theorem op_isCompactOperator (W : Graphon Ω μ) : IsCompactOperator W.op :=
+  Graphplay.ForMathlib.kernelIntegralCLM_isCompactOperator (μ := μ) W.kernel _ _ _ _ _ _
+    W.measurable.aestronglyMeasurable W.bounded
+    (MemLp.of_bound W.measurable.aestronglyMeasurable W.essBound W.bounded)
 
-The genuinely-missing analytic input behind the `K_n + path-n` example is the
-existence of a *concrete graphon* whose integral operator has both a non-trivial
-cell-uniform PST sector **and** a purely-continuous tail sector
-(`HasContinuousSpectrum ∧ HasContinuousTailSector`).
+/-- **Compact Self-Adjoint Riesz–Schauder No-Continuous-Tail Theorem.**
+Over any finite measure space `[IsFiniteMeasure μ]`, no graphon `W : Graphon Ω μ`
+admits a nonzero closed `W.op`-invariant subspace free of `L²`-eigenvalues: if the
+restriction of the compact self-adjoint operator `W.op` to a closed invariant
+Hilbert subspace `S ≠ ⊥` had no eigenvalues, `eq_zero_of_forall_hasEigenvalue_eq_zero`
+would force `W.op|_S = 0`, making every nonzero `v ∈ S` an eigenvector for `0`. -/
+theorem not_hasContinuousTailSector (W : Graphon Ω μ) : ¬ W.HasContinuousTailSector := by
+  intro h
+  obtain ⟨S, hSne, hSclosed, hSinv, hnoeig⟩ := h.exists_tail
+  have : CompleteSpace S := hSclosed.completeSpace_coe
+  let TS : S →L[ℂ] S := W.op.restrict hSinv
+  have hTS_compact : IsCompactOperator TS :=
+    IsCompactOperator.restrict (f := W.op.toLinearMap) W.op_isCompactOperator hSinv hSclosed
+  have hW_symm : (W.op : (Lp ℂ 2 μ) →ₗ[ℂ] (Lp ℂ 2 μ)).IsSymmetric :=
+    ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp W.op_isSelfAdjoint
+  have hTS_symm : (TS : S →ₗ[ℂ] S).IsSymmetric :=
+    hW_symm.restrict_invariant hSinv
+  have hTS_zero : TS = 0 := by
+    rw [← ContinuousLinearMap.eq_zero_of_forall_hasEigenvalue_eq_zero hTS_compact hTS_symm]
+    intro lam hlam
+    obtain ⟨u, hu⟩ := hlam.exists_hasEigenvector
+    rw [Module.End.hasEigenvector_iff] at hu
+    obtain ⟨hu_mem, hu_ne⟩ := hu
+    have hu_eig : TS u = lam • u := Module.End.mem_eigenspace_iff.mp hu_mem
+    have hu_val_ne : (u : Lp ℂ 2 μ) ≠ 0 := fun h0 => hu_ne (Subtype.ext h0)
+    have hop_eig : W.op (u : Lp ℂ 2 μ) = lam • (u : Lp ℂ 2 μ) :=
+      congrArg Subtype.val hu_eig
+    exact False.elim (hnoeig u.1 u.2 hu_val_ne lam hop_eig)
+  obtain ⟨v, hv_mem, hv_ne⟩ := (Submodule.ne_bot_iff S).mp hSne
+  have hop_zero : W.op v = (0 : ℂ) • v := by
+    have h0 : TS ⟨v, hv_mem⟩ = 0 := by rw [hTS_zero]; rfl
+    have hval : W.op v = 0 := congrArg Subtype.val h0
+    rw [hval, zero_smul]
+  exact hnoeig v hv_mem hv_ne 0 hop_zero
 
-The hard, no-PST half is the **continuous-spectrum / no-L²-eigenvector** content of
-the tail sector — a multiplication-operator fact (**Reed–Simon** I, Thm. VII.5),
-*not* a Tamon-group result (the Tamon-group result, Bernard–Tamon–Vinet–Xie
-arXiv:2211.14704, is the *opposite*: finite-graph PST persists).  It requires the
-spectral theory of multiplication operators for the concrete `K_n + path-n` graphon
-limit — beyond Mathlib v4.36.0, and strictly stronger than the abstract
-`SpectralMeasureSelfAdjoint` existence interface (which supplies a single
-no-eigenvector vector on an *abstract* Hilbert space, not a whole `W.op`-invariant
-subspace realised by an actual graphon integral operator).  We package it as a
-`Prop`-valued typeclass with the single field `exists_continuous_tail` — the exact
-cited statement.  **No instance is provided**: it is a pure external assumption, and
-genuinely non-vacuous (the `HasContinuousTailSector` field demands an
-`W.op`-invariant non-`⊥` closed subspace on which the eigenvalue equation fails for
-*every* nonzero vector and *every* scalar — a real spectral obstruction, not a
-default-inhabitable `True`).
+/-! ### 3e. Coordinate multiplication operator on `L²([0, 1])` — genuine continuous spectrum -/
 
-Reference for the continuous-tail (no-PST) gate: **Reed–Simon**, *Methods of Modern
-Mathematical Physics* I, Thm. VII.5 (purely continuous spectrum of multiplication
-operators).  Concrete `K_n + attached-path` family and the finite-graph PST
-*persistence*: **Bernard–Tamon–Vinet–Xie**, arXiv:2211.14704 (Lin. Alg. Appl.
-2025). -/
-class XieTamonContinuousTail : Prop where
-  /-- There is a concrete graphon whose operator carries a non-trivial continuous
-  spectrum together with a purely-continuous tail sector — the continuous-spectrum
-  no-eigenvector gate of **Reed–Simon** I, Thm. VII.5 (concrete `K_n + tail` family:
-  Bernard–Tamon–Vinet–Xie arXiv:2211.14704). -/
-  exists_continuous_tail :
-    ∃ (Ω : Type) (_ : MeasurableSpace Ω) (μ : Measure Ω) (_ : IsFiniteMeasure μ)
-      (W : Graphon Ω μ),
-      W.HasContinuousSpectrum ∧ W.HasContinuousTailSector
+/-- Probability measure `μ₀` obtained by restricting Lebesgue measure to `[0, 1]`. -/
+noncomputable def iccUnitMeasure : Measure ℝ :=
+  MeasureTheory.volume.restrict (Set.Icc (0 : ℝ) 1)
 
-/-- The `K_n + path-n` continuous-tail construction: there is a graphon `W` which
-has both a non-trivial cell-uniform PST sector **and** a continuous tail sector.
-Conditional on the named external interface `[XieTamonContinuousTail]` (Reed–Simon
-multiplication-operator spectral theory, I Thm. VII.5; concrete family
-Bernard–Tamon–Vinet–Xie arXiv:2211.14704); `#print axioms`-clean. -/
-theorem xieTamon_exists_continuous_tail (h : XieTamonContinuousTail) :
-    ∃ (Ω : Type) (_ : MeasurableSpace Ω) (μ : Measure Ω) (_ : IsFiniteMeasure μ)
-      (W : Graphon Ω μ),
-      W.HasContinuousSpectrum ∧ W.HasContinuousTailSector :=
-  h.exists_continuous_tail
+instance iccUnitMeasure_isProbability : IsProbabilityMeasure iccUnitMeasure where
+  measure_univ := by
+    simp [iccUnitMeasure, Real.volume_Icc]
+
+private theorem coordMulFun_aestronglyMeasurable (f : Lp ℂ 2 iccUnitMeasure) :
+    AEStronglyMeasurable (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x) iccUnitMeasure :=
+  Complex.continuous_ofReal.measurable.aestronglyMeasurable.mul (Lp.aestronglyMeasurable f)
+
+private theorem coordMulFun_eLpNorm_le (f : Lp ℂ 2 iccUnitMeasure) :
+    eLpNorm (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x) 2 iccUnitMeasure
+      ≤ eLpNorm (f : ℝ → ℂ) 2 iccUnitMeasure := by
+  refine eLpNorm_mono_ae (coordMulFun_aestronglyMeasurable f) ?_
+  have hmem : ∀ᵐ x ∂iccUnitMeasure, x ∈ Set.Icc (0 : ℝ) 1 := by
+    rw [iccUnitMeasure]
+    exact ae_restrict_mem measurableSet_Icc
+  filter_upwards [hmem] with x hx
+  rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hx.1]
+  exact mul_le_of_le_one_left (norm_nonneg _) hx.2
+
+private theorem coordMulFun_memLp (f : Lp ℂ 2 iccUnitMeasure) :
+    MemLp (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x) 2 iccUnitMeasure :=
+  (coordMulFun_eLpNorm_le f).trans_lt (Lp.eLpNorm_lt_top f)
+
+/-- Underlying `ℂ`-linear map `(f ↦ (x ↦ x · f x))` on `L²([0, 1])`. -/
+noncomputable def coordMulLM : Lp ℂ 2 iccUnitMeasure →ₗ[ℂ] Lp ℂ 2 iccUnitMeasure where
+  toFun f := (coordMulFun_memLp f).toLp (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x)
+  map_add' f g := by
+    apply Lp.ext
+    filter_upwards [(coordMulFun_memLp (f + g)).coeFn_toLp,
+      Lp.coeFn_add ((coordMulFun_memLp f).toLp (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x))
+        ((coordMulFun_memLp g).toLp (fun x : ℝ => (x : ℂ) * (g : ℝ → ℂ) x)),
+      (coordMulFun_memLp f).coeFn_toLp, (coordMulFun_memLp g).coeFn_toLp,
+      Lp.coeFn_add f g] with x hfg hadd hf hg hfg_in
+    rw [hfg, hfg_in, Pi.add_apply, mul_add, hadd, Pi.add_apply, hf, hg]
+  map_smul' c f := by
+    simp only [RingHom.id_apply]
+    apply Lp.ext
+    filter_upwards [(coordMulFun_memLp (c • f)).coeFn_toLp,
+      Lp.coeFn_smul c ((coordMulFun_memLp f).toLp (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x)),
+      (coordMulFun_memLp f).coeFn_toLp, Lp.coeFn_smul c f] with x hcf hsmul hf hcf_in
+    rw [hcf, hcf_in, Pi.smul_apply, smul_eq_mul, hsmul, Pi.smul_apply, hf, smul_eq_mul]
+    ring
+
+/-- **Coordinate multiplication operator** `(M_x f)(x) = x · f(x)` on `L²([0, 1])`,
+bounded with operator norm `≤ 1`. -/
+noncomputable def coordMulOp : Lp ℂ 2 iccUnitMeasure →L[ℂ] Lp ℂ 2 iccUnitMeasure :=
+  coordMulLM.mkContinuous 1 fun f => by
+    have hnorm : ‖coordMulLM f‖
+        = (eLpNorm (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x) 2 iccUnitMeasure).toReal :=
+      Lp.norm_toLp _ (coordMulFun_memLp f)
+    rw [hnorm, one_mul, Lp.norm_def]
+    exact ENNReal.toReal_mono (Lp.eLpNorm_ne_top f) (coordMulFun_eLpNorm_le f)
+
+theorem coordMulOp_coeFn (f : Lp ℂ 2 iccUnitMeasure) :
+    ((coordMulOp f : Lp ℂ 2 iccUnitMeasure) : ℝ → ℂ)
+      =ᵐ[iccUnitMeasure] fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x :=
+  (coordMulFun_memLp f).coeFn_toLp
+
+/-- `coordMulOp` is self-adjoint on `L²([0, 1])` since the coordinate `x : ℝ` is real. -/
+theorem coordMulOp_isSelfAdjoint : IsSelfAdjoint coordMulOp := by
+  rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric]
+  intro f g
+  simp only [ContinuousLinearMap.coe_coe]
+  rw [L2.inner_def, L2.inner_def]
+  simp only [RCLike.inner_apply']
+  refine integral_congr_ae ?_
+  filter_upwards [coordMulOp_coeFn f, coordMulOp_coeFn g] with x hxf hxg
+  rw [hxf, hxg, map_mul, Complex.conj_ofReal]
+  ring
+
+/-- `coordMulOp` has **no eigenvalues** on `L²([0, 1])`: if `M_x f = λ • f`, then
+`(x - λ) · f(x) = 0` a.e., and `{x : ℝ | (x : ℂ) = λ} ⊆ {λ.re}` is Lebesgue-null,
+forcing `f = 0`. -/
+theorem coordMulOp_no_eigenvalues :
+    ∀ (lam : ℂ) (f : Lp ℂ 2 iccUnitMeasure), coordMulOp f = lam • f → f = 0 := by
+  intro lam f heig
+  apply Lp.ext
+  have heq_ae : ((coordMulOp f : Lp ℂ 2 iccUnitMeasure) : ℝ → ℂ)
+      =ᵐ[iccUnitMeasure] ((lam • f : Lp ℂ 2 iccUnitMeasure) : ℝ → ℂ) :=
+    Filter.EventuallyEq.of_eq (congrArg (fun h : Lp ℂ 2 iccUnitMeasure => (h : ℝ → ℂ)) heig)
+  have hne : ∀ᵐ x ∂iccUnitMeasure, x ≠ lam.re := by
+    rw [ae_iff]
+    have hset : {x : ℝ | ¬ x ≠ lam.re} = {lam.re} := by ext x; simp
+    rw [hset]
+    refine nonpos_iff_eq_zero.mp ?_
+    calc iccUnitMeasure {lam.re}
+        ≤ MeasureTheory.volume ({lam.re} : Set ℝ) := Measure.restrict_apply_le _ _
+      _ = 0 := Real.volume_singleton
+  refine Filter.EventuallyEq.trans ?_ (Lp.coeFn_zero ℂ 2 iccUnitMeasure).symm
+  filter_upwards [coordMulOp_coeFn f, heq_ae, Lp.coeFn_smul lam f, hne] with x hmul heq hsmul hxne
+  have h1 : (x : ℂ) * (f : ℝ → ℂ) x = lam * (f : ℝ → ℂ) x := by
+    rw [← hmul, heq, hsmul, Pi.smul_apply, smul_eq_mul]
+  have hsub : ((x : ℂ) - lam) * (f : ℝ → ℂ) x = 0 := by
+    rw [sub_mul, sub_eq_zero]
+    exact h1
+  have hx_ne_lam : (x : ℂ) - lam ≠ 0 := by
+    intro h0
+    have hx_eq : (x : ℂ) = lam := sub_eq_zero.mp h0
+    exact hxne (by simpa using congrArg Complex.re hx_eq)
+  exact (mul_eq_zero.mp hsub).resolve_left hx_ne_lam
+
+/-- Every `x₀ ∈ [0, 1]` lies in `spectrum ℂ coordMulOp`: testing `(x₀ • 1 - M_x)` against
+the indicator of a length-`δ` subinterval of `[0, 1]` containing `x₀` yields an
+approximate eigenvector violating bounded invertibility for `δ < (‖R‖ + 1)⁻¹`. -/
+theorem icc_subset_spectrum_coordMulOp :
+    ∀ x₀ ∈ Set.Icc (0 : ℝ) 1, (x₀ : ℂ) ∈ spectrum ℂ coordMulOp := by
+  intro x₀ hx₀
+  rw [spectrum.mem_iff]
+  intro hunit
+  set T : Lp ℂ 2 iccUnitMeasure →L[ℂ] Lp ℂ 2 iccUnitMeasure :=
+    algebraMap ℂ (Lp ℂ 2 iccUnitMeasure →L[ℂ] Lp ℂ 2 iccUnitMeasure) (x₀ : ℂ) - coordMulOp
+    with hT
+  obtain ⟨u, hu⟩ := hunit
+  set R : Lp ℂ 2 iccUnitMeasure →L[ℂ] Lp ℂ 2 iccUnitMeasure := ↑u⁻¹
+  have hRT : ∀ g : Lp ℂ 2 iccUnitMeasure, R (T g) = g := by
+    intro g
+    have hmul : (↑u⁻¹ * ↑u : Lp ℂ 2 iccUnitMeasure →L[ℂ] Lp ℂ 2 iccUnitMeasure) g = g := by
+      rw [u.inv_mul, one_apply_eq_self]
+    rw [mul_apply_eq_comp] at hmul
+    rwa [show (u : Lp ℂ 2 iccUnitMeasure →L[ℂ] Lp ℂ 2 iccUnitMeasure) = T from hu] at hmul
+  set δ : ℝ := min (1 / 2) ((‖R‖ + 1)⁻¹ / 2)
+  have hR1_pos : 0 < ‖R‖ + 1 := by linarith [norm_nonneg R]
+  have hδ_pos : 0 < δ := lt_min (by norm_num) (half_pos (inv_pos.mpr hR1_pos))
+  have hδ_le_half : δ ≤ 1 / 2 := min_le_left _ _
+  have hRδ_le : ‖R‖ * δ ≤ 1 / 2 := by
+    have hδ_le_inv : δ ≤ (‖R‖ + 1)⁻¹ / 2 := min_le_right _ _
+    calc ‖R‖ * δ
+        ≤ (‖R‖ + 1) * δ :=
+          mul_le_mul_of_nonneg_right (by linarith) hδ_pos.le
+      _ ≤ (‖R‖ + 1) * ((‖R‖ + 1)⁻¹ / 2) :=
+          mul_le_mul_of_nonneg_left hδ_le_inv hR1_pos.le
+      _ = ((‖R‖ + 1) * (‖R‖ + 1)⁻¹) / 2 := by ring
+      _ = 1 / 2 := by rw [mul_inv_cancel₀ hR1_pos.ne']
+  obtain ⟨a, b, hJsub, hba, hJdist⟩ :
+      ∃ a b : ℝ, Set.Icc a b ⊆ Set.Icc (0 : ℝ) 1 ∧ b - a = δ ∧
+        ∀ x ∈ Set.Icc a b, |x₀ - x| ≤ δ := by
+    by_cases hx_half : x₀ ≤ 1 / 2
+    · refine ⟨x₀, x₀ + δ, ?_, by ring, ?_⟩
+      · intro x hx
+        exact ⟨le_trans hx₀.1 hx.1, by linarith [hx.2, hx_half, hδ_le_half]⟩
+      · intro x hx
+        rw [abs_le]
+        exact ⟨by linarith [hx.2], by linarith [hx.1]⟩
+    · refine ⟨x₀ - δ, x₀, ?_, by ring, ?_⟩
+      · intro x hx
+        exact ⟨by linarith [hx.1, hx_half, hδ_le_half], le_trans hx.2 hx₀.2⟩
+      · intro x hx
+        rw [abs_le]
+        exact ⟨by linarith [hx.2], by linarith [hx.1]⟩
+  have hμJ : iccUnitMeasure (Set.Icc a b) = ENNReal.ofReal δ := by
+    rw [iccUnitMeasure, Measure.restrict_eq_self MeasureTheory.volume hJsub, Real.volume_Icc, hba]
+  have hμJ_fin : iccUnitMeasure (Set.Icc a b) ≠ ∞ := measure_ne_top iccUnitMeasure _
+  set g : Lp ℂ 2 iccUnitMeasure :=
+    MeasureTheory.indicatorConstLp 2 measurableSet_Icc hμJ_fin (1 : ℂ) with hg
+  have hg_pos : 0 < ‖g‖ := by
+    rw [hg, MeasureTheory.norm_indicatorConstLp (by norm_num) (by norm_num),
+      measureReal_def, hμJ, ENNReal.toReal_ofReal hδ_pos.le, norm_one, one_mul]
+    exact Real.rpow_pos_of_pos hδ_pos _
+  have hTg_le : ‖T g‖ ≤ δ * ‖g‖ := by
+    refine Lp.norm_le_mul_norm_of_ae_le_mul ?_
+    have hT_eq : T g = (x₀ : ℂ) • g - coordMulOp g := by
+      rw [hT, sub_apply, Algebra.algebraMap_eq_smul_one]
+      show ((x₀ : ℂ) • ContinuousLinearMap.id ℂ (Lp ℂ 2 iccUnitMeasure)) g - coordMulOp g = _
+      rw [smul_apply, ContinuousLinearMap.id_apply]
+    have hind_ae : (g : ℝ → ℂ) =ᵐ[iccUnitMeasure] (Set.Icc a b).indicator (fun _ => (1 : ℂ)) := by
+      rw [hg]
+      exact MeasureTheory.indicatorConstLp_coeFn
+    filter_upwards [Lp.coeFn_sub ((x₀ : ℂ) • g) (coordMulOp g),
+      Lp.coeFn_smul (x₀ : ℂ) g, coordMulOp_coeFn g, hind_ae]
+      with x hsub hsmul hmul hind
+    rw [hT_eq, hsub, Pi.sub_apply, hsmul, Pi.smul_apply, smul_eq_mul, hmul, ← sub_mul, norm_mul]
+    by_cases hxJ : x ∈ Set.Icc a b
+    · have hdiff : ‖(x₀ : ℂ) - (x : ℂ)‖ ≤ δ := by
+        rw [← Complex.ofReal_sub, Complex.norm_real, Real.norm_eq_abs]
+        exact hJdist x hxJ
+      exact mul_le_mul_of_nonneg_right hdiff (norm_nonneg _)
+    · rw [hind, Set.indicator_of_notMem hxJ, norm_zero, mul_zero, mul_zero]
+  have hcontra : ‖g‖ ≤ (1 / 2) * ‖g‖ := by
+    calc ‖g‖ = ‖R (T g)‖ := by rw [hRT g]
+      _ ≤ ‖R‖ * ‖T g‖ := R.le_opNorm (T g)
+      _ ≤ ‖R‖ * (δ * ‖g‖) := mul_le_mul_of_nonneg_left hTg_le (norm_nonneg R)
+      _ = (‖R‖ * δ) * ‖g‖ := by ring
+      _ ≤ (1 / 2) * ‖g‖ := mul_le_mul_of_nonneg_right hRδ_le hg_pos.le
+  linarith
 
 /-! ## 4. PST under a continuous spectrum: the cell-uniform sector decouples
 

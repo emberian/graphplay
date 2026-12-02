@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.ChiralBundlePST
+# Graphplay.Frontier.ChiralBundlePST
 
 Chiral perfect state transfer on graph bundles — a chiral
 generalization of the Bachman–Tamon bundle PST machinery and a global

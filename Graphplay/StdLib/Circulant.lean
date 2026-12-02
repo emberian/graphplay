@@ -1,9 +1,9 @@
 /-
 # Graphplay.StdLib.Circulant
 
-**Circulant graphs**, **integral circulant graphs**, and the
-**integral-circulant PST classification**, plus the **bunkbed graph**
-`G □ K₂` and a bunkbed PST statement.
+**Circulant graphs**, **integral circulant graphs**, their character-sum
+spectrum and the arithmetic data of the integral-circulant PST classification,
+plus the **bunkbed graph** `G □ K₂` and a bunkbed PST statement.
 
 A *circulant graph* `C_n(S)` is the Cayley graph of the cyclic group
 `ZMod n` with symmetric connection set `S ⊆ ZMod n`: vertices `i, j` are
@@ -27,10 +27,8 @@ This file:
 2. defines the integral-circulant predicate `IsIntegralCirculant`,
 3. proves the spectral keystone `circulantEigenvalue_re_mem_spectrum`
    (every character sum is a genuine real-spectrum eigenvalue of the
-   circulant), and states the integral-circulant PST classification
-   `isPST_integralCirculant_iff` conditional on the **local** interface
-   `SoIntegralCirculantPST` (Bašić Thm 22) — no `sorry`; the deep
-   `2`-adic Diophantine residual is isolated into the named typeclass,
+   circulant), and defines So's gcd-class connection set `gcdClassConn`
+   and Bašić's `2`-adic divisor-stratum condition `IsBPSDivisorCondition`,
 4. defines the **bunkbed graph** `bunkbedGraph G := G □ K₂` (Cartesian
    product with the single edge), and proves a bunkbed PST result.
 
@@ -40,8 +38,10 @@ Cross references:
   (arXiv:0907.2148, companion).
 * Bašić, "Characterization of quantum circulant networks having perfect
   state transfer", Quantum Inf. Process. 12 (2013) 345–364, arXiv:1104.1825
-  — the **complete** characterisation (Theorem 22), encoded here as
-  `IsBPSDivisorCondition`.
+  — the **complete** characterisation (Theorem 22); its divisor condition is
+  defined here as `IsBPSDivisorCondition` (the classification theorem itself
+  is not formalised in this file; the general sufficient direction for abelian
+  Cayley graphs is `Graphplay.StdLib.tanFengCao_pst_of_condition`).
 * So, "Integral circulant graphs", Discrete Math. 306 (2006) 153–158 — the
   gcd-class integrality characterisation (`gcdClassConn`).
 * Saxena, Severini, Shparlinski, "Parameters of integral circulant graphs
@@ -437,87 +437,6 @@ arises this way, and conversely every such `S` yields an integral circulant. -/
 def gcdClassConn (n : ℕ) [NeZero n] (D : Finset ℕ) : Finset (ZMod n) :=
   Finset.univ.filter (fun x : ZMod n => Nat.gcd x.val n ∈ D)
 
-/-- **Bašić's integral-circulant PST classification, as a local content-bearing
-interface** (Bašić, arXiv:1104.1825, Theorem 22; So 2006;
-Saxena–Severini–Shparlinski 2007).
-
-The classification rests on two deep number-theoretic inputs that are not yet
-formalised in this corpus:
-
-* **So's theorem (2006)**: a circulant `C_n(S)` is integral iff `S` is a union
-  of `gcd`-classes `S_n(d) = {x : gcd(x.val, n) = d}` over a set `D` of divisors
-  of `n` — i.e. `S = gcdClassConn n D` for some `D`; and
-* **Bašić's Diophantine characterisation (Theorem 22)**: the integral circulant
-  `ICG_n(D)` admits PST iff the divisor set `D` satisfies the genuine
-  `2`-adic-stratum condition `IsBPSDivisorCondition n D`.
-
-We package exactly this missing content as a *local* typeclass.  The field is
-the **existential** headline that Bašić actually proves — quantifying over the
-divisor set `D` whose gcd-class connection set is the circulant's — rather than
-a per-`S` biconditional (the old `4 ∣ n` form was a false per-`S` gutting: it
-made the right-hand side independent of which integral circulant on `n` we took,
-forcing a biconditional that fails for the many divisor sets satisfying `4 ∣ n`
-but not the stratum alignment).  The hypothesis `hspec` feeds in the *proven*
-spectral keystone (`circulantEigenvalue_re_mem_spectrum`): every adjacency
-eigenvalue is realised by a character sum, the very `λ_j` that the `2`-adic
-strata constrain.  A consumer must honour So's gcd-class decomposition of those
-eigenvalues, so the interface is the faithful Diophantine residual.
-
-This is a *local* class (not added to the shared `Graphplay.LiteratureInterfaces`),
-mirroring the typeclass-conditional pattern used for deep cited inputs.
-
-Reference: So, *Integral circulant graphs*, Discrete Math. 306 (2006) 153–158;
-Bašić, *Characterization of quantum circulant networks having perfect state
-transfer*, Quantum Inf. Process. 12 (2013) 345–364 (arXiv:1104.1825), Thm 22;
-Saxena–Severini–Shparlinski, Int. J. Quantum Inf. 5 (2007) 417–430. -/
-class SoIntegralCirculantPST where
-  /-- **Bašić Theorem 22 (existential form).**  Among the integral circulants on
-  `n` vertices, *some* `ICG_n(D)` admits PST iff *some* divisor set `D` (of
-  divisors `< n`) satisfies the genuine `2`-adic divisor-class condition.  The
-  `hspec` hypothesis carries the proven fact that the candidate connection set's
-  eigenvalues are its character sums.  This is the So-2006 + Bašić-2013 content. -/
-  exists_pst_iff_exists_divisor :
-    ∀ (n : ℕ) [NeZero n],
-      (∀ (D : Finset ℕ) (h : ZMod n),
-          (circulantEigenvalue n (gcdClassConn n D) h).re ∈
-            spectrum ℝ (circulantGraph n (gcdClassConn n D)).adj) →
-      ((∃ D : Finset ℕ, (∀ d ∈ D, d ∣ n ∧ d < n) ∧
-          ∃ u v : ZMod n, ∃ τ : ℝ,
-            IsPST (circulantGraph n (gcdClassConn n D)) u v τ) ↔
-        (∃ D : Finset ℕ, (∀ d ∈ D, d ∣ n ∧ d < n) ∧ IsBPSDivisorCondition n D))
-
-/-- **Integral-circulant PST classification** (Bašić, arXiv:1104.1825,
-Theorem 22; So 2006), *conditional on the local `SoIntegralCirculantPST`
-interface*.
-
-Among all integral circulants on `n` vertices, some `ICG_n(D)` admits perfect
-state transfer **iff** some admissible divisor set `D` satisfies the genuine
-BPS `2`-adic divisor-class condition (which in particular forces `4 ∣ n` and an
-antipodal divisor `n/4 ∈ D` or `n/2 ∈ D`).
-
-This is the **existential** headline Bašić proves, *not* a per-`S`
-biconditional: the deep gcd-class decomposition (So) and the `2`-adic Diophantine
-alignment (Bašić Thm 22) are supplied by the `[SoIntegralCirculantPST]` instance.
-The theorem discharges the classification *axiom-clean-conditionally* by feeding
-that interface the proven spectral keystone `circulantEigenvalue_re_mem_spectrum`.
-
-Reference: Bašić, Quantum Inf. Process. 12 (2013) 345–364 (arXiv:1104.1825),
-Theorem 22; So, Discrete Math. 306 (2006) 153–158;
-Saxena–Severini–Shparlinski, Int. J. Quantum Inf. 5 (2007) 417–430. -/
-theorem isPST_integralCirculant_iff (hSo : SoIntegralCirculantPST) (n : ℕ) [NeZero n]
-    (hSymm : ∀ D : Finset ℕ, (gcdClassConn n D).image (fun s => -s) = gcdClassConn n D)
-    (hLoop : ∀ D : Finset ℕ, (0 : ZMod n) ∉ gcdClassConn n D) :
-    (∃ D : Finset ℕ, (∀ d ∈ D, d ∣ n ∧ d < n) ∧
-        ∃ u v : ZMod n, ∃ τ : ℝ,
-          IsPST (circulantGraph n (gcdClassConn n D)) u v τ) ↔
-      (∃ D : Finset ℕ, (∀ d ∈ D, d ∣ n ∧ d < n) ∧ IsBPSDivisorCondition n D) :=
-  -- Discharge the deep biconditional through the local interface, feeding it the
-  -- *proven* spectral input: every character sum is a genuine adjacency
-  -- eigenvalue (`circulantEigenvalue_re_mem_spectrum`).  This is the faithful
-  -- Diophantine residual, isolated to one named interface — no `sorry`.
-  hSo.exists_pst_iff_exists_divisor n
-    (fun D h => circulantEigenvalue_re_mem_spectrum n (gcdClassConn n D)
-      (hSymm D) (hLoop D) h)
 
 /-! ## 4. The bunkbed graph `G □ K₂`
 

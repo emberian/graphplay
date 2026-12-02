@@ -403,7 +403,7 @@ cardinality- and branching-preserving).
 
 `WGraphPQ` is *definitionally* `WGraphPObj`, so the cell-quotient object map
 `Quotient.obj`/`Quotient.{u}.obj` still applies to bare `WGraphPObj` values (as
-used downstream in `LiftablePrimitive`, `TransformerDSL`, `TensorNetworks`). -/
+used downstream in `LiftablePrimitive` and `TensorNetworks`). -/
 def WGraphPQ : Type (u + 1) := WGraphPObj.{u}
 
 /-- Category structure on the quotient-morphism subcategory: objects are
@@ -803,13 +803,15 @@ noncomputable def WGraphPObj.restrictCells : WGraphPObj.{u} where
                   then X.base.G.adj y.1 z.1 else 0) :=
               (WGraphPObj.restrictCells_sum_aux X U j hj y.1).symm }
 
-set_option backward.isDefEq.respectTransparency false in
 /-- Restriction preserves the cardinality of every surviving cell. -/
 theorem WGraphPObj.restrictCells_cellCard (i : X.I) (hi : i ∈ U) :
     (X.restrictCells U).P.cellCard ⟨i, hi⟩ = X.P.cellCard i := by
   unfold EquitablePartition.cellCard
   congr 1
-  apply Finset.card_bij (fun (a : (X.restrictCells U).V) _ => a.1)
+  change ((Finset.univ : Finset {v : X.V // X.cells v ∈ U}).filter
+      (fun w => (⟨X.cells w.1, w.2⟩ : {i' : X.I // i' ∈ U}) = ⟨i, hi⟩)).card
+    = (Finset.univ.filter (fun w : X.V => X.P.cells w = i)).card
+  apply Finset.card_bij (fun (a : {v : X.V // X.cells v ∈ U}) _ => a.1)
   · intro a ha
     rw [Finset.mem_filter] at ha ⊢
     exact ⟨Finset.mem_univ _, congrArg Subtype.val ha.2⟩
@@ -818,8 +820,8 @@ theorem WGraphPObj.restrictCells_cellCard (i : X.I) (hi : i ∈ U) :
   · intro b hb
     rw [Finset.mem_filter] at hb
     refine ⟨⟨b, ?_⟩, ?_, rfl⟩
-    · show X.cells b ∈ U
-      rw [show X.cells b = i from hb.2]
+    · show X.P.cells b ∈ U
+      rw [hb.2]
       exact hi
     · rw [Finset.mem_filter]
       exact ⟨Finset.mem_univ _, Subtype.ext hb.2⟩

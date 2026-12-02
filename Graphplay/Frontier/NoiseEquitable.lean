@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.NoiseEquitable
+# Graphplay.Frontier.NoiseEquitable
 
 **Equitable-symmetric noise preservation.**
 
@@ -8,7 +8,7 @@
 `NoiseModel.quotient`, together with a statement-level theorem
 `cellUniform_preserved`.  All of these are statement-only scaffolding.
 
-This Dowsing file pushes the theory by addressing two complementary questions
+This file pushes the theory by addressing two complementary questions
 left open in A8.
 
 **Q1 (preservation).**  *Which* noise models automatically preserve every

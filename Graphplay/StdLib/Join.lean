@@ -226,41 +226,13 @@ at which the apex–apex amplitude attains unit modulus.  (This is strictly weak
 than assuming `IsPST` outright — it is the modulus condition that the spectral
 argument verifies arithmetically.)  Producing `τ` from `d` and the spectrum of
 `G` alone is the Diophantine eigenvalue-gap computation; it is supplied — under
-the explicit integral-gap hypothesis — by the `[DoubleConeApexPST]` external
-interface in `doubleCone_apex_PST_of_integral` below.
+the explicit integral-gap hypothesis — by `doubleCone_apex_PST_of_integral` below.
 
 Reference: arXiv:0907.2148, Thm 1 / §3 (join / double-cone PST). -/
 theorem doubleCone_apex_PST (G : WeightedGraph V) {d : ℂ} (_hreg : G.isRegular d)
     (τ : ℝ) (hgap : ‖(doubleCone G).evolve τ (apex G 0) (apex G 1)‖ = 1) :
     ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ :=
   ⟨τ, hgap⟩
-
-/-- **Angeles-Canul double-cone apex PST interface** (Angeles-Canul et al.,
-arXiv:0907.2148, Theorem 1).  For a `d`-regular graph `G` on `n` vertices, the
-three-eigenvalue support of the apex pair `{apex 0, apex 1}` in `G + 2K₁` is
-`{0, λ₊, λ₋}` where `λ± = (d ± √(d² + 8n)) / 2` (with `e₀ - e₁` at eigenvalue `0`
-and `span{e₀ + e₁, 1_G}` carrying `λ±`).  Apex PST requires `e^{-i τ λ₊} =
-e^{-i τ λ₋} = -1` while `e^{-i τ · 0} = +1`, i.e. `λ± = σ · m±` for a common
-scale `σ > 0` and **odd** integers `m₊, m₋` (`Odd mp ∧ Odd mq`, equivalent to
-equal positive 2-adic valuation after absorbing `2^k` into `σ`).
-
-**Necessity of odd parity (`G = 3 K₂` counterexample to bare lattice alignment):**
-Take `G = 3 K₂` (`n = 6`, `d = 1`).  Then `√(1 + 48) = 7`, so `λ₊ = 4` and
-`λ₋ = -3` lie on `ℤ` (`σ = 1, mp = 4, mq = -3`), yet `4 τ ∈ (2ℤ + 1)π` implies
-`-3 τ ∈ ±(3/4)π + (3/2)π ℤ`, which never hits `(2ℤ + 1)π`; hence `3 K₂ + 2K₁` has
-**no** apex PST at any time `τ`.  With `Odd mp ∧ Odd mq` added, the theorem holds
-unconditionally (`instDoubleConeApexPST`) at `τ = π / σ`. -/
-class DoubleConeApexPST.{u'} : Prop where
-  /-- Angeles-Canul Theorem 1: a `d`-regular graph whose apex eigenvalues
-  `(d ± √(d² + 8n)) / 2` are odd integer multiples of a common scale `σ > 0`
-  admits perfect state transfer between the two cone apexes (at `τ = π / σ`). -/
-  apex_pst_of_regular :
-    ∀ {V : Type u'} [Fintype V] [DecidableEq V]
-      (G : WeightedGraph V) {d : ℝ}, G.isRegular (d : ℂ) →
-      (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧ Odd mp ∧ Odd mq ∧
-        (d + Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mp ∧
-        (d - Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mq) →
-      ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ
 
 section DoubleConeEigen
 
@@ -299,10 +271,28 @@ private theorem doubleCone_exp_mulVec_eigen {U : Type*} [Fintype U] [DecidableEq
     simpa [smul_eq_mul] using NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) lam
   exact hφ.unique (hscalar.smul_const x)
 
-/-- **Unconditional proof of `DoubleConeApexPST` (Angeles-Canul et al., Theorem 1).** -/
-instance instDoubleConeApexPST : DoubleConeApexPST.{u'} where
-  apex_pst_of_regular := by
-    intro V _ _ G d hreg hint
+/-- **Double-cone apex PST under the Angeles-Canul odd-integer lattice condition** (Angeles-Canul et al.,
+arXiv:0907.2148, Theorem 1).  For a `d`-regular graph `G` on `n` vertices, the
+three-eigenvalue support of the apex pair `{apex 0, apex 1}` in `G + 2K₁` is
+`{0, λ₊, λ₋}` where `λ± = (d ± √(d² + 8n)) / 2` (with `e₀ - e₁` at eigenvalue `0`
+and `span{e₀ + e₁, 1_G}` carrying `λ±`).  Apex PST requires `e^{-i τ λ₊} =
+e^{-i τ λ₋} = -1` while `e^{-i τ · 0} = +1`, i.e. `λ± = σ · m±` for a common
+scale `σ > 0` and **odd** integers `m₊, m₋` (`Odd mp ∧ Odd mq`, equivalent to
+equal positive 2-adic valuation after absorbing `2^k` into `σ`).
+
+**Necessity of odd parity (`G = 3 K₂` counterexample to bare lattice alignment):**
+Take `G = 3 K₂` (`n = 6`, `d = 1`).  Then `√(1 + 48) = 7`, so `λ₊ = 4` and
+`λ₋ = -3` lie on `ℤ` (`σ = 1, mp = 4, mq = -3`), yet `4 τ ∈ (2ℤ + 1)π` implies
+`-3 τ ∈ ±(3/4)π + (3/2)π ℤ`, which never hits `(2ℤ + 1)π`; hence `3 K₂ + 2K₁` has
+**no** apex PST at any time `τ`.  With `Odd mp ∧ Odd mq` added, the theorem holds
+unconditionally at `τ = π / σ`. -/
+theorem doubleCone_apex_PST_of_integral
+    (G : WeightedGraph V) {d : ℝ}
+    (hreg : G.isRegular (d : ℂ))
+    (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧ Odd mp ∧ Odd mq ∧
+      (d + Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mp ∧
+      (d - Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mq) :
+    ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ := by
     rcases hint with ⟨σ, mp, mq, hσ, _hne_pq, hodd_p, hodd_q, hlp_eq, hlq_eq⟩
     set n : ℕ := Fintype.card V
     set s_disc : ℝ := Real.sqrt (d ^ 2 + 8 * (n : ℝ))
@@ -460,20 +450,6 @@ instance instDoubleConeApexPST : DoubleConeApexPST.{u'} where
     rw [hentry, norm_neg, norm_one]
 
 end DoubleConeEigen
-
-/-- **Double-cone apex PST under the Angeles-Canul odd-integer lattice condition.**
-For a `d`-regular graph `G` on `n` vertices whose apex eigenvalues
-`(d ± √(d² + 8n)) / 2` are odd integer multiples of a common scale `σ > 0`, the
-two apex vertices of `G + 2K₁` admit perfect state transfer (at `τ = π / σ`).
-Reference: Angeles-Canul et al., arXiv:0907.2148, Thm 1 / §3. -/
-theorem doubleCone_apex_PST_of_integral
-    (G : WeightedGraph V) {d : ℝ}
-    (hreg : G.isRegular (d : ℂ))
-    (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧ Odd mp ∧ Odd mq ∧
-      (d + Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mp ∧
-      (d - Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mq) :
-    ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ :=
-  DoubleConeApexPST.apex_pst_of_regular (V := V) G hreg hint
 
 /-- **Modulus form of cone-tip PST.**  Unfolding `IsPST` to its definition: if
 the apex–apex evolution amplitude has unit modulus at `τ`, then there is PST at

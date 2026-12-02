@@ -84,11 +84,12 @@ equitability: the verdict reads the learned entries, not the block shape. -/
 theorem gqa_misaligned_not_equitable :
     isEquitable? gqaGram headMisaligned = false := by decide +kernel
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The head-axis weight graph of layer 0 (symmetry of the Gram matrix and
 the zeroed diagonal are themselves kernel-checked). -/
 def gqaHeadGraph : WeightedGraph (Fin 9) :=
-  ratWeightedGraph gqaGram (by decide +kernel) (by decide +kernel)
+  ratWeightedGraph gqaGram
+    (by intro i j; fin_cases i <;> fin_cases j <;> rfl)
+    (by intro i; fin_cases i <;> rfl)
 
 /-- The certified equitable partition of the head axis. -/
 def gqaHeadPartition : EquitablePartition gqaHeadGraph (Fin 3) :=

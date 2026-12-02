@@ -24,7 +24,7 @@ The two Tower 3 statements that we expose here are:
      what is proven: the *projector* half only.  The *full data-bijection* between
      equitable partitions and unital *-subalgebras-with-a-rank-`|I|`-projector is
      NOT proven here — see the scope note on the theorem, and
-     `Dowsing/CoherentAlgebra.lean`.  (A deprecated alias `tower3_equitable_partition`
+     `Frontier/CoherentAlgebra.lean`.  (A deprecated alias `tower3_equitable_partition`
      is kept so existing cross-references resolve.)
 
   2. **Bose-Mesner = Tower 3 commutative case** (`BoseMesner.isCoherentAlgebra`,
@@ -319,7 +319,7 @@ proves the three projector identities (i)–(iii) only — the forward map's ima
 properties — **not** the bijection: the reverse map (recovering a partition from
 such an algebra) and injectivity/surjectivity (up to relabelling `I`) are not
 formalized here.  The rank-`|I|` characterization of `Π_P` and the full
-data-equivalence are deferred to `Graphplay.Dowsing.CoherentAlgebra`.
+data-equivalence are deferred to `Graphplay.Frontier.CoherentAlgebra`.
 -/
 theorem tower3_equitable_partition_projector
     {V : Type u} [Fintype V] [DecidableEq V]

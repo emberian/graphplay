@@ -20,12 +20,11 @@ partitioned weighted graphs.
      to its discrete (singleton-cell) partition; state the adjunction.
   5. Set up the **site of equitable partitions** of a fixed graph `G`, with
      refinement as the Grothendieck covering structure; state that sheaves on
-     this site are "consistent assignments of cell-data" — the local form of
-     Tower 6's sheaf-graph data.
+     this site are "consistent assignments of cell-data".
   6. State the **Lawvere theory** of the 8-instruction assembly-language
      (PARTITION / QUOTIENT / BUNDLE / SIGN / REFINE / LIFT / COLIMIT / EMBED)
      and its equational axioms.
-  7. Bridge to Tower 7: the (2, 1)-categorical version of `WGraphP` carries
+  7. The (2, 1)-categorical version of `WGraphP`, which carries
      the same topos-style structure, with 2-morphisms given by natural
      isomorphisms of cell-index labellings.
 
@@ -767,19 +766,10 @@ theorem sheaf_is_consistent_cell_data
   unfold refinement_grothendieck_topology
   exact GrothendieckTopology.discrete_eq_top
 
-/--
-**Bridge to Tower 6**: the sheaf-graph of Tower 6 over a topological base `X`
-restricts (via its global-sections functor) to a sheaf on `EPCat V G` for any
-single global section `G`.
-
-In paper language: the "sheafy equitable partition" structure of Tower 6
-is the global-sections image of a sheaf on the refinement site.
-
-Concrete shadow (provable): the refinement site `EPCat V G` is always
-inhabited — the *discrete* partition (each vertex its own cell, `I = V`) is
-equitable for any graph and provides a global object, the finest member of the
-refinement site. This is the base point of the global-sections bridge. -/
-theorem tower6_bridge
+/-- **The refinement site is inhabited.**  The *discrete* partition (each
+vertex its own cell, `I = V`) is equitable for any graph, so `EPCat V G` always
+has an object: the finest member of the refinement site. -/
+theorem epCat_nonempty
     {V : Type u} [Fintype V] [DecidableEq V] (G : WeightedGraph V) :
     Nonempty (EPCat V G) :=
   ⟨{ I := V
@@ -925,7 +915,7 @@ theorem assembly_completeness :
   · intro a b hab
     exact _root_.Quotient.exact (s := s) hab
 
-/-! ## 7. Bridge to Tower 7: (2, 1)-categorical version. -/
+/-! ## 7. The (2, 1)-categorical version. -/
 
 /--
 The **(2, 1)-categorical lift of `WGraphP`**: objects are partitioned
@@ -974,31 +964,11 @@ structure TwoCellWGraphP {X Y : WGraphPObj.{u}}
   /-- Naturality at the cell level. -/
   naturality_cell : ∀ i, g.cellMap i = cellIso (f.cellMap i)
 
-/--
-**Tower-7 bridge.** All of the topos-style structure stated above
-(regularity, subobject lattice, internal logic, coreflection, sheaf site,
-Lawvere theory) lifts to the (2, 1)-categorical setting, with:
-
-  * regularity becoming *(2,1)-regularity* (finite (2,1)-limits exist and
-    every 1-cell factors as a (2,1)-regular-epi followed by a (2,1)-mono,
-    up to coherent 2-isomorphism);
-  * the subobject classifier becoming a *subobject 2-classifier* whose
-    fibre over `(G, P)` is the (2, 1)-category of finer equitable partitions
-    modulo natural isomorphism;
-  * sheaves on the refinement site becoming *2-sheaves* (stack-like
-    descent data) on the (2, 1)-categorical refinement site;
-  * the Lawvere theory becoming a *Lawvere 2-theory* with the same axioms
-    holding up to coherent 2-isomorphism rather than on the nose.
-
-Concrete shadow (provable): the (2, 1)-categorical refinement is non-degenerate
-— every 1-morphism `f` carries an *identity* 2-cell `TwoCellWGraphP f f` whose
-underlying graph automorphism of the target is the identity, so the 2-morphism
-layer is reflexive. With the genuine `TwoCellWGraphP` fields (bijectivity,
-adjacency preservation, naturality) this is a real reflexivity statement: the
-identity automorphism honestly intertwines `f` with itself. It is the base
-coherence the full bridge extends; the non-reflexive content (existence of a
-nontrivial iso-2-cell between *distinct* parallel maps) is genuinely deferred. -/
-theorem tower7_bridge {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y) :
+/-- **Reflexivity of iso-2-cells.**  Every 1-morphism `f` carries the identity
+2-cell `TwoCellWGraphP f f` (identity vertex/cell maps, which are bijective,
+adjacency-preserving and natural), so the 2-morphism layer of the
+(2, 1)-categorical refinement is reflexive. -/
+theorem twoCellWGraphP_refl {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y) :
     Nonempty (TwoCellWGraphP f f) :=
   ⟨{ vertexIso := id
      cellIso := id
@@ -1009,19 +979,10 @@ theorem tower7_bridge {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y) :
      naturality_base := fun _ => rfl
      naturality_cell := fun _ => rfl }⟩
 
-/--
-**Coherence with `Graphplay.Tower7`**: the (2, 1)-categorical version of
-`Quotient` is a 2-functor, and its preservation of (2, 1)-filtered colimits
-recovers the Tower-7 statement of homotopy-coherent Xie–Tamon.
-
-Concrete shadow (provable): the 2-cells are stable under the discrete-functor
-embedding — applying `Discrete.map` to a 1-morphism and forming its identity
-iso-2-cell (the identity graph automorphism of the target) is again a valid
-`TwoCellWGraphP`, the base case of 2-functoriality. With the genuine
-`TwoCellWGraphP` fields this carries real content (identity is a bona-fide
-adjacency-preserving target automorphism intertwining `Discrete.map f` with
-itself); the nontrivial 2-functoriality on non-identity 2-cells is deferred. -/
-theorem tower7_quotient_coherence {X Y : WGraphObj.{u}} (f : WGraphHom X Y) :
+/-- **Identity 2-cells on discrete embeddings.**  For a `WGraph` morphism `f`,
+its discrete embedding `Discrete.map f` carries the identity iso-2-cell
+`TwoCellWGraphP (Discrete.map f) (Discrete.map f)`. -/
+theorem discrete_map_twoCell_refl {X Y : WGraphObj.{u}} (f : WGraphHom X Y) :
     Nonempty (TwoCellWGraphP (Discrete.map f) (Discrete.map f)) :=
   ⟨{ vertexIso := id
      cellIso := id
@@ -1072,15 +1033,14 @@ Summary of key constructions and theorems:
     `sheaf_is_consistent_cell_data` (characterisation:
     since the stub `discrete = ⊤`, every sheaf for it is a *terminal* object of
     the sheaf category — via `Sheaf.isTerminalOfEqTop`; replaces the former false
-    arbitrary-`RefinementConsistent` biconditional), `tower6_bridge` — sheaf site.
+    arbitrary-`RefinementConsistent` biconditional), `epCat_nonempty` — sheaf site.
   * `Instr`, `Term`, `LawvereEq`, `assembly_lawvere_theory_exists`,
     `assembly_soundness`, `assembly_completeness` — Lawvere theory.
   * `TwoCellWGraphP` (now carries genuine fields: vertex/cell bijectivity,
     adjacency preservation, partition compatibility, honest naturality — the
     former version had only a trivial `= f ∨ = g` disjunction making the bridge
-    theorems hollow), `tower7_bridge`, `tower7_quotient_coherence` (still
-    provable, but now via a genuine *identity graph automorphism* reflexive
-    iso-2-cell, real content) — Tower-7 (2, 1)-categorical bridge.
+    theorems hollow), `twoCellWGraphP_refl`, `discrete_map_twoCell_refl`
+    (reflexivity of iso-2-cells via the identity graph automorphism).
 -/
 
 end Topos

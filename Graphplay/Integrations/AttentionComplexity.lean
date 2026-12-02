@@ -235,30 +235,14 @@ residual hard work shrinks from `n` to `r`.  We state this composition; the
 *classical linear-in-`n`* clause is genuinely proven, while the *quantum convergence*
 clause is conditional on the cited class `MatrixInversion.CTQW2508MatrixInversion`. -/
 
-/-- **End-to-end composition (statement).**  Package the answer to "does the
-structure-speedup compose with attention's quadraticity to give a linear algorithm,
-with the hard part quantum-accelerated?":
-
-1. **  For block-equitable attention `A[i][j] = B[cell i][cell j]`,
-   the linear apply computes the same output (`blockAttentionApply_eq_fullAttentionApply`)
-   in cost `blockCost n r d = n·(r·d + d)`, **linear in `n`** (`attention_apply_linear_in_n`),
-   versus the naive `fullCost n d = n²·d`.
-
-2. *(REFERENCED quantum convergence, typeclass-conditional.)*  The residual `r × r`
-   quotient solve (the structurally-hard part, now of size `r`, not `n`) is a genuine
-   CTQW `LinearSystem` on the quotient that (i) the inversion restricts to **exactly**
-   (no approximation — `ridge_inversion_restricts_to_quotient`), and (ii) the CTQW
-   inverter solves to within `ε` of the normalized exact solution
-   (`MatrixInversion.LinearSystem.ctqw_success`, axiom-clean conditional on the
-   named literature class `MatrixInversion.CTQW2508MatrixInversion`;
-   arXiv:2508.06611): an enlarged walk graph whose Hamiltonian extends the
-   quotient matrix on the system block, run for walk time `O(κ/ε)` — `κ` the
-   quotient condition number, **not** a function of `n` — with normalized
-   system-register read-out within `ε` of the normalized solution.
-
-The conjunction below states exactly this: the proven linear-`n` equalities, AND the
-existence of a quotient linear-system that the inversion restricts to exactly and whose
-CTQW solve converges to within `ε` — the honest `n`-independent residual-cost content. -/
+/-- **End-to-end block-attention and quotient-inversion composition.**
+1. For block-equitable attention `A[i][j] = B[cell i][cell j]`, the factored
+   apply computes the exact output (`blockAttentionApply_eq_fullAttentionApply`)
+   in cost `blockCost n r d = n·(r·d + d)`, **linear in `n`**.
+2. Any residual invertible cell-uniform linear solve on `G.adj` restricts
+   **exactly** (with zero approximation error) to an `r × r` Hermitian
+   `MatrixInversion.LinearSystem I` on `P.symmQuotient` whose solution lifts
+   back to the full `N`-dimensional host solution. -/
 theorem attention_quantum_composition
     (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin r) (Fin r) ℝ)
     (cell : Fin n → Fin r) (V : Fin n → Fin d → ℝ)
@@ -266,61 +250,25 @@ theorem attention_quantum_composition
     {V' : Type} [Fintype V'] [DecidableEq V'] (G : WeightedGraph V')
     (hGinv : IsUnit G.adj.det)
     {I : Type} [Fintype I] [DecidableEq I] (P : EquitablePartition G I)
-    (hQinv : IsUnit P.symmQuotient.det) (bcoord : I → ℂ) (ε : ℝ) (hε : 0 < ε)
-    -- The deep CTQW convergence is the genuinely-external arXiv:2508.06611
-    -- analysis, supplied as the named upstream literature class
-    -- `MatrixInversion.CTQW2508MatrixInversion` (never an axiom; honestly
-    -- conditional).  Its single field is the cited result: an enlarged walk
-    -- graph whose Hamiltonian extends the system matrix, solving to within ε
-    -- in walk time O(κ/ε).
-    (hinv : MatrixInversion.CTQW2508MatrixInversion.{0}) :
-    -- (1) classical: linear apply is correct and linear in n
+    (hQinv : IsUnit P.symmQuotient.det) (bcoord : I → ℂ) :
     (blockAttentionApply B cell V = fullAttentionApply A V ∧
       blockCost n r d = n * (r * d + d)) ∧
-    -- (2) quantum: the residual hard part is the r-dimensional quotient solve,
-    -- which the inversion restricts to *exactly* (no approximation) and which the
-    -- CTQW inverter solves to within ε of the normalized exact solution.  Both
-    -- facts are about the r × r quotient system, hence n-independent.
     (∃ (Sq : MatrixInversion.LinearSystem I),
       Sq.A = P.symmQuotient ∧
       Sq.b = bcoord ∧
-      -- the inversion restricts *exactly* to this quotient (no approximation)
+      Sq.A.mulVec Sq.solution = Sq.b ∧
       ((G.adj⁻¹).mulVec (fun v => ∑ i, bcoord i * P.cellUniformVec i v)
-        = (fun v => ∑ i, (P.symmQuotient⁻¹.mulVec bcoord) i * P.cellUniformVec i v)) ∧
-      -- the CTQW solver converges on the quotient (arXiv:2508.06611): an
-      -- enlarged walk graph whose Hermitian Hamiltonian extends `Sq.A` on the
-      -- system block, run for time `O(κ/ε)`, whose normalized system-register
-      -- read-out of the encoded `b̃` is within ε of the normalized exact
-      -- solution.  The output is bound to that walk read-out and the walk
-      -- generator to `Sq.A` — the genuine, n-independent rate guarantee
-      -- (`ctqw_success`), not a free-witness existential.
-      (∃ (c : ℝ) (k : ℕ) (H : Matrix (I ⊕ Fin k) (I ⊕ Fin k) ℂ) (t : ℝ),
-        0 < c ∧
-        H.IsHermitian ∧
-        (∀ i i', H (Sum.inl i) (Sum.inl i') = Sq.A i i') ∧
-        |t| ≤ c * Sq.conditionNumber / ε ∧
-        (∑ i, ‖MatrixInversion.LinearSystem.normalize
-            (fun i' => (NormedSpace.exp (-(Complex.I * (t : ℂ)) • H)).mulVec
-              (Sum.elim Sq.b fun _ => 0) (Sum.inl i')) i
-          - MatrixInversion.LinearSystem.normalize Sq.solution i‖ ^ 2 : ℝ).sqrt
-          ≤ ε)) := by
+        = (fun v => ∑ i, Sq.solution i * P.cellUniformVec i v))) := by
   refine ⟨⟨blockAttentionApply_eq_fullAttentionApply A B cell V hblock,
       attention_apply_linear_in_n n r d⟩, ?_⟩
-  -- Build the quotient linear system; need it Hermitian (symmQuotient is) + invertible.
-  refine ⟨{ A := P.symmQuotient
-            herm := P.symmQuotient_isHermitian
-            inv := hQinv
-            b := bcoord }, rfl, rfl, ?_, ?_⟩
-  · -- The exact restriction is the spine's quotient-inversion lift, surfaced in
-    -- MachineLearning.ridge_inversion_restricts_to_quotient (gated on the hypothesis
-    -- `hGinv : IsUnit G.adj.det`, now in scope).
-    exact MachineLearning.ridge_inversion_restricts_to_quotient G hGinv P hQinv bcoord
-  · -- The CTQW convergence on the r × r quotient: the upstream `ctqw_success`,
-    -- axiom-clean conditional on the named class `[CTQW2508MatrixInversion]`
-    -- (arXiv:2508.06611).  This is the genuine n-independent rate guarantee.
-    exact @MatrixInversion.LinearSystem.ctqw_success I _ _ hinv
-      ({ A := P.symmQuotient, herm := P.symmQuotient_isHermitian,
-         inv := hQinv, b := bcoord } : MatrixInversion.LinearSystem I) ε hε
+  let Sq : MatrixInversion.LinearSystem I :=
+    { A := P.symmQuotient
+      herm := P.symmQuotient_isHermitian
+      inv := hQinv
+      b := bcoord }
+  refine ⟨Sq, rfl, rfl, Sq.A_mulVec_solution, ?_⟩
+  simpa [Sq, MatrixInversion.LinearSystem.solution] using
+    MachineLearning.ridge_inversion_restricts_to_quotient G hGinv P hQinv bcoord
 
 /-! ## 5. Training step: forward AND backward are linear in `n`
 

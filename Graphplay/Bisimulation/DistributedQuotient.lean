@@ -1,10 +1,10 @@
 /-
-Graphplay/Tower8/DistributedQuotient.lean
+Graphplay/Bisimulation/DistributedQuotient.lean
 
 Tower 8 — the **distributed quotient walk** as a genuine
 transition coalgebra.
 
-`Graphplay/Tower8.lean` builds the equitable-partition-as-bisimulation bridge
+`Graphplay/Bisimulation.lean` builds the equitable-partition-as-bisimulation bridge
 with one deliberate skeletal simplification, flagged honestly in its header:
 the §2 `vertexCoalg` / `quotientCoalg` use the **identity successor**
 (`fun _t => x`), so the load-bearing dynamical content lives entirely in the
@@ -61,12 +61,12 @@ What is GENUINE (proved, axiom-clean modulo `propext`/`Classical.choice`/
 
 There is **no `sorry` in this file**.
 
-References (as Tower8.lean): Milner; Paige–Tarjan SIAM J. Comput. 16 (1987);
+References (as Bisimulation.lean): Milner; Paige–Tarjan SIAM J. Comput. 16 (1987);
 Sangiorgi; Dovier–Piazza–Policriti TCS 311 (2004); Godsil–Royle GTM 207 Ch. 9;
 Bachman–Tamon arXiv:1108.0339.
 -/
 
-import Graphplay.Tower8
+import Graphplay.Bisimulation
 import Graphplay.Equitable
 import Graphplay.PST.QuotientIff
 import Mathlib.Combinatorics.SimpleGraph.Basic
@@ -78,7 +78,7 @@ universe u v w
 namespace Graphplay
 namespace EquitablePartition
 
-open Tower8 Tower8.TransitionCoalg
+open Bisimulation Bisimulation.TransitionCoalg
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
   {G : WeightedGraph V}
@@ -140,7 +140,7 @@ Concrete formulation:
 
 /-- **Distributed host coalgebra** (genuine successor).  Carrier `V`,
 observation = branching profile `vertexObs`, and `j`-turn = "walk to a
-representative of cell `j`".  Unlike `Tower8`'s `vertexCoalg`, the successor is
+representative of cell `j`".  Unlike `Bisimulation`'s `vertexCoalg`, the successor is
 *not* the identity — it carries the target-cell transition. -/
 noncomputable def distVertexCoalg (P : EquitablePartition G I)
     (hne : ∀ k : I, ∃ x : V, P.cells x = k) :
@@ -238,7 +238,7 @@ end EquitablePartition
 /-! ## 5. Safety preservation on the GENUINE dynamics + the reachability
 invariant of the distributed walk. -/
 
-namespace Tower8
+namespace Bisimulation
 namespace TransitionCoalg
 
 variable {Obs Turn : Type u}
@@ -258,11 +258,11 @@ theorem cmap_step (S Q : TransitionCoalg Obs Turn)
   h.next_map x t
 
 end TransitionCoalg
-end Tower8
+end Bisimulation
 
 namespace EquitablePartition
 
-open Tower8 Tower8.TransitionCoalg
+open Bisimulation Bisimulation.TransitionCoalg
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
   {G : WeightedGraph V}
@@ -326,7 +326,7 @@ bridge instantiated on the distributed quotient. -/
 
 namespace EquitablePartition
 
-open Tower8 Tower8.TransitionCoalg
+open Bisimulation Bisimulation.TransitionCoalg
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
   {G : WeightedGraph V}
@@ -391,7 +391,7 @@ refines WL, inheriting Tower-8 §5. -/
 
 namespace EquitablePartition
 
-open Tower8 Tower8.TransitionCoalg
+open Bisimulation Bisimulation.TransitionCoalg
 
 /-- **The distributed-coalgebra bisimulation refines WL.**
 
@@ -414,7 +414,7 @@ theorem dist_bisim_refines_wlStable
   -- `dist_equitable_isBisim` witnesses it as a genuine bisimulation, and
   -- Tower-8 `bisim_refines_wlStable` refines it to WL colour.
   have _hbisim := P.dist_equitable_isBisim hne
-  exact Graphplay.Tower8.bisim_refines_wlStable G P x y hR
+  exact Graphplay.Bisimulation.bisim_refines_wlStable G P x y hR
 
 end EquitablePartition
 
@@ -441,7 +441,7 @@ end EquitablePartition
     in the Paige–Tarjan = 1-WL picture, via Tower-8 `bisim_refines_wlStable`).
 
 **External inputs:** none in this file.  The deep Paige–Tarjan converse remains the
-open converse direction in `Graphplay/Tower8.lean`
+open converse direction in `Graphplay/Bisimulation.lean`
 (`coarsest_equitable_isCoarsest_bisim`); this file does not duplicate or weaken
 it.
 

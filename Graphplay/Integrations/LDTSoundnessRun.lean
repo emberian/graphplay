@@ -48,7 +48,7 @@ domain of `Graphplay.Integrations.LatticeDeduction`:
   (`reachable_iterate`), feeding the existing `solved_state_is_correct`.
 
 Everything here is built on already-committed modules only
-(`LatticeDeduction`, `LDTSoundness`, and `Tower8` transitively) and lives in the
+(`LatticeDeduction`, `LDTSoundness`, and `Bisimulation` transitively) and lives in the
 `LatticeDeduction` namespace.  No new axioms beyond the Mathlib base
 (`propext`, `Classical.choice`, `Quot.sound`); sorry-free.
 
@@ -70,7 +70,7 @@ namespace Integrations
 namespace LatticeDeduction
 
 open Set
-open Graphplay.Tower8 Graphplay.Tower8.TransitionCoalg
+open Graphplay.Bisimulation Graphplay.Bisimulation.TransitionCoalg
 
 variable {V : Type} {k : ℕ}
 

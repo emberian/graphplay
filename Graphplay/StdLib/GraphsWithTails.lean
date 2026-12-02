@@ -29,8 +29,9 @@ The dark subspace is the conceptual heart of the *graphs-with-tails* program of
 This module builds each graph operation as a concrete `WeightedGraph` (reusing
 `Graphplay.Weighted`), proves `herm`/`loopless` honestly, defines the dark
 subspace concretely as the kernel of the root coordinate restricted to each
-eigenspace, and states the decoupling lemma + the dark-subspace PST-invariance
-theorem with explicit literature interface on the Jacobi-tail scattering analysis.
+eigenspace, and proves both the decoupling lemma (`darkSubspace_decoupling`) and
+the dark-subspace PST-invariance theorem (`withTail_isPST_iff_dark` /
+`withTail_isPST_iff_mem_darkSubspace`) unconditionally.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -411,74 +412,225 @@ omit [Fintype V] in
 @[simp]
 theorem bulkBasis_self (u : V) : bulkBasis u u = 1 := by simp [bulkBasis]
 
-/-- **The Jacobi-tail scattering interface (Xie-Tamon 2301.07251), as a local
-content-bearing typeclass.**
+/-- **One-step intertwining of `darkExtend` off the root.**
+For *any* bulk vector `x : V → ℂ` vanishing at the root `r` (`x r = 0`), the
+tailed adjacency acts on `darkExtend (m + 1) x` purely within the bulk: the root
+`r` is the sole vertex coupled to the tail, and `x r = 0` injects zero amplitude
+across the bridge edge `(inl r) ~ (inr 0)`. -/
+theorem withTail_mulVec_darkExtend (G : WeightedGraph V) (r : V) (m : ℕ)
+    {x : V → ℂ} (hroot : x r = 0) :
+    (withTail G r m).adj.mulVec (darkExtend (m + 1) x)
+      = darkExtend (m + 1) (G.adj.mulVec x) := by
+  funext y
+  simp only [Matrix.mulVec, dotProduct]
+  rw [Fintype.sum_sum_type]
+  rcases y with v | w
+  · have htail : ∀ j : Fin (m + 1),
+        (withTail G r m).adj (Sum.inl v) (Sum.inr j) * darkExtend (m + 1) x (Sum.inr j) = 0 := by
+      intro j; rw [darkExtend_inr]; ring
+    rw [Finset.sum_congr rfl (fun j _ => htail j), Finset.sum_const_zero, add_zero]
+    have hbulk : ∀ v₂ : V,
+        (withTail G r m).adj (Sum.inl v) (Sum.inl v₂) * darkExtend (m + 1) x (Sum.inl v₂)
+          = G.adj v v₂ * x v₂ := by
+      intro v₂; rw [darkExtend_inl]; rfl
+    rw [Finset.sum_congr rfl (fun v₂ _ => hbulk v₂), darkExtend_inl]
+    rfl
+  · have hinr : ∀ j : Fin (m + 1),
+        (withTail G r m).adj (Sum.inr w) (Sum.inr j) * darkExtend (m + 1) x (Sum.inr j) = 0 := by
+      intro j; rw [darkExtend_inr]; ring
+    rw [Finset.sum_congr rfl (fun j _ => hinr j), Finset.sum_const_zero, add_zero]
+    have hbulk : ∀ v₂ : V,
+        (withTail G r m).adj (Sum.inr w) (Sum.inl v₂) * darkExtend (m + 1) x (Sum.inl v₂) = 0 := by
+      intro v₂
+      rw [darkExtend_inl]
+      show (if v₂ = r ∧ w = ⟨0, Nat.succ_pos m⟩ then (1 : ℂ) else 0) * x v₂ = 0
+      by_cases hc : v₂ = r ∧ w = ⟨0, Nat.succ_pos m⟩
+      · rw [ite_eq_left hc, hc.1, hroot, mul_zero]
+      · rw [ite_eq_right hc, zero_mul]
+    rw [Finset.sum_congr rfl (fun v₂ _ => hbulk v₂), Finset.sum_const_zero, darkExtend_inr]
 
-The remaining content of the dark-subspace PST-invariance theorem — beyond the
-*proven* algebraic decoupling lemma `darkSubspace_decoupling` — is the
-matrix-exponential restriction-to-invariant-subspace argument together with the
-Jacobi-tail spectral separation (the tail's scattering eigenvalues are disjoint
-from the dark eigenvalues).  This is the deep continued-fraction analysis of
-arXiv:2301.07251 and is not yet formalized.
+/-- **Krylov-power intertwining on the root-avoiding subspace.**
+Whenever every walk iterate `(G.adj ^ k) *ᵥ x` vanishes at the root `r`,
+induction on `k` via `withTail_mulVec_darkExtend` shows all powers of the
+tailed adjacency agree with `darkExtend` of the bulk powers. -/
+theorem withTail_pow_mulVec_darkExtend (G : WeightedGraph V) (r : V) (m : ℕ)
+    {x : V → ℂ} (hkrylov : ∀ k : ℕ, ((G.adj ^ k).mulVec x) r = 0) (k : ℕ) :
+    ((withTail G r m).adj ^ k).mulVec (darkExtend (m + 1) x)
+      = darkExtend (m + 1) ((G.adj ^ k).mulVec x) := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    calc ((withTail G r m).adj ^ (k + 1)).mulVec (darkExtend (m + 1) x)
+        = (withTail G r m).adj.mulVec (((withTail G r m).adj ^ k).mulVec (darkExtend (m + 1) x)) := by
+            rw [pow_succ', ← Matrix.mulVec_mulVec]
+      _ = (withTail G r m).adj.mulVec (darkExtend (m + 1) ((G.adj ^ k).mulVec x)) := by
+            rw [ih]
+      _ = darkExtend (m + 1) (G.adj.mulVec ((G.adj ^ k).mulVec x)) :=
+            withTail_mulVec_darkExtend G r m (hkrylov k)
+      _ = darkExtend (m + 1) ((G.adj ^ (k + 1)).mulVec x) := by
+            rw [pow_succ', Matrix.mulVec_mulVec]
 
-We package exactly this residual as a *local* typeclass.  The field is **not
-vacuous**: it takes the *proven* decoupling fact `hdecouple` as a structural
-hypothesis (every dark vector extends by zero to a genuine eigenvector of the
-tailed adjacency, `darkSubspace_decoupling`).  A consumer therefore cannot
-satisfy the field without honouring the actual invariance of the dark subspace
-under the tailed walk — it is the faithful scattering residual, not a weakening.
+section DarkTailExponential
 
-Reference: Xie, Tamon, *Bound states and persistent currents on graphs with
-tails* (arXiv:2301.07251); Bernard, Tamon, Vinet, Xie (arXiv:2211.14704). -/
-class JacobiTailScattering.{u'} where
-  /-- Given the proven dark-subspace decoupling for `(G, r)` (every dark vector
-  extends by zero to a `λ`-eigenvector of the tailed adjacency), the tailed walk
-  restricts to the bulk walk on the dark subspace, so dark PST is tail-invariant. -/
-  dark_pst_iff :
-    ∀ {V : Type u'} [Fintype V] [DecidableEq V]
-      (G : WeightedGraph V) (r : V) (m : ℕ) (u v : V),
-      u ≠ r → v ≠ r →
-      (∀ (lam : ℝ) {x : V → ℂ}, x ∈ darkSubspace G r lam →
-        (withTail G r m).adj.mulVec (darkExtend (m + 1) x)
-          = (lam : ℂ) • darkExtend (m + 1) x) →
-      (∀ lam : ℝ, G.adj.mulVec (bulkBasis u) = (lam : ℂ) • bulkBasis u →
-        bulkBasis u ∈ darkSubspace G r lam) →
-      ∀ τ : ℝ, IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ
+attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-/-- **Tail does not affect PST in the dark subspace (Xie-Tamon 2301.07251)**,
-*conditional on the local `JacobiTailScattering` interface*.
+omit [Fintype V] [DecidableEq V] in
+private theorem darkExtend_smul (n : ℕ) (c : ℂ) (x : V → ℂ) :
+    darkExtend n (c • x) = c • darkExtend n x := by
+  funext y; rcases y with v | j <;> simp [darkExtend]
 
-If the transfer between bulk vertices `u` and `v` is *dark* — i.e. every
-eigenvector basis-component of `e_u` and `e_v` that participates in the walk
-lies in a dark subspace `darkSubspace G r λ` — then attaching a tail of any
-length `m` at `r` leaves the perfect state transfer between them unchanged:
+/-- **Continuous-time propagator intertwining on Krylov-dark states.**
+Pushing `withTail_pow_mulVec_darkExtend` term-by-term through the exponential
+power series `NormedSpace.exp_series_hasSum_exp'` shows the tailed walk
+`(withTail G r m).evolve t` restricts to `darkExtend (m + 1) ((G.evolve t) *ᵥ x)`
+whenever `∀ k, ((G.adj ^ k) *ᵥ x) r = 0`. -/
+theorem withTail_evolve_mulVec_darkExtend (G : WeightedGraph V) (r : V) (m : ℕ)
+    {x : V → ℂ} (hkrylov : ∀ k : ℕ, ((G.adj ^ k).mulVec x) r = 0) (t : ℝ) :
+    ((withTail G r m).evolve t).mulVec (darkExtend (m + 1) x)
+      = darkExtend (m + 1) ((G.evolve t).mulVec x) := by
+  let z : ℂ := -(Complex.I * (t : ℂ))
+  have hpowz : ∀ k : ℕ,
+      ((z • (withTail G r m).adj) ^ k).mulVec (darkExtend (m + 1) x)
+        = darkExtend (m + 1) (((z • G.adj) ^ k).mulVec x) := by
+    intro k
+    rw [smul_pow, smul_pow, Matrix.smul_mulVec, Matrix.smul_mulVec,
+        withTail_pow_mulVec_darkExtend G r m hkrylov k, darkExtend_smul]
+  have hsumB : HasSum (fun k : ℕ => (Nat.factorial k : ℂ)⁻¹ • (z • (withTail G r m).adj) ^ k)
+      ((withTail G r m).evolve t) :=
+    NormedSpace.exp_series_hasSum_exp' _
+  have hsumA : HasSum (fun k : ℕ => (Nat.factorial k : ℂ)⁻¹ • (z • G.adj) ^ k)
+      (G.evolve t) :=
+    NormedSpace.exp_series_hasSum_exp' _
+  funext y
+  let evB : Matrix (V ⊕ Fin (m + 1)) (V ⊕ Fin (m + 1)) ℂ →+ ℂ :=
+    { toFun := fun M => (M.mulVec (darkExtend (m + 1) x)) y
+      map_zero' := by simp
+      map_add' := fun M N => by simp [Matrix.add_mulVec] }
+  have hcontB : Continuous evB := by
+    change Continuous (fun M : Matrix (V ⊕ Fin (m + 1)) (V ⊕ Fin (m + 1)) ℂ =>
+      ∑ q, M y q * darkExtend (m + 1) x q)
+    exact continuous_finsetSum _ fun q _ =>
+      (continuous_id.matrix_elem y q).mul continuous_const
+  have hmapB := hsumB.map evB hcontB
+  rcases y with v | w
+  · let evA : Matrix V V ℂ →+ ℂ :=
+      { toFun := fun M => (M.mulVec x) v
+        map_zero' := by simp
+        map_add' := fun M N => by simp [Matrix.add_mulVec] }
+    have hcontA : Continuous evA := by
+      change Continuous (fun M : Matrix V V ℂ => ∑ q, M v q * x q)
+      exact continuous_finsetSum _ fun q _ =>
+        (continuous_id.matrix_elem v q).mul continuous_const
+    have hmapA := hsumA.map evA hcontA
+    have hterms : (evB ∘ fun k : ℕ => (Nat.factorial k : ℂ)⁻¹ • (z • (withTail G r m).adj) ^ k)
+        = (evA ∘ fun k : ℕ => (Nat.factorial k : ℂ)⁻¹ • (z • G.adj) ^ k) := by
+      funext k
+      show (((Nat.factorial k : ℂ)⁻¹ • (z • (withTail G r m).adj) ^ k).mulVec
+              (darkExtend (m + 1) x)) (Sum.inl v)
+        = (((Nat.factorial k : ℂ)⁻¹ • (z • G.adj) ^ k).mulVec x) v
+      rw [Matrix.smul_mulVec, Matrix.smul_mulVec, Pi.smul_apply, Pi.smul_apply,
+          hpowz k, darkExtend_inl]
+    rw [hterms] at hmapB
+    simpa [evB, evA, darkExtend_inl] using hmapB.unique hmapA
+  · have hzero : HasSum (fun k : ℕ =>
+        evB ((Nat.factorial k : ℂ)⁻¹ • (z • (withTail G r m).adj) ^ k)) 0 := by
+      have hterm0 : ∀ k : ℕ,
+          evB ((Nat.factorial k : ℂ)⁻¹ • (z • (withTail G r m).adj) ^ k) = 0 := by
+        intro k
+        show (((Nat.factorial k : ℂ)⁻¹ • (z • (withTail G r m).adj) ^ k).mulVec
+                (darkExtend (m + 1) x)) (Sum.inr w) = 0
+        rw [Matrix.smul_mulVec, Pi.smul_apply, hpowz k, darkExtend_inr, smul_zero]
+      simp only [hterm0]
+      exact hasSum_zero
+    simpa [evB, darkExtend_inr] using hmapB.unique hzero
+
+end DarkTailExponential
+
+private theorem mulVec_bulkBasis (M : Matrix V V ℂ) (u v : V) :
+    (M.mulVec (bulkBasis u)) v = M v u := by
+  simp only [Matrix.mulVec, dotProduct, bulkBasis, mul_ite, mul_one, mul_zero,
+    Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+
+private theorem mulVec_darkExtend_bulkBasis (m : ℕ)
+    (N : Matrix (V ⊕ Fin (m + 1)) (V ⊕ Fin (m + 1)) ℂ) (u v : V) :
+    (N.mulVec (darkExtend (m + 1) (bulkBasis u))) (Sum.inl v)
+      = N (Sum.inl v) (Sum.inl u) := by
+  simp only [Matrix.mulVec, dotProduct, Fintype.sum_sum_type, darkExtend_inr,
+    mul_zero, Finset.sum_const_zero, add_zero, darkExtend_inl, bulkBasis,
+    mul_ite, mul_one, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
+
+/-- **Exact propagator invariance on Krylov-dark vertices.**
+If all walk iterates from `u` vanish at the root `r`
+(`∀ k, ((G.adj ^ k).mulVec (bulkBasis u)) r = 0`), then for every bulk vertex
+`v` and time `τ`, the tailed propagator entry `(Sum.inl u, Sum.inl v)` equals
+the bulk propagator entry `(u, v)`. -/
+theorem withTail_evolve_eq_of_dark (G : WeightedGraph V) (r : V) (m : ℕ)
+    (u v : V)
+    (hdark : ∀ k : ℕ, ((G.adj ^ k).mulVec (bulkBasis u)) r = 0) (τ : ℝ) :
+    (withTail G r m).evolve τ (Sum.inl u) (Sum.inl v) = G.evolve τ u v := by
+  have hev := congrFun (withTail_evolve_mulVec_darkExtend G r m hdark (-τ)) (Sum.inl v)
+  rw [mulVec_darkExtend_bulkBasis, darkExtend_inl, mulVec_bulkBasis,
+      ← WeightedGraph.evolve_conjTranspose, ← WeightedGraph.evolve_conjTranspose,
+      Matrix.conjTranspose_apply, Matrix.conjTranspose_apply] at hev
+  exact star_inj.mp hev
+
+/-- **Tail does not affect PST in the dark subspace (Xie–Tamon 2301.07251,
+unconditional).**
+
+If `bulkBasis u` is Krylov-dark with respect to the root `r` — every walk power
+`((G.adj ^ k).mulVec (bulkBasis u)) r = 0` vanishes at `r` (equivalently, `e_u`
+is orthogonal to the root's Krylov subspace / lies in the span of eigenvectors
+vanishing at `r`) — then attaching a tail of any length `m` at `r` leaves
+perfect state transfer between `u` and `v` completely unchanged:
 
   `IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ`.
 
-The genuine darkness condition is `hdark` below: for every eigenvalue `λ`, the
-spectral projection of `e_u` onto the `λ`-eigenspace, and likewise for `e_v`,
-lands in `darkSubspace G r λ` (vanishes at the root).  This is a *real*
-restriction — it is NOT implied by `u, v ≠ r` alone (an eigenvector can be
-nonzero at `r` even when `u ≠ r`), which is why the earlier
-`bulkBasis u r = 0` phrasing was spurious (that quantity is `0` for free from
-`hu`).  We expose darkness as an abstract hypothesis on the eigenprojections.
-
-The deep Jacobi-tail scattering analysis is supplied by the
-`[JacobiTailScattering]` instance; this theorem discharges the biconditional
-*axiom-clean-conditionally* by feeding that interface the *proven* decoupling
-lemma `darkSubspace_decoupling`. -/
-theorem withTail_isPST_iff_dark [inst : JacobiTailScattering.{u}]
+Reference: Xie, Tamon, *Bound states and persistent currents on graphs with
+tails* (arXiv:2301.07251); Bernard, Tamon, Vinet, Xie (arXiv:2211.14704). -/
+theorem withTail_isPST_iff_dark
     (G : WeightedGraph V) (r : V) (m : ℕ)
-    (u v : V) (hu : u ≠ r) (hv : v ≠ r)
-    (hdark : ∀ lam : ℝ, G.adj.mulVec (bulkBasis u) = (lam : ℂ) • bulkBasis u →
-        bulkBasis u ∈ darkSubspace G r lam)
+    (u v : V)
+    (hdark : ∀ k : ℕ, ((G.adj ^ k).mulVec (bulkBasis u)) r = 0)
+    (τ : ℝ) :
+    IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ := by
+  unfold IsPST
+  rw [withTail_evolve_eq_of_dark G r m u v hdark τ]
+
+/-- Every vector in the supremum `⨆ lam : ℝ, darkSubspace G r lam` of dark
+eigenspaces satisfies the Krylov root-vanishing condition. -/
+theorem mem_iSup_darkSubspace_imp_krylov (G : WeightedGraph V) (r : V)
+    {x : V → ℂ} (hx : x ∈ ⨆ lam : ℝ, darkSubspace G r lam) :
+    ∀ k : ℕ, ((G.adj ^ k).mulVec x) r = 0 := by
+  let K : Submodule ℂ (V → ℂ) :=
+    { carrier := {w | ∀ k : ℕ, ((G.adj ^ k).mulVec w) r = 0}
+      zero_mem' := fun k => by simp
+      add_mem' := fun {a b} ha hb k => by
+        rw [Matrix.mulVec_add, Pi.add_apply, ha k, hb k, add_zero]
+      smul_mem' := fun c {a} ha k => by
+        rw [Matrix.mulVec_smul, Pi.smul_apply, smul_eq_mul, ha k, mul_zero] }
+  have hle : (⨆ lam : ℝ, darkSubspace G r lam) ≤ K := by
+    refine iSup_le (fun lam w hw k => ?_)
+    have hpow : (G.adj ^ k).mulVec w = ((lam : ℂ) ^ k) • w := by
+      induction k with
+      | zero => simp
+      | succ k ih =>
+        rw [pow_succ', ← Matrix.mulVec_mulVec, ih, Matrix.mulVec_smul,
+            hw.1, smul_smul, ← pow_succ]
+    rw [hpow, Pi.smul_apply, smul_eq_mul, hw.2, mul_zero]
+  exact hle hx
+
+/-- **Dark-eigenspace form of `withTail_isPST_iff_dark`.**
+If `bulkBasis u` lies in the span `⨆ lam : ℝ, darkSubspace G r lam` of bulk
+eigenvectors vanishing at `r` (each decoupled from the tail by
+`darkSubspace_decoupling`), then PST between `u` and `v` is invariant under
+attaching any tail at `r`. -/
+theorem withTail_isPST_iff_mem_darkSubspace
+    (G : WeightedGraph V) (r : V) (m : ℕ)
+    (u v : V)
+    (hdark : bulkBasis u ∈ ⨆ lam : ℝ, darkSubspace G r lam)
     (τ : ℝ) :
     IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ :=
-  -- Discharge through the local interface, feeding it the *proven* decoupling
-  -- lemma `darkSubspace_decoupling`.  No `sorry`; the residual is the named
-  -- scattering interface.
-  inst.dark_pst_iff (V := V) (G := G) (r := r) (m := m) (u := u) (v := v) hu hv
-    (fun lam {_} hx => darkSubspace_decoupling G r m lam hx) hdark τ
+  withTail_isPST_iff_dark G r m u v (mem_iSup_darkSubspace_imp_krylov G r hdark) τ
 
 end StdLib
 end Graphplay

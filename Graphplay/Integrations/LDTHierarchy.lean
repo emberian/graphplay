@@ -6,7 +6,7 @@ hierarchy: a richer abstract domain sees structure a coarser one is blind to.
 `Abs = Fin k → Set V` and its Galois connection `α ⊣ γ`; `LDTCompleteness` shows
 this lattice's generalized arc consistency (`acStep`) is *stuck at `⊤`* on the
 affine XOR system — soundly incomplete.  The file header there names the cause:
-the per-cell abstraction (`Tower9.ldt_lossy`, `α ∘ γ ≠ id`) **forgets inter-cell
+the per-cell abstraction (`AbstractInterpretation.ldt_lossy`, `α ∘ γ ≠ id`) **forgets inter-cell
 correlation**.  This file turns that diagnosis into a *theorem about a lattice
 hierarchy*: it exhibits, on one concrete correlation, a STRICT expressiveness gap
 between two LDT-style abstract domains.
@@ -114,7 +114,7 @@ all-candidates grid: cell `0` takes value `false` (in `(false,false)`) and `true
 (in `(true,true)`), and likewise cell `1`.  So the per-cell lattice's *best*
 (tightest) abstraction of the correlated relation `R` is "anything goes."
 
-This is `Tower9.ldt_lossy` / `α ∘ γ ≠ id` made fully concrete on the XOR atom:
+This is `AbstractInterpretation.ldt_lossy` / `α ∘ γ ≠ id` made fully concrete on the XOR atom:
 the per-cell domain **cannot represent `x = y`**. -/
 theorem alpha_eq_top : alpha Req = (⊤ : Abs Bool 2) := by
   funext i

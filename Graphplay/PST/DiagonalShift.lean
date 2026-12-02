@@ -17,7 +17,7 @@ particular the off-diagonal moduli (which control PST / fractional revival) are
 identical for `A` and `A + d·I`.
 
 This resolves the loopless obstruction in
-`Graphplay.Dowsing.BundlePSTLift`: the symmetric quotient `symmQuotient` of an
+`Graphplay.Frontier.BundlePSTLift`: the symmetric quotient `symmQuotient` of an
 equitable partition is Hermitian but generally has *nonzero diagonal* (the
 intra-cell mass / regularity degree), so it is not directly a `WeightedGraph`.
 Subtracting its own diagonal `diagonal (symmQuotient.diag)` zeroes the diagonal

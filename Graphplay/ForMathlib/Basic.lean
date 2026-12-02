@@ -31,9 +31,6 @@ Current planned modules (created on demand):
 * `ForMathlib/OperatorSystem.lean` — bundled category of finite-dimensional
   operator systems with UCP morphisms; Choi-matrix characterisation of complete
   positivity.  Unblocks `Graphplay/OperatorSystem.lean`.
-* `ForMathlib/StarAlgSheaf.lean` — sheaves valued in a bundled category of unital
-  `*`-algebras; the constant-sheaf construction and its sheaf condition.
-  Unblocks `Graphplay/Tower6.lean :: constSheaf`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -50,7 +47,7 @@ formulations of "self-adjointness" for matrices: the bespoke
 `IsSelfAdjoint` predicate (`star A = A`).  On `Matrix V V R` the star
 operation *is* the conjugate transpose, so the two notions agree
 definitionally; packaging the conversion as a named lemma lets the
-operator-algebraic towers (`QuantumGraph`, `Tower6`) treat a Hermitian
+operator-algebraic files (`QuantumGraph`, `OperatorSystem`) treat a Hermitian
 adjacency as a self-adjoint algebra element without re-deriving it.
 
 Target: `Mathlib/LinearAlgebra/Matrix/Hermitian.lean`. -/

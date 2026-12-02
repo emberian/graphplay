@@ -33,8 +33,9 @@ This file:
    nonnegativity, the diagonal-as-row-norm formula, the projector
    row-sum identity, and that **rows sum to 1** (doubly-stochastic);
 3. proves the correct sum-of-ranks bound on `rank M̂` (the naive
-   `rank ≤ #distinct eigenvalues` is false), and states the deep
-   rationality theorem (Godsil 2013) with explicit literature interface.
+   `rank ≤ #distinct eigenvalues` is false), and proves Godsil's
+   rationality theorem (Godsil 2013) unconditionally for integer-adjacency
+   integral graphs via the Lagrange spectral idempotent.
 
 Cross references:
 * Aharonov, Ambainis, Kempe, Vazirani, "Quantum walks on graphs",
@@ -198,84 +199,14 @@ theorem avgMixing_doublyStochastic (G : WeightedGraph V) :
       ∧ (∀ v, ∑ u, avgMixing G u v = 1) :=
   ⟨avgMixing_nonneg G, avgMixing_symm G, avgMixing_row_sum G, avgMixing_col_sum G⟩
 
-/-! ## 3. The deep theorems (Godsil 2013)
+/-! ## 3. Godsil's rationality theorem (Godsil 2013)
 
-The genuinely hard facts about the average mixing matrix.  The rationality
-theorem is the **Galois-orbit theorem** of Godsil (arXiv:1103.2578, Thm 3.1):
-for an integer adjacency matrix the spectral idempotents `E_λ` have algebraic
-entries, but the *Schur square summed over a Galois-conjugate eigenvalue class*
-is fixed by `Gal(ℚ̄/ℚ)` and hence rational.
-
-We do **not** axiomatise the conclusion (that would be a vacuous restatement of
-the goal).  Instead we isolate the genuine load-bearing classical input — the
-**per-entry Galois-rationality of the spectral Schur square** — into a *local*
-content-bearing typeclass `GaloisRationalSchur`, and prove the headline
-`avgMixing_rational` *from it together with the in-file proven structural
-facts*.  This is the honest "build-the-named-wall" form: the one deep classical
-lemma is named and quarantined; everything else (the entry formula, the sum
-decomposition) is discharged. -/
-
-/-- **The Galois-rationality input (Godsil 2013, Thm 3.1, isolated form).**
-For a graph `G` whose adjacency spectrum is integral, every entry of the
-per-eigenvalue Schur square `‖(E_λ)_{u,v}‖²` is rational.
-
-This is *not* the average-mixing conclusion itself: it is the strictly stronger,
-genuinely classical per-class statement (each spectral idempotent of an integer
-matrix has entries in the eigenvalue's number field, whose Galois orbit summed
-over the eigenvalue class — here a single integer value — is rational).  Summing
-finitely many rationals (over the distinct eigenvalues) then yields the average
-mixing entry, so the typeclass is *strictly weaker per-entry* than the goal and
-the reduction below is the genuine content-free step.
-
-The hypothesis is non-vacuous: it holds for `K_n`, cycles, the hypercube, and
-every vertex-transitive integral graph (Godsil's examples), where the projector
-entries are visibly rational. -/
-class GaloisRationalSchur (G : WeightedGraph V) : Prop where
-  schur_rational : ∀ (lam : ℝ) (u v : V),
-    (∃ k : ℤ, lam = (k : ℝ)) → ∃ q : ℚ, ‖eigenProj G lam u v‖ ^ 2 = (q : ℝ)
-
-/-- **Godsil's rationality theorem** (arXiv:1103.2578, Thm 3.1).  Under the
-isolated Galois-rationality input `GaloisRationalSchur`, every entry of the
-average mixing matrix of an integral graph is a *rational* number.
-
-Proof: `M̂_{u,v} = ∑_{λ} ‖(E_λ)_{u,v}‖²` (the in-file entry formula) is a finite
-sum over the *distinct eigenvalues* — each an integer by `hint` (every
-eigenvalue lies in the image of an integer-valued function) — of per-class Schur
-squares, each rational by the typeclass; a finite sum of rationals is
-rational. -/
-theorem avgMixing_rational (G : WeightedGraph V) [GaloisRationalSchur G]
-    (hint : ∀ i, ∃ k : ℤ, G.herm.eigenvalues i = (k : ℝ)) (u v : V) :
-    ∃ q : ℚ, avgMixing G u v = (q : ℝ) := by
-  classical
-  rw [avgMixing_apply]
-  -- Each distinct eigenvalue `lam` in the index set is an integer (it is in the
-  -- image of `G.herm.eigenvalues`, all of whose values are integers by `hint`).
-  -- For each, the Schur square `‖(E_lam)_{u,v}‖²` is rational by the typeclass;
-  -- pick a rational representative `qfun lam`.
-  have hlamInt : ∀ lam ∈ Finset.univ.image G.herm.eigenvalues,
-      ∃ k : ℤ, lam = (k : ℝ) := by
-    intro lam hlam
-    rw [Finset.mem_image] at hlam
-    obtain ⟨i, _, rfl⟩ := hlam
-    exact hint i
-  -- choose a rational value for each term
-  choose qfun hq using fun (lam : ℝ) (hlam : lam ∈ Finset.univ.image G.herm.eigenvalues) =>
-    GaloisRationalSchur.schur_rational (G := G) lam u v (hlamInt lam hlam)
-  -- the sum of these rationals (lifted to ℝ) equals the average-mixing entry
-  refine ⟨∑ lam ∈ Finset.univ.image G.herm.eigenvalues,
-      if hlam : lam ∈ Finset.univ.image G.herm.eigenvalues then qfun lam hlam else 0, ?_⟩
-  rw [Rat.cast_sum]
-  refine Finset.sum_congr rfl (fun lam hlam => ?_)
-  rw [dite_eq_left hlam, hq lam hlam]
-
-/-! ### Discharging `GaloisRationalSchur` on the integer-spectrum scope (Lagrange
-idempotent).
-
-The class field — every per-eigenvalue Schur square `‖(E_λ)_{u,v}‖²` is rational
-— is a *theorem* on the genuinely classical scope of Godsil's rationality
-theorem: an **integer adjacency matrix with integral spectrum**.  We prove it,
-not via the deep Galois-orbit argument, but through the elementary **Lagrange
-idempotent**: with all eigenvalues `μ₁ < ⋯ < μ_d` integers, the spectral
+On the classical integral-graph scope of Godsil's rationality theorem
+(arXiv:1103.2578, Thm 3.1) — an **integer adjacency matrix with integral
+spectrum** — every per-eigenvalue Schur square `‖(E_λ)_{u,v}‖²` and hence every
+entry of the average mixing matrix `M̂` is rational.  We prove this
+unconditionally, not via the deep Galois-orbit argument, but through the
+elementary **Lagrange idempotent**: with all eigenvalues `μ₁ < ⋯ < μ_d` integers, the spectral
 projector is
 
   `E_λ = (∏_{μ ≠ λ}(λ − μ))⁻¹ · ∏_{μ ≠ λ} (A − μ·1)`,
@@ -291,7 +222,8 @@ operator-theoretic Lagrange interpolation — with no functional-calculus
 dependency. -/
 
 /-- A complex matrix **has integer entries** if every entry is the cast of an
-integer.  This is the closure class that the integer-Lagrange product lives in. -/
+integer.  Integer-entry matrices are closed under the products and shifts used
+in the Lagrange idempotent. -/
 def HasIntEntries (M : Matrix V V ℂ) : Prop := ∀ u v, ∃ z : ℤ, M u v = (z : ℂ)
 
 omit [Fintype V] in
@@ -446,9 +378,8 @@ theorem prodFactorL_hasIntEntries (G : WeightedGraph V) (L : List ℝ)
 
 /-- **The Schur-square rationality theorem on the integer scope.**
 If `G` has integer adjacency and integral spectrum, then every per-eigenvalue
-Schur square `‖(E_λ)_{u,v}‖²` is rational — discharging the
-`GaloisRationalSchur` field on its genuine classical hypothesis, via the
-Lagrange idempotent (no Galois machinery, no `sorry`). -/
+Schur square `‖(E_λ)_{u,v}‖²` is rational, proved unconditionally via the
+Lagrange idempotent. -/
 theorem schur_rational_of_integral (G : WeightedGraph V)
     (hA : HasIntEntries G.adj)
     (hSpec : ∀ i, ∃ k : ℤ, G.herm.eigenvalues i = (k : ℝ))
@@ -492,12 +423,32 @@ theorem schur_rational_of_integral (G : WeightedGraph V)
     rw [hz, Matrix.zero_apply, norm_zero]
     exact ⟨0, by norm_num⟩
 
-/-- **Non-vacuous instance: the edgeless graph.**  The graph with no edges has
+/-- **Godsil's rationality theorem** (arXiv:1103.2578, Thm 3.1, integral-graph
+scope).  If `G` has integer adjacency entries (`HasIntEntries G.adj`) and
+integral spectrum, every entry of the average mixing matrix `M̂` is rational. -/
+theorem avgMixing_rational (G : WeightedGraph V)
+    (hInt : HasIntEntries G.adj)
+    (hint : ∀ i, ∃ k : ℤ, G.herm.eigenvalues i = (k : ℝ)) (u v : V) :
+    ∃ q : ℚ, avgMixing G u v = (q : ℝ) := by
+  classical
+  rw [avgMixing_apply]
+  have hlamInt : ∀ lam ∈ Finset.univ.image G.herm.eigenvalues,
+      ∃ k : ℤ, lam = (k : ℝ) := by
+    intro lam hlam
+    rw [Finset.mem_image] at hlam
+    obtain ⟨i, _, rfl⟩ := hlam
+    exact hint i
+  choose qfun hq using fun (lam : ℝ) (hlam : lam ∈ Finset.univ.image G.herm.eigenvalues) =>
+    schur_rational_of_integral G hInt hint lam u v (hlamInt lam hlam)
+  refine ⟨∑ lam ∈ Finset.univ.image G.herm.eigenvalues,
+      if hlam : lam ∈ Finset.univ.image G.herm.eigenvalues then qfun lam hlam else 0, ?_⟩
+  rw [Rat.cast_sum]
+  refine Finset.sum_congr rfl (fun lam hlam => ?_)
+  rw [dite_eq_left hlam, hq lam hlam]
+
+/-- **Concrete witness: the edgeless graph.**  The graph with no edges has
 integer adjacency `0` and integral spectrum (all eigenvalues `0`), so
-`GaloisRationalSchur` holds — and the discharge runs the genuine Lagrange
-machinery (single eigenvalue `0`, `E₀ = 1`, the empty Lagrange product), giving
-the correct rational average-mixing matrix (the identity).  This witnesses that
-`schur_rational_of_integral` is non-vacuous. -/
+`avgMixing_rational` applies directly. -/
 noncomputable def edgelessWG (W : Type*) [Fintype W] [DecidableEq W] : WeightedGraph W where
   adj := 0
   herm := by unfold Matrix.IsHermitian; simp
@@ -510,11 +461,11 @@ theorem edgelessWG_eigenvalues_zero (i : V) : (edgelessWG V).herm.eigenvalues i 
   rw [spectrum.zero_eq] at hmem
   simpa using hmem
 
-instance edgelessWG_galoisRationalSchur : GaloisRationalSchur (edgelessWG V) where
-  schur_rational lam u v hlamInt := by
-    refine schur_rational_of_integral (edgelessWG V) ?_ ?_ lam u v hlamInt
-    · intro a b; exact ⟨0, by simp [edgelessWG]⟩
-    · intro i; exact ⟨0, by rw [edgelessWG_eigenvalues_zero i]; norm_num⟩
+theorem edgelessWG_avgMixing_rational (u v : V) :
+    ∃ q : ℚ, avgMixing (edgelessWG V) u v = (q : ℝ) := by
+  refine avgMixing_rational (edgelessWG V) ?_ ?_ u v
+  · intro a b; exact ⟨0, by simp [edgelessWG]⟩
+  · intro i; exact ⟨0, by rw [edgelessWG_eigenvalues_zero i]; norm_num⟩
 
 /-- **Average uniform mixing.**  A graph admits *uniform average mixing*
 when `M̂` is the flat doubly-stochastic matrix `J / |V|` (every entry

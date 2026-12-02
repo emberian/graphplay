@@ -63,115 +63,49 @@ namespace Graphplay
 
 namespace Graphon
 
-variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
+variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 
-/-! ## 1. The reverse statement
+/-! ## 1. Approximation rate from a stepping-operator spine
 
-For every graphon equitable partition `(W, P)` over index type `I`, there
-exists a consistent partition sequence whose forward graphon limit equals
-`(W, P)`.
-
-This is the strong form of the reverse theorem: it asserts existence of
-the sequence *and* identifies its limit pointwise. -/
-
-/-- **Reverse direction of the quasi-infinite limit theorem.**
-
-For every `Ω` measure space, every graphon `W : Graphon Ω μ` admitting a
-graphon equitable partition `P : GraphonEquitablePartition W` with finite
-index `I`, there exists a `ConsistentPartitionSequence` `𝒮 : ConsistentPartitionSequence I`
-whose finite quotient matrices converge to `P.quotient` **and** a sequence of
-step-function graphons converging to `W` in cut norm.  This is the genuine
-"finite spine recovers `(W, P)`" statement: the quotient-matrix limit
-`P.quotient` is the rearrangement-invariant fingerprint of the limit, and the
-cut-norm convergence `CutNormTendsto` certifies that the underlying graphons
-themselves converge to `W`.
-
-Equivalently: the inverse system of finite equitable partitions
-"converges" to every graphon equitable partition.  No graphon-level
-equitable partition is "stranded" without a finite spine.
-
-The proof is the BCLSV stepping operator applied to `W` along a refining
-sequence of finite measurable partitions of `Ω` whose blocks refine the cells
-of `P`; this construction is the named external typeclass
-`[Graphon.LovaszSzegedyLimit Ω μ I]` (BCLSV arXiv:1003.5588 §3; Lovász,
-*Large Networks and Graph Limits*, Thm. 9.23 and Prop. 14.13).  Consuming that
-interface's `stepping_limit` field, the existential below holds **with no `sorry`**
-and `#print axioms`-clean; the only deferred content is the stepping-operator
-construction itself, now an explicit, named, conditional dependency. -/
-theorem GraphonEquitablePartition.arises_from_consistent_sequence
-    {I : Type v} [Fintype I] [DecidableEq I]
-    [Graphon.LovaszSzegedyLimit Ω μ I]
-    (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
-    ∃ (𝒮 : ConsistentPartitionSequence.{u, v} I) (Wstep : ℕ → Graphon Ω μ),
-      -- the underlying step graphons converge to `W` in cut norm …
-      CutNormTendsto Wstep W ∧
-      -- … the finite quotient matrices converge to `P.quotient`
-      -- (the rearrangement-invariant fingerprint of the limit) …
-      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds P.quotient) ∧
-      -- … and the step graphons are the genuine stepping-operator output of the
-      -- spine `𝒮` refining `P` (the BCLSV coupling, `IsSpineStepGraphon`).
-      Graphon.IsSpineStepGraphon Wstep 𝒮 P :=
-  -- The BCLSV stepping-operator limit, named as `[LovaszSzegedyLimit]`.
-  Graphon.LovaszSzegedyLimit.stepping_limit W P
-
-/-! ## 2. Approximation rate
-
-For an equitable graphon `(W, P)` and any `ε > 0`, the BCLSV stepping
-operator provides a *finite* step-function graphon `W_n` whose cut-norm
-distance from `W` is at most `ε`, and whose underlying partition `Π_n`
-refines the cells of `P`.
-
-This is the **quantitative** form of the reverse theorem: it gives an
-explicit rate in terms of the *complexity* of the approximating partition.
-For a graphon of bounded `L^∞`-norm `‖W‖_∞ ≤ M`, BCLSV give an explicit
-bound of the form `‖W − W_n‖_□ ≤ C(M) / √(log n)` (the weak regularity
-lemma).
+For an equitable graphon `(W, P)` admitting a BCLSV stepping-operator spine
+(`IsSpineStepGraphon`) and any `ε > 0`, there is a finite stage `N` whose step
+graphon `Wstep N` is within cut-norm distance `ε` of `W`, while the finite
+quotient matrices of `𝒮` converge to `P.quotient`.
 
 Reference: Borgs–Chayes–Lovász–Sós–Vesztergombi, *Convergent sequences of
-dense graphs II*, arXiv:1003.5588, Theorem 3.6 (weak regularity / step
-function approximation). -/
+dense graphs II*, arXiv:1003.5588, §3 and Theorem 3.6; Lovász, *Large Networks
+and Graph Limits*, Thm. 9.23 and Prop. 14.13. -/
 
 /-- **Cut-norm approximation rate for equitable graphons.**
 
-For any graphon equitable partition `(W, P)` and any `ε > 0`, there exists a
-`ConsistentPartitionSequence 𝒮`, a sequence of step-function graphons
-`Wstep : ℕ → Graphon Ω μ`, and a stage `N : ℕ` such that the step graphon at
-stage `N` is within **cut-norm distance `ε`** of `W`:
+Given the BCLSV stepping-operator spine input `hstep` for `(W, P)` and any
+`ε > 0`, there exists a `ConsistentPartitionSequence 𝒮`, a sequence of
+step-function graphons `Wstep : ℕ → Graphon Ω μ`, and a stage `N : ℕ` such that
+the step graphon at stage `N` is within **cut-norm distance `ε`** of `W`:
 $$ \mathrm{cutNormDiff}(W_{\mathrm{step}}\,N,\ W) \;\le\; \varepsilon, $$
-while the finite quotient matrices of `𝒮` converge to `P.quotient`.
-
-This is the **genuine quantitative** form (no `True` tail): the conclusion is
-the explicit cut-norm inequality `cutNormDiff (Wstep N) W ≤ ε`.  It follows
-from the BCLSV stepping-operator limit (`[Graphon.LovaszSzegedyLimit Ω μ I]`):
-that interface supplies `CutNormTendsto Wstep W`, i.e. `cutNormDiff (Wstep n) W → 0`,
-so for `n` large the cut-norm difference drops below the threshold `ε` — pick
-`N` from the convergence.
-
-Quantitatively (Borgs–Chayes–Lovász–Sós–Vesztergombi, arXiv:1003.5588 Thm. 3.6),
-with `‖W.kernel‖_∞ ≤ M` one can take `N = exp(C(M)/ε²)` (the weak regularity
-bound); we extract *some* sufficient `N` from the qualitative convergence. -/
+while the finite quotient matrices of `𝒮` converge to `P.quotient` and the step
+graphons remain coupled to the spine via `IsSpineStepGraphon`. -/
 theorem stepFunction_approximation_rate
     {I : Type v} [Fintype I] [DecidableEq I]
-    [Graphon.LovaszSzegedyLimit Ω μ I]
     (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    (hstep : ∃ (𝒮 : ConsistentPartitionSequence.{u, v} I) (Wstep : ℕ → Graphon Ω μ),
+      CutNormTendsto Wstep W ∧
+      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds P.quotient) ∧
+      Graphon.IsSpineStepGraphon Wstep 𝒮 P)
     (ε : ℝ) (hε : 0 < ε) :
     ∃ (𝒮 : ConsistentPartitionSequence.{u, v} I) (Wstep : ℕ → Graphon Ω μ) (N : ℕ),
       cutNormDiff (Wstep N) W ≤ ε ∧
-      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds P.quotient) := by
-  -- Extract the spine `𝒮`, the step graphons `Wstep`, the cut-norm convergence,
-  -- and the quotient convergence from the BCLSV stepping-operator limit.
-  obtain ⟨𝒮, Wstep, hcut, hquot, _hcouple⟩ :=
-    GraphonEquitablePartition.arises_from_consistent_sequence W P
-  -- `cutNormDiff (Wstep n) W → 0`, so eventually `cutNormDiff (Wstep n) W < ε`,
-  -- hence `≤ ε`.  Pick such an `n` as the stage `N`.
+      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds P.quotient) ∧
+      Graphon.IsSpineStepGraphon Wstep 𝒮 P := by
+  obtain ⟨𝒮, Wstep, hcut, hquot, hcouple⟩ := hstep
   have hev : ∀ᶠ n in Filter.atTop, cutNormDiff (Wstep n) W ≤ ε := by
     have h0 : ∀ᶠ n in Filter.atTop, cutNormDiff (Wstep n) W < ε :=
       hcut.eventually (Iio_mem_nhds hε)
     exact h0.mono fun n hn => le_of_lt hn
   obtain ⟨N, hN⟩ := hev.exists
-  exact ⟨𝒮, Wstep, N, hN, hquot⟩
+  exact ⟨𝒮, Wstep, N, hN, hquot, hcouple⟩
 
-/-! ## 3. Uniqueness modulo measure-preserving transformations
+/-! ## 2. Uniqueness modulo measure-preserving transformations
 
 Graphons are equivalent up to measure-preserving rearrangements of the
 underlying probability space.  The reverse theorem is consequently unique
@@ -184,7 +118,6 @@ Reference: Janson, *Graphons, cut norm and distance, couplings and
 rearrangements*, NYJM Monograph Series 4 (2013) — the equivalence
 `W ∼ W'` iff there is a measure-preserving coupling identifying them. -/
 
-omit [IsFiniteMeasure μ] in
 /-- **Uniqueness modulo measure-preserving rearrangements.**
 
 If `𝒮` and `𝒮'` are two consistent partition sequences both approximating
@@ -250,15 +183,13 @@ like the *random graphon* with a kernel of full functional rank has no
 nontrivial equitable partition, and the only consistent partition
 sequence approximating it would have `I = Unit`. -/
 
-omit [IsFiniteMeasure μ] in
 /-- **No equitable partition ⇒ no consistent partition sequence with
 fixed `I` can be certified as converging to `W`.**
 
 If a graphon `W` admits *no* graphon equitable partition with index `I`,
 then no `ConsistentPartitionSequence` on `I` can be *certified* as
-approximating `W` in the sense of `arises_from_consistent_sequence`:
-there is no limit equitable partition `Plim : GraphonEquitablePartition W`
-for the quotient matrices to converge to.
+approximating `W`: there is no limit equitable partition
+`Plim : GraphonEquitablePartition W` for the quotient matrices to converge to.
 
 **Formulation note.**  The old conclusion was the
 double-negation shape `∀ 𝒮, ¬(Tendsto (𝒮.quotient) (nhds 0) → False)`,
@@ -337,21 +268,16 @@ equitable partition has a Cauchy approximating sequence, and the
 forward theorem identifies its limit. -/
 theorem graphonEquitablePartition_is_cauchy_completion
     {I : Type v} [Fintype I] [DecidableEq I]
-    [Graphon.LovaszSzegedyLimit Ω μ I]
-    (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
-    -- Density side: there exists a consistent partition sequence whose
-    -- finite quotient matrices form a Cauchy sequence (automatic by
-    -- `quotient_cauchy`) and whose limit is `P.quotient` (reverse
-    -- theorem).
+    (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    (hstep : ∃ (𝒮 : ConsistentPartitionSequence.{u, v} I) (Wstep : ℕ → Graphon Ω μ),
+      CutNormTendsto Wstep W ∧
+      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds P.quotient) ∧
+      Graphon.IsSpineStepGraphon Wstep 𝒮 P) :
     ∃ 𝒮 : ConsistentPartitionSequence.{u, v} I,
       CauchySeq (fun n => 𝒮.quotient n) ∧
       Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop
         (nhds P.quotient) := by
-  -- Combine `arises_from_consistent_sequence` (density) with
-  -- `quotient_cauchy` (the Cauchy property holds for *every* sequence
-  -- produced by the forward theorem).
-  rcases GraphonEquitablePartition.arises_from_consistent_sequence W P with
-    ⟨𝒮, _Wstep, _hcut, h_lim, _hcouple⟩
+  rcases hstep with ⟨𝒮, _Wstep, _hcut, h_lim, _hcouple⟩
   exact ⟨𝒮, 𝒮.quotient_cauchy ⟨P.quotient, h_lim⟩, h_lim⟩
 
 /-! ## Summary table
@@ -359,7 +285,6 @@ theorem graphonEquitablePartition_is_cauchy_completion
 | Direction | Statement                                              | Source                                          |
 |-----------|--------------------------------------------------------|-------------------------------------------------|
 | Forward   | `𝒮 ⇒ (W_lim, P_lim)`                                   | `ConsistentPartitionSequence.limit_exists`      |
-| Reverse   | `(W, P) ⇒ 𝒮`                                           | `arises_from_consistent_sequence` (this file)   |
 | Rate      | cut-norm distance `≤ ε` at finite stage                | `stepFunction_approximation_rate` (this file)   |
 | Unique    | mod measure-preserving rearrangements                  | `unique_mod_mpr` (this file)                    |
 | Fwd PST   | eventual finite PST ⟹ graphon PST (one-directional)    | `pst_time_convergence` (`Graphon/Limit.lean`)   |

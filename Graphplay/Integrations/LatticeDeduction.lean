@@ -47,7 +47,7 @@ What is PROVED here (real defs, non-vacuous, axiom-clean unless noted):
 
 * **§5  Run-level soundness via Tower-8** (the empirical claim, now proven).
   Importing **exactly one** graphplay asset — Tower-8's coalgebraic run-invariant
-  `Graphplay.Tower8.TransitionCoalg.stepInv_preserved` — we lift step-soundness
+  `Graphplay.Bisimulation.TransitionCoalg.stepInv_preserved` — we lift step-soundness
   to the whole Solve trajectory.  Model the run as a `TransitionCoalg` whose
   admissible turns are *bundled sound narrowing operators* (`SoundStep cons`) and
   whose safety predicate is `Good a := cons ⊆ γ a` ("the abstract state still
@@ -95,11 +95,11 @@ References:
     CDCL conflict-analysis as abstract interpretation (LDT's lineage).
   * Cousot, Cousot, *Abstract interpretation: a unified lattice model …*,
     POPL 1977 — Galois connections, fixpoint transfer, iteration height.
-  * Graphplay `Tower8.lean` — the coalgebraic `stepInv_preserved` run-invariant
+  * Graphplay `Bisimulation.lean` — the coalgebraic `stepInv_preserved` run-invariant
     reused here (the *only* imported graphplay asset).
 -/
 
-import Graphplay.Tower8
+import Graphplay.Bisimulation
 import Mathlib.Order.GaloisConnection.Basic
 import Mathlib.Data.Set.Image
 import Mathlib.Data.Set.Lattice.Bounded
@@ -120,7 +120,7 @@ inclusion.  Both are off-the-shelf complete lattices. -/
 
 -- `V` is a concrete finite vocabulary; we keep everything in universe `0` so the
 -- abstract carrier `Abs V k`, the input alphabet `SoundStep cons`, and the
--- observation `Unit` all live in the single universe `Tower8.TransitionCoalg`
+-- observation `Unit` all live in the single universe `Bisimulation.TransitionCoalg`
 -- quantifies over.  (LDT's `V` is always a small finite alphabet, e.g. `Fin 9`.)
 variable {V : Type} {k : ℕ}
 
@@ -275,14 +275,14 @@ theorem dedP_mono (cons : Set (Str V k)) : Monotone (dedP cons) := by
 We now lift *step* soundness to the *run* — LDT's empirical claim
 ("returns a correct answer or abstains").  We import **exactly one** graphplay
 asset: Tower-8's coalgebraic safety invariant
-`Graphplay.Tower8.TransitionCoalg.stepInv_preserved`.
+`Graphplay.Bisimulation.TransitionCoalg.stepInv_preserved`.
 
 The Solve run descends through abstract states by repeatedly applying *some* sound
 narrowing.  We bundle "a sound narrowing operator" as a subtype and use it as the
 coalgebra's input alphabet, so that *every* admissible transition is sound by
 construction (the hypothesis shape `stepInv_preserved` needs). -/
 
-open Graphplay.Tower8 Graphplay.Tower8.TransitionCoalg
+open Graphplay.Bisimulation Graphplay.Bisimulation.TransitionCoalg
 
 /-- A **sound narrowing operator** for constraint set `cons`: a map on abstract
 states that is reductive (`f a ⊑ a`) and never drops a real solution
@@ -339,7 +339,7 @@ reachable abstract state still admits every true solution: `cons ⊆ γ a`.  No
 sound deduction step — and hence no length of run of them — ever excludes a real
 solution.
 
-This is `Tower8.TransitionCoalg.stepInv_preserved` (the *only* imported graphplay
+This is `Bisimulation.TransitionCoalg.stepInv_preserved` (the *only* imported graphplay
 asset) instantiated at the deduction-run coalgebra, with `Good` and its proved
 one-step preservation. -/
 theorem dedRun_preserves_solutions (cons : Set (Str V k)) {a : Abs V k}
@@ -426,7 +426,7 @@ theorem solved_answer_mem (cons : Set (Str V k)) {a : Abs V k}
     `TransitionCoalg`; `SoundStep`/`dedStep` (inhabitation ⟹ non-vacuity);
     `good_top`, `good_preserved_step`, and the keystone
     **`dedRun_preserves_solutions`** (run-level soundness via the imported
-    `Tower8…stepInv_preserved`), with corollaries `gamma_solved`,
+    `Bisimulation…stepInv_preserved`), with corollaries `gamma_solved`,
     **`solved_state_is_correct`** and `solved_answer_mem` (the solver's output is
     correct) — LDT's empirical-soundness claim, machine-checked.
 

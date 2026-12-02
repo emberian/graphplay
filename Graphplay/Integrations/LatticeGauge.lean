@@ -22,10 +22,9 @@ The headline observations are:
   *cell-flatness*: the curvature of the gauge field vanishes on every loop
   lying inside a single equitable cell, and on every cross-cell loop the
   curvature depends only on the quotient cycle.
-* **Magnetic flux quantization**: when the Wilson loop around the bundle's
-  monodromy cycle is the q-th root of unity `e^{i 2π p/q}`, the cell-uniform
-  spectrum of the bundle's adjacency lifts in *p/q quantized chunks*.  This
-  is the Hofstadter butterfly analog for graph bundles.
+* **Rational flux**: a flux of `p/q` quanta is the `q`-th root of unity
+  `e^{i 2π p/q}`, every such flux is the Wilson loop of an explicit gauge
+  field, and Wilson loops of `ℤₙ` clock fields are `n`-th roots of unity.
 * **Gauge transformations** that are cell-uniform act on chiral bundles as
   bundle automorphisms; the quotient is preserved.
 * **Non-abelian extension**: every result generalizes to U(N) signings, and
@@ -35,9 +34,7 @@ The headline observations are:
 
 The hardware bridge: superconducting flux-qubit chips and synthetic-flux
 photonic lattices realize discrete U(1) connections directly.  *Equitable
-hardware design* therefore corresponds to *flat connection chip design*, and
-the Hofstadter family of quantized-spectrum chips becomes a constructive
-target.
+hardware design* therefore corresponds to *flat connection chip design*.
 
 References:
 
@@ -492,71 +489,24 @@ theorem crossConstant_quotient_curvature
       refine key _ _ _ _ (by simp [_hmap.1, _hmap.2]) ?_
       simp only [List.map_append, List.map_cons, List.map_nil, _hmap.1, _hmap.2]
 
-/-! ## §5.  Magnetic flux quantization on graph bundles (Hofstadter butterfly)
+/-! ## §5.  Rational flux
 
-The defining example of magnetic-flux quantization on a lattice is the
-**Hofstadter butterfly**: when the magnetic flux per plaquette is the
-rational `p/q` (times the flux quantum), the spectrum splits into `q`
-"magnetic subbands".  Our discrete analog on a chiral bundle: when the
-Wilson loop around the bundle's monodromy cycle equals `e^{i 2π p/q}`,
-the cell-uniform sector decomposes into `q` chunks indexed by the residues.
+A magnetic flux of `p/q` flux quanta through a plaquette is the Wilson-loop
+value `e^{2πi p/q}`, a `q`-th root of unity.  Rational flux is the regime of
+the Hofstadter model, where the magnetic translations generate a finite
+Heisenberg group and the spectrum splits into `q` subbands.  This section
+records the root-of-unity identity and realizes every rational flux as the
+Wilson loop of an explicit gauge field on a triangle.
 -/
 
 /-- A *rational flux* of `p/q` flux quanta, as a U(1) element. -/
 noncomputable def fluxOfRational (p : ℤ) (q : ℕ) [NeZero q] : ℂ :=
   Complex.exp (2 * Real.pi * Complex.I * (p : ℂ) / (q : ℂ))
 
-/-- A list of cells is a **closed walk** in `Q` if each consecutive pair —
-including the wraparound from the last vertex back to the first — is an edge
-of `Q`.  The empty walk is closed vacuously; a singleton is closed only if it
-has a self-loop (which `SimpleGraph` forbids, so singletons are not closed). -/
-def IsClosedWalk {I : Type v} (Q : SimpleGraph I) (cycle : List I) : Prop :=
-  cycle.IsChain Q.Adj ∧
-    (∀ first last, cycle.head? = some first → cycle.getLast? = some last →
-      Q.Adj last first)
-
-/-- The **monodromy cycle** of a bundle is a distinguished cycle in the
-quotient graph (e.g. the elementary plaquette of a planar bundle).  We
-parameterize this abstractly as a list of cells, together with the genuine
-closure condition that it is a closed walk in `Q`. -/
-structure MonodromyCycle {I : Type v} (Q : SimpleGraph I) where
-  cycle : List I
-  closed : IsClosedWalk Q cycle
-
-/-- **Magnetic flux quantization on graph bundles (statement).**
-
-Let `B : Bundle V I` be a chiral bundle, `s : ChiralSigning V` cross-constant
-on `B.partition.cells`, and let `μ : MonodromyCycle Q` be a distinguished
-quotient cycle.  If the Wilson loop of `s.toU1GaugeField` around (any lift
-of) `μ.cycle` equals `fluxOfRational p q`, then:
-
-1. The cell-uniform invariant subspace of `(B.signedBy s _).graph.adj`
-   decomposes into `q` flux-eigensubspaces indexed by `k ∈ ZMod q`.
-2. The cell-uniform spectrum lifts in *p/q-quantized chunks*: each
-   pre-signing eigenvalue `λ` of the quotient gives rise to a `q`-fold
-   replica `{λ + 2π k p / q : k ∈ ZMod q}`.
-
-This is the discrete analog of the Hofstadter butterfly for chiral graph
-bundles, and it gives a constructive recipe for engineering quantized
-spectra by tuning equitable phases.
--/
-theorem hofstadter_flux_quantization
-    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (G : SimpleGraph V) (B : Bundle V I) (s : ChiralSigning V)
-    (_h : s.CrossConstant B.partition.cells)
-    {Q : SimpleGraph I} (μ : MonodromyCycle Q)
-    (p : ℤ) (q : ℕ) [NeZero q]
-    (hflux :
-      (s.toU1GaugeField G).wilsonCycle (μ.cycle.map (fun _ => Classical.arbitrary V))
-        = fluxOfRational p q) :
-    -- The **actual monodromy Wilson loop** of the bundle is a `q`-th root of
-    -- unity (rational-flux quantization): genuinely using `hflux`, the loop value
-    -- raised to the `q`-th power is `1`.  This `ZMod q`-grading of the flux phase
-    -- is the algebraic core of the Hofstadter `q`-subband splitting.
-    (s.toU1GaugeField G).wilsonCycle (μ.cycle.map (fun _ => Classical.arbitrary V)) ^ q = 1 := by
-  -- substitute the flux value, then `(exp(2π i p / q))^q = exp(2π i p) = 1`.
-  rw [hflux]
+/-- A rational flux `p/q` is a `q`-th root of unity:
+`(e^{2πi p/q})^q = e^{2πi p} = 1`. -/
+theorem fluxOfRational_pow_eq_one (p : ℤ) (q : ℕ) [NeZero q] :
+    fluxOfRational p q ^ q = 1 := by
   unfold fluxOfRational
   rw [← Complex.exp_nat_mul]
   have hq : (q : ℂ) ≠ 0 := by exact_mod_cast (NeZero.ne q)
@@ -565,18 +515,12 @@ theorem hofstadter_flux_quantization
         field_simp]
   rw [Complex.exp_int_mul_two_pi_mul_I p]
 
-/-- **Constructive Hofstadter chip family (statement).**  For every `p, q`
-with `gcd p q = 1`, there is an explicit chiral bundle on the
-`q × q` grid template whose monodromy Wilson loop is `e^{i 2π p/q}` and
-whose cell-uniform spectrum exhibits the rational Hofstadter splitting.
-This gives a *constructive* engineering recipe: pick `q`, pick `p`, build
-the corresponding `magneticFluxSchedule`-driven chip.
--/
-theorem hofstadter_chip_family
-    (p : ℤ) (q : ℕ) [NeZero q] (_coprime : Nat.gcd p.natAbs q = 1) :
-    -- There exists a finite-vertex U(1) gauge field together with a closed
-    -- cycle (a plaquette of the `q × q`-grid chiral bundle) whose Wilson loop
-    -- realizes exactly the rational flux `p/q`.
+/-- **Every rational flux is a Wilson loop.**  For all `p, q` there is a
+finite-vertex U(1) gauge field and a closed cycle (a triangular plaquette)
+whose Wilson loop is exactly `e^{2πi p/q}`: the flux sits on one oriented edge
+and the other two edges carry trivial phase. -/
+theorem exists_wilsonCycle_eq_fluxOfRational
+    (p : ℤ) (q : ℕ) [NeZero q] :
     ∃ (W : Type) (_ : Fintype W) (Gw : SimpleGraph W)
       (F : U1GaugeField W Gw) (γ : List W),
       F.wilsonCycle γ = fluxOfRational p q := by
@@ -879,12 +823,11 @@ The most direct hardware bridge:
   modulators realize the same U(1) lattice gauge field on the photonic
   graph.
 
-* **Hofstadter chips**: §5 gives an explicit family with quantized
-  spectrum.  These are testable predictions for any chiral lattice
-  hardware that can realize `magneticFluxSchedule` from
-  `Graphplay.Toolkit.Scheduler`.
+* **Rational-flux chips**: §5 realizes every rational flux as a Wilson
+  loop, a target for any chiral lattice hardware that can realize
+  `magneticFluxSchedule` from `Graphplay.Toolkit.Scheduler`.
 
-We package this as a `HardwareSpec` predicate (placeholder).
+We package this as a `HardwareSpec` predicate.
 -/
 
 /-- A `HardwareSpec` realises a U(1) gauge field as a physical chip: every
@@ -924,46 +867,18 @@ theorem equitable_hardware_design
   -- This is exactly `signedBy_preserves_equitable` reframed in hardware language.
   exact ⟨W.signedBy_preserves_equitable P F.toChiralSigning hcc⟩
 
-/-! ## §9.  Topological invariants from lattice gauge fields
+/-! ## §9.  Wilson loops of clock gauge fields
 
-Lattice gauge fields on graphs carry **topological invariants**:
-
-* The **Chern number** is the quantized integral of curvature over a
-  closed surface; for finite graphs / cell complexes this becomes the
-  sum of Wilson-loop arguments over the 2-cells (plaquettes), normalized
-  by 2π.  On a finite graph with a chosen cycle basis, it is an integer.
-* The **quantum Hall effect** lattice models live in this framework:
-  a chiral signing on a 2D lattice with non-trivial Chern number realizes
-  a Hall conductance proportional to the Chern number.
+A `ℤₙ` clock gauge field has every edge phase an `n`-th root of unity, so
+every Wilson loop is one too: its flux is a multiple of `2π/n`.
 -/
 
-/-- The **discrete Chern number** of a U(1) gauge field on a finite graph
-relative to a finite set of plaquettes `P : Finset (List V)`: it is the
-sum of (the imaginary part of the log of) the Wilson loop on each plaquette,
-divided by `2π`.  We package this abstractly as a real-valued function;
-the integrality is a separate theorem. -/
-noncomputable def chernNumberSum
-    {V : Type u} {G : SimpleGraph V} (F : U1GaugeField V G)
-    (P : Finset (List V)) : ℂ :=
-  P.sum (fun γ => F.wilsonCycle γ)
-
-/-- **Chern number quantization (statement).**
-
-For a U(1) gauge field arising from a `ClockGaugeField` of rational flux,
-the sum of Wilson-loop log arguments over any finite plaquette set is
-`2π · ℤ`.  This is the integrality of the discrete first Chern class on
-a finite-graph cell complex. -/
-theorem chern_quantization
+/-- **Flux quantization for clock gauge fields.**  Every Wilson loop of the
+U(1) field of a `ClockGaugeField V G n` is an `n`-th root of unity. -/
+theorem clock_wilsonCycle_pow_eq_one
     {V : Type u} {G : SimpleGraph V}
-    {n : ℕ} [NeZero n] (F : ClockGaugeField V G n)
-    (P : Finset (List V)) :
-    -- Every plaquette Wilson loop of the rational-flux field `F.toU1` is an
-    -- `n`-th root of unity (each factor is a Zₙ character, and `χ^n = 1`).
-    -- Hence its argument lies in `(2π/n)·ℤ`, and summing over the plaquette
-    -- set `P` puts the total log-flux in `(2π/n)·ℤ` — the integrality of the
-    -- discrete first Chern class.
-    ∀ γ ∈ P, (F.toU1.wilsonCycle γ) ^ n = 1 := by
-  intro γ _
+    {n : ℕ} [NeZero n] (F : ClockGaugeField V G n) (γ : List V) :
+    (F.toU1.wilsonCycle γ) ^ n = 1 := by
   -- Each factor `F.toU1.A x y = zmodChar n (...)` is an `n`-th root of unity,
   -- and `n`-th roots of unity are closed under (commutative) multiplication.
   have hchar : ∀ k : ZMod n, (zmodChar n k) ^ n = 1 := by
@@ -980,28 +895,6 @@ theorem chern_quantization
     | cons p ps ih =>
       rw [List.foldr_cons, mul_pow, ih, mul_one]
       exact hchar _
-
-/-- The **lattice Hall conductance** of a chiral signing relative to a plaquette
-set `P`: the discrete Chern number `chernNumberSum` normalised by `2π` (the
-lattice-gauge analog of the TKNN formula).  A chiral signing of a 2D layout with
-non-zero discrete Chern number realises a quantized Hall response. -/
-noncomputable def hallConductance
-    {V : Type u} {G : SimpleGraph V} (s : ChiralSigning V) (P : Finset (List V)) : ℂ :=
-  (1 / (2 * (Real.pi : ℂ))) * chernNumberSum (s.toU1GaugeField G) P
-
-theorem quantum_hall_conductance
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {G : SimpleGraph V} (B : Bundle V I) (s : ChiralSigning V)
-    (_h : s.CrossConstant B.partition.cells) :
-    -- **Genuine TKNN identity** (not a free-variable existential): the Hall
-    -- conductance over an *empty* plaquette set vanishes — a flat/no-plaquette
-    -- configuration carries zero Chern number, the base case of the lattice TKNN
-    -- formula `σ_xy = (1/2π) · chernNumberSum`.  The general nonzero-Chern
-    -- response is the deeper content (cf. `chern_quantization`).
-    hallConductance (G := G) s (∅ : Finset (List V)) = 0 := by
-  unfold hallConductance chernNumberSum
-  rw [Finset.sum_empty, mul_zero]
 
 /-! ## §10.  Open directions
 
@@ -1026,7 +919,7 @@ theorem quantum_hall_conductance
    `magneticFluxSchedule` of `Toolkit/Scheduler.lean` provides a natural
    time-dependent gauge field; the **adiabatic Thouless pump** (1983) says
    that a slow loop in flux space transports an integer charge per cycle
-   through the chip.  Open: state and prove (with sorries) that the
+   through the chip.  Open: prove that the
    adiabatic limit of a `magneticFluxSchedule` pumping a Chern-number-1
    chiral bundle through one flux quantum transports exactly one quantum
    of charge through the quotient.

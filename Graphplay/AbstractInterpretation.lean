@@ -1,5 +1,5 @@
 /-
-# Graphplay.Tower9 — Abstract interpretation: refinement ⊣ deduction as one
+# Graphplay.AbstractInterpretation — Abstract interpretation: refinement ⊣ deduction as one
 verified Knaster–Tarski / Cousot interface.
 
 **What this file makes first-class.** graphplay's WL/equitable-partition
@@ -70,7 +70,6 @@ import Mathlib.Order.GaloisConnection.Basic
 import Mathlib.Order.Setoid.Basic
 
 namespace Graphplay
-namespace Tower9
 
 open OrderHom
 
@@ -154,7 +153,6 @@ theorem gfp_transfer (ai : AbstractInterpretation C A)
         rw [OrderHom.map_gfp]
     _ ≤ g (ai.abst (OrderHom.gfp f)) := hsound _
 
-end AbstractInterpretation
 
 /-! ## 2.  Instance — the deduction leg (LDT): a lossy Galois *connection*.
 
@@ -309,5 +307,5 @@ theorem refinement_deduction_duality [Nonempty V] (h2 : 2 ≤ k) :
         ((ldtAbstraction (V := V) (k := k)).conc a) ≠ a) :=
   ⟨partition_is_insertion, ldt_lossy h2⟩
 
-end Tower9
+end AbstractInterpretation
 end Graphplay

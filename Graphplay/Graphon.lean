@@ -235,7 +235,6 @@ theorem op_isSelfAdjoint [IsFiniteMeasure μ] (W : Graphon Ω μ) :
   Graphplay.ForMathlib.kernelIntegralCLM_isSelfAdjoint (μ := μ) W.kernel _ _ _ _ _ _
     W.measurable.aestronglyMeasurable W.bounded W.herm
 
-set_option backward.isDefEq.respectTransparency false in
 open Graphplay.ForMathlib in
 /-- The graphon operator has operator norm at most `essBound · μ(Ω)`.
 
@@ -251,16 +250,12 @@ field `essBound` is not asserted nonnegative, but the a.e. bound `W.bounded`
 forces `0 ≤ essBound` whenever `μ ≠ 0` (a nonzero measure has a point where
 `0 ≤ ‖kernel‖ ≤ essBound`), and when `μ = 0` the constant is `essBound · 0 = 0`;
 either way `0 ≤ essBound · μ(Ω)`. -/
-theorem op_norm_le [IsFiniteMeasure μ] (W : Graphon Ω μ) (hμ : μ Set.univ ≠ ∞) :
+theorem op_norm_le [IsFiniteMeasure μ] (W : Graphon Ω μ) (_hμ : μ Set.univ ≠ ∞) :
     ‖W.op‖ ≤ W.essBound * (μ Set.univ).toReal := by
-  -- Nonnegativity of `essBound` off the zero measure: a nonzero `μ` makes
-  -- `μ ⊗ μ ≠ 0`, and the a.e. bound `‖uncurry kernel‖ ≤ essBound` then has a
-  -- witness `p` with `0 ≤ ‖uncurry kernel p‖ ≤ essBound`.
   have hess : μ = 0 ∨ 0 ≤ W.essBound := by
     rcases eq_or_ne μ 0 with hμ0 | hμ0
     · exact Or.inl hμ0
     · refine Or.inr ?_
-      -- `μ ≠ 0 ⟹ μ ⊗ μ ≠ 0 ⟹ ae(μ⊗μ) is NeBot`, so the a.e. bound has a witness.
       have : (ae (μ.prod μ)).NeBot := by
         rw [ae_neBot]
         intro hz
@@ -270,36 +265,11 @@ theorem op_norm_le [IsFiniteMeasure μ] (W : Graphon Ω μ) (hμ : μ Set.univ �
         exact Measure.measure_univ_eq_zero.mp huniv
       obtain ⟨p, hp⟩ := W.bounded.exists
       exact le_trans (norm_nonneg _) hp
-  -- The constant `essBound · μ(Ω)` is nonnegative.
-  have hCnn : 0 ≤ W.essBound * (μ Set.univ).toReal := by
-    rcases hess with hμ0 | hpos
-    · simp [hμ0]
-    · exact mul_nonneg hpos ENNReal.toReal_nonneg
-  refine ContinuousLinearMap.opNorm_le_bound _ hCnn (fun f => ?_)
-  -- `W.op f = (opFun_memLp f).toLp (kernelIntegralFun kernel f)`; read off its norm.
-  rw [show ‖W.op f‖ = (eLpNorm (kernelIntegralFun (μ := μ) W.kernel (f : Ω → ℂ)) 2 μ).toReal from
-    by unfold Graphon.op; rw [kernelIntegralCLM_apply, Lp.norm_toLp]]
-  -- The Schur bound, with `M := max essBound 0` (nonneg, dominates the kernel).
-  have hbdd' : ∀ᵐ p ∂(μ.prod μ), ‖Function.uncurry W.kernel p‖ ≤ max W.essBound 0 :=
-    W.bounded.mono fun p hp => hp.trans (le_max_left _ _)
-  have hle := kernelIntegralFun_eLpNorm_le_mul (μ := μ) hμ (M := max W.essBound 0)
-    (le_max_right _ _) W.measurable.aestronglyMeasurable hbdd' f
-  have hfin : eLpNorm (f : Ω → ℂ) 2 μ ≠ ∞ := Lp.eLpNorm_ne_top f
-  have hmemfin : eLpNorm (kernelIntegralFun (μ := μ) W.kernel (f : Ω → ℂ)) 2 μ ≠ ∞ :=
-    (W.opFun_memLp f).eLpNorm_ne_top
-  have key : (eLpNorm (kernelIntegralFun (μ := μ) W.kernel (f : Ω → ℂ)) 2 μ).toReal
-      ≤ (ENNReal.ofReal (max W.essBound 0 * (μ Set.univ).toReal)
-          * eLpNorm (f : Ω → ℂ) 2 μ).toReal :=
-    ENNReal.toReal_mono (by finiteness) hle
-  refine key.trans ?_
-  rw [ENNReal.toReal_mul, ENNReal.toReal_ofReal
-    (mul_nonneg (le_max_right _ _) ENNReal.toReal_nonneg),
-    show (eLpNorm (f : Ω → ℂ) 2 μ).toReal = ‖f‖ from (Lp.norm_def f).symm]
-  -- collapse `max essBound 0 = essBound`: off the zero measure `essBound ≥ 0`;
-  -- on the zero measure both `‖f‖ = 0` and `μ(Ω).toReal = 0`.
+  have hle : ‖W.op‖ ≤ max W.essBound 0 * (μ Set.univ).toReal :=
+    kernelIntegralCLM_norm_le _ _ _ _ _ _ _
   rcases hess with hμ0 | hpos
-  · subst hμ0; simp
-  · rw [max_eq_left hpos]
+  · subst hμ0; simpa using hle
+  · rwa [max_eq_left hpos] at hle
 
 /-! ### Continuous-time quantum walk on a graphon
 
@@ -314,7 +284,6 @@ noncomputable def evolve [IsFiniteMeasure μ] (W : Graphon Ω μ) (t : ℝ) :
     (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) :=
   NormedSpace.exp (((-Complex.I) * (t : ℂ)) • W.op)
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The graphon evolution at time zero is the identity. -/
 theorem evolve_zero [IsFiniteMeasure μ] (W : Graphon Ω μ) :
     W.evolve 0 = ContinuousLinearMap.id ℂ (Lp ℂ 2 μ) := by
@@ -322,7 +291,6 @@ theorem evolve_zero [IsFiniteMeasure μ] (W : Graphon Ω μ) :
   have h0 : ((-Complex.I) * ((0 : ℝ) : ℂ)) • W.op = 0 := by ext g; simp
   rw [h0, NormedSpace.exp_zero, ← ContinuousLinearMap.one_def]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The graphon evolution is a one-parameter group:
 `evolve (s + t) = evolve s ∘ evolve t`.
 
@@ -341,7 +309,6 @@ theorem evolve_add [IsFiniteMeasure μ] (W : Graphon Ω μ) (s t : ℝ) :
     ext g; push_cast; simp [mul_add, add_smul]
   rw [← ContinuousLinearMap.mul_def, hsmul, NormedSpace.exp_add_of_commute hcomm]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The graphon evolution is unitary at every time `t`.  This is a consequence
 of self-adjointness of `op` together with `exp(i A)` being unitary for
 self-adjoint `A`. -/

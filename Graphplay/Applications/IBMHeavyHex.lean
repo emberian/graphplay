@@ -474,12 +474,13 @@ instance : DecidableRel UnitCell.Adj := by unfold UnitCell; infer_instance
 noncomputable def unitCellWeighted : WeightedGraph (Fin 12) :=
   Graphplay.SimpleGraph.toWeighted UnitCell
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The two qubit roles on the unit cell. -/
 inductive Role : Type
   | data : Role
   | flag : Role
-deriving DecidableEq, Fintype, Repr
+deriving DecidableEq, Repr
+
+instance : Fintype Role := ⟨{Role.data, Role.flag}, fun r => by cases r <;> simp⟩
 
 /-- The role of a unit-cell qubit: **data** at even ring positions (hexagon
 corners), **flag** at odd ring positions (subdivided edges). -/

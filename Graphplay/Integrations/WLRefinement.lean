@@ -373,7 +373,7 @@ strictness of the chain `WL₁ ⊑ WL₂ ⊑ ⋯` (Cai–Fürer–Immerman 1992,
 12, 389–410; Grohe 2017 §IV).
 
 Carried as a named `Prop` per the repo's def-conjecture convention
-(`Graphplay.Dowsing.Conjecture93`): the CFI gadget construction over a sequence
+(`Graphplay.Frontier.Conjecture93`): the CFI gadget construction over a sequence
 of expanders is deep and not formalized here.  The comparison must be
 anchored to `IsCanonicalKWL`: quantifying over arbitrary stable colourings
 instead makes the negative clause universally false
@@ -674,7 +674,7 @@ plausibly converge (Borgs–Chayes–Lovász–Sós–Vesztergombi cut-metric fr
 `Graphplay.Graphon.Equitable`).
 
 Carried as a def-conjecture per the repo convention
-(`Graphplay.Dowsing.Conjecture93`); no theorem in this development asserts it. -/
+(`Graphplay.Frontier.Conjecture93`); no theorem in this development asserts it. -/
 def GraphonWLConverges (W : Graphon Ω μ) : Prop :=
   ∃ (I : Type) (_ : Fintype I) (_ : DecidableEq I)
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W),
@@ -907,7 +907,7 @@ structure IsQuantumCoherentAlgebra (G : WeightedGraph V)
 
 /-- The **quantum WL stable algebra** of `G`: the smallest quantum-coherent
 algebra containing `G.adj`.  This is the non-commutative refinement
-fixpoint (cf. `Graphplay/Dowsing/NonCommutativeCoherent.lean`): it is the
+fixpoint (cf. `Graphplay/Frontier/NonCommutativeCoherent.lean`): it is the
 classical coherent algebra *enlarged* by the commutant of `G.adj` and then
 re-closed under the coherent-algebra operations. -/
 noncomputable def QuantumWLStable (G : WeightedGraph V) : Submodule ℂ (Matrix V V ℂ) :=

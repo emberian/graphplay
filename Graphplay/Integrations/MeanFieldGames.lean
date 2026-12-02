@@ -39,15 +39,11 @@ LQR-style dynamics by Schrödinger dynamics (closed quantum walk) or by a
 Lindblad master equation (open quantum mean-field game), our
 cell-uniform invariance theorem and its noisy `cellUniformSymmetric`
 extension (see `Graphplay/Toolkit/Noise.lean`) play exactly the same
-role as Gao–Caines's reduction theorem.
-
-The deeper analytic results (infinite-dimensional Cauchy problems,
-all-time invariance, Nash fixed points) are carried as cited external
-interfaces or named conjectures; the surrounding bookkeeping and
-finite-dimensional reduction lemmas are proven.  The interest is in the *shape* of the
-statements and the demonstration that, with the right vocabulary, quantum
-mean-field control and classical graphon LQR control reduce to a single
-body of theorems.
+role as Gao–Caines's reduction theorem.  Moreover, all-time Schrödinger
+subspace invariance under bounded generators and Nash/congestion equilibrium
+existence on compact convex cell-uniform strategy sets are proved
+unconditionally here (via Grönwall ODE uniqueness and the cubical Kuhn–Sperner
+Brouwer theorem from `Graphplay/ForMathlib/Brouwer.lean`).
 
 ## Outline
 
@@ -83,6 +79,8 @@ body of theorems.
 import Graphplay.Graphon
 import Graphplay.Graphon.Equitable
 import Graphplay.Toolkit.Scheduler
+import Graphplay.ForMathlib.Brouwer
+import Mathlib.Analysis.Convex.Combination
 import Mathlib.Analysis.ODE.Gronwall
 import Mathlib.Analysis.ODE.ExistUnique
 import Mathlib.Analysis.InnerProductSpace.Projection.Basic
@@ -260,43 +258,19 @@ noncomputable def cost (P : GraphonLQR Ω μ) (x u : ℝ → Lp ℂ 2 μ) : ℝ 
         + RCLike.re (inner ℂ (u t) (u t))))
     + RCLike.re (inner ℂ (x P.T) (P.QT (x P.T)))
 
-/-- **Infinite-dimensional LQR optimality interface** (Curtain–Zwart, external).
-
-The external content behind LQR optimal-control existence on the
-Hilbert state space `Lp ℂ 2 μ`: with Hermitian non-negative cost operators
-`(Q, Q_T)` (Gao–Caines (A1)) the controlled graphon dynamics
-`ẋ = Aop x + Bop u` admits an optimal control, given by the feedback law from
-the solution of the operator Riccati equation.  The existence of a stabilising
-operator-Riccati solution on an infinite-dimensional Hilbert space is the
-`C₀`-semigroup LQR theory of R. Curtain and H. Zwart, *An Introduction to
-Infinite-Dimensional Linear Systems Theory* (Springer, 1995) — cited as [17] in
-Gao–Caines, arXiv:2004.00677 — and is not available in Mathlib.
-
-`Prop`-valued typeclass assumption: a theorem taking
-`[CurtainZwartLQR P ξ]` is conditional exactly on the
-cited fact.  No instance is provided (pure external). -/
-class CurtainZwartLQR (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) : Prop where
-  /-- Curtain–Zwart: under Hermitian (Gao–Caines (A1)) cost operators the LQR
-  problem has a `MildSolution`-optimal control. -/
-  optimal_exists :
-    IsSelfAdjoint P.Q → IsSelfAdjoint P.QT →
-    ∃ u_star x_star : ℝ → Lp ℂ 2 μ,
-      P.MildSolution ξ u_star x_star ∧
-      ∀ u x : ℝ → Lp ℂ 2 μ,
-        P.MildSolution ξ u x → P.cost x_star u_star ≤ P.cost x u
-
-/-- **Optimal control existence** (Curtain–Zwart), conditional on
-`[CurtainZwartLQR P ξ]`.  Under Hermitian cost operators `(Q, Q_T)` the LQR
-problem admits a `MildSolution`-optimal control given by the operator-Riccati
-feedback law.  Derived from the named external hypothesis. -/
-theorem optimal_control_exists (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ)
-    [h : CurtainZwartLQR P ξ]
-    (hQ : IsSelfAdjoint P.Q) (hQT : IsSelfAdjoint P.QT) :
-    ∃ u_star x_star : ℝ → Lp ℂ 2 μ,
-      P.MildSolution ξ u_star x_star ∧
-      ∀ u x : ℝ → Lp ℂ 2 μ,
-        P.MildSolution ξ u x → P.cost x_star u_star ≤ P.cost x u :=
-  h.optimal_exists hQ hQT
+omit [IsFiniteMeasure μ] in
+/-- **Nonnegativity of the LQR cost functional** under positive-semidefinite
+running and terminal cost operators (`0 ≤ Re ⟨v, Q v⟩`, `0 ≤ Re ⟨v, QT v⟩`). -/
+theorem cost_nonneg (P : GraphonLQR Ω μ) (x u : ℝ → Lp ℂ 2 μ)
+    (hQ : ∀ v : Lp ℂ 2 μ, 0 ≤ RCLike.re (inner ℂ v (P.Q v)))
+    (hQT : ∀ v : Lp ℂ 2 μ, 0 ≤ RCLike.re (inner ℂ v (P.QT v))) :
+    0 ≤ P.cost x u := by
+  unfold GraphonLQR.cost
+  refine add_nonneg (integral_nonneg fun t => ?_) (hQT (x P.T))
+  have hu_nn : 0 ≤ RCLike.re (inner ℂ (u t) (u t)) := by
+    rw [inner_self_eq_norm_sq (𝕜 := ℂ)]
+    exact sq_nonneg _
+  exact add_nonneg (hQ (x t)) hu_nn
 
 end GraphonLQR
 
@@ -566,11 +540,10 @@ theorem schrodinger_cellUniform_invariant
 /-- **All-time closed-quantum cell-uniform invariance** (finite/infinite-dim
 Grönwall), under a uniform generator operator-norm bound.
 
-This is the content the `SchrodingerSubspaceFlowInvariance`
-interface abstracts: when the time-dependent generator `H(t)` (i) preserves the
-*closed* cell-uniform subspace `S` at every time and (ii) is **uniformly bounded
-in operator norm**, `‖H t‖ ≤ M` for some `M`, then a Schrödinger trajectory
-`∂_t ψ = -i H(t) ψ` that starts in `S` stays in `S` for all time.
+When the time-dependent generator `H(t)` (i) preserves the *closed* cell-uniform
+subspace `S` at every time and (ii) is **uniformly bounded in operator norm**,
+`‖H t‖ ≤ M` for some `M`, then a Schrödinger trajectory `∂_t ψ = -i H(t) ψ` that
+starts in `S` stays in `S` for all time.
 
 **Proof (Grönwall / ODE-uniqueness).**  Let `Q := starProjection Sᗮ` be the
 orthogonal projection onto the orthogonal complement (a continuous-linear
@@ -588,9 +561,8 @@ can fail).  The zero trajectory also solves `y' = v t y`, and `y 0 = 0` since
 i.e. `ψ t ∈ S` for all `t`.
 
 The uniform-bound hypothesis is satisfied, e.g., by any **time-independent**
-generator (`GeneratorOpNormBounded.of_const` / the instance below), the canonical
-case for a fixed graphon Hamiltonian; it is the minimal regularity making
-the propagation a theorem rather than an assumption. -/
+generator (`GeneratorOpNormBounded.of_const` below), the canonical case for a
+fixed graphon Hamiltonian. -/
 theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
@@ -677,80 +649,48 @@ theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
   rw [huniq]
 
 /-- **Uniform operator-norm bound on a time-dependent generator** — the minimal
-regularity making the all-time Schrödinger invariance a *theorem* (via
-`schrodinger_cellUniform_invariant_allTime_of_opNorm_bound`).  Carried as a
-`Prop`-valued typeclass so that the bounded case can be discharged with an
-`instance` (below), rather than left external. -/
-class GeneratorOpNormBounded (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) : Prop where
-  /-- A uniform operator-norm bound `‖H t‖ ≤ M` over all times `t`. -/
-  bound : ∃ M : ℝ, ∀ t : ℝ, ‖H t‖ ≤ M
+regularity making the all-time Schrödinger invariance a theorem (via
+`schrodinger_cellUniform_invariant_allTime_of_opNorm_bound`). -/
+def GeneratorOpNormBounded (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) : Prop :=
+  ∃ M : ℝ, ∀ t : ℝ, ‖H t‖ ≤ M
 
 /-- **Every time-independent generator is uniformly operator-norm bounded.**  The
 canonical fixed-graphon Hamiltonian `H t = H₀` satisfies the bound with
 `M = ‖H₀‖`. -/
-instance GeneratorOpNormBounded.of_const (H₀ : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) :
+theorem GeneratorOpNormBounded.of_const (H₀ : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) :
     GeneratorOpNormBounded (fun _ : ℝ => H₀) :=
   ⟨‖H₀‖, fun _ => le_refl _⟩
 
-/-- **Closed-subspace flow-invariance interface** (C₀-evolution family, external).
-
-The external content behind all-time invariance *for an arbitrary,
-possibly operator-norm-unbounded and time-irregular generator*: integrating the
-infinitesimal invariance to all times is the time-ordered-propagator / Grönwall
-argument — a *closed* subspace `S` invariant under the generator `H(t)` at every
-time is invariant under the evolution family `U(t,s)`.  In full generality this
-rests on the `C₀`-evolution-family theory (Kato; see Engel–Nagel, *One-Parameter
-Semigroups for Linear Evolution Equations*, GTM 194), absent from Mathlib.
-
-`Prop`-valued typeclass assumption.  The **bounded** subclass is
-discharged: `instance [GeneratorOpNormBounded H] : SchrodingerSubspaceFlowInvariance
-EP H ψ` proves `all_time_invariant` from the Grönwall theorem
-`schrodinger_cellUniform_invariant_allTime_of_opNorm_bound`.  The bare class
-remains as the interface for the unbounded/irregular case; the
-infinitesimal core is proved unconditionally in `schrodinger_cellUniform_invariant`. -/
-class SchrodingerSubspaceFlowInvariance
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) (ψ : ℝ → Lp ℂ 2 μ) : Prop where
-  /-- Generator-invariance of the closed subspace + the Schrödinger dynamics law,
-  starting in the subspace, propagate to all-time membership (Grönwall / C₀). -/
-  all_time_invariant :
-    (∀ t : ℝ, ∀ f ∈ EP.cellUniformSubspace, H t f ∈ EP.cellUniformSubspace) →
-    ψ 0 ∈ EP.cellUniformSubspace →
-    (∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H t (ψ t)) t) →
-    ∀ t : ℝ, ψ t ∈ EP.cellUniformSubspace
-
-/-- **The bounded-generator case discharges the flow-invariance interface.**
-Whenever the generator `H` is uniformly operator-norm
-bounded (`[GeneratorOpNormBounded H]`), the all-time cell-uniform invariance is the
-Grönwall theorem
-`schrodinger_cellUniform_invariant_allTime_of_opNorm_bound`.  In particular every
-time-independent generator (`GeneratorOpNormBounded.of_const`) gets this
-instance. -/
-instance SchrodingerSubspaceFlowInvariance.ofOpNormBounded
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) (ψ : ℝ → Lp ℂ 2 μ)
-    [hb : GeneratorOpNormBounded H] :
-    SchrodingerSubspaceFlowInvariance EP H ψ where
-  all_time_invariant hH hψ0 hψ := by
-    obtain ⟨M, hM⟩ := hb.bound
-    exact schrodinger_cellUniform_invariant_allTime_of_opNorm_bound EP H hH hM ψ hψ0 hψ
-
-/-- **All-time closed-quantum cell-uniform invariance** (C₀-evolution family),
-conditional on `[SchrodingerSubspaceFlowInvariance EP H ψ]`.  Integrating the
-infinitesimal invariance (`schrodinger_cellUniform_invariant`): a Schrödinger
-trajectory starting cell-uniform stays cell-uniform for all time.  Derived from
-the named external hypothesis. -/
+/-- **All-time closed-quantum cell-uniform invariance** for any uniformly
+operator-norm-bounded time-dependent generator (`GeneratorOpNormBounded H`).
+Integrating the infinitesimal invariance (`schrodinger_cellUniform_invariant`)
+via Grönwall ODE uniqueness: a Schrödinger trajectory starting cell-uniform
+stays cell-uniform for all time. -/
 theorem schrodinger_cellUniform_invariant_allTime
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
     (hH : ∀ t : ℝ, ∀ f ∈ EP.cellUniformSubspace,
               H t f ∈ EP.cellUniformSubspace)
+    (hb : GeneratorOpNormBounded H)
     (ψ : ℝ → Lp ℂ 2 μ)
     (hψ0 : ψ 0 ∈ EP.cellUniformSubspace)
-    (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H t (ψ t)) t)
-    [h : SchrodingerSubspaceFlowInvariance EP H ψ] :
+    (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H t (ψ t)) t) :
+    ∀ t : ℝ, ψ t ∈ EP.cellUniformSubspace := by
+  obtain ⟨M, hM⟩ := hb
+  exact schrodinger_cellUniform_invariant_allTime_of_opNorm_bound EP H hH hM ψ hψ0 hψ
+
+/-- **All-time closed-quantum cell-uniform invariance for a time-independent
+Hamiltonian `H₀`**, proved unconditionally. -/
+theorem schrodinger_cellUniform_invariant_allTime_const
+    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    (H₀ : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
+    (hH₀ : ∀ f ∈ EP.cellUniformSubspace, H₀ f ∈ EP.cellUniformSubspace)
+    (ψ : ℝ → Lp ℂ 2 μ)
+    (hψ0 : ψ 0 ∈ EP.cellUniformSubspace)
+    (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H₀ (ψ t)) t) :
     ∀ t : ℝ, ψ t ∈ EP.cellUniformSubspace :=
-  h.all_time_invariant hH hψ0 hψ
+  schrodinger_cellUniform_invariant_allTime EP (fun _ => H₀) (fun _ => hH₀)
+    (GeneratorOpNormBounded.of_const H₀) ψ hψ0 hψ
 
 /-- **The cell-uniform subspace is closed** (the topological prerequisite of the
 open-quantum mean-field reduction).
@@ -931,46 +871,251 @@ def congestionFixedPointOn
     Prop :=
   ψ ∈ K ∧ ∀ φ ∈ K, (payoff ψ φ).re ≤ (payoff ψ ψ).re
 
-/-- **Existence of a cell-uniform congestion equilibrium (Nash/Brouwer
-interface).**
+section CompactConvexFixedPoint
 
-The restriction to a strategy set `K` is necessary: the unrestricted
-`∃ ψ, congestionFixedPoint EP payoff ψ` fails for arbitrary `payoff` — the
-competitor set is the *entire* non-compact cell-uniform subspace, and with
-`payoff a b := (‖b‖² : ℂ)` the inner objective `φ ↦ (payoff ψ φ).re = ‖φ‖²` is
-unbounded above on the subspace whenever it is nontrivial (which it is: `I`
-must be nonempty to partition a nonempty `Ω`, and then `cellIndicator` is a
-nonzero member), so no `ψ` is a maximiser.
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [Module ℝ E]
+  [IsScalarTower ℝ ℂ E]
 
-The statement: over a **nonempty, compact, convex** strategy set `K` inside
-the (finite-dimensional) cell-uniform subspace, with the payoff **jointly
-continuous** and **quasiconcave in the response slot**, a congestion
-equilibrium on `K` exists.  These are exactly the Nash-existence hypotheses,
-satisfiable e.g. by `K =` a closed ball with `payoff` bilinear.  The proof is
-the deep Brouwer/Kakutani fixed-point argument, absent from Mathlib — supplied
-here by the named external interface `[BrouwerNashEquilibrium EP payoff K]`. -/
-class BrouwerNashEquilibrium
+/-- **Variational inequality for a closest point of a convex set.**  If `v ∈ K` minimises the
+distance from `u` to the convex set `K`, then `Re ⟪u - v, w - v⟫ ≤ 0` for every `w ∈ K`. -/
+theorem inner_re_nonpos_of_forall_norm_sub_le {K : Set E} (hK : Convex ℝ K) {u v : E}
+    (hv : v ∈ K) (hmin : ∀ w ∈ K, ‖u - v‖ ≤ ‖u - w‖) {w : E} (hw : w ∈ K) :
+    (inner ℂ (u - v) (w - v)).re ≤ 0 := by
+  have hreal_smul : ∀ (r : ℝ) (x : E), r • x = (r : ℂ) • x := fun r x =>
+    (algebraMap_smul ℂ r x).symm
+  obtain ⟨p, hp⟩ : ∃ p : ℝ, p = (inner ℂ (u - v) (w - v)).re := ⟨_, rfl⟩
+  obtain ⟨q, hq⟩ : ∃ q : ℝ, q = ‖w - v‖ ^ 2 := ⟨_, rfl⟩
+  rw [← hp]
+  have hstep : ∀ θ : ℝ, 0 < θ → θ ≤ 1 → 2 * p ≤ θ * q := by
+    intro θ hθ0 hθ1
+    have hyK : θ • w + (1 - θ) • v ∈ K :=
+      hK hw hv hθ0.le (sub_nonneg.mpr hθ1) (add_sub_cancel _ _)
+    have hsq_le : ‖u - v‖ ^ 2 ≤ ‖u - (θ • w + (1 - θ) • v)‖ ^ 2 :=
+      pow_le_pow_left₀ (norm_nonneg _) (hmin _ hyK) 2
+    have huy : u - (θ • w + (1 - θ) • v) = (u - v) - (θ : ℂ) • (w - v) := by
+      rw [hreal_smul θ w, hreal_smul (1 - θ) v, Complex.ofReal_sub, Complex.ofReal_one,
+        sub_smul, one_smul, smul_sub]
+      abel
+    have hexp : ‖u - (θ • w + (1 - θ) • v)‖ ^ 2 = ‖u - v‖ ^ 2 - 2 * θ * p + θ ^ 2 * q := by
+      rw [huy, @norm_sub_sq ℂ, inner_smul_right, norm_smul, Complex.norm_real,
+        Real.norm_of_nonneg hθ0.le, mul_pow]
+      have hre : RCLike.re ((θ : ℂ) * inner ℂ (u - v) (w - v)) = θ * p := by
+        change ((θ : ℂ) * inner ℂ (u - v) (w - v)).re = θ * p
+        rw [hp, Complex.re_ofReal_mul]
+      rw [hre, hq]
+      ring
+    by_contra hlt
+    have hneg : θ * (θ * q - 2 * p) < 0 := mul_neg_of_pos_of_neg hθ0 (by linarith)
+    linarith [hsq_le, hexp, hneg]
+  have hq_nonneg : 0 ≤ q := hq ▸ sq_nonneg _
+  rcases hq_nonneg.eq_or_lt with hq0 | hq_pos
+  · have h1 := hstep 1 zero_lt_one le_rfl
+    rw [← hq0, mul_zero] at h1
+    linarith
+  · by_contra hp_neg
+    have hp_pos : 0 < p := lt_of_not_ge hp_neg
+    have hθ0 : 0 < min 1 (p / q) := lt_min zero_lt_one (div_pos hp_pos hq_pos)
+    have hθq : min 1 (p / q) * q ≤ p :=
+      calc min 1 (p / q) * q ≤ (p / q) * q :=
+            mul_le_mul_of_nonneg_right (min_le_right _ _) hq_pos.le
+        _ = p := div_mul_cancel₀ p hq_pos.ne'
+    linarith [hstep _ hθ0 (min_le_left _ _), hθq]
+
+omit [Module ℝ E] [IsScalarTower ℝ ℂ E] in
+/-- **Two points satisfying the projection variational inequalities are no farther apart than
+their sources.**  This is the nonexpansiveness of the metric projection onto a convex set. -/
+theorem norm_sub_le_of_inner_re_nonpos {u₁ u₂ p₁ p₂ : E}
+    (h1 : (inner ℂ (u₁ - p₁) (p₂ - p₁)).re ≤ 0)
+    (h2 : (inner ℂ (u₂ - p₂) (p₁ - p₂)).re ≤ 0) :
+    ‖p₁ - p₂‖ ≤ ‖u₁ - u₂‖ := by
+  have hself : ‖p₁ - p₂‖ ^ 2 = (inner ℂ (p₁ - p₂) (p₁ - p₂)).re :=
+    (inner_self_eq_norm_sq (𝕜 := ℂ) (p₁ - p₂)).symm
+  have hexp : inner ℂ (p₁ - p₂) (p₁ - p₂) =
+      inner ℂ (u₁ - u₂) (p₁ - p₂) + inner ℂ (u₂ - p₂) (p₁ - p₂) +
+        inner ℂ (u₁ - p₁) (p₂ - p₁) := by
+    rw [← neg_sub p₁ p₂, inner_neg_right, ← sub_eq_add_neg, ← inner_add_left,
+      ← inner_sub_left]
+    congr 1
+    abel
+  have hre := congrArg Complex.re hexp
+  rw [Complex.add_re, Complex.add_re] at hre
+  have hcs : (inner ℂ (u₁ - u₂) (p₁ - p₂)).re ≤ ‖u₁ - u₂‖ * ‖p₁ - p₂‖ :=
+    (Complex.re_le_norm _).trans (norm_inner_le_norm _ _)
+  have hsq : ‖p₁ - p₂‖ * ‖p₁ - p₂‖ ≤ ‖u₁ - u₂‖ * ‖p₁ - p₂‖ := by
+    rw [← sq]
+    linarith
+  rcases (norm_nonneg (p₁ - p₂)).eq_or_lt with hp0 | hp_pos
+  · rw [← hp0]
+    exact norm_nonneg _
+  · exact le_of_mul_le_mul_right hsq hp_pos
+
+/-- **Metric projection onto a compact convex set.**  A nonempty compact convex subset `K` of a
+complex inner product space is a continuous (indeed nonexpansive) retract of the whole space. -/
+theorem exists_continuous_retraction_of_compact_convex {K : Set E}
+    (hKne : K.Nonempty) (hKcompact : IsCompact K) (hKconvex : Convex ℝ K) :
+    ∃ r : E → K, Continuous r ∧ ∀ z : K, r z = z := by
+  have hex_min : ∀ u : E, ∃ v ∈ K, ∀ w ∈ K, ‖u - v‖ ≤ ‖u - w‖ := fun u => by
+    obtain ⟨v, hvK, hvmin⟩ :=
+      hKcompact.exists_isMinOn hKne (f := fun x => ‖u - x‖) (by fun_prop)
+    exact ⟨v, hvK, fun w hw => hvmin hw⟩
+  choose proj hprojK hproj_min using hex_min
+  refine ⟨fun u => ⟨proj u, hprojK u⟩, ?_, fun z => Subtype.ext ?_⟩
+  · refine (LipschitzWith.mk_one fun u₁ u₂ => ?_).continuous
+    rw [Subtype.dist_eq, dist_eq_norm, dist_eq_norm]
+    exact norm_sub_le_of_inner_re_nonpos
+      (inner_re_nonpos_of_forall_norm_sub_le hKconvex (hprojK u₁) (hproj_min u₁) (hprojK u₂))
+      (inner_re_nonpos_of_forall_norm_sub_le hKconvex (hprojK u₂) (hproj_min u₂) (hprojK u₁))
+  · have hle := hproj_min z.1 z.1 z.2
+    rw [sub_self, norm_zero] at hle
+    exact (sub_eq_zero.mp (norm_le_zero_iff.mp hle)).symm
+
+/-- **A retract of a finite-dimensional cube has the fixed-point property.**  If `X` embeds in
+`ι → [0, 1]` by a continuous `s` with a continuous left inverse `r`, every continuous self-map
+of `X` has a fixed point. -/
+theorem exists_fixedPoint_of_retract_cube {X ι : Type*} [TopologicalSpace X] [Fintype ι]
+    (s : X → ι → Set.Icc (0 : ℝ) 1) (r : (ι → Set.Icc (0 : ℝ) 1) → X)
+    (hs : Continuous s) (hr : Continuous r) (hrs : ∀ x, r (s x) = x)
+    (g : X → X) (hg : Continuous g) : ∃ x, g x = x := by
+  obtain ⟨u, hu⟩ := Graphplay.ForMathlib.Brouwer.exists_fixedPoint_pi_icc
+    (fun u => s (g (r u))) (hs.comp (hg.comp hr))
+  have h : r u = g (r u) := by rw [← hrs (g (r u)), hu]
+  exact ⟨r u, h.symm⟩
+
+variable {ι : Type*} [Fintype ι]
+
+/-- Real coordinates of `z` along a family `e`: the real (`false`) and imaginary (`true`) parts
+of the coefficients `⟪e i, z⟫`. -/
+noncomputable def realCoord (e : ι → E) (z : E) (p : ι × Bool) : ℝ :=
+  cond p.2 (inner ℂ (e p.1) z).im (inner ℂ (e p.1) z).re
+
+/-- The vector with prescribed real coordinates along a family `e`. -/
+noncomputable def ofRealCoord (e : ι → E) (x : ι × Bool → ℝ) : E :=
+  ∑ i, ((x (i, false) : ℂ) + (x (i, true) : ℂ) * Complex.I) • e i
+
+omit [Module ℝ E] [IsScalarTower ℝ ℂ E] [Fintype ι] in
+theorem continuous_realCoord (e : ι → E) : Continuous (realCoord e) := by
+  refine continuous_pi fun p => ?_
+  obtain ⟨i, b⟩ := p
+  cases b
+  · exact Complex.continuous_re.comp (continuous_const.inner continuous_id)
+  · exact Complex.continuous_im.comp (continuous_const.inner continuous_id)
+
+omit [Module ℝ E] [IsScalarTower ℝ ℂ E] in
+theorem continuous_ofRealCoord (e : ι → E) : Continuous (ofRealCoord e) := by
+  refine continuous_finsetSum Finset.univ fun i _ => ?_
+  have hc0 : Continuous fun x : ι × Bool → ℝ => (x (i, false) : ℂ) :=
+    Complex.continuous_ofReal.comp (continuous_apply (i, false))
+  have hc1 : Continuous fun x : ι × Bool → ℝ => (x (i, true) : ℂ) * Complex.I :=
+    (Complex.continuous_ofReal.comp (continuous_apply (i, true))).mul continuous_const
+  exact (hc0.add hc1).smul continuous_const
+
+omit [Module ℝ E] [IsScalarTower ℝ ℂ E] [Fintype ι] in
+theorem abs_realCoord_le (e : ι → E) (z : E) (p : ι × Bool) :
+    |realCoord e z p| ≤ ‖e p.1‖ * ‖z‖ := by
+  refine le_trans ?_ (norm_inner_le_norm (𝕜 := ℂ) (e p.1) z)
+  obtain ⟨i, b⟩ := p
+  cases b
+  · exact Complex.abs_re_le_norm _
+  · exact Complex.abs_im_le_norm _
+
+omit [Module ℝ E] [IsScalarTower ℝ ℂ E] in
+/-- A vector in the span of an orthonormal family is recovered from its real coordinates. -/
+theorem ofRealCoord_realCoord {e : ι → E} (he : Orthonormal ℂ e) (v : ι → ℂ) :
+    ofRealCoord e (realCoord e (∑ j, v j • e j)) = ∑ j, v j • e j := by
+  classical
+  refine Finset.sum_congr rfl fun i _ => ?_
+  simp only [realCoord, Bool.cond_false, Bool.cond_true]
+  rw [Complex.re_add_im, he.inner_right_fintype]
+
+/-- **Brouwer Fixed-Point Theorem for compact convex sets in a finite-dimensional span.**  Let `K`
+be a nonempty compact convex set contained in the span of a finite orthonormal family `e`.  Every
+continuous self-map of `K` has a fixed point.
+
+The metric projection retracts the ambient space onto `K`, and the real coordinates along `e`
+embed `K` in a cube `[-R, R]^(ι × Bool)`, so `K` is a retract of a cube and the cubical Brouwer
+theorem `Graphplay.ForMathlib.Brouwer.exists_fixedPoint_pi_icc` applies. -/
+theorem exists_fixedPoint_of_compact_convex_orthonormal {e : ι → E} (he : Orthonormal ℂ e)
+    {K : Set E} (hKspan : ∀ z ∈ K, ∃ v : ι → ℂ, ∑ j, v j • e j = z)
+    (hKne : K.Nonempty) (hKcompact : IsCompact K) (hKconvex : Convex ℝ K)
+    (g : K → K) (hg : Continuous g) :
+    ∃ z : K, g z = z := by
+  obtain ⟨proj, hproj_cont, hproj_id⟩ :=
+    exists_continuous_retraction_of_compact_convex hKne hKcompact hKconvex
+  obtain ⟨R, hR_pos, hR⟩ : ∃ R : ℝ, 0 < R ∧ ∀ z ∈ K, ‖z‖ ≤ R := by
+    obtain ⟨z_max, -, hz_max⟩ := hKcompact.exists_isMaxOn hKne continuous_norm.continuousOn
+    exact ⟨‖z_max‖ + 1, by positivity,
+      fun z hz => (hz_max hz).trans (le_add_of_nonneg_right zero_le_one)⟩
+  have hc : ∀ (z : K) (p : ι × Bool), |realCoord e z.1 p| ≤ R := by
+    intro z p
+    have h := abs_realCoord_le e z.1 p
+    rw [he.norm_eq_one p.1, one_mul] at h
+    exact h.trans (hR z.1 z.2)
+  have h2R : (2 * R) ≠ 0 := by positivity
+  let s : K → ι × Bool → Set.Icc (0 : ℝ) 1 := fun z p =>
+    ⟨(realCoord e z.1 p + R) / (2 * R),
+      div_nonneg (by linarith [(abs_le.mp (hc z p)).1]) (by positivity),
+      (div_le_one (by positivity)).mpr (by linarith [(abs_le.mp (hc z p)).2])⟩
+  have hs : Continuous s := by
+    refine continuous_pi fun p => Continuous.subtype_mk ?_ _
+    have hp_cont : Continuous fun z : K => realCoord e z.1 p :=
+      (continuous_apply p).comp ((continuous_realCoord e).comp continuous_subtype_val)
+    exact (hp_cont.add continuous_const).div_const (2 * R)
+  let r : (ι × Bool → Set.Icc (0 : ℝ) 1) → K := fun u =>
+    proj (ofRealCoord e fun p => 2 * R * (u p : ℝ) - R)
+  have hr : Continuous r := by
+    refine hproj_cont.comp ((continuous_ofRealCoord e).comp (continuous_pi fun p => ?_))
+    exact (continuous_const.mul (continuous_subtype_val.comp (continuous_apply p))).sub
+      continuous_const
+  have hrs : ∀ z : K, r (s z) = z := by
+    intro z
+    have hfun : (fun p => 2 * R * ((s z p : Set.Icc (0 : ℝ) 1) : ℝ) - R) = realCoord e z.1 := by
+      funext p
+      change 2 * R * ((realCoord e z.1 p + R) / (2 * R)) - R = realCoord e z.1 p
+      rw [mul_div_cancel₀ _ h2R, add_sub_cancel_right]
+    change proj (ofRealCoord e fun p => 2 * R * ((s z p : Set.Icc (0 : ℝ) 1) : ℝ) - R) = z
+    obtain ⟨v, hv⟩ := hKspan z.1 z.2
+    rw [hfun, ← hv, ofRealCoord_realCoord he, hv, hproj_id]
+  exact exists_fixedPoint_of_retract_cube s r hs hr hrs g hg
+
+end CompactConvexFixedPoint
+
+/-- **Brouwer Fixed-Point Theorem on any nonempty compact convex subset `K` of
+`EP.cellUniformSubspace`.**  The cell indicators form a finite orthonormal family spanning the
+cell-uniform subspace, so this is `exists_fixedPoint_of_compact_convex_orthonormal`. -/
+theorem exists_fixedPoint_of_compact_convex_cellUniform
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ) (K : Set (Lp ℂ 2 μ)) : Prop where
-  /-- Nash/Brouwer existence: on a nonempty compact convex strategy set inside the
-  cell-uniform subspace, with `payoff` jointly continuous and quasiconcave in the
-  response slot, a congestion (best-response) equilibrium on `K` exists.  The
-  Brouwer/Kakutani fixed-point input (von Neumann 1928; Nash 1950) is absent from
-  Mathlib. -/
-  exists_equilibrium :
-    K ⊆ (EP.cellUniformSubspace : Set (Lp ℂ 2 μ)) →
-    K.Nonempty → IsCompact K → Convex ℝ K →
-    Continuous (Function.uncurry payoff) →
-    (∀ ψ ∈ K, ∀ c : ℝ, Convex ℝ {φ ∈ K | c ≤ (payoff ψ φ).re}) →
-    ∃ ψ : Lp ℂ 2 μ, congestionFixedPointOn EP payoff K ψ
+    {K : Set (Lp ℂ 2 μ)}
+    (hKsub : K ⊆ (EP.cellUniformSubspace : Set (Lp ℂ 2 μ)))
+    (hKne : K.Nonempty) (hKcompact : IsCompact K) (hKconvex : Convex ℝ K)
+    (g : K → K) (hg : Continuous g) :
+    ∃ z : K, g z = z := by
+  refine exists_fixedPoint_of_compact_convex_orthonormal (Graphon.cellIndicator_orthonormal EP)
+    (fun z hz => ?_) hKne hKcompact hKconvex g hg
+  have hz_sub : z ∈ EP.cellUniformSubspace := hKsub hz
+  rw [← Graphon.range_cellUniformIsometry EP, LinearMap.mem_range] at hz_sub
+  obtain ⟨v, hv⟩ := hz_sub
+  exact ⟨fun j => v j, hv⟩
 
-/-- **Existence of a cell-uniform congestion equilibrium** (Brouwer/Kakutani),
-conditional on `[BrouwerNashEquilibrium EP payoff K]`.  Over a nonempty compact
-convex strategy set `K` inside the cell-uniform subspace, with the payoff jointly
-continuous and quasiconcave in the response slot, a congestion equilibrium on `K`
-exists.  Derived from the named external hypothesis.  (For an unrestricted
-competitor set the claim is
-false — see `BrouwerNashEquilibrium` — so the compact-convex `K` is load-bearing.) -/
+/-- **Existence of a cell-uniform congestion equilibrium** (Nash/Browder–Brouwer),
+proved **unconditionally**.
+
+Over a **nonempty, compact, convex** strategy set `K` inside the
+(finite-dimensional) cell-uniform subspace, with the payoff **jointly
+continuous** and **quasiconcave in the response slot**, a congestion
+equilibrium on `K` exists.
+
+**Proof (Browder fixed-point / continuous improvement weights).**  Suppose no
+`ψ ∈ K` is a best response to itself; then the open strict-improvement sets
+`U φ = {ψ | Re payoff(ψ, ψ) < Re payoff(ψ, φ)}` (`φ ∈ K`) cover the compact set
+`K` and admit a finite subcover `s : Finset K`.  The continuous nonnegative
+weights `w_φ(z) := max 0 (Re payoff(z, φ) - Re payoff(z, z))` have strictly
+positive sum `W(z) := ∑_{φ ∈ s} w_φ(z) > 0` on `K`, so the normalised convex
+combination `g(z) := ∑_{φ ∈ s} (w_φ(z) / W(z)) • φ` maps `K → K` continuously.
+By `exists_fixedPoint_of_compact_convex_cellUniform`, `g` has a fixed point
+`z* ∈ K`; restricting to the nonempty support `s₊ := {φ ∈ s | 0 < w_φ(z*)}` and
+setting `c := min_{φ ∈ s₊} Re payoff(z*, φ) > Re payoff(z*, z*)`, quasiconcavity
+of `{φ ∈ K | c ≤ Re payoff(z*, φ)}` forces `c ≤ Re payoff(z*, z*)`,
+contradiction. -/
 theorem congestion_equilibrium_exists
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ)
@@ -978,10 +1123,110 @@ theorem congestion_equilibrium_exists
     (hKsub : K ⊆ (EP.cellUniformSubspace : Set (Lp ℂ 2 μ)))
     (hKne : K.Nonempty) (hKcompact : IsCompact K) (hKconvex : Convex ℝ K)
     (hcont : Continuous (Function.uncurry payoff))
-    (hquasi : ∀ ψ ∈ K, ∀ c : ℝ, Convex ℝ {φ ∈ K | c ≤ (payoff ψ φ).re})
-    [h : BrouwerNashEquilibrium EP payoff K] :
-    ∃ ψ : Lp ℂ 2 μ, congestionFixedPointOn EP payoff K ψ :=
-  h.exists_equilibrium hKsub hKne hKcompact hKconvex hcont hquasi
+    (hquasi : ∀ ψ ∈ K, ∀ c : ℝ, Convex ℝ {φ ∈ K | c ≤ (payoff ψ φ).re}) :
+    ∃ ψ : Lp ℂ 2 μ, congestionFixedPointOn EP payoff K ψ := by
+  classical
+  by_contra hno
+  have hex_better : ∀ ψ ∈ K, ∃ φ ∈ K, (payoff ψ ψ).re < (payoff ψ φ).re := by
+    intro ψ hψ
+    by_contra hmax
+    push Not at hmax
+    exact hno ⟨ψ, hψ, hmax⟩
+  let U : K → Set (Lp ℂ 2 μ) := fun φ =>
+    {ψ : Lp ℂ 2 μ | (payoff ψ ψ).re < (payoff ψ φ.1).re}
+  have hdiag_cont : Continuous fun ψ : Lp ℂ 2 μ => (payoff ψ ψ).re :=
+    Complex.continuous_re.comp (hcont.comp (continuous_id.prodMk continuous_id))
+  have hresp_cont : ∀ φ : K, Continuous fun ψ : Lp ℂ 2 μ => (payoff ψ φ.1).re := fun φ =>
+    Complex.continuous_re.comp (hcont.comp (continuous_id.prodMk continuous_const))
+  have hU_open : ∀ φ : K, IsOpen (U φ) := fun φ =>
+    isOpen_lt hdiag_cont (hresp_cont φ)
+  have hK_cover : K ⊆ ⋃ φ : K, U φ := by
+    intro ψ hψ
+    obtain ⟨φ, hφK, hlt⟩ := hex_better ψ hψ
+    exact Set.mem_iUnion.mpr ⟨⟨φ, hφK⟩, hlt⟩
+  obtain ⟨s, hs_cover⟩ := hKcompact.elim_finite_subcover U hU_open hK_cover
+  let w : K → K → ℝ := fun φ z =>
+    max 0 ((payoff z.1 φ.1).re - (payoff z.1 z.1).re)
+  have hw_cont : ∀ φ : K, Continuous (w φ) := fun φ =>
+    continuous_const.max (((hresp_cont φ).sub hdiag_cont).comp continuous_subtype_val)
+  have hw_nonneg : ∀ (φ z : K), 0 ≤ w φ z := fun _ _ => le_max_left 0 _
+  let Wsum : K → ℝ := fun z => ∑ φ ∈ s, w φ z
+  have hW_cont : Continuous Wsum :=
+    continuous_finsetSum s fun φ _ => hw_cont φ
+  have hW_pos : ∀ z : K, 0 < Wsum z := by
+    intro z
+    have hz_mem : z.1 ∈ ⋃ φ ∈ s, U φ := hs_cover z.2
+    obtain ⟨φ, hφs, hzU⟩ := Set.mem_iUnion₂.mp hz_mem
+    have hw_pos : 0 < w φ z := by
+      dsimp only [w]
+      have hlt : (payoff z.1 z.1).re < (payoff z.1 φ.1).re := hzU
+      exact lt_max_of_lt_right (sub_pos.mpr hlt)
+    exact lt_of_lt_of_le hw_pos
+      (Finset.single_le_sum (fun q _ => hw_nonneg q z) hφs)
+  have hg_mem : ∀ z : K, (∑ φ ∈ s, (w φ z / Wsum z) • φ.1) ∈ K := by
+    intro z
+    refine hKconvex.sum_mem (fun φ _ => div_nonneg (hw_nonneg φ z) (hW_pos z).le) ?_
+      (fun φ _ => φ.2)
+    rw [← Finset.sum_div]
+    exact div_self (hW_pos z).ne'
+  let g : K → K := fun z => ⟨∑ φ ∈ s, (w φ z / Wsum z) • φ.1, hg_mem z⟩
+  have hg_cont : Continuous g := by
+    refine Continuous.subtype_mk ?_ _
+    refine continuous_finsetSum s fun φ _ => ?_
+    exact ((hw_cont φ).div hW_cont fun z => (hW_pos z).ne').smul continuous_const
+  obtain ⟨z_star, hz_star⟩ :=
+    exists_fixedPoint_of_compact_convex_cellUniform EP hKsub hKne hKcompact hKconvex g hg_cont
+  let s_pos : Finset K := s.filter fun φ => 0 < w φ z_star
+  have hs_pos_ne : s_pos.Nonempty := by
+    by_contra hemp
+    rw [Finset.not_nonempty_iff_eq_empty] at hemp
+    have hsum0 : Wsum z_star = 0 := by
+      refine Finset.sum_eq_zero fun φ hφs => ?_
+      have hn : ¬ 0 < w φ z_star := fun hp =>
+        Finset.notMem_empty φ (hemp ▸ Finset.mem_filter.mpr ⟨hφs, hp⟩)
+      exact le_antisymm (not_lt.mp hn) (hw_nonneg φ z_star)
+    exact (hW_pos z_star).ne' hsum0
+  let c : ℝ := s_pos.inf' hs_pos_ne fun φ => (payoff z_star.1 φ.1).re
+  have hlt_c : (payoff z_star.1 z_star.1).re < c := by
+    rw [Finset.lt_inf'_iff]
+    intro φ hφ
+    have hw_pos : 0 < w φ z_star := (Finset.mem_filter.mp hφ).2
+    have hmax_pos : 0 < max 0 ((payoff z_star.1 φ.1).re - (payoff z_star.1 z_star.1).re) := hw_pos
+    rcases lt_max_iff.mp hmax_pos with h0 | hdiff
+    · exact False.elim (lt_irrefl 0 h0)
+    · linarith
+  have hW_eq_pos : ∑ φ ∈ s_pos, w φ z_star = Wsum z_star := by
+    dsimp only [Wsum, s_pos]
+    rw [← Finset.sum_filter_add_sum_filter_not s (fun φ => 0 < w φ z_star)]
+    have hzero : ∑ φ ∈ s.filter (fun φ => ¬ 0 < w φ z_star), w φ z_star = 0 := by
+      refine Finset.sum_eq_zero fun φ hφ => ?_
+      exact le_antisymm (not_lt.mp (Finset.mem_filter.mp hφ).2) (hw_nonneg φ z_star)
+    rw [hzero, add_zero]
+  have hsum_eq : z_star.1 = ∑ φ ∈ s_pos, (w φ z_star / Wsum z_star) • φ.1 := by
+    have h1 : z_star.1 = (g z_star).1 := congrArg Subtype.val hz_star.symm
+    rw [h1]
+    dsimp only [g, s_pos]
+    rw [← Finset.sum_filter_add_sum_filter_not s (fun φ => 0 < w φ z_star)]
+    have hzero : ∑ φ ∈ s.filter (fun φ => ¬ 0 < w φ z_star), (w φ z_star / Wsum z_star) • φ.1 = 0 := by
+      refine Finset.sum_eq_zero fun φ hφ => ?_
+      have hw0 : w φ z_star = 0 :=
+        le_antisymm (not_lt.mp (Finset.mem_filter.mp hφ).2) (hw_nonneg φ z_star)
+      rw [hw0, zero_div, zero_smul]
+    rw [hzero, add_zero]
+  have hconv_upper : Convex ℝ {φ ∈ K | c ≤ (payoff z_star.1 φ).re} :=
+    hquasi z_star.1 z_star.2 c
+  have hz_in_upper : z_star.1 ∈ {φ ∈ K | c ≤ (payoff z_star.1 φ).re} := by
+    have hmem : ∑ φ ∈ s_pos, (w φ z_star / Wsum z_star) • φ.1 ∈
+        {φ ∈ K | c ≤ (payoff z_star.1 φ).re} := by
+      refine hconv_upper.sum_mem
+        (fun φ _ => div_nonneg (hw_nonneg φ z_star) (hW_pos z_star).le) ?_ ?_
+      · rw [← Finset.sum_div, hW_eq_pos]
+        exact div_self (hW_pos z_star).ne'
+      · intro φ hφ
+        exact ⟨φ.2, Finset.inf'_le (fun q : K => (payoff z_star.1 q.1).re) hφ⟩
+    rwa [← hsum_eq] at hmem
+  have hge_c : c ≤ (payoff z_star.1 z_star.1).re := hz_in_upper.2
+  linarith [hlt_c, hge_c]
 
 /-- **A congestion game is a *potential game* via a real potential `Φ` (exact
 potential, Monderer–Shapley).**  The payoff admits an **exact potential** `Φ` on
@@ -1004,21 +1249,17 @@ needed).**
 
 For a congestion game with an **exact potential** `Φ` that is **continuous on** a
 **nonempty compact** strategy set `K`, a congestion equilibrium on `K` *exists*,
-unconditionally — discharged by the extreme value theorem
-(`IsCompact.exists_isMaxOn`) rather than the external Brouwer/Kakutani interface.
+even without convexity of `K` or quasiconcavity — discharged directly by the
+extreme value theorem (`IsCompact.exists_isMaxOn`).
 
 Potential games (Monderer–Shapley
 1996) — and in particular the *bilinear* congestion models — collapse
 the Nash fixed-point problem to a *single scalar maximisation* of the potential `Φ`:
 a maximiser `ψ` of `Φ` over `K` satisfies, for every competitor `φ ∈ K`,
 `(payoff ψ φ).re − (payoff ψ ψ).re = Φ φ − Φ ψ ≤ 0`, i.e. `ψ` is its own best
-response.  No fixed-point theorem is needed; Weierstrass on the compact `K`
-suffices.  The general (non-potential) Nash case still needs Brouwer
-(`BrouwerNashEquilibrium`); this theorem covers exactly the potential subclass.
-
-The convexity of `K` is *not even required* (the potential reduction sidesteps the
-quasiconcavity-in-the-response-slot hypothesis); only nonemptiness, compactness, and
-continuity of the potential are used — the minimal Weierstrass data. -/
+response.  Unlike the general Nash theorem (`congestion_equilibrium_exists`),
+convexity of `K` is *not even required* here; only nonemptiness, compactness, and
+continuity of the potential are used. -/
 theorem congestion_equilibrium_of_potential
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ)

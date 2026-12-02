@@ -8,13 +8,7 @@ graphon equitable partition `Plim`, the quotient matrices converge in operator
 norm, and PST / mixing / spatial-search times converge.
 
 This is the quantitative bridge between Tower 4 (graphons) and the finite
-spectral graph theory of Towers 1–3.  A concrete consequence is the
-**continuous-tail no-PST obstruction** on the `K_n + path-n` family: for the family
-`G_n = K_n + P_n` (complete graph plus a path of length `n`) with the
-distance-from-`K_n` equitable partition (Bernard–Tamon–Vinet–Xie, arXiv:2211.14704,
-who show finite-graph PST *persists*), the limit graphon carries a
-continuous-spectrum tail sector on which cell-uniform PST between distinct cells
-fails at every time — the Reed–Simon multiplication-operator obstruction.
+spectral graph theory of Towers 1–3.
 
 References:
 
@@ -24,10 +18,6 @@ References:
 * Lovász, *Large Networks and Graph Limits* — the standard reference for
   graphon convergence and cut-norm.
 * Gao–Caines, arXiv:2004.00677 — graphon limit of LQR control problems.
-* Bernard–Tamon–Vinet–Xie, arXiv:2211.14704 (Lin. Alg. Appl. 2025) — the concrete
-  `K_n + attached-path` family and finite-graph PST *persistence*.
-* Reed–Simon, *Methods of Modern Mathematical Physics* I, Thm. VII.5 — the
-  continuous-spectrum (no-PST) obstruction at the graphon limit.
 -/
 
 import Graphplay.Graphon.PST
@@ -138,30 +128,13 @@ noncomputable def ConsistentPartitionSequence.quotient
         ∑ z ∈ Finset.univ.filter (fun z : 𝒮.V n => 𝒮.cells n z = j),
           (𝒮.G n).adj x z
 
-/-! ## The Lovász–Szegedy stepping-operator limit (named external typeclass)
+/-! ## Step graphons of refining measurable cell maps (BCLSV stepping primitives)
 
-The single missing analytic input of the entire limit/Cauchy-completion
-story is the **stepping-operator cut-norm compactness** of Borgs–Chayes–Lovász–
-Sós–Vesztergombi: every graphon `W` is the cut-norm limit of step-function
-graphons arising from finite measurable partitions of `Ω`, and when `W` carries an
-equitable partition `P`, the approximating partitions can be chosen to refine the
-cells of `P`, producing a *finite equitable spine* — a `ConsistentPartitionSequence`
-whose quotient matrices converge to `P.quotient`.
-
-This theorem is **proven in the literature but absent from Mathlib v4.36.0**.  We
-package it as a **`Prop`-valued typeclass** `LovaszSzegedyLimit Ω μ I` carrying the
-single field `stepping_limit` — the exact cited statement.  Every limit theorem
-*takes* `[LovaszSzegedyLimit Ω μ I]` and derives its conclusion from
-`LovaszSzegedyLimit.stepping_limit`; the result is `#print axioms`-clean and
-conditional on a named, cited hypothesis.  We provide **no instance** — it is a pure
-external assumption (BCLSV §3), discharged the day Mathlib grows the stepping
-operator.
-
-Reference: **Borgs–Chayes–Lovász–Sós–Vesztergombi**, *Convergent sequences of dense
-graphs II: Multiway cuts and statistical physics*, arXiv:1003.5588, §3 (the stepping
-operator and the cut-norm density of step graphons); see also **Lovász**, *Large
-Networks and Graph Limits* (AMS Colloq. Publ. 60, 2012), Thm. 9.23 (cut-norm density
-of step graphons) and Prop. 14.13 (refining sequences). -/
+In the Borgs–Chayes–Lovász–Sós–Vesztergombi framework (arXiv:1003.5588, §3;
+Lovász, *Large Networks and Graph Limits*, Thm. 9.23 and Prop. 14.13), a graphon
+`W` equipped with an equitable partition `P` is approximated in cut norm by step
+graphons built from measurable refinements of `P.cells` coupled to a
+`ConsistentPartitionSequence` (`stepGraphonOfCells` and `IsSpineStepGraphon` below). -/
 
 /-- **The step graphon of a refining measurable cell map.**
 
@@ -239,45 +212,7 @@ def IsSpineStepGraphon
       -- `𝒮.quotient n`
       (∀ i j : I, ∃ a b : Fin m, Qr (i, a) (j, b) = 𝒮.quotient n i j)
 
-/-- **The Lovász–Szegedy / BCLSV stepping-operator limit (external typeclass).**
-
-For every graphon equitable partition `(W, P)` over the index type `I` there exist:
-
-* a `ConsistentPartitionSequence 𝒮` over `I` (the finite equitable spine), and
-* a sequence of step-function graphons `Wstep : ℕ → Graphon Ω μ`,
-
-such that the step graphons converge to `W` in **cut norm** (`CutNormTendsto`,
-i.e. `cutNormDiff (Wstep n) W → 0`), the finite quotient matrices `𝒮.quotient n`
-converge to `P.quotient` in operator norm, **and the step graphons are coupled to
-the spine** by `IsSpineStepGraphon`: each `Wstep n` is literally the step graphon
-of a measurable refinement of `P` whose coarse `I`-quotient is `𝒮.quotient n`.
-
-This is the precise content of BCLSV §3 (stepping operator + cut-norm density),
-specialised to refine the cells of `P`.  The coupling `IsSpineStepGraphon` is
-essential: without it, `Wstep ≡ W` with a constant `𝒮` would
-inhabit the statement; with it, the step approximant and the finite spine are the
-*same* object (the spine quotient is read off the step graphon's blocks).  It is the
-*only* deferred analytic construction in the limit/Cauchy-completion development;
-everything downstream is derived from the `stepping_limit` field.  **No instance is
-provided** — it is a pure external assumption.  Citation: BCLSV arXiv:1003.5588 §3;
-Lovász, *Large Networks and Graph Limits*, Thm. 9.23 and Prop. 14.13. -/
-class LovaszSzegedyLimit
-    (Ω : Type u) [MeasurableSpace Ω] (μ : Measure Ω) [IsFiniteMeasure μ]
-    (I : Type v) [Fintype I] [DecidableEq I] : Prop where
-  /-- The stepping-operator cut-norm compactness: every graphon equitable partition
-  `(W, P)` has a finite equitable spine `𝒮` and a step-graphon sequence converging
-  to `W` in cut norm, with `𝒮.quotient n → P.quotient`, **and** the step graphons
-  coupled to the spine via `IsSpineStepGraphon` (each `Wstep n` is the step graphon
-  of a measurable refinement of `P` whose coarse quotient is `𝒮.quotient n`).
-  (BCLSV arXiv:1003.5588 §3.) -/
-  stepping_limit :
-    ∀ (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ I _ _ W),
-      ∃ (𝒮 : ConsistentPartitionSequence.{u, v} I) (Wstep : ℕ → Graphon Ω μ),
-        CutNormTendsto Wstep W ∧
-        Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds P.quotient) ∧
-        IsSpineStepGraphon Wstep 𝒮 P
-
-/-! ## **The limit theorem (statement only)**
+/-! ## **The limit theorem**
 
 For a consistent partition sequence `𝒮`, the step graphons converge in cut
 norm to a limit graphon `Wlim`, the partitions converge to a graphon
@@ -632,86 +567,6 @@ theorem ConsistentPartitionSequence.search_time_convergence
     IsCellUniformSearchSuccess Wlim Plim γ w τlim := by
   rw [cellUniformSearch_iff_quotientSearch]
   exact IsSearchSuccess_finite_of_tendsto h_lim γ w hτ h_search
-
-/-! ## Concrete corollary: the `K_n + path-n` continuous-tail obstruction
-
-**Attribution.**  The relevant Tamon-group
-result on the `K_n + path-n` family is **Bernard–Tamon–Vinet–Xie**,
-arXiv:2211.14704 (Lin. Alg. Appl. 2025): on the *finite* graph (`K_n` with an
-attached path), PST between the apex vertices **survives** the tail — a
-*persistence* statement.  It is **not** a no-PST result, and the old corpus
-attribution `XieTamonNoInfiniteTail.no_pst : ∀τ, ¬PST` to "Xie–Tamon
-arXiv:2301.07251" inverted the sign **and** cited a non-resolving identifier.
-
-What genuinely produces **no** state transfer is a *different*, purely analytic
-phenomenon at the graphon limit: the half-line tail of the limit graphon
-`(Wlim, Plim)` of the `K_n + path-n` spine `𝒮` carries a **continuous-spectrum
-sector** (no L²-eigenvectors), and on such a sector cell-uniform PST between two
-distinct cells fails at every time.  This continuous-spectrum obstruction is a
-multiplication-operator fact of **Reed–Simon** (I, Thm. VII.5), *not* a
-Tamon-group result.
-
-We therefore (i) rename the interface to `ContinuousTailNoPST` (no Tamon no-PST
-attribution), (ii) **couple** the no-PST witness `(Wlim, Plim)` to the consistent
-sequence `𝒮` — it must be the genuine cut-norm limit of `𝒮` (quotients
-converging, the `limit_exists` data), so an arbitrary unrelated graphon no longer
-inhabits the field — and (iii) gate the no-PST on the named continuous-tail
-hypothesis, correctly cited.  The genuine analytic content (the half-line tail
-construction + the Reed–Simon continuous-spectrum impossibility proof) is external
-to Mathlib v4.36.0. -/
-
-/-- **The continuous-tail no-PST obstruction on the `K_n + path-n` limit
-(external typeclass).**
-
-For the `K_n + path-n` consistent partition sequence `𝒮` (`Bernard–Tamon–Vinet–Xie`
-arXiv:2211.14704 supply this concrete family), its cut-norm graphon limit
-`(Wlim, Plim)` — *bound to `𝒮` by the operator-norm quotient convergence
-`𝒮.quotient n → Plim.quotient`* — has a continuous-spectrum tail sector that
-obstructs cell-uniform PST between two distinct cells `i ≠ j` at *every* time `τ`.
-
-The field is **genuinely non-vacuous**: the witness `Plim` is not free — it is
-pinned to `𝒮` by `hconv` (`𝒮.quotient n → Plim.quotient`), so the constant graphon
-with an arbitrary unrelated `𝒮` no longer inhabits it.  The no-PST half is the
-Reed–Simon continuous-spectrum impossibility, a real spectral obstruction.
-
-**No instance is provided** — it is a pure external assumption mirroring
-`XieTamonContinuousTail` in `Graphon/Spectrum.lean` (sibling file, no import edge).
-
-Reference: concrete `K_n + attached-path` family and finite-graph PST persistence —
-**Bernard–Tamon–Vinet–Xie**, arXiv:2211.14704 (Lin. Alg. Appl. 2025); the
-continuous-spectrum (no-PST) gate — **Reed–Simon** I, Thm. VII.5. -/
-class ContinuousTailNoPST.{u', v'} (I : Type v') [Fintype I] [DecidableEq I]
-    [Nontrivial I] : Prop where
-  /-- The `K_n + path-n` graphon limit `(Wlim, Plim)` *of the sequence `𝒮`* (pinned
-  by quotient convergence `hconv`) has two distinct cells with no cell-uniform PST
-  at any time — the continuous-spectrum obstruction of **Reed–Simon** I, Thm. VII.5
-  on the Bernard–Tamon–Vinet–Xie family (arXiv:2211.14704). -/
-  no_pst :
-    ∃ (𝒮 : ConsistentPartitionSequence.{u', v'} I)
-      (Ω : Type u') (_ : MeasurableSpace Ω) (μ : Measure Ω) (_ : IsFiniteMeasure μ)
-      (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim),
-      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds Plim.quotient) ∧
-      ∃ (i j : I), i ≠ j ∧ (∀ τ : ℝ, ¬ IsCellUniformPST Wlim Plim i j τ)
-
-/-- **Continuous-tail no-PST as a corollary of the limit theorem.**  There is a
-consistent partition sequence (concretely `G_n = K_n + P_n` with `P_n =
-distance-from-K_n`, the Bernard–Tamon–Vinet–Xie family arXiv:2211.14704) and a
-graphon limit `(Wlim, Plim)` *of it* (quotients converging, so `Plim` is pinned to
-`𝒮`) for which PST between two **distinct** cells `i ≠ j` is impossible at *every*
-time `τ` — the Reed–Simon continuous-spectrum obstruction (I, Thm. VII.5).
-
-Conditional on the named external interface `[ContinuousTailNoPST I]` (the
-`K_n + path-n` construction + the continuous-tail impossibility proof); the
-statement is `#print axioms`-clean. -/
-theorem continuous_tail_no_pst
-    (I : Type v) [Fintype I] [DecidableEq I] [Nontrivial I]
-    [ContinuousTailNoPST.{u, v} I] :
-    ∃ (𝒮 : ConsistentPartitionSequence.{u, v} I)
-      (Ω : Type u) (_ : MeasurableSpace Ω) (μ : Measure Ω) (_ : IsFiniteMeasure μ)
-      (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim),
-      Filter.Tendsto (fun n => 𝒮.quotient n) Filter.atTop (nhds Plim.quotient) ∧
-      ∃ (i j : I), i ≠ j ∧ (∀ τ : ℝ, ¬ IsCellUniformPST Wlim Plim i j τ) :=
-  ContinuousTailNoPST.no_pst
 
 end Graphon
 

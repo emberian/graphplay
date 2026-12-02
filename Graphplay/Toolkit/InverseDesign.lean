@@ -11,7 +11,7 @@ upstream:
   (`Graphplay/PST/QuotientIff.lean`) — cell-uniform PST on a host holds **iff**
   PST holds on the small quotient cut out by an equitable partition;
 * `Graphplay.GraphBundle.pst_iff_quotient`
-  (`Graphplay/Dowsing/BundlePSTLift.lean`) — the bundle avatar of the same iff;
+  (`Graphplay/Frontier/BundlePSTLift.lean`) — the bundle avatar of the same iff;
 * `Graphplay.BundlePSTCorollaries.cartesianProduct_pst`
   (same file) — the **genuinely proven, axiom-clean** transfer engine: if `G`
   has PST `u₁ → u₂` at `τ` and `H` is *periodic at `w`* at the same `τ`
@@ -39,7 +39,7 @@ Everything here is `sorry`/`axiom`/`admit`-free.  The certificate is a real
 term citing the upstream axiom-clean lift.
 -/
 
-import Graphplay.Dowsing.BundlePSTLift
+import Graphplay.Frontier.BundlePSTLift
 import Graphplay.StdLib.HypercubeProduct
 import Graphplay.Toolkit.Spec
 

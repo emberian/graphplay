@@ -1,11 +1,11 @@
 /-
-# Graphplay.Dowsing.NonCommutativeCoherent
+# Graphplay.Frontier.NonCommutativeCoherent
 
 **Tower 3 non-commutative coherent algebras.**
 
 This file extends `Graphplay.QuantumGraph` (the operator-system / Tower 3 layer)
 with the non-commutative analogue of the coherent algebra / equitable partition
-correspondence developed in `Graphplay.Dowsing.CoherentAlgebra` (commutative / Bose–Mesner case).
+correspondence developed in `Graphplay.Frontier.CoherentAlgebra` (commutative / Bose–Mesner case).
 
 In the classical Bachman–Tamon picture (arXiv:1108.0339, formalized in
 `Graphplay.Equitable`), an equitable partition `P : V → I` is the same data as a
@@ -47,8 +47,6 @@ The Tower 3 statements collected here are:
 * Three open directions, including the formalization of the GNW chain
   `χ_f ≤ θ ≤ χ_q ≤ χ`.
 
-All proofs are complete (no `sorry`); the genuinely-external literature inputs
-enter only through named, cited typeclasses from `Graphplay.LiteratureInterfaces`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -62,10 +60,8 @@ import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.PST
 import Graphplay.QuantumGraph
-import Graphplay.LiteratureInterfaces
 
 open scoped Matrix
-open Graphplay.LiteratureInterfaces
 open NormedSpace
 
 universe u v w
@@ -650,18 +646,14 @@ theorem continuous_embed (V : CellMatrixUnits Q) : Continuous V.embed := by
   rw [hcomp]
   exact LinearMap.continuous_of_finiteDimensional _
 
-set_option backward.isDefEq.respectTransparency false in
 /-- **The embedding intertwines the matrix exponential**:
 `embed (exp M) = exp (embed M)`.  This is the construction that was previously
 blocked: with the genuine cell matrix-unit data the block-diagonal embedding is a
 continuous unital ring homomorphism, so `NormedSpace.map_exp` applies. -/
 theorem embed_exp (V : CellMatrixUnits Q) (M : Matrix I I ℂ) :
     V.embed (NormedSpace.exp M) = NormedSpace.exp (V.embed M) := by
-  classical
-  have hcont : Continuous V.embedRingHom := by simpa using V.continuous_embed
-  open scoped Matrix.Norms.Operator in
-  have h := NormedSpace.map_exp V.embedRingHom hcont M
-  simpa using h
+  have hcont : Continuous V.embedRingHom := V.continuous_embed
+  exact open scoped Matrix.Norms.Operator in NormedSpace.map_exp V.embedRingHom hcont M
 
 /-- **Walk transport through the block-diagonal embedding**:
 `embed (exp (-(iτ)•M)) = exp (-(iτ)•embed M)`. -/
@@ -928,7 +920,6 @@ theorem continuous_toLin (φ : QuantumHom n m S T) :
   rw [hcomp]
   exact LinearMap.continuous_of_finiteDimensional _
 
-set_option backward.isDefEq.respectTransparency false in
 /-- **∗-homomorphism / matrix-exponential intertwining.**  A `QuantumHom`
 commutes with the matrix exponential: `φ(exp X) = exp(φ X)`.
 
@@ -945,11 +936,8 @@ norm hypotheses of `NormedSpace.map_exp` by working under the scoped
 two exponentials agree. -/
 theorem map_exp (φ : QuantumHom n m S T) (X : Matrix (Fin n) (Fin n) ℂ) :
     φ.toLin (NormedSpace.exp X) = NormedSpace.exp (φ.toLin X) := by
-  classical
-  have hcont : Continuous φ.toRingHom := by simpa using φ.continuous_toLin
-  open scoped Matrix.Norms.Operator in
-  have h := NormedSpace.map_exp φ.toRingHom hcont X
-  simpa using h
+  have hcont : Continuous φ.toRingHom := φ.continuous_toLin
+  exact open scoped Matrix.Norms.Operator in NormedSpace.map_exp φ.toRingHom hcont X
 
 /-- **Continuous-time quantum-walk transport.**  A `QuantumHom` `φ` carries the
 walk operator `U_τ(H) = exp(-(iτ)·H)` of a Hamiltonian `H` to the walk operator
@@ -1531,7 +1519,7 @@ def OpenDirection.quantumHammingScheme : Prop :=
 
 /-! ## 9. Closing remarks
 
-The commutative counterpart is `Graphplay.Dowsing.CoherentAlgebra`
+The commutative counterpart is `Graphplay.Frontier.CoherentAlgebra`
 (Bose–Mesner / association schemes); the present file is its non-commutative
 extension along Duan–Severini–Winter / Mancinska–Roberson operator systems.
 -/

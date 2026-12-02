@@ -43,8 +43,8 @@ The deliverables of this file are:
    cospectral (Chebyshev / Christandl-Datta-Ekert-Landahl).
 5. `IsPhantomSymmetric`: strong cospectrality without an underlying graph
    automorphism witnessing it; the existence theorem due to Bachman-Tamon
-   (arXiv:1108.0339), recorded as a cited typeclass assumption
-   `PhantomSymmetricPSTExists` (no instance — pure external).
+   (arXiv:1108.0339), proved by the explicit signed-double-cone witness in
+   `exists_phantomSymmetric_isPST`.
 
 (Equitable-partition functoriality of strong cospectrality is proven in the
 sibling `Graphplay.PST.QuotientIff`, not here, to avoid an import cycle.)
@@ -1296,8 +1296,8 @@ the smallest vertex-level realization of the Bachman–Tamon / GKSS phenomenon.
 * **Strong cospectrality** of `(0,1)` then follows for free from PST via
   `isStronglyCospectral_of_isPST`.
 
-So `(0, 1)` is a phantom-symmetric PST pair, and the class
-`PhantomSymmetricPSTExists` below is discharged with an explicit instance.
+So `(0, 1)` is a phantom-symmetric PST pair, which proves
+`exists_phantomSymmetric_isPST` below.
 -/
 
 namespace SignedDoubleCone
@@ -1564,54 +1564,30 @@ theorem DC4_isPhantomSymmetric : IsPhantomSymmetric DC4 0 1 :=
 
 end SignedDoubleCone
 
-/-- **Bachman–Tamon / GKSS phantom-symmetric PST existence.**
+/-- **Existence of phantom-symmetric PST pairs** (Godsil–Kirkland–Severini–Smith,
+*Number-Theoretic Nature of Communication in Quantum Spin Systems*, PRL 109 (2012)
+050502; Bachman–Tamon arXiv:1108.0339).
 
-The literature — Godsil–Kirkland–Severini–Smith, *Number-Theoretic Nature of
-Communication in Quantum Spin Systems*, PRL 109 (2012) 050502; Bachman–Tamon
-arXiv:1108.0339 — establishes that there exist Hermitian-weighted graphs `G`
-with **vertex** pairs `(u, v)` that exhibit PST and are *phantom symmetric*:
-strongly cospectral, yet with **no** graph automorphism mapping `u` to `v`.
-Such pairs show PST cannot be detected by the automorphism group alone, settling
-Godsil's question *"is a graph automorphism necessary for PST?"* in the negative.
+There is a Hermitian-weighted graph with a **vertex** pair `(u, v)` that exhibits
+PST at a positive time and is *phantom symmetric*: strongly cospectral, yet with
+**no** graph automorphism mapping `u` to `v`.  So PST cannot be detected by the
+automorphism group alone, answering Godsil's question *"is a graph automorphism
+necessary for PST?"* in the negative.
 
-This is recorded as a `Prop`-valued typeclass following the `LovaszTheta`
-pattern, and is discharged with an instance
-(`instance : PhantomSymmetricPSTExists`
-below) by the explicit `4`-vertex **signed double cone** `SignedDoubleCone.DC4`:
-integer spectrum `{-2,-1,1,2}`, PST `0 ⇝ 1` at `τ = π` (off-diagonal amplitude
-exactly `-1`), and no automorphism sending `0` to `1` (the weighted-degree
-invariant `3/√2 ≠ -1/√2`).
+The witness is the explicit `4`-vertex **signed double cone**
+`SignedDoubleCone.DC4`: integer spectrum `{-2,-1,1,2}`, PST `0 ⇝ 1` at `τ = π`
+(off-diagonal amplitude exactly `-1`), and no automorphism sending `0` to `1`
+(the weighted-degree invariant `3/√2 ≠ -1/√2`).
 
 (The closely-related *cell-level* phenomenon — quotient PST between equitable
 cells with no automorphism relating them — is proven with an explicit `P₃`
 witness in `Graphplay.PST.QuotientIff.phantom_symmetry_PST_exists`.) -/
-class PhantomSymmetricPSTExists : Prop where
-  /-- There is a Hermitian-weighted graph with a phantom-symmetric PST vertex
-  pair at some positive time (GKSS PRL 109 050502 / Bachman–Tamon 1108.0339). -/
-  exists_witness :
-    ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
-      (G : WeightedGraph V) (u v : V) (τ : ℝ),
-      0 < τ ∧ IsPhantomSymmetric G u v ∧ IsPST G u v τ
-
-/-- Phantom-symmetric PST existence, discharged by the
-explicit signed-double-cone witness `SignedDoubleCone.DC4`: a `4`-vertex
-Hermitian-weighted graph with PST `0 ⇝ 1` at `τ = π`, integer spectrum
-`{-2,-1,1,2}`, and **no** adjacency automorphism mapping `0` to `1`.  This
-answers Godsil's question — "is a graph automorphism necessary for PST?" —
-in the negative. -/
-instance : PhantomSymmetricPSTExists where
-  exists_witness :=
-    ⟨Fin 4, inferInstance, inferInstance, SignedDoubleCone.DC4, 0, 1, Real.pi,
-      Real.pi_pos, SignedDoubleCone.DC4_isPhantomSymmetric, SignedDoubleCone.DC4_isPST⟩
-
-/-- **Existence of phantom-symmetric PST pairs**, conditional on
-`[PhantomSymmetricPSTExists]` (GKSS PRL 109 050502 / Bachman–Tamon
-1108.0339); the instance above supplies the witness. -/
 theorem exists_phantomSymmetric_isPST :
     ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
       (G : WeightedGraph V) (u v : V) (τ : ℝ),
       0 < τ ∧ IsPhantomSymmetric G u v ∧ IsPST G u v τ :=
-  PhantomSymmetricPSTExists.exists_witness
+  ⟨Fin 4, inferInstance, inferInstance, SignedDoubleCone.DC4, 0, 1, Real.pi,
+    Real.pi_pos, SignedDoubleCone.DC4_isPhantomSymmetric, SignedDoubleCone.DC4_isPST⟩
 
 /-! ## Convenience consequences -/
 

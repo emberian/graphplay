@@ -454,7 +454,7 @@ def degreeMatrix
     (_edge : E → (Fin k → V)) :
     Matrix V V ℂ :=
   0  -- concrete placeholder diagonal degree matrix (the `0` normalisation;
-     -- `Dowsing/HypergraphPST.lean` depends on this `0` value)
+     -- `Frontier/HypergraphPST.lean` depends on this `0` value)
 
 /-- The hypergraph Laplacian `L = D - B Bᴴ`, packaged as a Tower-2
 `WeightedGraph`.

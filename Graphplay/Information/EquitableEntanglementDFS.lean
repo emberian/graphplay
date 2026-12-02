@@ -53,7 +53,7 @@ import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.PST
 import Graphplay.Spectral
-import Graphplay.Dowsing.FractionalRevivalNC
+import Graphplay.Frontier.FractionalRevivalNC
 
 open scoped Matrix ComplexOrder
 open NormedSpace

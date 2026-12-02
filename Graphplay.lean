@@ -5,11 +5,11 @@
 import Graphplay.ForMathlib.Basic
 import Graphplay.ForMathlib.HilbertSchmidt
 import Graphplay.ForMathlib.CourantFischer
+import Graphplay.ForMathlib.Brouwer
 
 -- Proof-automation library (tactics / simp-sets / helper lemmas)
 import Graphplay.TacticsInit
 import Graphplay.Tactics
-import Graphplay.LiteratureInterfaces
 
 -- Core spine (Towers 1-2)
 import Graphplay.Basic
@@ -48,12 +48,10 @@ import Graphplay.Graphon.CutNormDynamics
 import Graphplay.Categorical
 import Graphplay.Categorical.Topos
 
--- Higher towers
-import Graphplay.Tower6
-import Graphplay.Tower7
-import Graphplay.Tower8
-import Graphplay.Tower8.DistributedQuotient
-import Graphplay.Tower9
+-- Coalgebraic bisimulation and abstract interpretation
+import Graphplay.Bisimulation
+import Graphplay.Bisimulation.DistributedQuotient
+import Graphplay.AbstractInterpretation
 
 -- Computable substrate + surface embeddings + demo
 import Graphplay.Computable
@@ -73,7 +71,6 @@ import Graphplay.TopologicalProtection
 import Graphplay.Information
 import Graphplay.Information.EquitableEntanglementDFS
 import Graphplay.LovaszTheta
-import Graphplay.CarusoSpeedup
 import Graphplay.QuantumCSP
 import Graphplay.ManyBody
 import Graphplay.DiscreteTime
@@ -121,19 +118,19 @@ import Graphplay.StdLib.DeBruijn
 import Graphplay.StdLib.Star
 import Graphplay.StdLib.Computable
 
--- Dowsing-rod theorems (open Tamon-corpus extensions)
-import Graphplay.Dowsing.ChiralBundlePST
-import Graphplay.Dowsing.BundlePSTLift
-import Graphplay.Dowsing.ChiralGraphon
-import Graphplay.Dowsing.CoherentAlgebra
-import Graphplay.Dowsing.NonCommutativeCoherent
-import Graphplay.Dowsing.FractionalRevivalNC
-import Graphplay.Dowsing.HypergraphPST
-import Graphplay.Dowsing.NoiseEquitable
-import Graphplay.Dowsing.FilteredColimitPST
-import Graphplay.Dowsing.Conjecture93
-import Graphplay.Dowsing.WeakCoupling
-import Graphplay.Dowsing.DiracLimit
+-- Frontier extensions
+import Graphplay.Frontier.ChiralBundlePST
+import Graphplay.Frontier.BundlePSTLift
+import Graphplay.Frontier.ChiralGraphon
+import Graphplay.Frontier.CoherentAlgebra
+import Graphplay.Frontier.NonCommutativeCoherent
+import Graphplay.Frontier.FractionalRevivalNC
+import Graphplay.Frontier.HypergraphPST
+import Graphplay.Frontier.NoiseEquitable
+import Graphplay.Frontier.FilteredColimitPST
+import Graphplay.Frontier.Conjecture93
+import Graphplay.Frontier.WeakCoupling
+import Graphplay.Frontier.DiracLimit
 
 -- Cross-framework integrations
 import Graphplay.Integrations.TQFT
@@ -156,8 +153,6 @@ import Graphplay.Integrations.MatrixInversion
 import Graphplay.Integrations.MachineLearning
 import Graphplay.Integrations.AttentionComplexity
 import Graphplay.Integrations.QuantumAdvantage
-import Graphplay.Integrations.TransformerDSL
-import Graphplay.Integrations.StateSpaceDSL
 import Graphplay.Integrations.StructuredAttention
 import Graphplay.Integrations.EquitableMechanism
 

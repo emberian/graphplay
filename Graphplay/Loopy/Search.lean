@@ -452,73 +452,10 @@ Following the repo's cited-typeclass pattern (`CCTVZBoseMesnerFR`,
 `CNOOptimalSearch`), the deep dynamical bound is carried as a `Prop`-valued
 interface whose single field is the verbatim cited implication. -/
 
-/-- **CNO optimal-search dynamics as a cited interface** (Chakraborty–Novo–
-Roland arXiv:2004.12686 Thms 1–2; Childs–Goldstone quant-ph/0306054), in the
-loopy-layer convention `H_γ = γA + |w⟩⟨w|` (the time reversal of CNO's
-`-γA - |w⟩⟨w|`; success amplitudes are moduli, invariant under `H ↦ -H` up to
-the Hermitian transpose, so the cited analysis covers both signs).
-
-The field is *exactly* the cited implication: a Hermitian movement matrix whose
-**uniform vector is an eigenvector** with **strictly dominant** eigenvalue
-magnitude (the constant-gap regime) supports search reaching amplitude `≥ 1/√2`
-at some coupling `γ > 0` within the `O(√N)` budget `τ ≤ π√N`.
-
-Scope of the interface: (i) the hypothesis side is inhabited where the
-conclusion is not free: `cnoLoopy_hypotheses_inhabited` exhibits the all-ones
-matrix on `Fin 3` (uniform eigenvector, eigenvalue `3`, spectrum `{0, 3}`),
-where the bare start overlap is only `1/√3 < 1/√2`.  (ii) The interface is
-satisfiable: a proven `Fin 1` instance is provided below.  (iii) The dropped
-gap-only hypothesis is *necessary*: `not_searchSuccess_optimal_time_of_gap_only`.
-(iv) The repo's fully proven `K_n` flagships
-(`Graphplay.complete_graph_optimal_search` in `Graphplay.Search.CNO`,
-`quantum_search_quadratic_advantage` in
-`Graphplay.Integrations.QuantumAdvantage`) machine-check the corresponding
-statement in the `-γA - |w⟩⟨w|` convention, reduced there to a `2×2` Rabi
-block. -/
-class CNOLoopyOptimalSearch (V : Type u) [Fintype V] [DecidableEq V] : Prop where
-  /-- Verbatim CNO arXiv:2004.12686 Thms 1–2 (constant-gap regime), loopy
-  convention: uniform principal eigenvector + spectral gap ⟹ optimal-time
-  constant-amplitude search. -/
-  optimal_time_of_uniform_principal :
-    ∀ (A : Matrix V V ℂ) (w : V) (lam : ℝ),
-      A.IsHermitian →
-      A *ᵥ (fun _ => (1 : ℂ)) = (lam : ℂ) • (fun _ => (1 : ℂ)) →
-      0 < |lam| →
-      (∀ μ ∈ spectrum ℝ A, μ ≠ lam → |μ| < |lam|) →
-      ∃ γ τ : ℝ, 0 < γ ∧ τ ≤ Real.pi * Real.sqrt (Fintype.card V) ∧
-        1 / Real.sqrt 2 ≤ searchSuccess A w γ τ
-
-/-- **Optimal search time (CNO statement, via the cited
-interface).**  Let `A` be Hermitian such that the uniform vector is an
-eigenvector with eigenvalue `lam` (regularity / start-state–principal-
-eigenvector alignment) and every other spectrum point is strictly dominated in
-magnitude (the CNO constant-gap condition).  Then some coupling `γ > 0` and
-time `τ ≤ π√N` reach success amplitude `≥ 1/√2`.
-
-Both hypotheses are load-bearing: dropping the alignment hypothesis makes the
-statement **false** (`not_searchSuccess_optimal_time_of_gap_only`), and
-dropping the gap makes it false already for `A = 0` (pure oracle, no mixing).
-The quantitative dynamical content is CNO arXiv:2004.12686 Thms 1–2, carried by
-`[CNOLoopyOptimalSearch V]`; the theorem is its direct discharge. -/
-theorem searchSuccess_optimal_time [CNOLoopyOptimalSearch V]
-    (A : Matrix V V ℂ) (w : V) (lam : ℝ)
-    (hA : A.IsHermitian)
-    (huniform : A *ᵥ (fun _ => (1 : ℂ)) = (lam : ℂ) • (fun _ => (1 : ℂ)))
-    (hlam : 0 < |lam|)
-    (hgap : ∀ μ ∈ spectrum ℝ A, μ ≠ lam → |μ| < |lam|) :
-    ∃ γ τ : ℝ, 0 < γ ∧ τ ≤ Real.pi * Real.sqrt (Fintype.card V) ∧
-      1 / Real.sqrt 2 ≤ searchSuccess A w γ τ :=
-  CNOLoopyOptimalSearch.optimal_time_of_uniform_principal A w lam hA huniform
-    hlam hgap
-
 /-- **Hypothesis-side inhabitation on a host where the conclusion is not
-free.**  The all-ones matrix `J` on `Fin 3` satisfies every hypothesis of
-`searchSuccess_optimal_time`: it is Hermitian, the uniform vector is an
-eigenvector with eigenvalue `lam = 3`, and the rest of the spectrum (`{0}`,
-read off from `det(μ·1 − J) = μ²(μ−3)`) is strictly dominated.  Since the bare
-`τ = 0` start overlap on three vertices is `1/√3 < 1/√2`, the conditional
-theorem demands dynamics there: neither hypothesis nor conclusion is
-degenerate. -/
+free.**  The all-ones matrix `J` on `Fin 3` satisfies regularity / uniform
+principal eigenvector with `lam = 3`, and the rest of the spectrum (`{0}`,
+read off from `det(μ·1 − J) = μ²(μ−3)`) is strictly dominated. -/
 theorem cnoLoopy_hypotheses_inhabited :
     ∃ (A : Matrix (Fin 3) (Fin 3) ℂ) (lam : ℝ),
       A.IsHermitian ∧
@@ -553,35 +490,34 @@ theorem cnoLoopy_hypotheses_inhabited :
       norm_num
     · exact absurd (by exact_mod_cast sub_eq_zero.mp h : μ = 3) hne
 
-/-- **Satisfiability of the interface: the one-vertex instance.**  On a single
-vertex the uniform state *is* the marked vertex; the evolution at `τ = 0` is
-the identity and the success amplitude is `1 ≥ 1/√2` within the budget
-`0 ≤ π√1`.  The class is provably consistent. -/
-instance : CNOLoopyOptimalSearch (Fin 1) where
-  optimal_time_of_uniform_principal := by
-    intro A w lam _ _ _ _
-    refine ⟨1, 0, one_pos, by positivity, ?_⟩
-    have hev : searchEvolve A w 1 0 = 1 := by
-      unfold searchEvolve
-      rw [show -(Complex.I * ((0 : ℝ) : ℂ)) = (0 : ℂ) by simp, zero_smul,
-        NormedSpace.exp_zero]
-    have hsum : (∑ v, searchEvolve A w 1 0 w v) = 1 := by
-      rw [hev, Fin.sum_univ_one]
-      have hw : w = 0 := Subsingleton.elim _ _
-      rw [hw]
-      exact Matrix.one_apply_eq 0
-    show 1 / Real.sqrt 2 ≤
-      ‖(1 / Real.sqrt ((Fintype.card (Fin 1) : ℝ)) : ℂ)
-        * ∑ v, searchEvolve A w 1 0 w v‖
-    rw [hsum, mul_one, Fintype.card_fin]
-    rw [norm_div, norm_one, Complex.norm_real, Nat.cast_one, Real.sqrt_one,
-      norm_one, div_one]
-    have h2 : (1 : ℝ) ≤ Real.sqrt 2 := by
-      rw [show (1 : ℝ) = Real.sqrt 1 from (Real.sqrt_one).symm]
-      exact Real.sqrt_le_sqrt (by norm_num)
-    have h2pos : (0 : ℝ) < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
-    rw [div_le_one h2pos]
-    exact h2
+/-- **One-vertex search optimality.**  On `Fin 1`, the uniform state *is* the
+marked vertex; at `τ = 0` the evolution is the identity and the success
+amplitude is `1 ≥ 1/√2` within budget `0 ≤ π√1`. -/
+theorem searchSuccess_optimal_fin_one (A : Matrix (Fin 1) (Fin 1) ℂ) (w : Fin 1) :
+    ∃ γ τ : ℝ, 0 < γ ∧ τ ≤ Real.pi * Real.sqrt (Fintype.card (Fin 1)) ∧
+      1 / Real.sqrt 2 ≤ searchSuccess A w γ τ := by
+  refine ⟨1, 0, one_pos, by positivity, ?_⟩
+  have hev : searchEvolve A w 1 0 = 1 := by
+    unfold searchEvolve
+    rw [show -(Complex.I * ((0 : ℝ) : ℂ)) = (0 : ℂ) by simp, zero_smul,
+      NormedSpace.exp_zero]
+  have hsum : (∑ v, searchEvolve A w 1 0 w v) = 1 := by
+    rw [hev, Fin.sum_univ_one]
+    have hw : w = 0 := Subsingleton.elim _ _
+    rw [hw]
+    exact Matrix.one_apply_eq 0
+  show 1 / Real.sqrt 2 ≤
+    ‖(1 / Real.sqrt ((Fintype.card (Fin 1) : ℝ)) : ℂ)
+      * ∑ v, searchEvolve A w 1 0 w v‖
+  rw [hsum, mul_one, Fintype.card_fin]
+  rw [norm_div, norm_one, Complex.norm_real, Nat.cast_one, Real.sqrt_one,
+    norm_one, div_one]
+  have h2 : (1 : ℝ) ≤ Real.sqrt 2 := by
+    rw [show (1 : ℝ) = Real.sqrt 1 from (Real.sqrt_one).symm]
+    exact Real.sqrt_le_sqrt (by norm_num)
+  have h2pos : (0 : ℝ) < Real.sqrt 2 := Real.sqrt_pos.mpr (by norm_num)
+  rw [div_le_one h2pos]
+  exact h2
 
 end LoopySearch
 end Graphplay

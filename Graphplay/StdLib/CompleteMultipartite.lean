@@ -6,25 +6,13 @@ Standard-library entry for **complete multipartite graphs**
 sizes `n_1, …, n_k`, with every pair of vertices in *different* parts
 adjacent and every pair in the *same* part non-adjacent.
 
-Complete multipartite graphs are *Laplacian integral* — their Laplacian
-spectrum is `{0, n_1 + ⋯ + n_k - n_i (with multiplicity n_i - 1), n}` —
-and they form the most-studied family of explicit deterministic-search
-hosts in continuous-time quantum walk theory:
+Complete multipartite graphs are *Laplacian integral*: their Laplacian
+spectrum is `{0, n_1 + ⋯ + n_k - n_i (with multiplicity n_i - 1), n}`.
 
-* The four-color-completion construction (cf. Graphplay's own
-  `Tower6` / `Tower7` papers) recovers `K_{a, b, c, d}` as the quotient
-  of an `S_4`-equivariant bundle.
-* **Li, Luo, Feng, Li (2025)** (arXiv:2506.21108, *Deterministic quantum
-  search on all Laplacian integral graphs*) prove that **every Laplacian
-  integral graph** admits deterministic CTQW spatial search with certainty
-  when the marked proportion is known in advance — a general result, not
-  specific to complete multipartite graphs.  Complete multipartite graphs
-  are one instance, because they are Laplacian integral (shown below); so
-  the theorem specializes to `K_{n_1,…,n_k}`.  (The success-time formula is
-  a consequence of Laplacian integrality, not assumed here.)
-
-We package the family, give its Laplacian spectrum, and state the
-deterministic-search theorem.
+We package the family, exhibit the explicit eigenvalues
+(`completeMultipartite_laplacian_spectrum`), prove that they exhaust the
+spectrum (`completeMultipartite_spectrum_subset`), and conclude Laplacian
+integrality (`completeMultipartite_laplacian_integral`).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -471,38 +459,17 @@ theorem completeMultipartite_laplacian_spectrum (parts : List ℕ)
         ((parts.sum : ℝ) - (parts.get i0 : ℝ)) ∈ μ :=
   cm_spectrum_assembled parts hk hpos
 
-/-- **Local content-bearing interface for full Laplacian integrality.**
+/-- **Spectral completeness for complete multipartite Laplacians.**
 
-The PROVEN `completeMultipartite_laplacian_spectrum` exhibits `0`, `n`, and the
-`n - n_{i_0}` as genuine eigenvalues but does *not* show they are *all* of them
-(that requires the Brouwer–Haemers multiplicity count: the explicit eigenvectors
-span, with multiplicities `1`, `k-1`, `n_{i_0}-1` summing to `n`).  We isolate
-exactly that residual — *spectral completeness* — as a local typeclass.
-
-The field is **not vacuous**: it must produce, for the actual host
-`K_{n_1,…,n_k}`, a containment of the *whole* real spectrum in the explicit
-integer set `{0, n} ∪ {n - n_i}`.  A consumer cannot satisfy it for a graph
-whose Laplacian has a non-integer or out-of-family eigenvalue.  Reference:
-Brouwer–Haemers, *Spectra of Graphs*, §1.4.3. -/
-class CompleteMultipartiteSpectralCompleteness where
-  /-- Every real Laplacian eigenvalue lies in the explicit integer family
-  `{0, n} ∪ {n - n_i : i}`. -/
-  spectrum_subset :
-    ∀ (parts : List ℕ),
-      spectrum ℝ (laplacian (CompleteMultipartite parts)) ⊆
-        (insert (0 : ℝ) (insert (parts.sum : ℝ)
-          {x : ℝ | ∃ i : Fin parts.length, x = (parts.sum : ℝ) - (parts.get i : ℝ)}))
-
-/-- **Laplacian integrality of complete multipartite graphs**, conditional on the
-local spectral-completeness interface.  Given that every eigenvalue lies in the
-explicit family `{0, n} ∪ {n - n_i}` (the Brouwer–Haemers residual, supplied by
-`[CompleteMultipartiteSpectralCompleteness]`), each is manifestly a non-negative
-integer: `0`, `n = ∑ n_i ∈ ℕ`, and `n - n_i ∈ ℕ` whenever the family is the
-genuine spectrum (so `n_i ≤ n`).  Non-vacuous: the integer-valued conclusion is
-forced by the genuine integer entries of `L` and the explicit family. -/
-instance instCompleteMultipartiteSpectralCompleteness :
-    CompleteMultipartiteSpectralCompleteness where
-  spectrum_subset parts μ hμ := by
+`completeMultipartite_laplacian_spectrum` exhibits `0`, `n`, and the
+`n - n_{i_0}` as genuine eigenvalues; this theorem shows they are *all* of them:
+every real Laplacian eigenvalue of `K_{n_1,…,n_k}` lies in the explicit integer
+family `{0, n} ∪ {n - n_i : i}` (Brouwer–Haemers, *Spectra of Graphs*, §1.4.3). -/
+theorem completeMultipartite_spectrum_subset (parts : List ℕ) :
+    spectrum ℝ (laplacian (CompleteMultipartite parts)) ⊆
+      (insert (0 : ℝ) (insert (parts.sum : ℝ)
+        {x : ℝ | ∃ i : Fin parts.length, x = (parts.sum : ℝ) - (parts.get i : ℝ)})) := by
+    intro μ hμ
     classical
     set L := laplacian (CompleteMultipartite parts)
     rw [spectrum.mem_iff] at hμ
@@ -600,7 +567,7 @@ theorem completeMultipartite_laplacian_integral
     ∀ μ ∈ spectrum ℝ (laplacian (CompleteMultipartite parts)),
       ∃ n : ℕ, μ = (n : ℝ) := by
   intro μ hμ
-  have hmem := CompleteMultipartiteSpectralCompleteness.spectrum_subset parts hμ
+  have hmem := completeMultipartite_spectrum_subset parts hμ
   simp only [Set.mem_insert_iff, Set.mem_ofPred_eq] at hmem
   rcases hmem with rfl | rfl | ⟨i, rfl⟩
   · exact ⟨0, by norm_num⟩
@@ -608,110 +575,6 @@ theorem completeMultipartite_laplacian_integral
   · -- n - n_i is a natural number since n_i ≤ n
     refine ⟨parts.sum - parts.get i, ?_⟩
     rw [Nat.cast_sub (hni i)]
-
-/-! ## Four-color-completion case -/
-
-/-- The four-part complete multipartite graph `K_{a, b, c, d}`, which is
-the case recovered from the four-color completion of the `Tower6`
-construction in Graphplay's own paper.  Provided as a convenience
-alias. -/
-noncomputable def K4parts (a b c d : ℕ) :
-    WeightedGraph (CompleteMultipartiteV [a, b, c, d]) :=
-  CompleteMultipartite [a, b, c, d]
-
-/-! ## Deterministic spatial search (Li–Luo–Feng–Li 2025) -/
-
-/-- **Spatial-search Hamiltonian** on a host graph `G` with a marked
-vertex `w ∈ V`, oracle strength `γ ∈ ℝ`:
-  `H_γ = γ · A + |w⟩⟨w|`.
-The search succeeds at time `τ` if `|⟨w| exp(-i τ H_γ) |s⟩| = 1`, where
-`|s⟩ = (1/√n) Σ_v |v⟩` is the equal-superposition initial state. -/
-noncomputable def searchHamiltonian {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (w : V) (γ : ℝ) : Matrix V V ℂ :=
-  (γ : ℂ) • G.adj + Matrix.single w w (1 : ℂ)
-
-/-- The CTQW spatial-search **success amplitude** from the uniform
-superposition to the marked vertex `w` at time `τ` and oracle strength
-`γ`. -/
-noncomputable def searchSuccessAmplitude {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (w : V) (γ τ : ℝ) : ℝ :=
-  let H := searchHamiltonian G w γ
-  let U := NormedSpace.exp (-(Complex.I * (τ : ℂ)) • H)
-  let n := (Fintype.card V : ℝ)
-  ‖(1 / Real.sqrt n : ℂ) * ∑ v, U w v‖
-
-/-- The graph `G` admits **deterministic search at vertex `w`** if there
-exist `γ, τ ∈ ℝ` with `searchSuccessAmplitude G w γ τ = 1`. -/
-def IsDeterministicSearch {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (w : V) : Prop :=
-  ∃ γ τ : ℝ, searchSuccessAmplitude G w γ τ = 1
-
-/-- **Local content-bearing interface for Li–Luo–Feng–Li (2025).**
-
-The deterministic-search guarantee is the specialisation of the *general*
-theorem of Li, Luo, Feng, Li (arXiv:2506.21108, *Deterministic quantum search on
-all Laplacian integral graphs*): every Laplacian-integral graph admits
-deterministic spatial search.  The full Diophantine construction of the
-witnessing `(γ*, τ*)` from the explicit Laplacian spectrum is not formalized; we
-isolate exactly that residual as a local typeclass.
-
-The field is **not vacuous**: it must consume the genuine non-degeneracy
-witnesses (`2 ≤ parts.length`, `1 ≤ n_i` — without which the graph is empty or a
-single part and the search statement is degenerate) and produce deterministic
-search at the *actual* vertex `w` of the *actual* complete-multipartite host.  A
-consumer cannot satisfy it vacuously: it is the faithful Li–Luo–Feng–Li residual,
-keyed to the Laplacian-integral structure proven in
-`completeMultipartite_laplacian_spectrum`. -/
-class CompleteMultipartiteDeterministicSearch where
-  /-- For a non-degenerate complete multipartite graph, the Li–Luo–Feng–Li
-  construction yields deterministic CTQW spatial search at every vertex. -/
-  det_search :
-    ∀ (parts : List ℕ), 2 ≤ parts.length → (∀ ni ∈ parts, 1 ≤ ni) →
-      ∀ w : CompleteMultipartiteV parts,
-        IsDeterministicSearch (CompleteMultipartite parts) w
-
-/-- **Complete-multipartite instance of Li–Luo–Feng–Li (2025)**, conditional on
-the local `CompleteMultipartiteDeterministicSearch` interface.  Every complete
-multipartite graph `K_{n_1, …, n_k}` (`k ≥ 2` parts, each size `≥ 1`) admits
-deterministic CTQW spatial search at *every* vertex `w`.
-
-The guarantee is **not** complete-multipartite-specific: it is the specialisation
-of the general Li–Luo–Feng–Li theorem (arXiv:2506.21108) for Laplacian-integral
-graphs, and `K_{n_1,…,n_k}` is Laplacian integral (its explicit spectrum is
-`completeMultipartite_laplacian_spectrum`).  The witnessing `(γ*, τ*)` come from
-that general construction, supplied by the `[…]` interface. -/
-theorem completeMultipartite_deterministicSearch
-    (inst : CompleteMultipartiteDeterministicSearch)
-    (parts : List ℕ) (hk : 2 ≤ parts.length)
-    (hpos : ∀ ni ∈ parts, 1 ≤ ni)
-    (w : CompleteMultipartiteV parts) :
-    IsDeterministicSearch (CompleteMultipartite parts) w :=
-  inst.det_search parts hk hpos w
-
-/-- **Four-part specialisation** of Li–Luo–Feng–Li.  This is the exact
-host appearing in Graphplay's `Tower6` four-color-completion construction;
-the deterministic-search guarantee transfers directly to that bundle via
-the equitable-partition quotient. -/
-theorem K4parts_deterministicSearch
-    (inst : CompleteMultipartiteDeterministicSearch)
-    (a b c d : ℕ) (ha : 1 ≤ a) (hb : 1 ≤ b) (hc : 1 ≤ c) (hd : 1 ≤ d)
-    (w : CompleteMultipartiteV [a, b, c, d]) :
-    IsDeterministicSearch (K4parts a b c d) w := by
-  -- `K4parts a b c d` is definitionally `CompleteMultipartite [a, b, c, d]`, the
-  -- four-part complete multipartite host.  The four-part case is exactly the
-  -- `parts = [a, b, c, d]` instance of the general Li–Luo–Feng–Li theorem: the
-  -- list has length `4 ≥ 2`, and each part `∈ {a, b, c, d}` is `≥ 1` by
-  -- hypothesis, so `completeMultipartite_deterministicSearch` applies verbatim.
-  have hk : 2 ≤ [a, b, c, d].length := by simp [List.length]
-  have hpos : ∀ ni ∈ [a, b, c, d], 1 ≤ ni := by
-    intro ni hni
-    simp only [List.mem_cons, List.not_mem_nil, or_false] at hni
-    rcases hni with rfl | rfl | rfl | rfl
-    · exact ha
-    · exact hb
-    · exact hc
-    · exact hd
-  exact completeMultipartite_deterministicSearch inst [a, b, c, d] hk hpos w
 
 end StdLib
 end Graphplay

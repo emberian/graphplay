@@ -32,7 +32,7 @@ This file states:
 * a linear-momentum analogue counting refined conserved charges per
   eigenspace,
 * the open-system version: equitable-symmetric noise preserves the
-  conservation law (cf. `Graphplay.Dowsing.NoiseEquitable`), generic noise breaks it,
+  conservation law (cf. `Graphplay.Frontier.NoiseEquitable`), generic noise breaks it,
 * engineering implications for protected subspaces,
 * the continuum lift to Tower-4 graphon Lindbladians.
 -/
@@ -898,7 +898,7 @@ theorem conserved_charge_count
 /-! ### 6. Open-system breaking.
 
 A Lindblad master equation with an *equitable-symmetric* jump structure
-(cf. `Graphplay.Dowsing.NoiseEquitable`) preserves the cell-uniform projector as a
+(cf. `Graphplay.Frontier.NoiseEquitable`) preserves the cell-uniform projector as a
 conserved quantity; a generic Lindblad does not.  We state the abstract
 form below. -/
 
@@ -914,7 +914,7 @@ dissipative evolution: `d/dt ⟨Π_P⟩ = tr(Π_P · L(ρ)) = 0` for every state
 `ρ`.
 
 We state the abstract claim; the actual Lindblad super-operator
-formalism lives in `Graphplay.Dowsing.NoiseEquitable` and we cite it
+formalism lives in `Graphplay.Frontier.NoiseEquitable` and we cite it
 rather than re-formalize it here. -/
 theorem equitable_symmetric_noise_preserves_charge
     (P : EquitablePartition G I)
@@ -1050,9 +1050,8 @@ In this continuum limit, the Noether charge is the **cell-mass**:
 m_i(t) := ∫_{C_i(π)} |ψ_t(x)|² dx     is independent of t.
 ```
 
-We do not formalize Tower 4 in this file (it lives in
-`Graphplay.Tower6` / `Graphplay.Tower7` and the Graphon namespace) and
-only state the lift theorem abstractly. -/
+We do not formalize the graphon setting in this file (it lives in the
+`Graphplay.Graphon` namespace) and only state the lift theorem abstractly. -/
 
 /-- **Continuum lift (statement only).**  Given a consistent sequence
 `P_n` of equitable partitions on graphs `G_n → W` (graphon convergence

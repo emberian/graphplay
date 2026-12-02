@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.FractionalRevivalNC
+# Graphplay.Frontier.FractionalRevivalNC
 
 **Fractional revival on (non-commutative) coherent algebras.**
 
@@ -37,9 +37,8 @@ the unweighted `Q_n` admits *no* fractional revival with both coefficients
 nonzero — annihilation off `{u, v}` forces `sin τ · cos τ = 0`, which kills
 one coefficient.  The boundary `n = 1` has balanced FR
 (`hammingGraph_one_balanced_fr`), and the full `q = 2` closed-form
-characterization is `hammingGraph_fr_iff`.  The one deep external input (the
-primitive-idempotent half of CCTVZ Theorem 3.1) is carried by the cited
-typeclass `CCTVZBoseMesnerFR`.
+characterization is `hammingGraph_fr_iff`.  For general association schemes the
+closed-form-to-FR direction of CCTVZ Theorem 3.1 is `bose_mesner_fr_of_closed_form`.
 
 References:
   - Chan-Coutinho-Tamon-Vinet-Zhan, arXiv:1907.04729 (FR + Bose-Mesner).
@@ -380,104 +379,6 @@ theorem bose_mesner_fr_of_closed_form
     rw [hentry w hwu] at hwzero
     exact hwzero
 
-/-- **Cited interface: Chan–Coutinho–Tamon–Vinet–Zhan, arXiv:1907.04729,
-Theorem 3.1 (forward / spectral half).**  From FR on a Bose-Mesner graph one
-recovers a unique swap class `A_q` and the global closed form
-`U(τ) = exp(iζ)(α·1 + β·A_q)`.
-
-The proof in 1907.04729 §3 runs through the primitive-idempotent calculus of
-the commutative Bose-Mesner algebra — simultaneous diagonalization of the
-commuting family `{A₀, …, A_d}` of normal matrices, plus the spectral
-congruences on `τ` that promote the FR-pinned `u`-column to a global operator
-identity.  Mathlib v4.36.0 has no simultaneous-diagonalization API for commuting
-normal families, so following the repo's `LiteratureInterfaces` design (cf.
-`HammingMixingClassification` in `Graphplay.StdLib.Hamming`) we carry the cited
-theorem as a typeclass whose field is the *verbatim* statement.  The converse
-direction `bose_mesner_fr_of_closed_form` is proved unconditionally above, and
-the hypothesis side is inhabited (balanced FR on `H(1,2) = K₂`,
-`hammingGraph_one_balanced_fr` below). -/
-class CCTVZBoseMesnerFR : Prop where
-  /-- Verbatim forward half of 1907.04729 Theorem 3.1. -/
-  closed_form_of_fr :
-    ∀ {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-      (S : AssociationScheme V d) (G : WeightedGraph V),
-      G.adj ∈ BoseMesner S →
-      ∀ (u v : V), u ≠ v →
-      ∀ (τ : ℝ) (α β : ℂ) (ζ : ℝ), α.im = 0 →
-      Complex.normSq α + Complex.normSq β = 1 →
-      IsFR G u v τ (Complex.exp (Complex.I * ζ) * α) (Complex.exp (Complex.I * ζ) * β) →
-      ∃ q : Fin (d + 1),
-        (S.A q) v u = 1 ∧
-        (∀ q' ≠ q, (S.A q') v u = 0) ∧
-        G.evolve τ = (Complex.exp (Complex.I * ζ) * α) • (1 : Matrix V V ℂ)
-                   + (Complex.exp (Complex.I * ζ) * β) • S.A q
-
-/-- **Bose-Mesner FR — forward (the deep spectral direction).**  From FR on a
-Bose-Mesner graph one recovers the unique swap class `A_q` and the closed form
-`U(τ) = exp(iζ)(α·1 + β·A_q)`.  This is the eigenprojector half of
-Chan-Coutinho-Tamon-Vinet-Zhan Theorem 3.1: FR only constrains the `u`-column
-of `U(τ)`, and turning that into the *global* operator identity uses the
-primitive-idempotent decomposition of the (commutative) Bose-Mesner algebra and
-the resulting spectral congruences on the times `τ`.  That apparatus is the
-cited content of the `CCTVZBoseMesnerFR` interface, from which this theorem is
-discharged. -/
-theorem bose_mesner_fr_closed_form_of_fr [CCTVZBoseMesnerFR.{u}]
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssociationScheme V d) (G : WeightedGraph V)
-    (hG : G.adj ∈ BoseMesner S)
-    (u v : V) (huv : u ≠ v) (τ : ℝ) (α β : ℂ) (ζ : ℝ)
-    (hphase : α.im = 0)
-    (hnorm : Complex.normSq α + Complex.normSq β = 1) :
-    IsFR G u v τ (Complex.exp (Complex.I * ζ) * α) (Complex.exp (Complex.I * ζ) * β) →
-    (∃ q : Fin (d + 1),
-       (S.A q) v u = 1 ∧
-       (∀ q' ≠ q, (S.A q') v u = 0) ∧
-       G.evolve τ = (Complex.exp (Complex.I * ζ) * α) • (1 : Matrix V V ℂ)
-                  + (Complex.exp (Complex.I * ζ) * β) • S.A q) :=
-  CCTVZBoseMesnerFR.closed_form_of_fr S G hG u v huv τ α β ζ hphase hnorm
-
-/-- The Bose-Mesner FR theorem.  Let `G` be a weighted graph whose adjacency
-lies in `BoseMesner S` for an association scheme `S`.  Then (for `u ≠ v`) `G`
-admits `eⁱᶻ (α, β)`-fractional revival from `u` to `v` at time `τ` iff there is
-a unique class `A_q` realising the swap `u ↔ v` and the propagator takes the
-closed form `U(τ) = exp(iζ)(α·1 + β·A_q)`.
-
-The **converse** (closed-form ⇒ FR) is fully proved here, by
-`bose_mesner_fr_of_closed_form` (finite algebra + unitarity of the propagator).
-
-The **forward** direction (FR ⇒ closed-form, with the unique swap class and the
-spectral congruences on the primitive idempotents that pin `τ`) is the deep
-half of 1907.04729 Theorem 3.1; it requires the eigenprojector / Krawtchouk
-spectral apparatus and is isolated as the single named residual
-`bose_mesner_fr_closed_form_of_fr`. -/
-theorem bose_mesner_fr_iff [CCTVZBoseMesnerFR.{u}]
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssociationScheme V d) (G : WeightedGraph V)
-    (hG : G.adj ∈ BoseMesner S)
-    (u v : V) (huv : u ≠ v) (τ : ℝ) (α β : ℂ) (ζ : ℝ)
-    (hphase : α.im = 0)              -- WLOG α is real (1907.04729 §2)
-    (hnorm : Complex.normSq α + Complex.normSq β = 1) :
-    (IsFR G u v τ (Complex.exp (Complex.I * ζ) * α) (Complex.exp (Complex.I * ζ) * β))
-    ↔
-    (-- (a) a unique class `A_q` realising the swap `u ↔ v`...
-     ∃ q : Fin (d + 1),
-       (S.A q) v u = 1 ∧
-       (∀ q' ≠ q, (S.A q') v u = 0) ∧
-       -- (b) ...and the FR closed form holds globally: the propagator is the
-       -- scheme element `exp(iζ)(α·1 + β·A_q)` (1907.04729 §3, the operator
-       -- form `U(τ) = α I + β A_q` of association-scheme fractional revival,
-       -- which encodes the spectral congruences on the primitive idempotents).
-       G.evolve τ = (Complex.exp (Complex.I * ζ) * α) • (1 : Matrix V V ℂ)
-                  + (Complex.exp (Complex.I * ζ) * β) • S.A q) := by
-  constructor
-  · -- Forward: deep half of 1907.04729 Theorem 3.1 (eigenprojector spectral
-    -- congruences); isolated as the single named residual.
-    exact bose_mesner_fr_closed_form_of_fr S G hG u v huv τ α β ζ hphase hnorm
-  · -- Converse: read the amplitudes off the closed form; off-support entries
-    -- die by unitarity.  Fully proved.
-    rintro ⟨q, hq, _huniq, hclosed⟩
-    exact bose_mesner_fr_of_closed_form S G u v huv τ α β ζ hnorm q hq hclosed
-
 /-! ### 1.3 The FR lifting theorem (Tower-2 headline)
 
 This is the continuous-time / FR analogue of Bachman-Chan-Cheng-Tamon
@@ -681,8 +582,8 @@ def IsNCFR {n : ℕ} (S : QuantumGraph n) (H : Matrix (Fin n) (Fin n) ℂ)
 `coherentAlgebra` of a weighted graph `G` and `H = G.adj`.  Then NCFR
 between a distinguished projector pair `(Π_u, Π_v)` reduces, in the
 commutative case (i.e. when `coherentAlgebra G = BoseMesner` of an
-association scheme), to the Bose-Mesner FR theorem
-(`bose_mesner_fr_iff`).
+association scheme), to the Bose-Mesner FR closed form
+(`bose_mesner_fr_of_closed_form`).
 
 Without commutativity the obstruction is precisely the non-vanishing
 commutator `[Π_u, Π_v]` in `coherentAlgebra G`.
@@ -1232,8 +1133,7 @@ theorem hammingGraph_two_evolve_diag (n : ℕ) (τ : ℝ) (x : Fin n → Fin 2) 
 sends `|0⟩` to `(√2/2)|0⟩ + (−i√2/2)|1⟩` — both coefficients nonzero, of equal
 modulus.  This is the boundary case of the rigidity theorem below: on a single
 edge there is no third vertex, so the annihilation clause holds trivially and
-the mixed amplitude survives.  (It also inhabits the FR hypothesis of the
-`CCTVZBoseMesnerFR` interface.) -/
+the mixed amplitude survives. -/
 theorem hammingGraph_one_balanced_fr :
     ∃ (u v : Fin 1 → Fin 2) (α β : ℂ),
       u ≠ v ∧ α ≠ 0 ∧ β ≠ 0 ∧ ‖α‖ = ‖β‖ ∧
@@ -1638,7 +1538,7 @@ Three open directions we explicitly flag for follow-up:
 the `K_4` signing of `Graphplay.Chiral.unitaryHammingChiralK4`.  Beyond
 `K_n`, a finer question: which chiral signings of an association-scheme
 graph preserve the scheme's Bose-Mesner algebra (so the classical
-characterisation `bose_mesner_fr_iff` still applies) versus break it (and
+closed form `bose_mesner_fr_of_closed_form` still applies) versus break it (and
 require the non-commutative `IsNCFR`)? -/
 def openDirection_chiralFR : Prop :=
   -- The chiral FR conjecture for *every* order `n ≥ 3`.

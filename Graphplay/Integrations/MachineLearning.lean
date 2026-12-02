@@ -571,35 +571,6 @@ def IsQuantumSolvable (O : CombinatorialOptimization V) : Prop :=
     τ ≤ C * Real.sqrt (Fintype.card V) ∧
     IsOptimalSearch O.graph O.marked γ τ
 
-/-- **Grover/CNO speedup for structured search (conditioned on CNO search interface).**
-
-Let the optimization graph be `d`-regular with the uniform all-ones principal
-eigenvector at index `p` (the standard CNO normalization), and suppose the
-**CNO spectral ratio is bounded below one** (`CNOSpectralRatio < 1`, equivalently
-a constant spectral gap by `Search.CNOSpectralRatio_lt_one_iff`).  Then, for a
-single marked optimum `w`, CTQW spatial search is optimal — `O(√N)` time,
-constant success probability — the quantum (Grover-type) quadratic speedup for the
-structured/equitable case.
-
-The hypotheses are exactly CNO's regime of validity (regularity + uniform
-principal eigenvector + ratio `< 1`); the conclusion is `IsOptimalCTQWSearch`.
-The deep dynamical analysis (amplitude/time computation of arXiv:2004.12686
-Thms 1–2) is the explicit literature interface, **reused** from
-`Search.optimal_search_of_spectral_ratio_lt_one`. -/
-theorem structured_search_optimal [Graphplay.CNOOptimalSearch V]
-    (O : CombinatorialOptimization V)
-    (w p : V) (d : ℂ)
-    (hne : Nonempty V)
-    (hreg : O.graph.isRegular d)
-    (huniform : ∀ x : V,
-      (O.graph.herm.eigenvectorBasis p : V → ℂ) x
-        = (1 : ℂ) / Real.sqrt (Fintype.card V))
-    (hp : 0 < |O.graph.herm.eigenvalues p|)
-    (hratio : CNOSpectralRatio O.graph p < 1) :
-    IsOptimalCTQWSearch O.graph w :=
-  -- Directly the CNO headline theorem from `Graphplay.Search.CNO`.
-  Graphplay.optimal_search_of_spectral_ratio_lt_one O.graph w p d hne hreg huniform hp hratio
-
 /-! ### Equitable-quotient search advantage for structured optimization
 
 The flagship ML payoff, surfaced for `CombinatorialOptimization` and built on the

@@ -19,13 +19,12 @@ the canonical distance-regular graph whose spectrum is computed by
 The mixing question on Hamming graphs is fully classified:
 
 * Ahmadi, Belk, Tamon, Wendler 2003 (*The continuous-time quantum walk on
-  Hamming graphs*, arXiv:quant-ph/0209106) prove uniform mixing for
-  `q ∈ {2, 3, 4}` at time `τ = 2π / q`, and *no* uniform mixing for
-  `q ≥ 5`.
-* Levine–Tamon 2024 (arXiv:2605.04414) close the chiral case: any chiral
-  signing of `H(n, q)` for `q ≥ 5` also fails to mix uniformly.
+  Hamming graphs*, arXiv:quant-ph/0209106) prove uniform mixing on
+  `H(n, q) = K_q^□n` for `q ∈ {2, 3, 4}` (at `τ = π / 4` for `q ∈ {2, 4}` and
+  `τ = 2π / 9` for `q = 3`, solving `sin²(q τ / 2) = q / 4`), and prove that
+  *no* uniform mixing occurs at any time `τ` when `q ≥ 5` (`sin²(q τ / 2) ≤ 1 < q / 4`).
 
-We state both halves of the iff; discharged via `HammingMixingClassification`.
+Both halves of `hamming_uniformMixing_iff_q_le_4` are proved unconditionally here.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -35,6 +34,8 @@ import Mathlib.Algebra.Group.AddChar
 import Mathlib.RingTheory.RootsOfUnity.Complex
 import Graphplay.Weighted
 import Graphplay.Mixing
+import Graphplay.Chiral
+import Graphplay.ManyBody
 import Graphplay.StdLib.Cayley
 import Graphplay.Integrations.LatticeGauge
 
@@ -390,103 +391,403 @@ theorem hamming_eigenvalue (n q : ℕ) (hq : 2 ≤ q) [Fintype (Fin n → Fin q)
   exact real_mem_spectrum_of_mulVec_smul (hamChi_ne_zero n q (weightFreq n q k))
     (hamChi_eigen n q (weightFreq n q k))
 
-/-! ## Uniform mixing iff `q ≤ 4`
+/-! ## Uniform mixing iff `q ≤ 4` (Ahmadi–Belk–Tamon–Wendler 2003, unconditional)
 
-### The classical mixing classification as a content-bearing typeclass
+On the single-coordinate factor `K_q` (`completeWG q`, `adj = J - I`), writing
+`P = (1/q) • J` (`P² = P`), the propagator is
+`exp(-i τ (J - I)) = e^{iτ} (I + (e^{-i q τ} - 1) • P)`.
+Its off-diagonal squared modulus is `4 sin²(q τ / 2) / q²`, which equals `1 / q`
+iff `sin²(q τ / 2) = q / 4`:
+* `q = 2`: `τ = π / 4` (`q τ / 2 = π / 4`, `sin²(π/4) = 1/2 = 2/4`);
+* `q = 3`: `τ = 2π / 9` (`q τ / 2 = π / 3`, `sin²(π/3) = 3/4`);
+* `q = 4`: `τ = π / 4` (`q τ / 2 = π / 2`, `sin²(π/2) = 1 = 4/4`);
+* `q ≥ 5`: `|(e^{-i q τ} - 1) / q|² ≤ 4 / q² < 1 / q`, so `K_q` (and hence
+  `H(n, q)` for `n ≥ 1`) never uniformly mixes at any time `τ`. -/
 
-The two halves of the Ahmadi–Belk–Tamon–Wendler (2003) classification and the
-Levine–Tamon (2024) chiral closure are **deep number-theoretic theorems**: the
-positive half is a Gauss-sum integrality computation on `ℤ/q` for `q ∈ {2,3,4}`,
-and the negative halves are non-integrality arguments for `q ≥ 5`.  Mathlib v4.36.0
-has no path to either (no quadratic-Gauss-sum modulus library, no CTQW mixing
-calculus).  Following the `LiteratureInterfaces` design, the typeclass carries
-each cited theorem verbatim as a field, so an instance must prove the
-classification itself; once Mathlib grows a quadratic-Gauss-sum modulus library,
-supplying the instance discharges every consumer.  Both halves are realised:
-`H(1,2) = K_2` and `H(1,3) = K_3` mix (positive half), while `H(1,5) = K_5`
-fails to mix at every time (negative half). -/
-class HammingMixingClassification : Prop where
-  /-- **Ahmadi–Belk–Tamon–Wendler (2003), Theorem 3 (positive half).**  For
-  `q ∈ {2,3,4}` the Hamming graph `H(n,q)` is uniformly mixing at `τ = 2π/q`. -/
-  mix_of_le_4 : ∀ (n q : ℕ), 2 ≤ q → q ≤ 4 →
-    ∀ [Fintype (Fin n → Fin q)], ∀ [DecidableEq (Fin n → Fin q)],
-      IsUniformMixing (Hamming n q) (2 * Real.pi / q)
-  /-- **Ahmadi–Belk–Tamon–Wendler (2003) (negative half).**  For `q ≥ 5`,
-  `n ≥ 1` the Hamming graph `H(n,q)` mixes uniformly at *no* time. -/
-  no_mix_of_ge_5 : ∀ (n q : ℕ), 5 ≤ q → 1 ≤ n →
-    ∀ [Fintype (Fin n → Fin q)], ∀ [DecidableEq (Fin n → Fin q)],
-      ∀ τ : ℝ, ¬ IsUniformMixing (Hamming n q) τ
-  /-- **Levine–Tamon (2024), arXiv:2605.04414.**  For `q ≥ 5`, `n ≥ 1` *no*
-  chiral signing of `H(n,q)` exhibits uniform mixing. -/
-  no_chiral_of_ge_5 : ∀ (n q : ℕ), 5 ≤ q → 1 ≤ n →
-    ∀ [Fintype (Fin n → Fin q)], ∀ [DecidableEq (Fin n → Fin q)],
-      ∀ (σ : ChiralMixingSigning (Hamming n q)) (τ : ℝ),
-        ¬ (∀ u v : Fin n → Fin q,
-            ‖(NormedSpace.exp (-(Complex.I * (τ : ℂ)) • σ.signed)) u v‖ ^ 2 =
-              1 / (Fintype.card (Fin n → Fin q) : ℝ))
+/-- The complete graph `K_q` on `Fin q`, the single-slot factor of `H(n, q)`. -/
+noncomputable def completeWG (q : ℕ) : WeightedGraph (Fin q) where
+  adj := fun a b => if a ≠ b then (1 : ℂ) else 0
+  herm := by
+    refine Matrix.IsHermitian.ext (fun a b => ?_)
+    show star (if b ≠ a then (1 : ℂ) else 0) = if a ≠ b then (1 : ℂ) else 0
+    by_cases h : a = b
+    · subst h; simp
+    · rw [ite_eq_left (Ne.symm h), ite_eq_left h, star_one]
+  loopless := fun a => by simp
 
-/-- **Ahmadi–Belk–Tamon–Wendler (2003).**  For `q ∈ {2, 3, 4}`, the
-Hamming graph `H(n, q)` is uniformly mixing at time `τ = 2π / q`.
+/-- Exact entrywise modulus of the `K_q` propagator `exp(-i τ (J - I))`. -/
+theorem completeWG_evolve_norm (q : ℕ) (hq : 1 ≤ q) (τ : ℝ) (a b : Fin q) :
+    ‖(completeWG q).evolve τ a b‖
+      = ‖(if a = b then (1 : ℂ) else 0)
+          + (Complex.exp (((-((q : ℝ) * τ) : ℝ) : ℂ) * Complex.I) - 1) * (q : ℂ)⁻¹‖ := by
+  let P : Matrix (Fin q) (Fin q) ℂ := fun _ _ => (q : ℂ)⁻¹
+  have hqc : (q : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+  have hPidem : P * P = P := by
+    ext i j
+    rw [Matrix.mul_apply]
+    dsimp only [P]
+    rw [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    calc (q : ℂ) * ((q : ℂ)⁻¹ * (q : ℂ)⁻¹)
+        = ((q : ℂ) * (q : ℂ)⁻¹) * (q : ℂ)⁻¹ := (mul_assoc _ _ _).symm
+      _ = 1 * (q : ℂ)⁻¹ := by rw [mul_inv_cancel₀ hqc]
+      _ = (q : ℂ)⁻¹ := one_mul _
+  have hadj : (completeWG q).adj = (q : ℂ) • P - (1 : Matrix (Fin q) (Fin q) ℂ) := by
+    ext i j
+    have hP : ((q : ℂ) • P) i j = 1 := by
+      rw [Matrix.smul_apply, smul_eq_mul]
+      exact mul_inv_cancel₀ hqc
+    rw [Matrix.sub_apply, hP, Matrix.one_apply]
+    show (if i ≠ j then (1 : ℂ) else 0) = 1 - if i = j then 1 else 0
+    by_cases hij : i = j
+    · subst hij; simp
+    · rw [ite_eq_left hij, ite_eq_right hij, sub_zero]
+  let w₁ : ℂ := Complex.I * (τ : ℂ)
+  let w₂ : ℂ := -(Complex.I * (τ : ℂ) * (q : ℂ))
+  have hsplit : -(Complex.I * (τ : ℂ)) • (completeWG q).adj
+      = w₁ • (1 : Matrix (Fin q) (Fin q) ℂ) + w₂ • P := by
+    rw [hadj]
+    ext i j
+    simp only [Matrix.smul_apply, Matrix.sub_apply, Matrix.add_apply, smul_eq_mul, w₁, w₂]
+    ring
+  have hcomm : Commute (w₁ • (1 : Matrix (Fin q) (Fin q) ℂ)) (w₂ • P) :=
+    ((Commute.one_left P).smul_left w₁).smul_right w₂
+  have hentry : (completeWG q).evolve τ a b
+      = Complex.exp w₁ *
+          ((if a = b then (1 : ℂ) else 0) + (Complex.exp w₂ - 1) * (q : ℂ)⁻¹) := by
+    change NormedSpace.exp (-(Complex.I * (τ : ℂ)) • (completeWG q).adj) a b = _
+    rw [hsplit, Matrix.exp_add_of_commute _ _ hcomm,
+        chiralExpSmulOne w₁, chiralExpSmulIdem w₂ P hPidem,
+        smul_mul_assoc, Matrix.one_mul, Matrix.smul_apply, Matrix.add_apply,
+        Matrix.one_apply, Matrix.smul_apply, smul_eq_mul, smul_eq_mul]
+  have hw₁_norm : ‖Complex.exp w₁‖ = 1 := by
+    have hw₁_eq : w₁ = ((τ : ℝ) : ℂ) * Complex.I := by dsimp only [w₁]; ring
+    rw [hw₁_eq, Complex.norm_exp_ofReal_mul_I]
+  have hw₂_eq : w₂ = ((-((q : ℝ) * τ) : ℝ) : ℂ) * Complex.I := by
+    dsimp only [w₂]; push_cast; ring
+  rw [hentry, norm_mul, hw₁_norm, one_mul, hw₂_eq]
 
-Reference: arXiv:quant-ph/0209106, Theorem 3.  The proof goes via the
-character basis: uniformity at time `τ` reduces to
-`|∑_x ω^{xs} exp(-iτ λ_s)|² = 1` for every character index `s`, which is
-satisfied for `q ∈ {2, 3, 4}` thanks to integrality of the Gauss sums on
-`ℤ/q`.  Discharged from the local `HammingMixingClassification` interface,
-which carries the unformalized Gauss-sum content. -/
-theorem hamming_uniformMixing_of_q_le_4 (hHM : HammingMixingClassification)
+/-- Canonical uniform-mixing time for `K_q` and `H(n, q)` when `q ∈ {2, 3, 4}`:
+`π / 4` for `q = 2, 4` and `2π / 9` for `q = 3` (Ahmadi–Belk–Tamon–Wendler 2003). -/
+noncomputable def hammingMixingTime (q : ℕ) : ℝ :=
+  if q = 3 then 2 * Real.pi / 9 else Real.pi / 4
+
+/-- **Uniform mixing on `K_q` for `2 ≤ q ≤ 4`** at `τ = hammingMixingTime q`. -/
+theorem complete_uniformMixing_of_le_four (q : ℕ) (hq2 : 2 ≤ q) (hq4 : q ≤ 4) :
+    IsUniformMixing (completeWG q) (hammingMixingTime q) := by
+  intro a b
+  unfold WeightedGraph.mixing
+  rw [WeightedGraph.evolve'_eq, Fintype.card_fin,
+      completeWG_evolve_norm q (by omega) (hammingMixingTime q) a b,
+      ← Complex.normSq_eq_norm_sq]
+  have hq_cases : q = 2 ∨ q = 3 ∨ q = 4 := by omega
+  rcases hq_cases with rfl | rfl | rfl
+  · simp only [Nat.cast_ofNat]
+    have hτ : hammingMixingTime 2 = Real.pi / 4 := by
+      unfold hammingMixingTime; norm_num
+    have hexp : Complex.exp (((-(2 * hammingMixingTime 2) : ℝ) : ℂ) * Complex.I)
+        = -Complex.I := by
+      rw [hτ, show (-(2 * (Real.pi / 4)) : ℝ) = -(Real.pi / 2) by ring,
+          Complex.exp_ofReal_mul_I, Real.cos_neg, Real.sin_neg,
+          Real.cos_pi_div_two, Real.sin_pi_div_two]
+      simp
+    rw [hexp]
+    by_cases hab : a = b
+    · rw [ite_eq_left hab]
+      have hz : (1 : ℂ) + (-Complex.I - 1) * (2 : ℂ)⁻¹
+          = ((1 / 2 : ℝ) : ℂ) + ((-1 / 2 : ℝ) : ℂ) * Complex.I := by
+        apply mul_right_cancel₀ (by norm_num : (2 : ℂ) ≠ 0)
+        rw [add_mul, mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0)]
+        push_cast; ring
+      rw [hz, Complex.normSq_add_mul_I]; norm_num
+    · rw [ite_eq_right hab]
+      have hz : (0 : ℂ) + (-Complex.I - 1) * (2 : ℂ)⁻¹
+          = ((-1 / 2 : ℝ) : ℂ) + ((-1 / 2 : ℝ) : ℂ) * Complex.I := by
+        apply mul_right_cancel₀ (by norm_num : (2 : ℂ) ≠ 0)
+        rw [zero_add, mul_assoc, inv_mul_cancel₀ (by norm_num : (2 : ℂ) ≠ 0)]
+        push_cast; ring
+      rw [hz, Complex.normSq_add_mul_I]; norm_num
+  · simp only [Nat.cast_ofNat]
+    have hτ : hammingMixingTime 3 = 2 * Real.pi / 9 := by
+      unfold hammingMixingTime; simp
+    have hexp : Complex.exp (((-(3 * hammingMixingTime 3) : ℝ) : ℂ) * Complex.I)
+        = ((-1 / 2 : ℝ) : ℂ) + ((-(Real.sqrt 3 / 2) : ℝ) : ℂ) * Complex.I := by
+      rw [hτ, show (-(3 * (2 * Real.pi / 9)) : ℝ) = -(Real.pi - Real.pi / 3) by ring,
+          Complex.exp_ofReal_mul_I, Real.cos_neg, Real.sin_neg,
+          Real.cos_pi_sub, Real.sin_pi_sub, Real.cos_pi_div_three, Real.sin_pi_div_three]
+      push_cast; ring
+    rw [hexp]
+    have hsq3 : Real.sqrt 3 ^ 2 = 3 := Real.sq_sqrt (by norm_num)
+    by_cases hab : a = b
+    · rw [ite_eq_left hab]
+      have hz : (1 : ℂ) + ((((-1 / 2 : ℝ) : ℂ) + ((-(Real.sqrt 3 / 2) : ℝ) : ℂ) * Complex.I) - 1)
+            * (3 : ℂ)⁻¹
+          = ((1 / 2 : ℝ) : ℂ) + ((-(Real.sqrt 3 / 6) : ℝ) : ℂ) * Complex.I := by
+        apply mul_right_cancel₀ (by norm_num : (3 : ℂ) ≠ 0)
+        rw [add_mul, mul_assoc, inv_mul_cancel₀ (by norm_num : (3 : ℂ) ≠ 0)]
+        push_cast; ring
+      rw [hz, Complex.normSq_add_mul_I]
+      nlinarith [hsq3]
+    · rw [ite_eq_right hab]
+      have hz : (0 : ℂ) + ((((-1 / 2 : ℝ) : ℂ) + ((-(Real.sqrt 3 / 2) : ℝ) : ℂ) * Complex.I) - 1)
+            * (3 : ℂ)⁻¹
+          = ((-1 / 2 : ℝ) : ℂ) + ((-(Real.sqrt 3 / 6) : ℝ) : ℂ) * Complex.I := by
+        apply mul_right_cancel₀ (by norm_num : (3 : ℂ) ≠ 0)
+        rw [zero_add, mul_assoc, inv_mul_cancel₀ (by norm_num : (3 : ℂ) ≠ 0)]
+        push_cast; ring
+      rw [hz, Complex.normSq_add_mul_I]
+      nlinarith [hsq3]
+  · simp only [Nat.cast_ofNat]
+    have hτ : hammingMixingTime 4 = Real.pi / 4 := by
+      unfold hammingMixingTime; norm_num
+    have hexp : Complex.exp (((-(4 * hammingMixingTime 4) : ℝ) : ℂ) * Complex.I)
+        = -1 := by
+      rw [hτ, show (-(4 * (Real.pi / 4)) : ℝ) = -Real.pi by ring,
+          Complex.exp_ofReal_mul_I, Real.cos_neg, Real.sin_neg,
+          Real.cos_pi, Real.sin_pi]
+      simp
+    rw [hexp]
+    by_cases hab : a = b
+    · rw [ite_eq_left hab]
+      have hz : (1 : ℂ) + (-1 - 1) * (4 : ℂ)⁻¹
+          = ((1 / 2 : ℝ) : ℂ) + ((0 : ℝ) : ℂ) * Complex.I := by
+        apply mul_right_cancel₀ (by norm_num : (4 : ℂ) ≠ 0)
+        rw [add_mul, mul_assoc, inv_mul_cancel₀ (by norm_num : (4 : ℂ) ≠ 0)]
+        push_cast; ring
+      rw [hz, Complex.normSq_add_mul_I]; norm_num
+    · rw [ite_eq_right hab]
+      have hz : (0 : ℂ) + (-1 - 1) * (4 : ℂ)⁻¹
+          = ((-1 / 2 : ℝ) : ℂ) + ((0 : ℝ) : ℂ) * Complex.I := by
+        apply mul_right_cancel₀ (by norm_num : (4 : ℂ) ≠ 0)
+        rw [zero_add, mul_assoc, inv_mul_cancel₀ (by norm_num : (4 : ℂ) ≠ 0)]
+        push_cast; ring
+      rw [hz, Complex.normSq_add_mul_I]; norm_num
+
+/-- **No uniform mixing on `K_q` for `q ≥ 5`.**
+Off-diagonal amplitudes have squared modulus `≤ 4 / q² < 1 / q` for `q > 4`. -/
+theorem not_complete_uniformMixing_of_gt_four (q : ℕ) (hq : 4 < q) (τ : ℝ) :
+    ¬ IsUniformMixing (completeWG q) τ := by
+  intro hmix
+  let a₀ : Fin q := ⟨0, by omega⟩
+  let a₁ : Fin q := ⟨1, by omega⟩
+  have hne : a₀ ≠ a₁ := fun h => Nat.zero_ne_one (congrArg Fin.val h)
+  have h01 : ‖(completeWG q).evolve τ a₀ a₁‖ ^ 2 = 1 / (q : ℝ) := by
+    simpa [WeightedGraph.mixing, WeightedGraph.evolve'_eq, Fintype.card_fin] using hmix a₀ a₁
+  have hqr : (5 : ℝ) ≤ (q : ℝ) := by exact_mod_cast (show 5 ≤ q by omega)
+  have hqpos : (0 : ℝ) < (q : ℝ) := by linarith
+  have hnorm_le : ‖(completeWG q).evolve τ a₀ a₁‖ ≤ 2 / (q : ℝ) := by
+    rw [completeWG_evolve_norm q (by omega) τ a₀ a₁, ite_eq_right hne, zero_add,
+        norm_mul, norm_inv, Complex.norm_natCast, ← div_eq_mul_inv]
+    refine div_le_div_of_nonneg_right ?_ hqpos.le
+    calc ‖Complex.exp (((-((q : ℝ) * τ) : ℝ) : ℂ) * Complex.I) - 1‖
+        ≤ ‖Complex.exp (((-((q : ℝ) * τ) : ℝ) : ℂ) * Complex.I)‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
+      _ = 1 + 1 := by rw [Complex.norm_exp_ofReal_mul_I, norm_one]
+      _ = 2 := by norm_num
+  have hsq_le : ‖(completeWG q).evolve τ a₀ a₁‖ ^ 2 ≤ (2 / (q : ℝ)) ^ 2 :=
+    pow_le_pow_left₀ (norm_nonneg _) hnorm_le 2
+  rw [h01, div_pow] at hsq_le
+  have hqne : (q : ℝ) ≠ 0 := hqpos.ne'
+  have hq2ne : (q : ℝ) ^ 2 ≠ 0 := pow_ne_zero 2 hqne
+  have hmul := mul_le_mul_of_nonneg_right hsq_le (sq_nonneg (q : ℝ))
+  have hL : 1 / (q : ℝ) * (q : ℝ) ^ 2 = (q : ℝ) := by field_simp [hqne]
+  have hR : 2 ^ 2 / (q : ℝ) ^ 2 * (q : ℝ) ^ 2 = 4 := by field_simp [hq2ne]; norm_num
+  linarith
+
+/-- The Hamming adjacency `H(n, q)` is the Kronecker slot-sum of `completeWG q`
+across the `n` coordinates. -/
+theorem hamming_adj_eq_slotSum (n q : ℕ) :
+    (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).adj
+      = ∑ i : Fin n, slotEmbed i (completeWG q).adj := by
+  ext x y
+  rw [Matrix.sum_apply]
+  show (if hammingDistFn x y = 1 then (1 : ℂ) else 0)
+    = ∑ i : Fin n, slotEmbed i (completeWG q).adj x y
+  by_cases hd : hammingDistFn x y = 1
+  · rw [ite_eq_left hd]
+    obtain ⟨i₀, hne, hrest⟩ := (hammingDistFn_one_iff n q x y).mp hd
+    symm
+    rw [Finset.sum_eq_single i₀]
+    · rw [slotEmbed_apply, ite_eq_left (fun j hj => (hrest j hj).symm)]
+      exact ite_eq_left (Ne.symm hne)
+    · intro i _ hi
+      rw [slotEmbed_apply, ite_eq_right]
+      intro ha
+      exact hne (ha i₀ (Ne.symm hi)).symm
+    · intro hc; exact absurd (Finset.mem_univ i₀) hc
+  · rw [ite_eq_right hd]
+    symm
+    refine Finset.sum_eq_zero (fun i _ => ?_)
+    rw [slotEmbed_apply]
+    by_cases ha : ∀ j ≠ i, x j = y j
+    · rw [ite_eq_left ha]
+      have heq : ¬ x i ≠ y i := by
+        intro hne
+        exact hd ((hammingDistFn_one_iff n q x y).mpr
+          ⟨i, Ne.symm hne, fun j hj => (ha j hj).symm⟩)
+      exact ite_eq_right heq
+    · exact ite_eq_right ha
+
+private theorem hamming_evolve_apply_aux (n q : ℕ) (τ : ℝ) (x y : Fin n → Fin q) :
+    (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).evolve τ x y
+      = ∏ i : Fin n, (completeWG q).evolve τ (x i) (y i) := by
+  let M : Matrix (Fin q) (Fin q) ℂ := -(Complex.I * (τ : ℂ)) • (completeWG q).adj
+  have hsum : -(Complex.I * (τ : ℂ)) •
+        (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).adj
+      = ∑ i ∈ (Finset.univ : Finset (Fin n)), slotEmbed i M := by
+    ext x' y'
+    rw [Matrix.smul_apply, hamming_adj_eq_slotSum n q, Matrix.sum_apply,
+        Matrix.sum_apply, Finset.smul_sum]
+    refine Finset.sum_congr rfl (fun i _ => ?_)
+    dsimp only [M]
+    rw [map_smul, Matrix.smul_apply]
+  change NormedSpace.exp
+    (-(Complex.I * (τ : ℂ)) •
+      (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).adj) x y = _
+  have hexp := Matrix.exp_sum_of_commute (Finset.univ : Finset (Fin n))
+    (fun i => slotEmbed i M) (slotComm M Finset.univ)
+  have hcongr : ∀ comm,
+      Finset.univ.noncommProd (fun i : Fin n => NormedSpace.exp (slotEmbed i M)) comm
+      = Finset.univ.noncommProd (fun i : Fin n => slotEmbed i (NormedSpace.exp M))
+          (slotComm (NormedSpace.exp M) Finset.univ) :=
+    fun comm => Finset.noncommProd_congr rfl (fun i _ => exp_slotEmbed i M) comm
+  rw [hsum, hexp.trans (hcongr _), noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
+      ite_eq_left (fun i hi => absurd (Finset.mem_univ i) hi)]
+  rfl
+
+/-- **Entrywise Cartesian-power factorization of the Hamming propagator.** -/
+theorem hamming_evolve_apply (n q : ℕ)
+    [instF : Fintype (Fin n → Fin q)] [instD : DecidableEq (Fin n → Fin q)]
+    (τ : ℝ) (x y : Fin n → Fin q) :
+    (Hamming n q).evolve τ x y = ∏ i : Fin n, (completeWG q).evolve τ (x i) (y i) := by
+  have hF : instF = Pi.instFintype := Subsingleton.elim _ _
+  have hD : instD = Fintype.decidablePiFintype :=
+    funext fun _ => funext fun _ => Subsingleton.elim _ _
+  subst hF; subst hD
+  exact hamming_evolve_apply_aux n q τ x y
+
+/-- **Ahmadi–Belk–Tamon–Wendler (2003), positive half (unconditional).**
+For `q ∈ {2, 3, 4}`, the Hamming graph `H(n, q) = K_q^□n` is uniformly mixing at
+`τ = hammingMixingTime q` (`π / 4` for `q ∈ {2, 4}`, `2π / 9` for `q = 3`). -/
+theorem hamming_uniformMixing_of_le_four
+    (n q : ℕ) (hq2 : 2 ≤ q) (hq4 : q ≤ 4)
+    [instF : Fintype (Fin n → Fin q)] [instD : DecidableEq (Fin n → Fin q)] :
+    IsUniformMixing (Hamming n q) (hammingMixingTime q) := by
+  have hF : instF = Pi.instFintype := Subsingleton.elim _ _
+  have hD : instD = Fintype.decidablePiFintype :=
+    funext fun _ => funext fun _ => Subsingleton.elim _ _
+  subst hF; subst hD
+  have hK := complete_uniformMixing_of_le_four q hq2 hq4
+  intro u v
+  unfold WeightedGraph.mixing
+  rw [WeightedGraph.evolve'_eq, hamming_evolve_apply_aux, norm_prod, ← Finset.prod_pow]
+  have hterm : ∀ i : Fin n,
+      ‖(completeWG q).evolve (hammingMixingTime q) (u i) (v i)‖ ^ 2 = 1 / (q : ℝ) := by
+    intro i
+    simpa [WeightedGraph.mixing, WeightedGraph.evolve'_eq, Fintype.card_fin] using hK (u i) (v i)
+  rw [Finset.prod_congr rfl (fun i _ => hterm i),
+      Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+  rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_fin,
+      div_pow, one_pow, Nat.cast_pow]
+
+/-- Alias of `hamming_uniformMixing_of_le_four`. -/
+theorem hamming_uniformMixing_of_q_le_4
     (n q : ℕ) (hq2 : 2 ≤ q) (hq4 : q ≤ 4)
     [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)] :
-    IsUniformMixing (Hamming n q) (2 * Real.pi / q) :=
-  hHM.mix_of_le_4 n q hq2 hq4
+    IsUniformMixing (Hamming n q) (hammingMixingTime q) :=
+  hamming_uniformMixing_of_le_four n q hq2 hq4
 
-/-- **Ahmadi–Belk–Tamon–Wendler (2003) — negative half.**  For `q ≥ 5`
-and `n ≥ 1`, the Hamming graph `H(n, q)` does *not* exhibit uniform
-mixing at any time `τ ∈ ℝ`.  Discharged from `HammingMixingClassification`. -/
-theorem hamming_no_uniformMixing_of_q_ge_5 (hHM : HammingMixingClassification)
+/-- **Ahmadi–Belk–Tamon–Wendler (2003), negative half (unconditional).**
+For `q ≥ 5` and `n ≥ 1`, `H(n, q)` does not exhibit uniform mixing at any time
+`τ ∈ ℝ`. -/
+theorem hamming_no_uniformMixing_of_q_ge_5
     (n q : ℕ) (hq : 5 ≤ q) (hn : 1 ≤ n)
-    [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)] :
-    ∀ τ : ℝ, ¬ IsUniformMixing (Hamming n q) τ :=
-  hHM.no_mix_of_ge_5 n q hq hn
+    [instF : Fintype (Fin n → Fin q)] [instD : DecidableEq (Fin n → Fin q)] :
+    ∀ τ : ℝ, ¬ IsUniformMixing (Hamming n q) τ := by
+  have hF : instF = Pi.instFintype := Subsingleton.elim _ _
+  have hD : instD = Fintype.decidablePiFintype :=
+    funext fun _ => funext fun _ => Subsingleton.elim _ _
+  subst hF; subst hD
+  intro τ hmix
+  let i₀ : Fin n := ⟨0, by omega⟩
+  let a₀ : Fin q := ⟨0, by omega⟩
+  let a₁ : Fin q := ⟨1, by omega⟩
+  have hne01 : a₀ ≠ a₁ := fun h => Nat.zero_ne_one (congrArg Fin.val h)
+  let x₀ : Fin n → Fin q := fun _ => a₀
+  let y₁ : Fin n → Fin q := Function.update x₀ i₀ a₁
+  have hcard : (@Fintype.card (Fin n → Fin q) Pi.instFintype : ℝ) = (q : ℝ) ^ n := by
+    rw [Fintype.card_fun, Fintype.card_fin, Fintype.card_fin, Nat.cast_pow]
+  have h00 : ‖(@Hamming n q Pi.instFintype Fintype.decidablePiFintype).evolve τ x₀ x₀‖ ^ 2
+      = 1 / (q : ℝ) ^ n := by
+    have h := hmix x₀ x₀
+    simpa [WeightedGraph.mixing, WeightedGraph.evolve'_eq, hcard] using h
+  have h01 : ‖(@Hamming n q Pi.instFintype Fintype.decidablePiFintype).evolve τ x₀ y₁‖ ^ 2
+      = 1 / (q : ℝ) ^ n := by
+    have h := hmix x₀ y₁
+    simpa [WeightedGraph.mixing, WeightedGraph.evolve'_eq, hcard] using h
+  let P : ℝ := ∏ i ∈ Finset.univ.erase i₀, ‖(completeWG q).evolve τ a₀ a₀‖ ^ 2
+  have hsplit00 :
+      ‖(@Hamming n q Pi.instFintype Fintype.decidablePiFintype).evolve τ x₀ x₀‖ ^ 2
+        = ‖(completeWG q).evolve τ a₀ a₀‖ ^ 2 * P := by
+    rw [hamming_evolve_apply_aux, norm_prod, ← Finset.prod_pow,
+        ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i₀)]
+  have hsplit01 :
+      ‖(@Hamming n q Pi.instFintype Fintype.decidablePiFintype).evolve τ x₀ y₁‖ ^ 2
+        = ‖(completeWG q).evolve τ a₀ a₁‖ ^ 2 * P := by
+    rw [hamming_evolve_apply_aux, norm_prod, ← Finset.prod_pow,
+        ← Finset.mul_prod_erase Finset.univ _ (Finset.mem_univ i₀)]
+    dsimp only [x₀, y₁]
+    rw [Function.update_self]
+    congr 1
+    refine Finset.prod_congr rfl (fun i hi => ?_)
+    rw [Finset.mem_erase] at hi
+    rw [Function.update_of_ne hi.1]
+  have hqpos : (0 : ℝ) < 1 / (q : ℝ) ^ n := by
+    have : (0 : ℝ) < (q : ℝ) := by exact_mod_cast (show 0 < q by omega)
+    positivity
+  have hPne : P ≠ 0 := by
+    intro hP0
+    rw [hsplit00, hP0, mul_zero] at h00
+    linarith
+  have hdiag_eq_off :
+      ‖(completeWG q).evolve τ a₀ a₀‖ ^ 2 = ‖(completeWG q).evolve τ a₀ a₁‖ ^ 2 := by
+    apply mul_right_cancel₀ hPne
+    rw [← hsplit00, ← hsplit01, h00, h01]
+  have huv_eq : ∀ u' v' : Fin q,
+      (completeWG q).mixing τ u' v' = ‖(completeWG q).evolve τ a₀ a₁‖ ^ 2 := by
+    intro u' v'
+    unfold WeightedGraph.mixing
+    rw [WeightedGraph.evolve'_eq]
+    by_cases huv : u' = v'
+    · subst huv
+      rw [← hdiag_eq_off,
+          completeWG_evolve_norm q (by omega) τ u' u',
+          completeWG_evolve_norm q (by omega) τ a₀ a₀,
+          ite_eq_left (rfl : u' = u'), ite_eq_left (rfl : a₀ = a₀)]
+    · rw [completeWG_evolve_norm q (by omega) τ u' v',
+          completeWG_evolve_norm q (by omega) τ a₀ a₁,
+          ite_eq_right huv, ite_eq_right hne01]
+  have hrow := mixing_row_sum (completeWG q) τ a₀
+  rw [Finset.sum_congr rfl (fun b _ => huv_eq a₀ b),
+      Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at hrow
+  have hqr_ne : (q : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+  refine not_complete_uniformMixing_of_gt_four q (by omega) τ ?_
+  intro u v
+  rw [huv_eq u v, Fintype.card_fin]
+  apply mul_left_cancel₀ hqr_ne
+  rw [hrow, mul_one_div_cancel hqr_ne]
 
-/-- **Combined statement / Ahmadi et al. 2003 + Levine–Tamon 2024.**  The
-Hamming graph `H(n, q)` admits uniform mixing if and only if `q ≤ 4`.
-
-Reference: arXiv:quant-ph/0209106 (Hermitian case); arXiv:2605.04414
-(chiral closure, ruling out the possibility that adding chiral signings
-to the Hamiltonian could rescue mixing for `q ≥ 5`). -/
-theorem hamming_uniformMixing_iff_q_le_4 (hHM : HammingMixingClassification)
+/-- **Ahmadi–Belk–Tamon–Wendler (2003), full classification (unconditional).**
+For `n ≥ 1` and `q ≥ 2`, the Hamming graph `H(n, q)` admits uniform mixing at
+some time `τ` if and only if `q ≤ 4`. -/
+theorem hamming_uniformMixing_iff_q_le_4
     (n q : ℕ) (hn : 1 ≤ n) (hq : 2 ≤ q)
     [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)] :
     (∃ τ : ℝ, IsUniformMixing (Hamming n q) τ) ↔ q ≤ 4 := by
   refine ⟨?_, ?_⟩
-  · -- Forward: if uniform mixing occurs, then `q ≤ 4`.  Contrapositive of
-    -- `hamming_no_uniformMixing_of_q_ge_5`: if `q ≥ 5`, no time `τ` mixes.
-    rintro ⟨τ, hmix⟩
+  · rintro ⟨τ, hmix⟩
     by_contra hq4
-    have hq5 : 5 ≤ q := by omega
-    exact hamming_no_uniformMixing_of_q_ge_5 hHM n q hq5 hn τ hmix
-  · -- Backward: choose `τ = 2π / q`.
-    intro hle
-    refine ⟨2 * Real.pi / q, ?_⟩
-    exact hamming_uniformMixing_of_q_le_4 hHM n q hq hle
-
-/-! ## Chiral closure (Levine–Tamon 2024) -/
-
-/-- **Levine–Tamon (2024), arXiv:2605.04414.**  For `q ≥ 5` and `n ≥ 1`,
-*no* chiral signing of `H(n, q)` exhibits uniform mixing.  In other
-words, the obstruction at `q ≥ 5` is not removable by chiral
-modifications. -/
-theorem hamming_no_chiral_uniformMixing (hHM : HammingMixingClassification)
-    (n q : ℕ) (hq : 5 ≤ q) (hn : 1 ≤ n)
-    [Fintype (Fin n → Fin q)] [DecidableEq (Fin n → Fin q)]
-    (σ : ChiralMixingSigning (Hamming n q)) :
-    ∀ τ : ℝ, ¬ (∀ u v : Fin n → Fin q,
-        ‖(NormedSpace.exp (-(Complex.I * (τ : ℂ)) • σ.signed)) u v‖ ^ 2 =
-          1 / (Fintype.card (Fin n → Fin q) : ℝ)) :=
-  -- Cf. arXiv:2605.04414 §4: the Krawtchouk obstruction is preserved
-  -- under chiral signings.  Discharged from `HammingMixingClassification`.
-  fun τ => hHM.no_chiral_of_ge_5 n q hq hn σ τ
+    exact hamming_no_uniformMixing_of_q_ge_5 n q (by omega) hn τ hmix
+  · intro hle
+    exact ⟨hammingMixingTime q, hamming_uniformMixing_of_le_four n q hq hle⟩
 
 end StdLib
 end Graphplay

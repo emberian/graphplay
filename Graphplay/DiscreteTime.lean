@@ -31,16 +31,11 @@ References:
 The Szegedy spectral correspondence (the arccos fold) is proved via Jordan's
 lemma (`Graphplay.ForMathlib.JordanLemma`) plus the Szegedy-isometry intertwiner
 (`szIso`, `szDiscriminant_spec`); the equitable-partition lifting via
-`dtqw_equitable_lift`.  The one unformalized analytic result — the AAKV/MNRS
-Grover-search hitting-time bound — is carried as a local content-bearing
-typeclass `AAKVSearchBound` (fixed uniform start `uniformArcState`, bounded
-`T`, success *probability* `≥ 1/2`); the headline `grover_search_bound` is a
-conditional consequence of that named instance.  The Childs continuous limit
-`szegedy_ctqw_limit` is likewise **conditional**: it consumes the Childs
-convergence input (per-arc-entry `Tendsto` to the doubled CTQW propagator
-`evolve t ⊗ evolve t`, the deep analytic fact, carried as a hypothesis just
-like `dtqw_ctqw_correspondence`) and concludes the uniform entrywise `ε`–`N`
-approximation.
+`dtqw_equitable_lift`.  The Childs continuous limit `szegedy_ctqw_limit` is
+**conditional**: it consumes the Childs convergence input (per-arc-entry
+`Tendsto` to the doubled CTQW propagator `evolve t ⊗ evolve t`, carried as a
+hypothesis just like `dtqw_ctqw_correspondence`) and concludes the uniform
+entrywise `ε`–`N` approximation.
 
 The coined-walk family (§2) carries the **unitarity of the coined step**:
 `coinTensorI_unitary` (coin ⊗ I unitary from a unitary coin),
@@ -48,7 +43,11 @@ The coined-walk family (§2) carries the **unitarity of the coined step**:
 `CoinedWalk_unitary` (their composite), and the Grover coin facts
 `groverCoin_isHermitian` / `groverCoin_mul_self` / `groverCoin_unitary` (a
 Hermitian involution when `|C| ≠ 0`), with the necessary non-degeneracy
-hypotheses.
+hypotheses.  The Grover walk of a graph, `GroverWalk G`, uses the
+position-dependent coin `graphGroverCoin G` (reflection through the uniform
+superposition over the neighbours of the current vertex) and is unitary for
+every graph (`GroverWalk_unitary`), as is the search step
+`markedGroverWalk G M` with the marking oracle (`markedGroverWalk_unitary`).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -412,42 +411,175 @@ noncomputable def CoinedWalk
     Matrix (C × V) (C × V) ℂ :=
   coinTensorI coin V * conditionalShift port
 
-/-- **The Grover walk** on the arc space `V × V`, with coin space taken to be
-`V` itself (each vertex is its own coin index).  This is the canonical
-**flip-flop coined walk** `U = S · C`:
+/-- A **position-dependent coin** on `C × V`: at position `x` the coin register
+is transformed by `K x`, and the position is fixed. -/
+def fiberCoin (K : V → Matrix C C ℂ) : Matrix (C × V) (C × V) ℂ :=
+  fun p q => if p.2 = q.2 then K p.2 p.1 q.1 else 0
 
-* the coin `C := coinTensorI (groverCoin V) V` applies the Grover reflection
-  `2|s⟩⟨s| − I` on the *coin* coordinate (the first factor), fixing the
-  position coordinate; and
-* the shift `S := szSwap V` is the **flip-flop** `|x, y⟩ ↦ |y, x⟩` on the arc
-  space.
+omit [DecidableEq C] in
+/-- Position-dependent coins multiply positionwise. -/
+theorem fiberCoin_mul (K L : V → Matrix C C ℂ) :
+    fiberCoin K * fiberCoin L = fiberCoin (fun x => K x * L x) := by
+  ext ⟨c, x⟩ ⟨c', x'⟩
+  simp only [Matrix.mul_apply, fiberCoin, Fintype.sum_prod_type]
+  by_cases h : x = x'
+  · subst h; simp
+  · simp [h]
 
-Both factors are unitary involutions (`szSwap_mul_self`/`szSwap_isHermitian`
-and `coinTensorI_unitary` via `groverCoin_unitary`), so the composite is
-unitary (`GroverWalk_unitary`, needs `Nonempty V` to keep the
-Grover normalisation `2/|V|` well-defined).  This matches the gold-standard
-`CoinedWalk.groverStep = arcFlipFlop · groverArcCoin` of
-`Graphplay.StdLib.CoinedWalk`.
+omit [Fintype V] [Fintype C] [DecidableEq C] in
+/-- The adjoint of a position-dependent coin is taken positionwise. -/
+theorem fiberCoin_conjTranspose (K : V → Matrix C C ℂ) :
+    (fiberCoin K)ᴴ = fiberCoin (fun x => (K x)ᴴ) := by
+  ext ⟨c, x⟩ ⟨c', x'⟩
+  simp only [Matrix.conjTranspose_apply, fiberCoin]
+  by_cases h : x = x'
+  · subst h; simp
+  · simp [h, Ne.symm h]
 
-The graph `G` enters only as the *support* of live arcs (the dynamics on the
-full arc space restrict to the edge support of `G`); the operator itself is
-graph-independent, exactly as `CoinedWalk.groverStep` is.  The `[DecidableRel
-G.Adj]` instance is retained for downstream `SimpleGraph`-indexed API
-(`AAKVSearchBound`, `grover_search_bound`).
+omit [Fintype V] [Fintype C] in
+/-- The position-dependent coin of identity matrices is the identity. -/
+theorem fiberCoin_one : fiberCoin (fun _ : V => (1 : Matrix C C ℂ)) = 1 := by
+  ext ⟨c, x⟩ ⟨c', x'⟩
+  simp only [fiberCoin, Matrix.one_apply, Prod.mk.injEq]
+  by_cases h : x = x' <;> by_cases h' : c = c' <;> simp [h, h']
 
-The flip-flop shift is essential.  The seemingly natural encoding
-`coinTensorI (groverCoin V) V * conditionalShift port` with
-`port p = if G.Adj p.1 p.2 then p.1 else p.2` fails: that `port` is **not** a
-per-coin bijection on any graph with a vertex of degree `≥ 1` (every
-neighbour of a fixed coin `c` is sent to `c`, collapsing them), so its
-`conditionalShift` is *singular* and the walk is not norm-preserving.  The
-flip-flop shift `szSwap V` used here is an involution, giving unitarity.
+/-- A position-dependent coin is unitary when each of its coins is. -/
+theorem fiberCoin_unitary (K : V → Matrix C C ℂ) (hK : ∀ x, (K x)ᴴ * K x = 1) :
+    (fiberCoin K)ᴴ * fiberCoin K = 1 := by
+  rw [fiberCoin_conjTranspose, fiberCoin_mul]
+  simp only [hK]
+  exact fiberCoin_one
+
+/-- The indicator of the neighbourhood of `x` in `G`. -/
+noncomputable def adjInd (G : SimpleGraph V) [DecidableRel G.Adj] (x : V) : V → ℂ :=
+  fun c => if G.Adj x c then 1 else 0
+
+omit [Fintype V] [DecidableEq V] in
+/-- The neighbourhood indicator is idempotent. -/
+theorem adjInd_mul_self (G : SimpleGraph V) [DecidableRel G.Adj] (x r : V) :
+    adjInd G x r * adjInd G x r = adjInd G x r := by
+  unfold adjInd; split_ifs <;> simp
+
+omit [Fintype V] [DecidableEq V] in
+/-- The neighbourhood indicator is real. -/
+theorem star_adjInd (G : SimpleGraph V) [DecidableRel G.Adj] (x r : V) :
+    star (adjInd G x r) = adjInd G x r := by
+  unfold adjInd; split_ifs <;> simp
+
+omit [DecidableEq V] in
+/-- The neighbourhood indicator sums to the degree. -/
+theorem sum_adjInd (G : SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    ∑ r, adjInd G x r = (G.degree x : ℂ) := by
+  unfold adjInd
+  rw [Finset.sum_boole, ← SimpleGraph.card_neighborFinset_eq_degree,
+    SimpleGraph.neighborFinset_eq_filter]
+
+/-- The **Grover diffusion at a vertex** `x` of `G`: `2|s_x⟩⟨s_x| − I`, the
+reflection through the uniform superposition `|s_x⟩` over the neighbours of `x`.
+Entrywise `(2/deg x)·[x ∼ c][x ∼ c'] − δ_{cc'}`.  At an isolated vertex it is
+`−I`. -/
+noncomputable def groverKernel (G : SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    Matrix V V ℂ :=
+  fun c c' => 2 / (G.degree x : ℂ) * (adjInd G x c * adjInd G x c')
+    - (if c = c' then 1 else 0)
+
+/-- The Grover diffusion at a vertex is Hermitian. -/
+theorem groverKernel_isHermitian (G : SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    (groverKernel G x).IsHermitian := by
+  ext c c'
+  simp only [Matrix.conjTranspose_apply, groverKernel]
+  have hd : star (2 / (G.degree x : ℂ)) = 2 / (G.degree x : ℂ) := by
+    rw [star_div₀, Complex.star_def, Complex.conj_natCast, map_ofNat]
+  rw [star_sub, star_mul', star_mul', star_adjInd, star_adjInd, hd,
+    mul_comm (adjInd G x c') (adjInd G x c)]
+  congr 1
+  by_cases h : c = c'
+  · simp [h]
+  · simp [h, Ne.symm h]
+
+/-- The Grover diffusion at a vertex is an involution: `(2|s_x⟩⟨s_x| − I)² = I`,
+from `⟨s_x|s_x⟩ = 1` (and trivially at an isolated vertex, where it is `−I`). -/
+theorem groverKernel_mul_self (G : SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    groverKernel G x * groverKernel G x = 1 := by
+  ext c c'
+  rw [Matrix.mul_apply, Matrix.one_apply]
+  simp only [groverKernel]
+  have hαd : 2 / (G.degree x : ℂ) * (2 / (G.degree x : ℂ)) * (G.degree x : ℂ)
+      = 2 * (2 / (G.degree x : ℂ)) := by
+    by_cases hd : (G.degree x : ℂ) = 0
+    · simp [hd]
+    · field_simp
+  have expand : ∀ r : V,
+      (2 / (G.degree x : ℂ) * (adjInd G x c * adjInd G x r) - (if c = r then 1 else 0)) *
+        (2 / (G.degree x : ℂ) * (adjInd G x r * adjInd G x c') - (if r = c' then 1 else 0))
+      = 2 / (G.degree x : ℂ) * (2 / (G.degree x : ℂ)) * (adjInd G x c * adjInd G x c')
+          * (adjInd G x r * adjInd G x r)
+        - 2 / (G.degree x : ℂ) * (adjInd G x c * adjInd G x r) * (if r = c' then 1 else 0)
+        - (if c = r then 1 else 0) * (2 / (G.degree x : ℂ) * (adjInd G x r * adjInd G x c'))
+        + (if c = r then 1 else 0) * (if r = c' then 1 else 0) := by
+    intro r; ring
+  have h0 : ∑ r, 2 / (G.degree x : ℂ) * (2 / (G.degree x : ℂ)) * (adjInd G x c * adjInd G x c')
+          * (adjInd G x r * adjInd G x r)
+      = 2 / (G.degree x : ℂ) * (2 / (G.degree x : ℂ)) * (adjInd G x c * adjInd G x c')
+          * (G.degree x : ℂ) := by
+    simp_rw [adjInd_mul_self]
+    rw [← Finset.mul_sum, sum_adjInd]
+  have h1 : ∑ r, 2 / (G.degree x : ℂ) * (adjInd G x c * adjInd G x r)
+        * (if r = c' then (1 : ℂ) else 0)
+      = 2 / (G.degree x : ℂ) * (adjInd G x c * adjInd G x c') := by simp
+  have h2 : ∑ r, (if c = r then (1 : ℂ) else 0)
+        * (2 / (G.degree x : ℂ) * (adjInd G x r * adjInd G x c'))
+      = 2 / (G.degree x : ℂ) * (adjInd G x c * adjInd G x c') := by simp
+  have h3 : ∑ r, (if c = r then (1 : ℂ) else 0) * (if r = c' then 1 else 0)
+      = if c = c' then 1 else 0 := by simp
+  rw [Finset.sum_congr rfl (fun r _ => expand r), Finset.sum_add_distrib,
+    Finset.sum_sub_distrib, Finset.sum_sub_distrib, h0, h1, h2, h3]
+  linear_combination (adjInd G x c * adjInd G x c') * hαd
+
+/-- The Grover diffusion at a vertex is unitary. -/
+theorem groverKernel_unitary (G : SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    (groverKernel G x)ᴴ * groverKernel G x = 1 := by
+  rw [groverKernel_isHermitian, groverKernel_mul_self]
+
+/-- The **Grover coin of a graph** on the arc space `V × V` (coin register
+first, position second): at position `x` the coin register is reflected through
+the uniform superposition over the neighbours of `x`. -/
+noncomputable def graphGroverCoin (G : SimpleGraph V) [DecidableRel G.Adj] :
+    Matrix (V × V) (V × V) ℂ :=
+  fiberCoin (groverKernel G)
+
+/-- The Grover coin of a graph is unitary, with no hypothesis on `G`. -/
+theorem graphGroverCoin_unitary (G : SimpleGraph V) [DecidableRel G.Adj] :
+    (graphGroverCoin G)ᴴ * graphGroverCoin G = 1 :=
+  fiberCoin_unitary _ (groverKernel_unitary G)
+
+/-- The Grover coin of `G` vanishes between an arc of `G` and a non-arc: the
+walk never leaves the arcs of `G`. -/
+theorem graphGroverCoin_apply_of_not_adj (G : SimpleGraph V) [DecidableRel G.Adj]
+    {c c' x : V} (hc : G.Adj x c) (hc' : ¬ G.Adj x c') :
+    graphGroverCoin G (c, x) (c', x) = 0 := by
+  have hne : c ≠ c' := fun h => hc' (h ▸ hc)
+  simp [graphGroverCoin, fiberCoin, groverKernel, adjInd, hc', hne]
+
+/-- **The Grover walk** of a graph `G` on the arc space `V × V` (coin register
+first, position second): the flip-flop coined walk `U = S · C`, where
+
+* the coin `C := graphGroverCoin G` reflects the coin register at position `x`
+  through the uniform superposition over the neighbours of `x`, and
+* the shift `S := szSwap V` is the flip-flop `|c, x⟩ ↦ |x, c⟩`, which moves the
+  walker along the arc it points at and turns it to face back.
+
+The basis state `|c, x⟩` with `G.Adj x c` is the walker at `x` facing its
+neighbour `c`.  The coin has no matrix element between an arc and a non-arc
+(`graphGroverCoin_apply_of_not_adj`) and the flip-flop maps arcs to arcs, so
+the arcs of `G` span an invariant subspace on which this is the standard Grover
+walk; off the arcs it acts as `−S`.
 
 Reference: Portugal (2018), §6.2; Aharonov–Ambainis–Kempe–Vazirani
 (STOC 2001). -/
 noncomputable def GroverWalk (G : SimpleGraph V) [DecidableRel G.Adj] :
     Matrix (V × V) (V × V) ℂ :=
-  WeightedGraph.szSwap V * coinTensorI (groverCoin V) V
+  WeightedGraph.szSwap V * graphGroverCoin G
 
 /-! ### Unitarity of the coined step
 
@@ -473,11 +605,9 @@ hence unitary (`groverCoin_unitary`).
 
 The two abstract pieces (`coinTensorI_unitary`, `conditionalShift_unitary`)
 cover *general* coined steps `(coin ⊗ I) · S` for any bijective port.  The
-concrete `GroverWalk` defined above does **not** use a `conditionalShift`: it
-uses the **flip-flop** `szSwap V` (`|x,y⟩ ↦ |y,x⟩`), a swap involution
-that is manifestly unitary without any port-bijectivity hypothesis.  Its
-unitarity `GroverWalk_unitary` is therefore unconditional (beyond `Nonempty V`,
-needed only to keep the Grover normalisation `2/|V|` finite). -/
+`GroverWalk` of a graph instead pairs the position-dependent coin
+`graphGroverCoin G` with the **flip-flop** `szSwap V` (`|c,x⟩ ↦ |x,c⟩`), a swap
+involution; its unitarity `GroverWalk_unitary` holds for every graph. -/
 
 omit [DecidableEq C] in
 /-- `(coin ⊗ I)ᴴ · (coin ⊗ I) = (coinᴴ · coin) ⊗ I`: the conjugate-transpose
@@ -656,26 +786,57 @@ theorem groverCoin_unitary (hC : (Fintype.card C : ℂ) ≠ 0) :
     (groverCoin C)ᴴ * groverCoin C = 1 := by
   rw [groverCoin_isHermitian, groverCoin_mul_self hC]
 
-/-- **The Grover walk is unitary**: `Uᴴ · U = 1`.  `GroverWalk = S · C` with
-`S = szSwap V` the flip-flop swap involution (`szSwap_isHermitian`,
-`szSwap_mul_self`) and `C = coinTensorI (groverCoin V) V` the Grover coin-flip,
-unitary by `coinTensorI_unitary (groverCoin_unitary …)`.  Their product is
-unitary: `(SC)ᴴ(SC) = Cᴴ(SᴴS)C = Cᴴ·1·C = CᴴC = 1`.  The `Nonempty V`
-hypothesis keeps the Grover normalisation `2/|V|` well-defined (so the coin is
-a reflection through a *unit* vector); it is the sole non-degeneracy condition.
-This is the unitarity that makes the `grover_search_bound` "success probability
-`≥ ½`" a probability of a normalised state. -/
-theorem GroverWalk_unitary (G : SimpleGraph V) [DecidableRel G.Adj]
-    [Nonempty V] :
+/-- **The Grover walk is unitary**: `Uᴴ · U = 1`.  `GroverWalk G = S · C` with
+`S = szSwap V` the flip-flop involution and `C = graphGroverCoin G` a unitary
+coin, so `(SC)ᴴ(SC) = Cᴴ(SᴴS)C = CᴴC = 1`.  No hypothesis on `G` is needed:
+isolated vertices carry the coin `−I`. -/
+theorem GroverWalk_unitary (G : SimpleGraph V) [DecidableRel G.Adj] :
     (GroverWalk G)ᴴ * GroverWalk G = 1 := by
-  have hcard : (Fintype.card V : ℂ) ≠ 0 := by
-    have : 0 < Fintype.card V := Fintype.card_pos
-    exact_mod_cast this.ne'
   unfold GroverWalk
   rw [Matrix.conjTranspose_mul, Matrix.mul_assoc,
     ← Matrix.mul_assoc (WeightedGraph.szSwap V)ᴴ,
     WeightedGraph.szSwap_isHermitian V, WeightedGraph.szSwap_mul_self V,
-    Matrix.one_mul, coinTensorI_unitary (groverCoin V) (groverCoin_unitary hcard)]
+    Matrix.one_mul, graphGroverCoin_unitary]
+
+/-- The **marking oracle** `R_M`: the phase flip `−1` on arcs whose position
+lies in the marked set `M`, and `+1` elsewhere. -/
+def markOracle (M : Finset V) : Matrix (V × V) (V × V) ℂ :=
+  Matrix.diagonal (fun p => if p.2 ∈ M then -1 else 1)
+
+/-- The marking oracle is a diagonal sign matrix, hence unitary. -/
+theorem markOracle_unitary (M : Finset V) :
+    (markOracle M)ᴴ * markOracle M = 1 := by
+  rw [markOracle, Matrix.diagonal_conjTranspose, Matrix.diagonal_mul_diagonal,
+    ← Matrix.diagonal_one]
+  congr 1
+  funext p
+  simp only [Pi.star_apply]
+  split_ifs <;> simp
+
+omit [Fintype V] in
+/-- With nothing marked the oracle is the identity. -/
+theorem markOracle_empty : markOracle (∅ : Finset V) = 1 := by
+  simp [markOracle]
+
+/-- **One step of Grover-walk search** for a marked set `M`: the oracle `R_M`
+followed by the Grover walk, `U_M = U · R_M`. -/
+noncomputable def markedGroverWalk (G : SimpleGraph V) [DecidableRel G.Adj]
+    (M : Finset V) : Matrix (V × V) (V × V) ℂ :=
+  GroverWalk G * markOracle M
+
+/-- The search step is unitary. -/
+theorem markedGroverWalk_unitary (G : SimpleGraph V) [DecidableRel G.Adj]
+    (M : Finset V) :
+    (markedGroverWalk G M)ᴴ * markedGroverWalk G M = 1 := by
+  unfold markedGroverWalk
+  rw [Matrix.conjTranspose_mul, Matrix.mul_assoc,
+    ← Matrix.mul_assoc (GroverWalk G)ᴴ, GroverWalk_unitary, Matrix.one_mul,
+    markOracle_unitary]
+
+/-- With nothing marked the search step is the plain Grover walk. -/
+theorem markedGroverWalk_empty (G : SimpleGraph V) [DecidableRel G.Adj] :
+    markedGroverWalk G ∅ = GroverWalk G := by
+  rw [markedGroverWalk, markOracle_empty, Matrix.mul_one]
 
 end CoinedWalk
 
@@ -1354,27 +1515,23 @@ theorem dtqw_ctqw_correspondence {V : Type u} [Fintype V] [DecidableEq V]
 
 /-! ## §7 Quantum search via the Grover walk
 
-The seminal Aharonov–Ambainis–Kempe–Vazirani (STOC 2001) bound: on the
-`d`-dimensional grid, the Grover walk solves the search problem in
-`O(√n · log n)` steps; in general, on a graph `G`, the cost is governed by
-the spectral gap of the symmetric random-walk operator and the size of the
-marked set, via the Magniez–Nayak–Roland–Santha framework.  We state the
-abstract bound and its equitable-partition reduction.
+Search for a marked set `M` iterates `markedGroverWalk G M = U · R_M` from the
+uniform arc state.  Aharonov–Ambainis–Kempe–Vazirani (STOC 2001) show that on
+the `d`-dimensional grid this finds a marked vertex in `O(√n · log n)` steps;
+in general the cost is governed by the spectral gap of the random walk and the
+size of the marked set (Magniez–Nayak–Roland–Santha, STOC 2007).  This section
+records the initial state and the equitable-partition reduction.
 -/
 
 /-- The **uniform arc state** `|s⟩ = n^{-1}·𝟙` on the doubled space `V × V` (with
-`n = card V`): the flat superposition over all `n²` arcs, the canonical AAKV
-quantum-search initial state.  It is a unit vector
-(`uniformArcState_unit`), and it is **not** a "spike" that already concentrates on
-the marked set — starting from it and reaching marked-block probability `≥ 1/2`
-is a real dynamical statement, not a trivial choice of `ψ`. -/
+`n = card V`): the flat superposition over all `n²` basis states, the initial
+state of walk search.  It is a unit vector (`uniformArcState_unit`). -/
 noncomputable def uniformArcState (V : Type u) [Fintype V] [DecidableEq V] :
     (V × V) → ℂ :=
   fun _ => ((Fintype.card V : ℝ) : ℂ)⁻¹
 
-/-- The uniform arc state is a unit vector: `∑_p ‖|s⟩_p‖² = 1`.  (`n²` arcs, each
-of squared modulus `n⁻²`.)  This is what rules out the degenerate "already-marked
-spike" reading of the search bound. -/
+/-- The uniform arc state is a unit vector: `∑_p ‖|s⟩_p‖² = 1` (`n²` entries,
+each of squared modulus `n⁻²`). -/
 theorem uniformArcState_unit {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V] :
     ∑ p : V × V, ‖uniformArcState V p‖ ^ 2 = 1 := by
   have hn : (0 : ℝ) < Fintype.card V := by exact_mod_cast Fintype.card_pos
@@ -1386,73 +1543,6 @@ theorem uniformArcState_unit {V : Type u} [Fintype V] [DecidableEq V] [Nonempty 
     Fintype.card_prod, nsmul_eq_mul]
   push_cast
   field_simp
-
-/-- **AAKV / MNRS quantum-search interface (local, content-bearing typeclass).**
-The analytic theorem of Aharonov–Ambainis–Kempe–Vazirani (STOC 2001),
-sharpened by Magniez–Nayak–Roland–Santha (STOC 2007): on a graph `G` with a
-nonempty marked set `M`, the Grover walk, **started from the fixed uniform arc
-state** `|s⟩` (`uniformArcState`), reaches **marked-block success probability**
-`≥ 1/2` after a number of steps `T` bounded by `⌈√(n/|M|)⌉ · ⌈log n + 1⌉`
-(the AAKV `O(√(n/|M|))` hitting time, with the standard `log` factor).
-
-The shape of the statement matters: the only existential is the *bounded* step
-count `T`; the initial state is the **fixed** flat superposition (a free `ψ`
-could be set to a marked spike), and the conclusion is a
-*probability* `∑_{p.1 ∈ M} ‖(U^T|s⟩)_p‖² ≥ 1/2` — the sum of marked-block
-squared amplitudes, the literal success probability of measuring a marked
-vertex.  It is a probability of a normalised state: `GroverWalk G` is a
-**unitary** operator (`GroverWalk_unitary`), so `U^T|s⟩` is a unit vector
-(`|s⟩` is, by `uniformArcState_unit`) and `∑_{p.1∈M}‖·‖² ≤ 1`.  A graph that
-is too sparse/disconnected for amplitude amplification to reach `1/2` simply
-lacks the instance; the typeclass carries the analytic hypothesis-bundle
-(connectivity + spectral gap + marked fraction) under which AAKV/MNRS prove
-the bound.
-
-This is a **local** interface (kept here, not in the shared
-`LiteratureInterfaces.lean`) because it is specific to this file's `GroverWalk`
-and `uniformArcState` encodings.  Supplying an instance — once the AAKV analysis
-is formalized — discharges `grover_search_bound` with no further edits.
-
-Reference: Aharonov, Ambainis, Kempe, Vazirani, "Quantum walks on graphs",
-STOC 2001 (arXiv:quant-ph/0012090); Magniez, Nayak, Roland, Santha, "Search via
-quantum walk", STOC 2007 (arXiv:quant-ph/0608026). -/
-class AAKVSearchBound {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] (M : Finset V) : Prop where
-  /-- Bounded `T` exists with marked-block success probability `≥ 1/2` from the
-  uniform start. -/
-  hitting :
-    ∃ T : ℕ,
-      T ≤ Nat.ceil (Real.sqrt ((Fintype.card V : ℝ) / (M.card : ℝ))) *
-          Nat.ceil (Real.log (Fintype.card V : ℝ) + 1) ∧
-      (∑ p ∈ Finset.univ.filter (fun p : V × V => p.1 ∈ M),
-          ‖((GroverWalk G ^ T).mulVec (uniformArcState V)) p‖ ^ 2) ≥ (1 / 2 : ℝ)
-
-/-- **Grover-walk search bound (AAKV 2001), conditional form.**  On a
-graph `G` with a nonempty marked set `M`, *under the AAKV/MNRS analytic
-hypothesis-bundle* (carried by the local typeclass `AAKVSearchBound`), the Grover
-walk **started from the fixed uniform arc state** locates a marked vertex with
-success probability `≥ 1/2` in `T = O(√(n/|M|)·log n)` steps.
-
-The fixed start is essential: with a *free* existential initial state `ψ`
-(a marked spike) and a bare amplitude sum, the claim would be trivially true
-with `T = 0`.  Here the start is the flat superposition `uniformArcState`
-(a unit vector, `uniformArcState_unit`), the bounded `T` is the only
-existential, and the conclusion is the literal *success probability*
-`∑_{p.1 ∈ M} ‖(U^T|s⟩)_p‖² ≥ 1/2`.  The deep analytic content lives in the
-named `AAKVSearchBound` instance; this theorem is its conditional consequence.
-
-Reference: Aharonov, Ambainis, Kempe, Vazirani, STOC 2001
-(arXiv:quant-ph/0012090); Magniez, Nayak, Roland, Santha, STOC 2007
-(arXiv:quant-ph/0608026). -/
-theorem grover_search_bound {V : Type u} [Fintype V] [DecidableEq V]
-    (G : SimpleGraph V) [DecidableRel G.Adj] (M : Finset V) (_hM : M.Nonempty)
-    [AAKVSearchBound G M] :
-    ∃ T : ℕ,
-      T ≤ Nat.ceil (Real.sqrt ((Fintype.card V : ℝ) / (M.card : ℝ))) *
-          Nat.ceil (Real.log (Fintype.card V : ℝ) + 1) ∧
-      (∑ p ∈ Finset.univ.filter (fun p : V × V => p.1 ∈ M),
-          ‖((GroverWalk G ^ T).mulVec (uniformArcState V)) p‖ ^ 2) ≥ (1 / 2 : ℝ) :=
-  AAKVSearchBound.hitting
 
 /-- **Equitable-partition reduction for Grover search.**  If `M` is a union
 of cells of an equitable partition `P`, then Grover search on `G` reduces
@@ -1543,7 +1633,6 @@ The DTQW story in Graphplay tracks the CTQW story file-for-file:
 * `IsDTQW_UniformMixing` mirrors `IsUniformMixing` (`Mixing.lean`);
 * `dtqw_equitable_lift` mirrors `cellUniformSubspace_invariant`
   (`Equitable.lean`);
-* `grover_search_bound` mirrors `IsOptimalSearch` (`Search.lean`).
 
 The two bridges `dtqw_ctqw_correspondence` (Trotter) and
 `szegedy_ctqw_limit` (continuous limit) record the formal sense in which

@@ -227,10 +227,11 @@ entries, not on block shape. -/
 theorem cubeBroken_not_equitable : isEquitable? cubeBrokenA cubeCell = false := by
   decide +kernel
 
-set_option backward.isDefEq.respectTransparency false in
 /-- `Q₃` as a `WeightedGraph` (symmetry and looplessness by `decide`). -/
 def cubeGraph : WeightedGraph (Fin 8) :=
-  ratWeightedGraph cubeA (by decide +kernel) (by decide +kernel)
+  ratWeightedGraph cubeA
+    (by intro i j; fin_cases i <;> fin_cases j <;> rfl)
+    (by intro i; fin_cases i <;> rfl)
 
 /-- The certified equitable partition of the cube: the checker verdict
 transported into the spectral theory. -/

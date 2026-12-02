@@ -1,5 +1,5 @@
 /-
-# Graphplay/Dowsing/ChiralGraphon.lean — chiral graphons
+# Graphplay/Frontier/ChiralGraphon.lean — chiral graphons
 
 This file fills the gap between the Tower-3 chiral / magnetic signing of a
 finite weighted graph (`Graphplay.Chiral.lean`, the Levine–Mesapam–Mustico–
@@ -629,7 +629,6 @@ theorem chiralGraphonMixing_iff_quotientChiralMixing [IsFiniteMeasure μ]
     funext a b; exact signedBy_liftPartition_symmQuotient P s hτ a b
   rw [heq]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- `NormedSpace.exp` is continuous on `Matrix I I ℂ` with its (entrywise)
 topology: the scoped `linfty` operator-norm instances make `Matrix I I ℂ` a
 Banach algebra whose norm topology is definitionally the entrywise one, so
@@ -637,7 +636,6 @@ Banach algebra whose norm topology is definitionally the entrywise one, so
 theorem matrixExp_continuous : Continuous (NormedSpace.exp : Matrix I I ℂ → Matrix I I ℂ) :=
   open scoped Matrix.Norms.Operator in NormedSpace.exp_continuous
 
-set_option backward.isDefEq.respectTransparency false in
 /-- **Existence of a *time-optimal* chiral phasing on the quotient.**
 
 The feasibility hypothesis `hfeas` is necessary: unconditional existence of a

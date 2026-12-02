@@ -91,11 +91,12 @@ and compact-operator approximation (`kernelIntegralCLM_isCompactOperator`).
   `Ω(r)` classical, independent of host size.
 
 **Operator systems, quantum information, and decoherence-free dark subspaces.**
-- `OperatorSystem` proves **Choi's theorem (`instChoiTheorem`)** and
-  **Stinespring's dilation theorem (`instStinespringDilation`)** unconditionally
+- `OperatorSystem` proves **Choi's theorem
+  (`isCompletelyPositive_iff_choi_posSemidef`)** and **Stinespring's dilation
+  theorem (`UCPMap.stinespring_dilation`)** unconditionally
   via explicit spectral Kraus factorization (`kraus_of_choi_posSemidef`);
-  `LiteratureInterfaces` proves **Tsirelson's `2√2` bound and two-qubit Bell
-  tightness** unconditionally; `QuantumCSP` proves
+  `QuantumCSP` proves **Tsirelson's `2√2` bound and two-qubit Bell
+  tightness** unconditionally, the CHSH classical/quantum separation, and
   `QuantumValue_le_CommutingOperatorValue`; and `LovaszTheta` proves equitable
   quotient monotonicity (`lovaszTheta_via_equitable_partition`).
 - `Information/EquitableEntanglementDFS` develops `physlib`-compatible partial

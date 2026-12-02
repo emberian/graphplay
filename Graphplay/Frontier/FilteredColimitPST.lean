@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.FilteredColimitPST
+# Graphplay.Frontier.FilteredColimitPST
 
 **Generalized filtered-colimit PST.**
 
@@ -102,7 +102,7 @@ universe u v w
 
 namespace Graphplay
 
-namespace Dowsing
+namespace Frontier
 
 namespace FilteredColimitPST
 
@@ -1285,7 +1285,7 @@ theorem failure_mode_incoherent_times
 
 /-! ## 6. Chiral filtered colimit
 
-Combining `Graphplay.Chiral` ( / `Graphplay.Dowsing.ChiralBundlePST`) with
+Combining `Graphplay.Chiral` ( / `Graphplay.Frontier.ChiralBundlePST`) with
 the present filtered-colimit setup yields the *chiral filtered colimit*
 statement: a consistent partition sequence whose finite stages carry
 **chiral signings** (in the sense of `ChiralSigning`) that are themselves
@@ -1536,7 +1536,7 @@ finite-PST predicate (the same mechanism as the forward direction). -/
 
 end FilteredColimitPST
 
-end Dowsing
+end Frontier
 
 end Graphplay
 

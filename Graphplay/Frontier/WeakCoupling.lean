@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.WeakCoupling
+# Graphplay.Frontier.WeakCoupling
 
 **Feshbach–Schur weak-coupling perfect state transfer (arXiv:2512.08141).**
 
@@ -66,7 +66,7 @@ open NormedSpace
 universe u v w
 
 namespace Graphplay
-namespace Dowsing
+namespace Frontier
 
 variable {S : Type u} {E : Type v}
 variable [Fintype S] [DecidableEq S] [Fintype E] [DecidableEq E]
@@ -348,61 +348,6 @@ def TRexResonance (H_S : WeightedGraph S) (u v : S) (lam : ℝ) : Prop :=
   lam ∈ Set.range H_S.herm.eigenvalues ∧
     lam ∈ eigenSupport H_S u ∧ lam ∈ eigenSupport H_S v
 
-/-- **Cited interface: the Feshbach–Schur / T-rex weak-coupling PST theorem**
-(arXiv:2512.08141, main theorem).
-
-The field is the *verbatim* statement, so any instance must genuinely prove it
-— there is no degenerate witness.  The proof it demands is the resolvent
-(Feshbach–Schur) expansion:
-
-* the Schur-complement identity expresses the `(inl u, inl v)`-amplitude of
-  `exp(-iτ H(γ))` through the effective subsystem propagator built from
-  `feshbachMap`;
-* γ-cospectrality (`GammaCospectral`) keeps the effective subsystem pair
-  strongly cospectral to all orders in `γ`;
-* the resonance condition (`TRexResonance`) makes the resonant
-  environment-resolvent denominator `(z − lam)` saturate the modulus to `1` at
-  the resonant time, despite the `O(γ²)` self-energy.
-
-**Non-vacuity.**  The framework is anchored by the machine-checked decoupled
-limit `tRex_isPST_iff_bare_at_zero` below (the `γ = 0` block-diagonal case is
-fully proven, so the coupled-system PST predicate is genuinely about the T-rex
-construction, not a hollow wrapper), and each hypothesis is individually
-realizable (`gammaCospectral_of_cospectral_zero`; strong cospectrality and the
-resonance condition hold e.g. for `K₂` endpoints). -/
-class TRexWeakCouplingPST : Prop where
-  /-- Verbatim main theorem of arXiv:2512.08141. -/
-  weakCoupling_isPST :
-    ∀ {S' : Type u} [Fintype S'] [DecidableEq S']
-      (H_S : WeightedGraph S') (u v : S'), u ≠ v →
-      ∀ γ : ℝ, γ ≠ 0 →
-      ∀ lam : ℝ,
-      GammaCospectral (tRex H_S u v γ) u v →
-      IsStronglyCospectral H_S u v →
-      TRexResonance H_S u v lam →
-      ∃ τ : ℝ, IsPST (tRex H_S u v γ).toWeightedGraph (Sum.inl u) (Sum.inl v) τ
-
-/-- **Weak-coupling perfect state transfer (Feshbach–Schur / T-rex,
-arXiv:2512.08141), conditioned on the cited interface.**
-
-Let `H_S` be a subsystem with a γ-cospectral endpoint pair `u, v` that is
-strongly cospectral for the bare subsystem, and suppose the T-rex resonator is
-tuned to resonance with a subsystem eigenvalue `lam` in their joint eigenvalue
-support.  Then for the T-rex coupled system `tRex H_S u v γ` at nonzero
-coupling `γ`, there is a time `τ` at which perfect state transfer occurs
-between the two endpoints (embedded as `Sum.inl u`, `Sum.inl v` in the coupled
-carrier `S ⊕ Unit`).  Discharged from `TRexWeakCouplingPST`, whose field is the
-verbatim resolvent-expansion theorem. -/
-theorem tRex_weakCoupling_isPST [TRexWeakCouplingPST.{u}]
-    (H_S : WeightedGraph S) (u v : S) (huv : u ≠ v) (γ : ℝ) (hγ : γ ≠ 0)
-    (lam : ℝ)
-    (hcosp : GammaCospectral (tRex H_S u v γ) u v)
-    (hsc : IsStronglyCospectral H_S u v)
-    (hres : TRexResonance H_S u v lam) :
-    ∃ τ : ℝ, IsPST (tRex H_S u v γ).toWeightedGraph
-      (Sum.inl u) (Sum.inl v) τ :=
-  TRexWeakCouplingPST.weakCoupling_isPST H_S u v huv γ hγ lam hcosp hsc hres
-
 section BlockExp
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -532,5 +477,5 @@ theorem fullHam_no_cross_edges_at_zero (C : CoupledSystem S E) (h : C.gamma = 0)
   rw [Matrix.fromBlocks_apply₁₂, Matrix.fromBlocks_apply₂₁, h]
   simp
 
-end Dowsing
+end Frontier
 end Graphplay

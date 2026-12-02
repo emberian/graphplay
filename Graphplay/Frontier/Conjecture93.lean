@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.Conjecture93
+# Graphplay.Frontier.Conjecture93
 
 **Conjecture 9.3 of `quasi_infinite_adjoint_v2`.**
 

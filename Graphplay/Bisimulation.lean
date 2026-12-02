@@ -1,5 +1,5 @@
 /-
-Graphplay/Tower8.lean
+Graphplay/Bisimulation.lean
 
 Tower 8 — the equitable-partition-as-bisimulation bridge.
 
@@ -85,7 +85,7 @@ import Mathlib.Combinatorics.SimpleGraph.Basic
 universe u v w
 
 namespace Graphplay
-namespace Tower8
+namespace Bisimulation
 
 /-! ## 1. The abstract bisimulation / observational-quotient interface.
 
@@ -230,11 +230,11 @@ We exhibit two coalgebras and the quotient morphism between them, and prove that
 The point of the realization is `equitable_isBisim`: the cell-equality relation
 is a bisimulation, with a proof that is *literally* the equitable condition. -/
 
-end Tower8
+end Bisimulation
 
 namespace EquitablePartition
 
-open Tower8 Tower8.TransitionCoalg
+open Bisimulation Bisimulation.TransitionCoalg
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
   {G : WeightedGraph V}
@@ -328,7 +328,7 @@ theorem cells_isObsQuotient (P : Graphplay.EquitablePartition G I) :
 
 end EquitablePartition
 
-namespace Tower8
+namespace Bisimulation
 
 /-! ## 3. The safety-preservation keystone (mirror of `stepComplete_preserves`).
 
@@ -408,11 +408,11 @@ theorem obs_property_lift
 
 end TransitionCoalg
 
-end Tower8
+end Bisimulation
 
 namespace EquitablePartition
 
-open Tower8 Tower8.TransitionCoalg
+open Bisimulation Bisimulation.TransitionCoalg
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
   {G : WeightedGraph V}
@@ -453,7 +453,7 @@ theorem cellUniformPST_iff_quotientPST_bridge
 
 end EquitablePartition
 
-namespace Tower8
+namespace Bisimulation
 
 /-! ## 5. The coarsest-equitable = coarsest-bisimulation theorem.
 
@@ -473,7 +473,7 @@ for why the *unconditioned* "every bisimulation refines
 WL" is false here (the vertex coalgebra's identity successor leaves an abstract
 bisimulation with only the one-round `obs_eq` constraint). -/
 
-open Tower8.TransitionCoalg in
+open Bisimulation.TransitionCoalg in
 /-- **Coarsest equitable = coarsest bisimulation (Paige–Tarjan = 1-WL).**
 
 For a finite simple graph `G`, view it through any equitable partition `P` of
@@ -500,7 +500,7 @@ theorem bisim_refines_wlStable
   -- equal `P`-cell ⇒ equal WL colour.  This *is* the refinement.
   exact Graphplay.WL.wlRefine_coarsestEquitable G P x y h
 
-open Tower8.TransitionCoalg in
+open Bisimulation.TransitionCoalg in
 /-- **The WL-stable colouring is itself a bisimulation (coarsest-ness, other
 direction).**
 
@@ -532,7 +532,7 @@ theorem wlStable_isBisim
   refine ⟨_, inferInstance, inferInstance, P, hcells, ?_⟩
   exact P.equitable_isBisim
 
-open Tower8.TransitionCoalg in
+open Bisimulation.TransitionCoalg in
 /-- **Coarsest-equitable is coarsest-bisimulation (Paige–Tarjan = 1-WL),
 relational-coarsest-partition form.**
 
@@ -627,5 +627,5 @@ which holds for the cell-equality bisimulation and every finer one.
 emergent-causality readings — not classical equitable-partition theorems.
 -/
 
-end Tower8
+end Bisimulation
 end Graphplay

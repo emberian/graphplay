@@ -84,7 +84,6 @@ import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.Bundle
 import Graphplay.PST
-import Graphplay.LiteratureInterfaces
 
 open scoped Matrix TensorProduct
 open NormedSpace
@@ -506,7 +505,6 @@ theorem NParticleAdjacency_boson_isHermitian
     push Not at huv
     rw [dite_eq_right (by simp [huv]), dite_eq_right (by simp [huv]), star_zero]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The N-particle adjacency is Hermitian for all statistics.  This is the
 hop-symmetry of the second-quantized hopping operator.
 
@@ -523,11 +521,10 @@ theorem NParticleAdjacency_isHermitian
   cases s with
   | Boson => exact NParticleAdjacency_boson_isHermitian G N
   | Distinguishable =>
-    -- `M x y = ∑_k [∀ i≠k, x i = y i] G.adj (x k) (y k)`: term-symmetric.
+    classical
+    dsimp only [NParticleAdjacency]
     refine Matrix.IsHermitian.ext ?_
     intro x y
-    show star (∑ k : Fin N, if (∀ i ≠ k, y i = x i) then G.adj (y k) (x k) else 0)
-        = ∑ k : Fin N, if (∀ i ≠ k, x i = y i) then G.adj (x k) (y k) else 0
     rw [star_sum]
     refine Finset.sum_congr rfl (fun k _ => ?_)
     by_cases h : ∀ i ≠ k, x i = y i
@@ -537,12 +534,10 @@ theorem NParticleAdjacency_isHermitian
         intro hc; exact h (fun i hi => (hc i hi).symm)
       rw [ite_eq_right h, ite_eq_right h', star_zero]
   | HardCore =>
+    classical
+    dsimp only [NParticleAdjacency]
     refine Matrix.IsHermitian.ext ?_
     intro x y
-    show star (∑ k : Fin N, if (∀ i ≠ k, y.val i = x.val i) then
-                G.adj (y.val k) (x.val k) else 0)
-        = ∑ k : Fin N, if (∀ i ≠ k, x.val i = y.val i) then
-                G.adj (x.val k) (y.val k) else 0
     rw [star_sum]
     refine Finset.sum_congr rfl (fun k _ => ?_)
     by_cases h : ∀ i ≠ k, x.val i = y.val i
@@ -718,7 +713,6 @@ theorem NParticleAdjacency_isHermitian
     · push Not at huv
       rw [dite_eq_right (by simp [huv]), dite_eq_right (by simp [huv]), star_zero]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- **The N-particle adjacency has zero diagonal for all statistics.**  The
 hopping operator only connects *distinct* configurations: for the matrix-indexed
 (distinguishable / hard-core) statistics the diagonal is a sum of loopless
@@ -732,12 +726,13 @@ theorem NParticleAdjacency_diag_zero
     (NParticleAdjacency G N s).2 x x = 0 := by
   cases s with
   | Distinguishable =>
-    show (∑ k : Fin N, if (∀ i ≠ k, x i = x i) then G.adj (x k) (x k) else 0) = 0
+    classical
+    dsimp only [NParticleAdjacency] at x ⊢
     refine Finset.sum_eq_zero (fun k _ => ?_)
     rw [ite_eq_left (fun _ _ => rfl), G.loopless]
   | HardCore =>
-    show (∑ k : Fin N, if (∀ i ≠ k, x.val i = x.val i) then
-            G.adj (x.val k) (x.val k) else 0) = 0
+    classical
+    dsimp only [NParticleAdjacency] at x ⊢
     refine Finset.sum_eq_zero (fun k _ => ?_)
     rw [ite_eq_left (fun _ _ => rfl), G.loopless]
   | Boson =>
@@ -1695,52 +1690,41 @@ theorem exp_slotEmbed {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
   rw [hterm] at hMφ
   exact (hMφ.unique hSk).symm
 
-set_option backward.isDefEq.respectTransparency false in
-/-- The distinguishable `N`-particle adjacency is the Kronecker sum of the
-single-particle adjacency over the `N` slots: `H_N = ∑_k slotEmbed k G.adj`. -/
 theorem nparticleAdjacency_distinguishable_eq_slotSum
     {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ} (G : WeightedGraph V) :
     (NParticleAdjacency G N .Distinguishable).2 = ∑ k : Fin N, slotEmbed k G.adj := by
+  classical
+  dsimp only [NParticleAdjacency]
   ext x y
   rw [Matrix.sum_apply]
-  show (∑ k : Fin N, if (∀ i ≠ k, x i = y i) then G.adj (x k) (y k) else 0)
-      = ∑ k : Fin N, slotEmbed k G.adj x y
   exact Finset.sum_congr rfl (fun k _ => (slotEmbed_apply k G.adj x y).symm)
 
-set_option backward.isDefEq.respectTransparency false in
-/-- **Distinguishable propagator tensor-power factorization (Childs–Gosset–Webb).**
-The `N`-distinguishable-particle propagator entry is the product of the
-single-particle propagator entries over the slots:
-
-  `⟨y| exp(-iτ H_N) |x⟩ = ∏_k ⟨y_k| exp(-iτ A) |x_k⟩ = ∏_k U(τ)_{x_k, y_k}`.
-
-This is the operator identity `exp(-iτ ⊕_k A) = ⊗_k exp(-iτ A)`, proven via the
-commuting slot decomposition (`nparticleAdjacency_distinguishable_eq_slotSum`,
-`slotEmbed_commute`), `Matrix.exp_sum_of_commute`, `exp_slotEmbed`, and the
-commuting-product entry formula `noncommProd_slotEmbed_apply`.  It is the engine
-of the multiparticle PST and mixing lifts below. -/
 theorem manyBodyEvolve_distinguishable_apply
     {V : Type u} [Fintype V] [DecidableEq V] {N : ℕ}
     (G : WeightedGraph V) (τ : ℝ) (x y : Fin N → V) :
     manyBodyEvolve G N .Distinguishable τ x y
       = ∏ k : Fin N, (G.evolve τ) (x k) (y k) := by
-  show (NormedSpace.exp (-(Complex.I * (τ:ℂ)) • (NParticleAdjacency G N .Distinguishable).2)) x y
-      = ∏ k : Fin N, (G.evolve τ) (x k) (y k)
+  classical
+  dsimp only [manyBodyEvolve, NParticleAdjacency]
   obtain ⟨M, hMdef⟩ : ∃ M : Matrix V V ℂ, M = -(Complex.I * (τ:ℂ)) • G.adj := ⟨_, rfl⟩
-  have hsum : -(Complex.I * (τ:ℂ)) • (NParticleAdjacency G N .Distinguishable).2
+  let H₀ : Matrix (Fin N → V) (Fin N → V) ℂ :=
+    fun x' y' => ∑ k : Fin N, if (∀ i ≠ k, x' i = y' i) then G.adj (x' k) (y' k) else 0
+  change NormedSpace.exp (-(Complex.I * (τ:ℂ)) • H₀) x y
+      = ∏ k : Fin N, (G.evolve τ) (x k) (y k)
+  have hsum : -(Complex.I * (τ:ℂ)) • H₀
       = ∑ k ∈ (Finset.univ : Finset (Fin N)), slotEmbed k M := by
     ext x' y'
-    rw [Matrix.smul_apply, nparticleAdjacency_distinguishable_eq_slotSum, Matrix.sum_apply,
-        Matrix.sum_apply, Finset.smul_sum]
+    rw [Matrix.smul_apply, Matrix.sum_apply, Finset.smul_sum]
     refine Finset.sum_congr rfl (fun k _ => ?_)
-    rw [hMdef, map_smul, Matrix.smul_apply]
-  rw [hsum]
-  show NormedSpace.exp (∑ k ∈ (Finset.univ : Finset (Fin N)), slotEmbed k M) x y
-      = ∏ k : Fin N, (G.evolve τ) (x k) (y k)
-  rw [Matrix.exp_sum_of_commute (Finset.univ : Finset (Fin N)) (fun k => slotEmbed k M)
+    rw [hMdef, map_smul, Matrix.smul_apply, ← slotEmbed_apply k G.adj x' y']
+  rw [hsum, Matrix.exp_sum_of_commute (Finset.univ : Finset (Fin N)) (fun k => slotEmbed k M)
         (slotComm M Finset.univ)]
-  simp only [exp_slotEmbed]
-  rw [noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
+  have hprod : (Finset.univ : Finset (Fin N)).noncommProd (fun i => NormedSpace.exp (slotEmbed i M))
+      (fun _ hi _ hj _ => ((slotComm M Finset.univ).forall₂ hi hj).exp)
+      = (Finset.univ : Finset (Fin N)).noncommProd (fun i => slotEmbed i (NormedSpace.exp M))
+          (slotComm (NormedSpace.exp M) Finset.univ) :=
+    Finset.noncommProd_congr rfl (fun k _ => exp_slotEmbed k M) _
+  rw [hprod, noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
       ite_eq_left (by intro i hi; exact absurd (Finset.mem_univ i) hi)]
   refine Finset.prod_congr rfl (fun k _ => ?_)
   rw [show (NormedSpace.exp M : Matrix V V ℂ) = G.evolve τ from by rw [hMdef]; rfl]
@@ -1786,7 +1770,6 @@ noncomputable def IsManyBodyUniformMixing
     ‖manyBodyEvolve G N s τ u v‖ ^ 2
       = 1 / (Fintype.card (NParticleIndex G N s) : ℝ)
 
-set_option backward.isDefEq.respectTransparency false in
 /-- **Many-body mixing lifting (distinguishable statistics,
 Childs–Gosset–Webb).**  If the *single-particle* CTQW on `G` is uniformly mixing
 at time `τ` — every propagator amplitude has modulus `1/√|V|`, i.e.
@@ -1806,12 +1789,14 @@ theorem manyBodyMixing_lift
     (hMix : ∀ a b : V, ‖G.evolve τ a b‖ ^ 2 = 1 / (Fintype.card V : ℝ)) :
     IsManyBodyUniformMixing G N .Distinguishable τ := by
   intro u v
-  -- Factor the many-body amplitude as the product of single-particle amplitudes,
-  -- square the modulus, and collapse the constant product over the `N` slots.
+  let u' : Fin N → V := u
+  let v' : Fin N → V := v
+  change ‖manyBodyEvolve G N .Distinguishable τ u' v'‖ ^ 2
+    = 1 / (Fintype.card (NParticleIndex G N .Distinguishable) : ℝ)
   rw [manyBodyEvolve_distinguishable_apply, norm_prod, ← Finset.prod_pow]
-  rw [show (fun k : Fin N => ‖G.evolve τ (u k) (v k)‖ ^ 2)
+  rw [show (fun k : Fin N => ‖G.evolve τ (u' k) (v' k)‖ ^ 2)
         = (fun _ : Fin N => 1 / (Fintype.card V : ℝ))
-      from funext (fun k => hMix (u k) (v k))]
+      from funext (fun k => hMix (u' k) (v' k))]
   rw [Finset.prod_const, Finset.card_univ, Fintype.card_fin]
   -- `(1/|V|)^N = 1 / |Fin N → V| = 1 / |NParticleIndex G N .Distinguishable|`.
   have hcard : Fintype.card (NParticleIndex G N .Distinguishable)
@@ -2148,47 +2133,6 @@ theorem stringUnitary_conj_eq_xyHamiltonian
   unfold JordanWigner.stringUnitary xyHamiltonian
   rw [Matrix.mul_diagonal, Matrix.diagonal_mul]
   rfl
-
-/-- **The Jordan–Wigner intertwiner instance (Lieb–Schultz–Mattis).**
-
-Supplies the `JordanWignerIntertwiner` interface with **fixed,
-concrete functions of the path data**:
-
-* `epsilon B := JordanWigner.stringSign` — the `±1` Z-string parity
-  `ε(b) = (−1)^{(order of b)}` (`epsilon_sq`/`epsilon_real` are the proven
-  `stringSign_sq`/`star_stringSign`);
-* `U_JW B := JordanWigner.stringUnitary B = diagonal stringSign` (so
-  `U_JW_eq_diagonal` is `rfl`) — a *non-central* unitary, **not** `1`;
-* `H_XY B Hhc := JordanWigner.xyDressing Hhc` — the XY image written down by the
-  explicit **entrywise dressing** `ε(a)·Hhc(a,b)·ε(b)` (so `H_XY_apply` is `rfl`),
-  an independent operator that is *not* the tautological conjugation product
-  (that it equals `U · Hhc · star U` is the separate theorem
-  `stringUnitary_conj_eq_xyDressing`, not a definitional alias).
-
-The intertwining `U · Hhc = (xyDressing Hhc) · U` is the matrix identity
-`stringUnitary_intertwine` (entrywise `ε(a)·Hhc(a,b)`, using `ε(b)² = 1`).  The
-`string_noncentral` field is the non-degeneracy witness
-`stringUnitary_noncentral` on `B := Fin 2` (the Z-string fails to commute with a
-sign-opposite hop), ruling out `U_JW = 1`.  Discharges
-`Graphplay.ManyBody.hardCore_eq_XY_oneDim` unconditionally. -/
-noncomputable instance instJordanWignerIntertwiner :
-    Graphplay.LiteratureInterfaces.JordanWignerIntertwiner where
-  epsilon {B} _ _ := JordanWigner.stringSign
-  U_JW {B} _ _ := JordanWigner.stringUnitary B
-  H_XY {B} _ _ := JordanWigner.xyDressing
-  epsilon_sq {B} _ _ := JordanWigner.stringSign_sq
-  epsilon_real {B} _ _ := JordanWigner.star_stringSign
-  U_JW_eq_diagonal {B} _ _ := rfl
-  U_JW_unitary_left {B} _ _ := JordanWigner.stringUnitary_isUnitary_left B
-  U_JW_unitary_right {B} _ _ := JordanWigner.stringUnitary_isUnitary_right B
-  H_XY_apply {B} _ _ := fun _ _ _ => rfl
-  jordanWigner_image {B} _ _ := JordanWigner.stringUnitary_intertwine
-  string_noncentral :=
-    -- the non-centrality witness on `Fin 2`: the Z-string fails to
-    -- commute with the elementary sign-opposite hop, so `U_JW ≠ 1`.
-    ⟨Fin 2, inferInstance, inferInstance,
-      JordanWigner.stringHop (Fin 2) (by simp),
-      JordanWigner.stringUnitary_noncentral (Fin 2) (by simp)⟩
 
 /-- **Jordan-Wigner equivalence (one-dimensional).**  On a path graph `P_n`,
 the hard-core boson model with nearest-neighbour hopping `G` is unitarily

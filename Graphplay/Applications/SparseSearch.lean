@@ -78,7 +78,6 @@ import Graphplay.StdLib.Hypercube
 import Graphplay.Search
 import Graphplay.Search.CNO
 import Graphplay.Equitable
-import Graphplay.LiteratureInterfaces
 import Mathlib.Data.Nat.Log
 import Mathlib.Data.Nat.Bitwise
 import Mathlib.Data.ZMod.Basic
@@ -1007,28 +1006,6 @@ route — strongly-regular graphs (Janmark–Meyer–Wong), Johnson graphs,
 `d`-dimensional lattices `d > 4`.  We record the strongly-regular case as an honest
 frontier interface. -/
 
-/-- **Strongly-regular search advantage (frontier, explicit literature interface).**  A
-strongly-regular graph (here abstracted as a `d`-regular host with uniform
-principal eigenvector and a spectral ratio `< 1`) supports optimal CTQW search by
-the CNO criterion — the same equitable-quotient mechanism as the hypercube.
-
-Reference: Janmark–Meyer–Wong, *Global symmetry is unnecessary for fast quantum
-search* (PRL 2014), arXiv:1403.2228.  Conditioned on the CNO dynamical core
-(`optimal_search_of_spectral_ratio_lt_one`). -/
-theorem strongly_regular_sparse_search
-    {V : Type*} [Fintype V] [DecidableEq V] [Graphplay.CNOOptimalSearch V]
-    (G : WeightedGraph V) (w p : V) (deg : ℂ)
-    (hne : Nonempty V)
-    (hreg : G.isRegular deg)
-    (huniform : ∀ x : V,
-      (G.herm.eigenvectorBasis p : V → ℂ) x = (1 : ℂ) / Real.sqrt (Fintype.card V))
-    (hp : 0 < |G.herm.eigenvalues p|)
-    (hratio : CNOSpectralRatio G p < 1) :
-    IsOptimalCTQWSearch G w :=
-  -- Delegates to the CNO criterion; conditioned on the spectral-timing interface
-  -- (`-- BLOCKED: needs CNO spectral-ratio timing`).
-  optimal_search_of_spectral_ratio_lt_one G w p deg hne hreg huniform hp hratio
-
 /-! ## The d-dimensional periodic lattice `Z_L^d` — the buildable-but-(usually)-non-advantageous host.
 
 We now add the *other* canonical buildable search host: the **`d`-dimensional
@@ -1386,40 +1363,9 @@ deep analytic content is the infrared convergence of the lattice Green's functio
 Hamiltonian has a constant spectral gap (the CNO ratio condition) and CG search is
 optimal; at and below it the gap closes and the amplitude saturates below `O(1)`.
 
-We do not assert an unproved per-instance biconditional.  Instead we state the genuine
-**deduction skeleton** honestly: the threshold `d > 4` follows from the two
-physical equivalences — (i) search-optimality ⇔ IR convergence and (ii) IR
-convergence ⇔ `d > 4` — supplied by the literature interface
-`Graphplay.LiteratureInterfaces.ChildsGoldstoneLatticeSearch` (a named, *open*
-carrier of the deep Green's-function analysis).  The proof is the axiom-clean
-chaining of those equivalences; the open analytic content lives entirely in the
-two supplied hypotheses + the (undischarged) typeclass instance. -/
-
-/-- **`lattice_search_dimension_threshold` — the schematic Childs–Goldstone
-deduction (axiom-clean, conditional on the literature interface).**
-
-Stated over an abstract dimension-indexed optimality predicate `isOptimalSearch :
-ℕ → Prop` (the family member at dimension `d`), the `d > 4` threshold follows from
-the two genuine physical equivalences:
-* `hopt_ir` : search-optimality ⇔ infrared convergence of the lattice Green's
-  function, and
-* `hir` : IR convergence ⇔ `4 < d` (the analytic power-counting threshold),
-via the literature interface `ChildsGoldstoneLatticeSearch`.
-
-This is the **honest** form of the Childs–Goldstone threshold: it is NOT the false
-per-instance biconditional `IsOptimalCTQWSearch (latticeGraph d L) w ↔ 4 < d`
-(refuted for `d = 1, L = 3` by `lattice_d1_L3_optimal`, since the threshold is
-asymptotic).  The reduction here is axiom-clean (`#print axioms` reports only
-`propext, Classical.choice, Quot.sound`); the deep Green's-function analysis is
-externalized to the two supplied equivalences and the (open, undischarged)
-typeclass instance. -/
-theorem lattice_search_dimension_threshold
-    (isOptimalSearch irConverges : ℕ → Prop)
-    (hopt_ir : ∀ d, isOptimalSearch d ↔ irConverges d)
-    (hir : ∀ d, irConverges d ↔ 4 < d) :
-    ∀ d, isOptimalSearch d ↔ 4 < d :=
-  Graphplay.LiteratureInterfaces.ChildsGoldstoneLatticeSearch.optimal_iff_dim_gt_four
-    isOptimalSearch irConverges hopt_ir hir
+The positive direction for `d > 4` is the deep Green's-function analysis of
+Childs–Goldstone; it enters below as the explicit hypothesis
+`LatticeOptimalAboveCritical`. -/
 
 /-- The **above-critical lattice search conjecture** (`d > 4`): the named, *open*
 positive-direction Childs–Goldstone claim that for `d > 4` (above the critical

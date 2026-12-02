@@ -24,12 +24,17 @@ abelian Cayley graphs:
   circulant networks having perfect state transfer*, Quantum Inf. Process. 12
   (2013) 345–364 (arXiv:1104.1825), Theorem 22.
 
-We expose `CayleyGraph`, the genuine condition `TanFengCaoPSTCondition`, and the
-headline theorem for general finite abelian groups (the integral-circulant case
-is the cyclic specialisation).
+We expose `CayleyGraph`, the genuine condition `TanFengCaoPSTCondition`, and
+prove its **sufficient direction** unconditionally for every finite abelian group:
+`tanFengCao_pst_of_condition` shows that the condition yields PST from `1` to `a`
+at `τ = π / 2^ρ`, by expanding the basis vector `e_a` in the (unit-valued)
+character basis and evaluating the walk on each character eigenvector.  The
+necessity direction (PST ⇒ condition) is not formalised here.
 
-Concrete examples: the cycle `C_n` and the structural characterisation of which
-finite abelian groups admit some PST-bearing Cayley graph.
+Concrete examples: the cycle `C_n` (antipodal PST iff `n ∈ {2, 4}`, proved
+unconditionally via Niven's theorem) and the structural sufficient criterion
+`abelian_hasPST_of_admitsPST` for a finite abelian group to carry a PST-bearing
+Cayley graph.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -38,6 +43,8 @@ import Mathlib.Algebra.Algebra.Spectrum.Basic
 import Mathlib.Algebra.Group.Basic
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Data.ZMod.Basic
+import Mathlib.GroupTheory.FiniteAbelian.Duality
+import Mathlib.RingTheory.RootsOfUnity.Complex
 import Mathlib.NumberTheory.Padics.PadicVal.Basic
 import Mathlib.NumberTheory.Niven
 import Mathlib.Analysis.SpecialFunctions.Trigonometric.Basic
@@ -290,43 +297,266 @@ def TanFengCaoPSTCondition {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G
   (∀ χ : G →* ℂ, χ a = 1 ∨ χ a = -1) ∧
   ∃ ρ : ℕ,
     (∀ χ : G →* ℂ, χ a = -1 → ∀ g : ℤ,
-        (g : ℂ) = (S.card : ℂ) - charSum S χ → padicValInt 2 g = ρ) ∧
+        (g : ℂ) = (S.card : ℂ) - charSum S χ → g ≠ 0 ∧ padicValInt 2 g = ρ) ∧
     (∀ χ : G →* ℂ, χ a = 1 → ∀ g : ℤ,
-        (g : ℂ) = (S.card : ℂ) - charSum S χ → ρ + 1 ≤ padicValInt 2 g)
+        (g : ℂ) = (S.card : ℂ) - charSum S χ → g = 0 ∨ ρ + 1 ≤ padicValInt 2 g)
 
-/-! ### The Tan–Feng–Cao characterisation as a typeclass
-
-The PST characterisation for abelian Cayley graphs, the antipodal-cycle
-specialisation, and the order-`≤ 32` enumeration are **deep number-theoretic
-theorems** (Tan–Feng–Cao 2019; Bašić 2013 in the cyclic case): the forward
-direction is a Galois/`2`-adic argument on the integral eigenvalues, the
-backward direction is the explicit transfer-time construction `t = π/M`, and the
-enumeration is a finite but nontrivial classification.  Mathlib v4.x has no path
-(no PST spectral calculus, no abelian-Cayley `2`-adic theory).  Following the
-`LiteratureInterfaces` design principle, we name them as a **local
-content-bearing typeclass** carrying the precise statements as fields, and
-discharge the headline theorems from it.
-
-**Non-vacuity.**  The field is the verbatim Tan–Feng–Cao iff, so an instance
-must actually prove the classification — including the `2`-adic gap alignment
-(III), which no trivial instance can supply.  The two sides are genuinely
-inhabited: the empty connection set has no PST partner (LHS false), while the
-`4`-cycle `C₄` realises antipodal PST (LHS true), so no half is vacuous. -/
-class CayleyAbelianPSTCharacterisation (G : Type u)
-    [CommGroup G] [Fintype G] [DecidableEq G] : Prop where
-  /-- **Tan–Feng–Cao (2019), Theorem 2.4.**  An abelian Cayley graph has a PST
-  partner `a` iff the integral + order-2 + `2`-adic gap condition holds for `a`. -/
-  pst_iff : ∀ (S : Finset G), IsSymmetricConn S → IsLooplessConn S →
-      (HasPSTPartner S ↔ ∃ a : G, TanFengCaoPSTCondition S a)
-
-theorem cayley_abelian_PST_iff_TanFengCao
+/-- Every character `χ : G →* ℂ` of a finite abelian group is an eigenvector of
+`(CayleyGraph S).adj` with eigenvalue `charSum S χ` when `S` is symmetric and
+loopless. -/
+theorem cayleyGraph_mulVec_char
     {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G]
-    [CayleyAbelianPSTCharacterisation G]
-    (S : Finset G) (hS : IsSymmetricConn S) (hL : IsLooplessConn S) :
-    HasPSTPartner S ↔ ∃ a : G, TanFengCaoPSTCondition S a :=
-  -- Tan–Feng–Cao, arXiv:1712.09260, Theorem 2.4.  Discharged from the local
-  -- interface.
-  CayleyAbelianPSTCharacterisation.pst_iff S hS hL
+    (S : Finset G) (hS : IsSymmetricConn S) (hL : IsLooplessConn S)
+    (χ : G →* ℂ) :
+    (CayleyGraph S).adj.mulVec (fun g => χ g) = charSum S χ • (fun g => χ g) := by
+  funext g
+  simp only [Matrix.mulVec, dotProduct, CayleyGraph, Pi.smul_apply, smul_eq_mul, charSum]
+  have hadj : ∀ h : G,
+      (if g ≠ h ∧ (g⁻¹ * h ∈ S ∨ h⁻¹ * g ∈ S) then (1 : ℂ) else 0)
+        = (if g⁻¹ * h ∈ S then (1 : ℂ) else 0) := by
+    intro h
+    by_cases hmem : g⁻¹ * h ∈ S
+    · rw [ite_eq_left hmem, ite_eq_left]
+      refine ⟨?_, Or.inl hmem⟩
+      intro he; apply hL; rw [← he] at hmem; simpa using hmem
+    · rw [ite_eq_right hmem, ite_eq_right]
+      rintro ⟨_, hd⟩
+      rcases hd with hd | hd
+      · exact hmem hd
+      · apply hmem; rw [show g⁻¹ * h = (h⁻¹ * g)⁻¹ by group]; exact (hS _).mp hd
+  have hsummand : ∀ h : G,
+      (if g ≠ h ∧ (g⁻¹ * h ∈ S ∨ h⁻¹ * g ∈ S) then (1 : ℂ) else 0) * χ h
+        = (if g⁻¹ * h ∈ S then χ h else 0) := by
+    intro h; rw [hadj h, boole_mul]
+  rw [Finset.sum_congr rfl (fun h _ => hsummand h), ← Finset.sum_filter]
+  have hbij : (Finset.univ.filter (fun h : G => g⁻¹ * h ∈ S))
+      = S.image (fun s => g * s) := by
+    ext h
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_image]
+    constructor
+    · intro hmem; exact ⟨g⁻¹ * h, hmem, by group⟩
+    · rintro ⟨s, hs, rfl⟩; simpa using hs
+  rw [hbij, Finset.sum_image (by intro x _ y _ hxy; exact mul_left_cancel hxy)]
+  rw [Finset.sum_congr rfl (fun s _ => map_mul χ g s), ← Finset.mul_sum, mul_comm]
+
+section TanFengCaoSufficiency
+
+attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
+
+private theorem cayley_exp_mulVec_eigen {U : Type*} [Fintype U] [DecidableEq U]
+    (M : Matrix U U ℂ) {x : U → ℂ} {lam : ℂ} (h : M.mulVec x = lam • x) :
+    (NormedSpace.exp M).mulVec x = (Complex.exp lam) • x := by
+  have hpow : ∀ k : ℕ, (M ^ k).mulVec x = (lam ^ k) • x := by
+    intro k
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [pow_succ, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul, ih, smul_smul,
+        pow_succ, mul_comm]
+  have hsum : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ • M ^ k) (NormedSpace.exp M) :=
+    NormedSpace.exp_series_hasSum_exp' M
+  have hcont : Continuous (fun A : Matrix U U ℂ => A.mulVec x) := by
+    refine continuous_pi fun i => ?_
+    simp only [Matrix.mulVec, dotProduct]
+    exact continuous_finsetSum _ fun j _ =>
+      (continuous_id.matrix_elem i j).mul continuous_const
+  let φ : Matrix U U ℂ →+ (U → ℂ) :=
+    { toFun := fun A => A.mulVec x
+      map_zero' := by simp
+      map_add' := fun A B => by simp [Matrix.add_mulVec] }
+  have hφ := hsum.map φ hcont
+  have hterm : (φ ∘ fun k => (Nat.factorial k : ℂ)⁻¹ • M ^ k)
+      = fun k => ((Nat.factorial k : ℂ)⁻¹ * (lam ^ k)) • x := by
+    funext k
+    show ((Nat.factorial k : ℂ)⁻¹ • M ^ k).mulVec x = _
+    rw [Matrix.smul_mulVec, hpow k, smul_smul]
+  rw [hterm] at hφ
+  have hscalar : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ * (lam ^ k)) (Complex.exp lam) := by
+    rw [Complex.exp_eq_exp_ℂ]
+    simpa [smul_eq_mul] using NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) lam
+  exact hφ.unique (hscalar.smul_const x)
+
+private lemma hasEnoughRootsOfUnity_complex (n : ℕ) [NeZero n] :
+    HasEnoughRootsOfUnity ℂ n where
+  prim := ⟨_, Complex.isPrimitiveRoot_exp n (NeZero.ne n)⟩
+  cyc := rootsOfUnity.isCyclic ℂ n
+
+private lemma unitChar_sum_eq_ite
+    {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G]
+    [Fintype (G →* ℂˣ)]
+    (hcard : Fintype.card (G →* ℂˣ) = Fintype.card G)
+    (x : G) :
+    (∑ φ : G →* ℂˣ, (φ x : ℂ)) = if x = 1 then (Fintype.card G : ℂ) else 0 := by
+  have : HasEnoughRootsOfUnity ℂ (Monoid.exponent G) :=
+    hasEnoughRootsOfUnity_complex (Monoid.exponent G)
+  by_cases hx : x = 1
+  · subst hx
+    simp [Finset.sum_const, Finset.card_univ, hcard]
+  · obtain ⟨φ₀, hφ₀⟩ :=
+      CommGroup.exists_apply_ne_one_of_hasEnoughRootsOfUnity G ℂ hx
+    have hφ₀_c : (φ₀ x : ℂ) ≠ 1 := fun hc => hφ₀ (Units.ext hc)
+    have hshift : (∑ φ : G →* ℂˣ, (φ x : ℂ))
+        = (φ₀ x : ℂ) * (∑ φ : G →* ℂˣ, (φ x : ℂ)) := by
+      rw [Finset.mul_sum, ← Equiv.sum_comp (Equiv.mulLeft φ₀) (fun φ : G →* ℂˣ => (φ x : ℂ))]
+      exact Finset.sum_congr rfl (fun _ _ => rfl)
+    rw [ite_eq_right hx]
+    have hzero : ((φ₀ x : ℂ) - 1) * (∑ φ : G →* ℂˣ, (φ x : ℂ)) = 0 := by
+      linear_combination -hshift
+    exact (mul_eq_zero.mp hzero).resolve_left (sub_ne_zero.mpr hφ₀_c)
+
+private lemma two_pow_odd_of_padicValInt_eq {g : ℤ} {ρ : ℕ}
+    (hg0 : g ≠ 0) (hv : padicValInt 2 g = ρ) :
+    ∃ m : ℤ, Odd m ∧ g = (2 : ℤ) ^ ρ * m := by
+  have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  have hf : FiniteMultiplicity ((2 : ℕ) : ℤ) g :=
+    padicValRat.finite_int_prime_iff.mpr hg0
+  have hf' : FiniteMultiplicity (2 : ℤ) g := by simpa using hf
+  have hmult : multiplicity (2 : ℤ) g = ρ := by
+    have h1 : padicValInt 2 g = multiplicity ((2 : ℕ) : ℤ) g :=
+      padicValInt.of_ne_one_ne_zero
+    simpa using h1.symm.trans hv
+  obtain ⟨m, hm⟩ : (2 : ℤ) ^ ρ ∣ g := hmult ▸ pow_multiplicity_dvd (2 : ℤ) g
+  have hndvd : ¬ (2 : ℤ) ^ (ρ + 1) ∣ g :=
+    hf'.not_pow_dvd_of_multiplicity_lt (by omega)
+  have hm_not_even : ¬ (2 : ℤ) ∣ m := by
+    rintro ⟨k, rfl⟩
+    exact hndvd ⟨k, by rw [hm, pow_succ]; ring⟩
+  have hm_ne : m ≠ 2 * (m / 2) := fun he => hm_not_even ⟨m / 2, he⟩
+  exact ⟨m, ⟨m / 2, by omega⟩, hm⟩
+
+private lemma two_pow_succ_dvd_of_padicValInt_ge {g : ℤ} {ρ : ℕ}
+    (hv : g = 0 ∨ ρ + 1 ≤ padicValInt 2 g) :
+    ∃ k : ℤ, g = (2 : ℤ) ^ ρ * (2 * k) := by
+  by_cases hg0 : g = 0
+  · exact ⟨0, by simp [hg0]⟩
+  · have hle : ρ + 1 ≤ padicValInt 2 g := hv.resolve_left hg0
+    have : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+    have hf : FiniteMultiplicity ((2 : ℕ) : ℤ) g :=
+      padicValRat.finite_int_prime_iff.mpr hg0
+    have hf' : FiniteMultiplicity (2 : ℤ) g := by simpa using hf
+    have hmult : ρ + 1 ≤ multiplicity (2 : ℤ) g := by
+      have h1 : padicValInt 2 g = multiplicity ((2 : ℕ) : ℤ) g :=
+        padicValInt.of_ne_one_ne_zero
+      have h2 : multiplicity ((2 : ℕ) : ℤ) g = multiplicity (2 : ℤ) g := by norm_num
+      omega
+    obtain ⟨k, hk⟩ : (2 : ℤ) ^ (ρ + 1) ∣ g :=
+      hf'.pow_dvd_iff_le_multiplicity.mpr hmult
+    exact ⟨k, by rw [hk, pow_succ]; ring⟩
+
+/-- **Tan–Feng–Cao sufficiency (arXiv:1712.09260, Theorem 2.4, backward
+direction, unconditional).**
+
+If a symmetric loopless connection set `S` on a finite abelian group `G` and an
+element `a : G` satisfy `TanFengCaoPSTCondition S a`, then `Cay(G, S)` exhibits
+perfect state transfer from `1` to `a` (at `τ = π / 2^ρ`), so `HasPSTPartner S`
+holds. -/
+theorem tanFengCao_pst_of_condition
+    {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G]
+    (S : Finset G) (hS : IsSymmetricConn S) (hL : IsLooplessConn S)
+    {a : G} (hTFC : TanFengCaoPSTCondition S a) :
+    HasPSTPartner S := by
+  rcases hTFC with ⟨ha_ne, hInt, hpm, ρ, hodd_cls, heven_cls⟩
+  let τ : ℝ := Real.pi / (2 : ℝ) ^ ρ
+  let z : ℂ := -(Complex.I * (τ : ℂ))
+  let c : ℂ := Complex.exp (z * (S.card : ℂ))
+  have hc_norm : ‖c‖ = 1 := by
+    have hc_eq : z * (S.card : ℂ) = ((-(τ * (S.card : ℝ)) : ℝ) : ℂ) * Complex.I := by
+      dsimp only [z]; push_cast; ring
+    dsimp only [c]
+    rw [hc_eq, Complex.norm_exp_ofReal_mul_I]
+  have hpow2_ne : ((2 : ℂ) ^ ρ) ≠ 0 := pow_ne_zero ρ (by norm_num)
+  have hneg1_ne : (-1 : ℂ) ≠ 0 := by norm_num
+  have hexp_char : ∀ χ : G →* ℂ, Complex.exp (z * charSum S χ) = c * χ a := by
+    intro χ
+    obtain ⟨mχ, hmχ⟩ := hInt χ
+    let g : ℤ := (S.card : ℤ) - mχ
+    have hg_eq : (g : ℂ) = (S.card : ℂ) - charSum S χ := by
+      dsimp only [g]; rw [hmχ]; push_cast; ring
+    have hchar_eq : charSum S χ = (S.card : ℂ) - (g : ℂ) := by
+      linear_combination hg_eq
+    have hz_split : z * charSum S χ
+        = z * (S.card : ℂ) + Complex.I * (τ : ℂ) * (g : ℂ) := by
+      dsimp only [z]; rw [hchar_eq]; ring
+    rw [hz_split, Complex.exp_add]
+    change c * Complex.exp (Complex.I * (τ : ℂ) * (g : ℂ)) = c * χ a
+    have hsq1 : (-1 : ℂ) ^ (2 : ℤ) = 1 := by norm_num
+    rcases hpm χ with hχ1 | hχm1
+    · obtain ⟨k, hk⟩ := two_pow_succ_dvd_of_padicValInt_ge (heven_cls χ hχ1 g hg_eq)
+      have harg : Complex.I * (τ : ℂ) * (g : ℂ)
+          = ((2 * k : ℤ) : ℂ) * ((Real.pi : ℂ) * Complex.I) := by
+        dsimp only [τ]; rw [hk]; push_cast; field_simp [hpow2_ne]
+      have hexp1 : Complex.exp (Complex.I * (τ : ℂ) * (g : ℂ)) = 1 := by
+        rw [harg, Complex.exp_int_mul, Complex.exp_pi_mul_I, zpow_mul, hsq1, one_zpow]
+      rw [hexp1, hχ1]
+    · obtain ⟨hg0, hv⟩ := hodd_cls χ hχm1 g hg_eq
+      obtain ⟨m, ⟨k, hk⟩, hm⟩ := two_pow_odd_of_padicValInt_eq hg0 hv
+      have harg : Complex.I * (τ : ℂ) * (g : ℂ)
+          = (m : ℂ) * ((Real.pi : ℂ) * Complex.I) := by
+        dsimp only [τ]; rw [hm]; push_cast; field_simp [hpow2_ne]
+      have hexpm1 : Complex.exp (Complex.I * (τ : ℂ) * (g : ℂ)) = -1 := by
+        rw [harg, Complex.exp_int_mul, Complex.exp_pi_mul_I, hk,
+            zpow_add₀ hneg1_ne, zpow_mul, hsq1, one_zpow, one_mul, zpow_one]
+      rw [hexpm1, hχm1]
+  have : HasEnoughRootsOfUnity ℂ (Monoid.exponent G) :=
+    hasEnoughRootsOfUnity_complex (Monoid.exponent G)
+  obtain ⟨eDual⟩ := CommGroup.monoidHom_mulEquiv_of_hasEnoughRootsOfUnity G ℂ
+  let : Fintype (G →* ℂˣ) := Fintype.ofEquiv G eDual.symm.toEquiv
+  have hcard_dual : Fintype.card (G →* ℂˣ) = Fintype.card G :=
+    Fintype.ofEquiv_card eDual.symm.toEquiv
+  have hcardG_ne : (Fintype.card G : ℂ) ≠ 0 :=
+    Nat.cast_ne_zero.mpr Fintype.card_pos.ne'
+  let χOf : (G →* ℂˣ) → (G →* ℂ) := fun φ => (Units.coeHom ℂ).comp φ
+  have hinv_cancel : ∀ φ : G →* ℂˣ, (φ a⁻¹ : ℂ) * (χOf φ a) = 1 := by
+    intro φ
+    show (χOf φ) a⁻¹ * (χOf φ) a = 1
+    rw [← map_mul, inv_mul_cancel, map_one]
+  have hev_φ : ∀ φ : G →* ℂˣ,
+      ((CayleyGraph S).evolve τ).mulVec (fun g : G => (φ g : ℂ))
+        = (c * χOf φ a) • (fun g : G => (φ g : ℂ)) := by
+    intro φ
+    have h1 : (z • (CayleyGraph S).adj).mulVec (fun g : G => χOf φ g)
+        = (z * charSum S (χOf φ)) • (fun g : G => χOf φ g) := by
+      rw [Matrix.smul_mulVec, cayleyGraph_mulVec_char S hS hL (χOf φ), smul_smul]
+    change (NormedSpace.exp (z • (CayleyGraph S).adj)).mulVec (fun g : G => χOf φ g) = _
+    rw [cayley_exp_mulVec_eigen _ h1, hexp_char (χOf φ)]
+    rfl
+  have he_a : Pi.single a (1 : ℂ)
+      = (Fintype.card G : ℂ)⁻¹ • ∑ φ : G →* ℂˣ, ((φ a⁻¹ : ℂ)) • (fun g : G => (φ g : ℂ)) := by
+    ext g
+    rw [Pi.smul_apply, Finset.sum_apply, smul_eq_mul]
+    have hsum_eq : (∑ φ : G →* ℂˣ, (((φ a⁻¹ : ℂ)) • (fun x : G => (φ x : ℂ))) g)
+        = ∑ φ : G →* ℂˣ, (φ (a⁻¹ * g) : ℂ) := by
+      refine Finset.sum_congr rfl (fun φ _ => ?_)
+      rw [Pi.smul_apply, smul_eq_mul, map_mul φ a⁻¹ g, Units.val_mul]
+    rw [hsum_eq, unitChar_sum_eq_ite hcard_dual (a⁻¹ * g)]
+    by_cases hga : g = a
+    · subst hga
+      rw [Pi.single_eq_same, inv_mul_cancel, ite_eq_left (rfl : (1 : G) = 1),
+          inv_mul_cancel₀ hcardG_ne]
+    · have hne1 : a⁻¹ * g ≠ 1 := fun h => hga (inv_mul_eq_one.mp h).symm
+      rw [Pi.single_apply, ite_eq_right hga, ite_eq_right hne1, mul_zero]
+  have hmul := congrFun (congrArg ((CayleyGraph S).evolve τ).mulVec he_a) (1 : G)
+  rw [Matrix.mulVec_single_one, Matrix.mulVec_smul, Matrix.mulVec_sum,
+      Pi.smul_apply, Finset.sum_apply, smul_eq_mul] at hmul
+  have hterm_φ : ∀ φ : G →* ℂˣ,
+      (((CayleyGraph S).evolve τ).mulVec (((φ a⁻¹ : ℂ)) • (fun g : G => (φ g : ℂ)))) 1
+        = c := by
+    intro φ
+    rw [Matrix.mulVec_smul, hev_φ φ, Pi.smul_apply, Pi.smul_apply,
+        smul_eq_mul, smul_eq_mul, map_one φ, Units.val_one, mul_one]
+    calc (φ a⁻¹ : ℂ) * (c * χOf φ a)
+        = c * ((φ a⁻¹ : ℂ) * χOf φ a) := by ring
+      _ = c * 1 := by rw [hinv_cancel φ]
+      _ = c := mul_one c
+  rw [Finset.sum_congr rfl (fun φ _ => hterm_φ φ), Finset.sum_const,
+      Finset.card_univ, hcard_dual, nsmul_eq_mul, ← mul_assoc,
+      inv_mul_cancel₀ hcardG_ne, one_mul] at hmul
+  refine ⟨a, ha_ne, τ, ?_⟩
+  have hentry : (CayleyGraph S).evolve τ 1 a = c := hmul
+  unfold IsPST
+  rw [hentry, hc_norm]
+
+end TanFengCaoSufficiency
 
 /-! ## Examples -/
 
@@ -362,16 +592,7 @@ noncomputable def cycle (n : ℕ) [NeZero n] : WeightedGraph (ZMod n) := by
       intro v
       simp }
 
-/-! ### Antipodal-cycle specialisation as a typeclass
-
-Same design principle as `CayleyAbelianPSTCharacterisation`: content-bearing
-local interface, non-vacuous (`C_4` realises PST, `C_3` does not). -/
-class CyclePSTSpecialisation : Prop where
-  /-- **Antipodal cycle specialisation (Bašić, arXiv:1104.1825, Thm 22 applied
-  to `Cₙ = ICG_n({1, n−1})`).**  `C_n` has antipodal PST iff `n ∈ {2, 4}`. -/
-  cycle_iff : ∀ (n : ℕ) [NeZero n], 2 ≤ n →
-    ((∃ τ : ℝ, IsPST (cycle n) (0 : ZMod n) ((n / 2 : ℕ) : ZMod n) τ)
-      ↔ n = 2 ∨ n = 4)
+/-! ### Antipodal-cycle specialisation (unconditional) -/
 
 section CyclePSTProof
 
@@ -926,37 +1147,32 @@ private theorem cycle_even_ge_six_no_pst (n m : ℕ) [NeZero n] (hn_eq : n = 2 *
       linarith
     exact hirr ⟨rcos, hrcos⟩
 
-/-- **Unconditional proof of `CyclePSTSpecialisation`.**
-* `n = 2` and `n = 4` exhibit antipodal PST at `τ = π / 2` (`cycle_two_pst`, `cycle_four_pst`).
-* Odd `n ≥ 3` fail by reflection symmetry `x ↦ -x` fixing `0` and moving `n/2` (`cycle_odd_no_pst`).
-* Even `n = 2m ≥ 6` fail by character-eigenvector phase matching on `k ∈ {0, 1, 2}`:
-  Niven's theorem (`irrational_cos_rat_mul_pi`) rules out `m ≥ 4`, and `m = 3` (`C_6`)
-  reduces to `3 (2a - 1) = 2b` (`cycle_even_ge_six_no_pst`). -/
-instance instCyclePSTSpecialisation : CyclePSTSpecialisation where
-  cycle_iff n _ hn := by
-    constructor
-    · intro hpst
-      by_cases h2 : n = 2
-      · exact Or.inl h2
-      · by_cases h4 : n = 4
-        · exact Or.inr h4
-        · exfalso
-          by_cases hpar : n % 2 = 1
-          · exact cycle_odd_no_pst n (by omega) hpar hpst
-          · exact cycle_even_ge_six_no_pst n (n / 2) (by omega) (by omega) hpst
-    · rintro (rfl | rfl)
-      · exact cycle_two_pst
-      · exact cycle_four_pst
-
 end CyclePSTProof
 
-/-- **Cycle specialisation of the integral-circulant PST classification.**  `C_n`
-admits perfect state transfer between the antipodal vertices `0` and `n/2` iff
-`n ∈ {2, 4}` (unconditional via `instCyclePSTSpecialisation`). -/
+/-- **Cycle specialisation of the integral-circulant PST classification
+(unconditional).**
+`C_n` admits perfect state transfer between the antipodal vertices `0` and `n/2`
+iff `n ∈ {2, 4}`:
+* `n = 2` and `n = 4` exhibit antipodal PST at `τ = π / 2` (`cycle_two_pst`, `cycle_four_pst`);
+* odd `n ≥ 3` fail by reflection symmetry `x ↦ -x` fixing `0` and moving `n/2` (`cycle_odd_no_pst`);
+* even `n = 2m ≥ 6` fail by character-eigenvector phase matching on `k ∈ {0, 1, 2}`
+  via Niven's theorem (`cycle_even_ge_six_no_pst`). -/
 theorem cycle_PST_iff (n : ℕ) [NeZero n] (h : 2 ≤ n) :
     (∃ τ : ℝ, IsPST (cycle n) (0 : ZMod n) ((n / 2 : ℕ) : ZMod n) τ)
-      ↔ n = 2 ∨ n = 4 :=
-  CyclePSTSpecialisation.cycle_iff n h
+      ↔ n = 2 ∨ n = 4 := by
+  constructor
+  · intro hpst
+    by_cases h2 : n = 2
+    · exact Or.inl h2
+    · by_cases h4 : n = 4
+      · exact Or.inr h4
+      · exfalso
+        by_cases hpar : n % 2 = 1
+        · exact cycle_odd_no_pst n (by omega) hpar hpst
+        · exact cycle_even_ge_six_no_pst n (n / 2) (by omega) (by omega) hpst
+  · rintro (rfl | rfl)
+    · exact cycle_two_pst
+    · exact cycle_four_pst
 
 /-- **Structural PST-admissibility of a finite abelian group.**  `G` admits PST
 on *some* Cayley graph iff there exist a non-identity element `a` (necessarily of
@@ -980,35 +1196,16 @@ def AbelianAdmitsPST (G : Type u) [CommGroup G] [Fintype G] [DecidableEq G] : Pr
   ∃ (a : G) (S : Finset G),
     IsSymmetricConn S ∧ IsLooplessConn S ∧ TanFengCaoPSTCondition S a
 
-/-- **Structural PST-admissibility enumeration, as a typeclass.**  Content-bearing
-local interface (non-vacuous: `(ℤ/2)ᵏ` admits PST, an odd-order group does not).
-States the genuine *structural* characterisation rather than an order list. -/
-class AbelianPSTEnumeration (G : Type u)
-    [CommGroup G] [Fintype G] [DecidableEq G] : Prop where
-  /-- **Structural characterisation (Tan–Feng–Cao 2019).**  A finite abelian group
-  admits *some* PST-bearing Cayley graph iff it admits a Tan–Feng–Cao-realising
-  order-`2` partner and connection set — a property of the group **structure**. -/
-  enumeration :
-      (∃ S : Finset G, IsSymmetricConn S ∧ IsLooplessConn S ∧ HasPSTPartner S)
-        ↔ AbelianAdmitsPST G
-
-/-- **Structural enumeration theorem (Tan–Feng–Cao 2019).**  Up to isomorphism,
-the finite abelian groups admitting at least one connection set `S` with
-`HasPSTPartner S` are exactly those satisfying the *structural* predicate
-`AbelianAdmitsPST` — a condition on the group's decomposition (presence of an
-order-`2` element and a Tan–Feng–Cao-realising connection set), **not** merely on
-its order.  Discharged from the local `AbelianPSTEnumeration` interface.
-
-Cf. Tan–Feng–Cao, arXiv:1712.09260, §3 (cubelike specialisation), where the
-structural dependence is explicit: `(ℤ/2)ᵏ` admits PST but `ℤ/2ᵏ` does not, even
-at equal order. -/
-theorem abelian_PST_structural_enumeration
+/-- **Sufficiency for structural PST-admissibility (unconditional).**
+Every finite abelian group satisfying `AbelianAdmitsPST G` admits a symmetric
+loopless Cayley graph with a PST partner of the identity, by
+`tanFengCao_pst_of_condition`. -/
+theorem abelian_hasPST_of_admitsPST
     {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G]
-    [AbelianPSTEnumeration G] :
-    (∃ S : Finset G, IsSymmetricConn S ∧ IsLooplessConn S ∧
-        HasPSTPartner S) ↔ AbelianAdmitsPST G :=
-  -- Structural characterisation; cf. Tan–Feng–Cao §3.  Discharged from the interface.
-  AbelianPSTEnumeration.enumeration
+    (h : AbelianAdmitsPST G) :
+    ∃ S : Finset G, IsSymmetricConn S ∧ IsLooplessConn S ∧ HasPSTPartner S := by
+  rcases h with ⟨a, S, hS, hL, hTFC⟩
+  exact ⟨S, hS, hL, tanFengCao_pst_of_condition S hS hL hTFC⟩
 
 end StdLib
 end Graphplay

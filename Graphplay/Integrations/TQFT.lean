@@ -36,16 +36,13 @@ spine of Graphplay (the `EquitablePartition` and its cell-uniform subspace)
 * V. Turaev.  *Quantum Invariants of Knots and 3-Manifolds.*  De Gruyter.
   Modular categories and their `S`/`T` matrices.
 
-This file connects Graphplay to TQFT with genuine, `#print-axioms`-clean
-content: the modular-data accessors, the anyonic equitable-partition
-construction, the braid-factoring locality theorem, the topologically-invariant
-surface-PST theorem (`surface_pst_isotopy_invariant`), the braid-word unitarity
-group homomorphism (`BraidRepresentation.wordMatrix_unitary`), and the modular
-`SL₂(ℤ)`-action capstone are all proven.  The genuinely-external classical
-inputs (the modular-data MTC axioms; the **Freedman–Larsen–Wang braid-gate
-density theorem**) are carried as `structure` data or as the `Prop`-valued
-typeclass `BraidGateUniversal` — *never* as bare `axiom`s or `sorry`s — so every
-theorem below is either axiom-clean or honestly conditional on a cited interface.
+The modular data of an MTC is carried as the structure `ModularData`, and it
+is inhabited by Kitaev's toric code `toricCode` (the quantum double
+`𝒟(ℤ₂)`), whose `S`/`T` identities and Verlinde fusion rules are checked by
+kernel computation over `ℚ`.  On top of it sit the anyonic equitable-partition
+construction, the braid-factoring locality theorem, the isotopy invariance of
+surface PST (`surface_pst_isotopy_invariant`), and the unitarity of braid words
+(`BraidRepresentation.wordMatrix_unitary`).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -54,6 +51,7 @@ import Mathlib.CategoryTheory.Monoidal.Braided.Basic
 import Mathlib.Topology.Category.TopCat.Basic
 import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Data.Matrix.PEquiv
+import Mathlib.Data.Rat.Cast.CharZero
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.Bundle
@@ -158,6 +156,118 @@ theorem verlinde (M : ModularData A) :
   M.verlinde_fusion
 
 end ModularData
+
+/-! ### The toric code `𝒟(ℤ₂)`
+
+Kitaev's toric code is the quantum double of `ℤ₂`.  It has four abelian anyons
+`1, e, m, ε`, indexed here by `Fin 4` in that order, with
+
+`S = ½ · [[1, 1, 1, 1], [1, 1, -1, -1], [1, -1, 1, -1], [1, -1, -1, 1]]`,
+`T = diag(1, 1, 1, -1)`.
+
+The rows of `2S` are the characters of `ℤ₂ × ℤ₂`, so the Verlinde formula
+returns the group law of `ℤ₂ × ℤ₂` as fusion rules: `e × m = ε`, and every
+anyon is its own antiparticle.  All entries are rational, so the identities are
+decided over `ℚ` and transported to `ℂ` along `Rat.castHom ℂ`. -/
+
+/-- The toric-code `S`-matrix over `ℚ`. -/
+def toricSQ : Matrix (Fin 4) (Fin 4) ℚ :=
+  !![1/2, 1/2, 1/2, 1/2;
+     1/2, 1/2, -1/2, -1/2;
+     1/2, -1/2, 1/2, -1/2;
+     1/2, -1/2, -1/2, 1/2]
+
+/-- The toric-code twists over `ℚ`: the fermion `ε` has twist `-1`. -/
+def toricTwistQ : Fin 4 → ℚ := ![1, 1, 1, -1]
+
+/-- The toric-code fusion coefficients: `N a b c = 1` exactly when
+`a + b = c` in `ℤ₂ × ℤ₂` (bitwise xor of the indices). -/
+def toricFusion (a b c : Fin 4) : ℕ :=
+  if a.val ^^^ b.val = c.val then 1 else 0
+
+theorem toricSQ_mul_self : toricSQ * toricSQ = 1 := by decide +kernel
+
+theorem toricSQ_transpose : toricSQᵀ = toricSQ := by decide +kernel
+
+theorem toricSQ_mul_T_pow_three :
+    (toricSQ * Matrix.diagonal toricTwistQ) ^ 3 = toricSQ * toricSQ := by
+  decide +kernel
+
+theorem toricSQ_verlinde : ∀ a b c : Fin 4,
+    (toricFusion a b c : ℚ) =
+      ∑ x, toricSQ a x * toricSQ b x * toricSQ c x / toricSQ 0 x := by
+  decide +kernel
+
+/-- The toric-code `S`-matrix over `ℂ`. -/
+noncomputable def toricS : Matrix (Fin 4) (Fin 4) ℂ :=
+  (Rat.castHom ℂ).mapMatrix toricSQ
+
+/-- The toric-code `T`-matrix over `ℂ`. -/
+noncomputable def toricT : Matrix (Fin 4) (Fin 4) ℂ :=
+  (Rat.castHom ℂ).mapMatrix (Matrix.diagonal toricTwistQ)
+
+/-- The toric-code `S`-matrix is an involution: `S² = 1` (charge conjugation is
+trivial, every anyon being its own antiparticle). -/
+theorem toricS_mul_self : toricS * toricS = 1 := by
+  unfold toricS
+  rw [← map_mul, toricSQ_mul_self, map_one]
+
+/-- `(S T)³ = S²` for the toric code: its chiral central charge vanishes
+mod 8, so the `SL₂(ℤ)` representation is linear rather than projective. -/
+theorem toricS_mul_T_pow_three : (toricS * toricT) ^ 3 = toricS * toricS := by
+  unfold toricS toricT
+  rw [← map_mul, ← map_pow, toricSQ_mul_T_pow_three, map_mul]
+
+/-- **Kitaev's toric code** `𝒟(ℤ₂)` as modular data: anyons `1, e, m, ε`
+(`Fin 4`), all of quantum dimension `1`, total dimension `2`, twists
+`(1, 1, 1, -1)`. -/
+noncomputable def toricCode : ModularData (Fin 4) where
+  twist := fun a => Rat.castHom ℂ (toricTwistQ a)
+  qdim := fun _ => 1
+  totalDim := 2
+  S := toricS
+  T := toricT
+  T_diag := by
+    intro a b
+    simp only [toricT, RingHom.mapMatrix_apply, Matrix.map_apply, Matrix.diagonal_apply]
+    split_ifs
+    · rfl
+    · exact map_zero _
+  unit := 0
+  unit_twist := by simp [toricTwistQ]
+  S_nondegenerate := ⟨toricS, toricS_mul_self, toricS_mul_self⟩
+  sl2z_relations := by
+    refine ⟨1, 1, ?_, ?_⟩
+    · rw [one_smul, toricS_mul_T_pow_three]
+    · rw [one_smul, Matrix.mul_assoc, toricS_mul_self, Matrix.mul_one]
+  verlinde_fusion := by
+    refine ⟨toricFusion, fun a b c => ?_⟩
+    have h := congrArg (fun q : ℚ => (q : ℂ)) (toricSQ_verlinde a b c)
+    simp only [Rat.cast_natCast, Rat.cast_sum, Rat.cast_div, Rat.cast_mul] at h
+    rw [h]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    simp only [toricS, RingHom.mapMatrix_apply, Matrix.map_apply, eq_ratCast,
+      Complex.star_def, map_ratCast]
+
+instance : Nonempty (ModularData (Fin 4)) := ⟨toricCode⟩
+
+/-- The toric-code fusion rule `e × m = ε`. -/
+theorem toricFusion_e_m : toricFusion 1 2 3 = 1 := by decide
+
+/-- Toric-code fusion is the group law of `ℤ₂ × ℤ₂`: each pair of anyons fuses
+to exactly one anyon. -/
+theorem toricFusion_unique : ∀ a b : Fin 4,
+    ∃ c, toricFusion a b c = 1 ∧ ∀ c', toricFusion a b c' = 1 → c' = c := by
+  decide
+
+/-- The mutual braiding of `e` and `m` is `-1`: `S_{e m} / S_{1 1} = -1`, the
+Aharonov–Bohm sign that makes their composite `ε` a fermion. -/
+theorem toricCode_braid_e_m :
+    toricCode.S 1 2 / toricCode.S 0 0 = -1 := by
+  have h : toricSQ 1 2 / toricSQ 0 0 = -1 := by decide +kernel
+  have h' := congrArg (fun q : ℚ => (q : ℂ)) h
+  simp only [Rat.cast_div, Rat.cast_neg, Rat.cast_one] at h'
+  simpa [toricCode, toricS, RingHom.mapMatrix_apply] using h'
 
 /-! ## 2. Anyonic decorations of surface-embedded graphs
 
@@ -338,56 +448,6 @@ theorem wordMatrix_append (R : BraidRepresentation D n) (v w : R.Word) :
       Matrix.mul_assoc]
 
 end BraidRepresentation
-
-/-! ### 3.1.  FKLW braid-gate universality (the genuine density theorem)
-
-The **Freedman–Larsen–Wang density theorem** (Bull. AMS 40 (2003), building on
-Freedman–Kitaev–Larsen–Wang) is the mathematical heart of the topological
-quantum-computation universality claim.  For the anyon models that matter —
-e.g. Fibonacci anyons, and more generally the Jones/`SU(2)_k` representations
-for `k ≠ 1, 2, 4` — the image of the braid group `B_n` under its unitary
-representation `ρ` is **dense** in the (projective) unitary group of the
-fusion-space.  Equivalently: every target unitary gate `U` can be approximated
-to arbitrary precision `ε > 0` by the image `ρ(w)` of some braid word `w`.
-
-Density (not exact reachability) is the correct statement: the braid-group
-image is a *countable* subgroup, so it can never equal the full continuous
-unitary group — but it is dense, which is exactly what universal quantum
-computation requires (Solovay–Kitaev then gives efficient approximation).
-
-This is a genuinely *external* classical theorem.  Following the project's
-typeclass-conditional discipline (cf. `LovaszVertexTransitiveRatioBound`,
-`LiteratureInterfaces`), we capture it as a `Prop`-valued **typeclass
-assumption** `BraidGateUniversal`, *not* a bare `axiom` or `sorry`.  No instance
-is provided: the density theorem requires the concrete Jones-representation
-analysis (Lie-theoretic closure of the braid image) which is not constructible
-here.  A theorem taking `[BraidGateUniversal R]` is `#print axioms`-clean and
-honestly conditional on the cited result. -/
-
-/-- **FKLW braid-gate universality interface** (Freedman–Kitaev–Larsen–Wang
-2003; Freedman–Larsen–Wang density theorem).
-
-For a braid representation `R` whose anyon model is braiding-universal, the
-image `{ρ(w) : w a braid word}` is **dense in the unitary group** on `V`: every
-unitary target `U` is approximated entrywise to any precision `ε > 0` by some
-braid word's representation `R.wordMatrix w`.
-
-The entrywise sup-distance `∀ a b, ‖U a b − ρ(w) a b‖ < ε` is the genuine
-finite-dimensional metric content of "ρ(w) → U"; over the finite `V` it is
-equivalent to operator-norm density.  This is precisely the FLW density theorem
-restricted to the cell-uniform/fusion representation `R`. -/
-class BraidGateUniversal
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {G : WeightedGraph V} {A : Type v} [Fintype A] [DecidableEq A]
-    {M : ModularData A} {D : AnyonDecoration G M} {n : ℕ}
-    (R : BraidRepresentation D n) : Prop where
-  /-- **Density of the braid image in the unitary group** (FLW 2003).  For every
-  unitary target `U` (`U Uᴴ = 1 = Uᴴ U`) and every `ε > 0` there is a braid word
-  `w` whose representation `R.wordMatrix w` is within `ε` of `U` entrywise. -/
-  dense_in_unitary :
-    ∀ (U : Matrix V V ℂ), U * Uᴴ = 1 → Uᴴ * U = 1 →
-      ∀ ε : ℝ, 0 < ε →
-        ∃ w : R.Word, ∀ a b : V, ‖U a b - R.wordMatrix w a b‖ < ε
 
 /-- **Topological-sector lifting theorem.**  Let `D` be an anyonic
 decoration on `G` whose sector partition is equitable (so we have a
@@ -689,46 +749,6 @@ structure BraidGate {V : Type u} [Fintype V] [DecidableEq V]
   /-- Realization time. -/
   τ : ℝ
 
-/-- **Braid-gate approximate realizability.**
-
-Given a braiding-universal braid representation `R` (`[BraidGateUniversal R]`),
-**every** unitary target gate `U` on the fusion space `V` is realized to any
-precision `ε > 0` by an actual braid word: there is a word `w` whose
-representation `R.wordMatrix w` is
-
-  * **genuinely unitary** (`R.wordMatrix w · (R.wordMatrix w)ᴴ = 1` and
-    conversely — `wordMatrix_unitary`, proven outright), and
-  * **within `ε` of `U` entrywise** (`∀ a b, ‖U a b − ρ(w) a b‖ < ε`).
-
-This is the faithful topological-quantum-computation payoff: braiding alone
-(no measurement, no fine-tuned Hamiltonian) approximates an arbitrary logical
-gate, which is exactly the universality content of Freedman–Kitaev–Larsen–Wang
-(2003) and the Freedman–Larsen–Wang density theorem.
-
-HONESTY NOTE.  This *replaces* a previous `braid_gate_realizable` whose
-statement was **false**: it claimed an arbitrary unitary `B.gate` is realized
-**exactly** by a single CTQW `exp(−itH)` on the cell-uniform subspace.  That is
-mathematically impossible in general — the spectrum of `exp(−itH)` restricted to
-an invariant subspace lies on a one-parameter subgroup of the unit circle, so it
-cannot equal the spectrum of an arbitrary unitary — and the claim was closed by
-`sorry`.  The genuine FKLW statement is *density / approximation* by braid
-**words** (a discrete, countable subgroup), not exact reachability by a single
-exponential; that is what we prove here, conditional on the cited density
-theorem packaged as `[BraidGateUniversal R]`. -/
-theorem braid_gate_realizable
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {G : WeightedGraph V} {A : Type v} [Fintype A] [DecidableEq A]
-    {M : ModularData A} {D : AnyonDecoration G M} {n : ℕ}
-    (R : BraidRepresentation D n) [hU : BraidGateUniversal R]
-    (U : Matrix V V ℂ) (hUr : U * Uᴴ = 1) (hUl : Uᴴ * U = 1)
-    {ε : ℝ} (hε : 0 < ε) :
-    ∃ w : R.Word,
-      (R.wordMatrix w * (R.wordMatrix w)ᴴ = 1 ∧
-        (R.wordMatrix w)ᴴ * R.wordMatrix w = 1) ∧
-      ∀ a b : V, ‖U a b - R.wordMatrix w a b‖ < ε := by
-  obtain ⟨w, hw⟩ := hU.dense_in_unitary U hUr hUl ε hε
-  exact ⟨w, R.wordMatrix_unitary w, hw⟩
-
 /-! ### 7.3 Fusion = refinement of an equitable partition
 
 Two adjacent anyons of types `a` and `b` *fuse* into anyon `c` with
@@ -776,9 +796,7 @@ theorem fusion_relabel_identifies
     F.relabel (P.cells x) = F.c := by
   simp only [FusionEvent.relabel, ite_eq_left hx]
 
-/-! ## 8. Open questions and Tower-7 coherence
-
-We close with the open directions promised in the integration spec. -/
+/-! ## 8. Open questions -/
 
 /-- **Open Q1 (Heawood ↔ anyon coincidence).**  *Does the canonical
 equitable partition of `surfaceHeawood g` (obtained from the Heawood
@@ -802,20 +820,12 @@ def openQ1_HeawoodMatchesAnyons (g : ℕ) : Prop :=
     -- anyon system's sector partition coincides with the Heawood coloring".
     (∃ P : EquitablePartition G A, P.cells = D.label)
 
-/-- **Open Q2 (Tower-7 coherence).**  *Does the anyon-equitable-partition
-lift respect Tower-7 (the chromatic / `K(n)`-localized tower of
-`Graphplay/Categorical.lean`)?*
-
-Tower 7 organizes the equitable-partition spine into a tower indexed by
-chromatic height `n`; we conjecture that an anyonic decoration of `G`
-factoring through the sector partition is *Tower-7-coherent*: the lift to
-each chromatic height is itself an equitable partition by anyon type.
--/
-def openQ2_Tower7Coherent : Prop :=
-  -- For every modular data `M` and decorated graph `(G, D)` whose sector
-  -- partition is fusion-uniform, that sector partition is genuinely equitable
-  -- (the chromatic-height-`0` base of the Tower-7 lift).  The open content is
-  -- coherence across *all* chromatic heights; the base case is this `∃ P`.
+/-- **Open Q2 (fusion-uniform sector partitions).**  *Is the sector partition
+of every fusion-uniform anyonic decoration equitable?*  Fusion-uniformity says
+that two vertices of the same anyon type see the same total weight into each
+anyon type; the question is whether the labelling `D.label` is then the cell
+map of an `EquitablePartition G A`. -/
+def openQ2_SectorPartitionEquitable : Prop :=
   ∀ {V : Type} [Fintype V] [DecidableEq V] (G : WeightedGraph V)
     {A : Type} [Fintype A] [DecidableEq A] (M : ModularData A)
     (D : AnyonDecoration G M),
@@ -835,23 +845,20 @@ Aharonov-Bohm phase that braids the worldlines of anyons localized to
 opposite sides of the face.  This is the hardware analogue of the braiding
 machinery above.
 
-FAITHFUL RESTATEMENT.  The open question is whether flux-driven CTQW phase
-gates generate a **braiding-universal** representation — i.e. whether some
-`BraidRepresentation R` realizable by `magneticFluxSchedule`-style chiral
-evolutions satisfies `BraidGateUniversal R` (its braid-word image is dense in
-the unitary group).  The previous formulation asked for *exact* single-CTQW
-realization of an arbitrary cell-index unitary, which is **false** (see the
-honesty note on `braid_gate_realizable`); the genuine TQC target is the
-*approximation / density* property below. -/
+The question is whether flux-driven CTQW phase gates generate a
+**braiding-universal** representation in the sense of Freedman–Larsen–Wang:
+some `BraidRepresentation R` whose braid-word image is dense in the unitary
+group, so that every unitary `U` is approximated entrywise to any precision
+`ε > 0` by a braid word.  Density is the right notion: the braid image is
+countable, so it never equals the unitary group. -/
 def openQ3_FluxBraidGates : Prop :=
-  -- Is there a (flux-realizable) braiding-universal braid representation?
-  -- I.e. a braid representation whose braid-word image is dense in `U(V)`,
-  -- so that every logical unitary is approximated to any precision `ε`.
   ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
     (G : WeightedGraph V) (A : Type) (_ : Fintype A) (_ : DecidableEq A)
     (M : ModularData A) (D : AnyonDecoration G M) (n : ℕ)
     (R : BraidRepresentation D n),
-    BraidGateUniversal R
+    ∀ (U : Matrix V V ℂ), U * Uᴴ = 1 → Uᴴ * U = 1 →
+      ∀ ε : ℝ, 0 < ε →
+        ∃ w : R.Word, ∀ a b : V, ‖U a b - R.wordMatrix w a b‖ < ε
 
 /-! ## 9. Mapping-class group action on cell-uniform subspace
 
@@ -889,7 +896,8 @@ theorem torus_modular_action
 
 Putting the pieces together:
 
-  * `ModularData` (§1) packages the `S`/`T` data of an MTC;
+  * `ModularData` (§1) packages the `S`/`T` data of an MTC, inhabited by
+    the toric code `toricCode`;
   * `AnyonDecoration` (§2) decorates a Graphplay `WeightedGraph` with
     anyon types and gives an equitable partition via
     `anyonic_equitable_partition`;
@@ -903,18 +911,16 @@ Putting the pieces together:
   * `AnyonicPST`, `BraidGate`, `FusionEvent` (§7) provide the three
     topological-quantum-computation primitives;
   * The open questions (§8) ask whether the Heawood coloring matches a
-    natural anyon theory, whether the lift is Tower-7-coherent, and
+    natural anyon theory, whether fusion-uniform sector partitions are equitable, and
     whether `magneticFluxSchedule` realizes braid gates;
   * The capstone (`torus_modular_action`, §9) exhibits the modular
     `SL₂(ℤ)` action on Graphplay's quotient spine.
 
-Together these statements pin down the precise dictionary between
-Graphplay (an equitable-partition / CTQW formalism) and TQFT (an MTC /
-anyonic formalism).  The braiding/TQC layer (§3, §3.1, §7.2) is now genuine: the
-braid-word representation is a proven unitary group homomorphism, and the
-universality payoff `braid_gate_realizable` is an axiom-clean theorem conditional
-on the cited Freedman–Larsen–Wang density theorem `[BraidGateUniversal R]`,
-rather than a `sorry`-closed (and, as stated, false) exact-realization claim.
+Together these statements pin down the dictionary between Graphplay (an
+equitable-partition / CTQW formalism) and TQFT (an MTC / anyonic formalism).
+The braid-word representation is a unitary group homomorphism
+(`wordMatrix_unitary`, `wordMatrix_append`), and `toricCode` shows the modular
+data is inhabited by a physical anyon theory.
 -/
 
 end TQFT

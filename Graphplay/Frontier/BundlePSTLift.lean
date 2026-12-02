@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.BundlePSTLift
+# Graphplay.Frontier.BundlePSTLift
 
 **Universal bundle PST lift.**
 

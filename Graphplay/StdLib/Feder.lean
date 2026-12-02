@@ -36,10 +36,9 @@ realise the boson / fermion statistics at the level of the **hop matrix**:
 * the **antisymmetric (fermionic)** adjacency multiplies by the permutation
   sign of the transposition that realises the move (Jordan–Wigner string).
 
-We prove `herm` and `loopless` for both as genuine `WeightedGraph`s.  The
-single-particle-to-`k`-particle PST lift (Feder's theorem) and the
-symmetric/antisymmetric subspace projection are stated precisely with honest
-explicit typeclass interface on the deep bodies.
+We prove `herm` and `loopless` for both as genuine `WeightedGraph`s, prove
+symmetric / antisymmetric subspace invariance, and prove the single-particle-to-
+`k`-particle bosonic PST lift (`feder_bosonic_pst_lift`, Feder's theorem) unconditionally via commuting slot Hamiltonians.
 
 References:
 
@@ -57,6 +56,7 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.GroupTheory.Perm.Sign
 import Graphplay.Weighted
 import Graphplay.PST
+import Graphplay.ManyBody
 
 open scoped Matrix
 open NormedSpace
@@ -407,54 +407,135 @@ all `k` particles on the same vertex `v`.  Used to state single-particle PST
 lifting (the `k`-boson state where every particle starts at `u`). -/
 def diagConfig (k : ℕ) (v : V) : Config V k := fun _ => v
 
-/-- **Feder's symmetric-power propagator interface (Feder PRL 97 180502;
-Ge–Greenberg–Perez–Tamon arXiv:1009.1340), as a local content-bearing
-typeclass.**
+/-- **Slot-sum decomposition of the bosonic `k`-particle adjacency.**
+Because `G` is loopless (`G.loopless`), the single-move guard `OneMove G x y i`
+(`(∀ j ≠ i, x j = y j) ∧ x i ≠ y i`) weights `G.adj (x i) (y i)` identically to
+the off-`i` agreement guard `∀ j ≠ i, x j = y j` of `slotEmbed i G.adj` (when
+`x i = y i`, `G.adj (x i) (y i) = 0`).  Hence `bosonicAdj G k` is the Kronecker
+sum of `G.adj` across the `k` particle slots. -/
+theorem bosonicAdj_eq_slotSum (G : WeightedGraph V) (k : ℕ) :
+    bosonicAdj G k = ∑ i : Fin k, slotEmbed i G.adj := by
+  ext x y
+  rw [Matrix.sum_apply]
+  unfold bosonicAdj moveAmpl
+  refine Finset.sum_congr rfl (fun i _ => ?_)
+  rw [slotEmbed_apply]
+  by_cases hxy : x i = y i
+  · have hnot : ¬ OneMove G x y i := fun hm => hm.2 hxy
+    rw [ite_eq_right hnot, hxy, G.loopless (y i)]
+    by_cases ha : ∀ j ≠ i, x j = y j
+    · rw [ite_eq_left ha]
+    · rw [ite_eq_right ha]
+  · have hiff : OneMove G x y i ↔ (∀ j ≠ i, x j = y j) :=
+      ⟨fun hm j hj => hm.1 j hj, fun ha => ⟨ha, hxy⟩⟩
+    exact if_congr hiff rfl rfl
 
-The bosonic PST lift rests on the deep fact that the `k`-particle propagator
-restricted to the symmetric subspace is the `k`-fold symmetric power of the
-single-particle propagator, whose all-`u`/all-`v` matrix element is the `k`-th
-power of the single-particle PST amplitude — still of modulus one.  This
-symmetric-power-of-matrix-exponential identity is not yet formalized.
+/-- **Bosonic `k`-particle propagator tensor-power factorization.**
+Since the single-slot Hamiltonians `slotEmbed i M` pairwise commute (`slotComm`),
+`Matrix.exp_sum_of_commute` and `exp_slotEmbed` factor the `k`-particle
+continuous-time walk entrywise as the `k`-fold product of the single-particle
+propagator `G.evolve τ`. -/
+theorem bosonicWalk_evolve_apply (G : WeightedGraph V) (k : ℕ) (τ : ℝ)
+    (x y : Config V k) :
+    (bosonicWalk G k).evolve τ x y = ∏ i : Fin k, G.evolve τ (x i) (y i) := by
+  let M : Matrix V V ℂ := -(Complex.I * (τ : ℂ)) • G.adj
+  have hsum : -(Complex.I * (τ : ℂ)) • (bosonicWalk G k).adj
+      = ∑ i ∈ (Finset.univ : Finset (Fin k)), slotEmbed i M := by
+    ext x' y'
+    show (-(Complex.I * (τ : ℂ)) • bosonicAdj G k) x' y'
+      = (∑ i ∈ (Finset.univ : Finset (Fin k)), slotEmbed i M) x' y'
+    rw [Matrix.smul_apply, bosonicAdj_eq_slotSum, Matrix.sum_apply,
+        Matrix.sum_apply, Finset.smul_sum]
+    refine Finset.sum_congr rfl (fun i _ => ?_)
+    dsimp only [M]
+    rw [map_smul, Matrix.smul_apply]
+  change NormedSpace.exp (-(Complex.I * (τ : ℂ)) • (bosonicWalk G k).adj) x y = _
+  have hexp : NormedSpace.exp (∑ i ∈ (Finset.univ : Finset (Fin k)), slotEmbed i M)
+      = Finset.univ.noncommProd (fun i : Fin k => slotEmbed i (NormedSpace.exp M))
+          (slotComm (NormedSpace.exp M) Finset.univ) := by
+    rw [Matrix.exp_sum_of_commute (Finset.univ : Finset (Fin k))
+        (fun i => slotEmbed i M) (slotComm M Finset.univ)]
+    exact Finset.noncommProd_congr rfl (fun i _ => exp_slotEmbed i M) _
+  rw [hsum, hexp, noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
+      ite_eq_left (fun i hi => absurd (Finset.mem_univ i) hi)]
+  rfl
 
-We package exactly this residual as a *local* typeclass.  The field is **not
-vacuous**: it consumes the genuine single-particle PST witness `IsPST G u v τ`
-and must produce PST between the *actual* diagonal configurations of the
-*actual* bosonic walk `bosonicWalk G k`.  A consumer cannot satisfy it without
-honouring the symmetric-power structure — it is the faithful residual, not a
-weakening.
+section BosonicSymmetricEvolve
+
+attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
+
+/-- **The continuous-time bosonic propagator preserves the symmetric subspace.**
+Iterating `bosonic_preserves_symmetric` across matrix powers and passing to the
+convergent exponential series shows `((bosonicWalk G k).evolve τ) *ᵥ ψ` remains
+symmetric whenever `ψ` is symmetric. -/
+theorem bosonicWalk_evolve_preserves_symmetric (G : WeightedGraph V) (k : ℕ) (τ : ℝ)
+    (ψ : Config V k → ℂ) (hψ : IsSymmetric k ψ) :
+    IsSymmetric k (((bosonicWalk G k).evolve τ).mulVec ψ) := by
+  let z : ℂ := -(Complex.I * (τ : ℂ))
+  let M : Matrix (Config V k) (Config V k) ℂ := z • (bosonicWalk G k).adj
+  have hpow : ∀ n : ℕ, IsSymmetric k ((M ^ n).mulVec ψ) := by
+    intro n
+    induction n with
+    | zero => simpa using hψ
+    | succ n ih =>
+      intro π x
+      rw [pow_succ', ← Matrix.mulVec_mulVec]
+      dsimp only [M]
+      rw [Matrix.smul_mulVec]
+      change z * (((bosonicAdj G k).mulVec ((M ^ n).mulVec ψ)) (permConfig π x))
+        = z * (((bosonicAdj G k).mulVec ((M ^ n).mulVec ψ)) x)
+      rw [bosonic_preserves_symmetric G k _ ih π x]
+  intro π x
+  have hsum : HasSum (fun n : ℕ => (Nat.factorial n : ℂ)⁻¹ • M ^ n) (NormedSpace.exp M) :=
+    NormedSpace.exp_series_hasSum_exp' M
+  let evDiff : Matrix (Config V k) (Config V k) ℂ →+ ℂ :=
+    { toFun := fun A => (A.mulVec ψ) (permConfig π x) - (A.mulVec ψ) x
+      map_zero' := by simp
+      map_add' := fun A B => by simp [Matrix.add_mulVec]; ring }
+  have hcont : Continuous evDiff := by
+    change Continuous (fun A : Matrix (Config V k) (Config V k) ℂ =>
+      (∑ y, A (permConfig π x) y * ψ y) - (∑ y, A x y * ψ y))
+    refine Continuous.sub ?_ ?_
+    · exact continuous_finsetSum _ fun y _ =>
+        (continuous_id.matrix_elem (permConfig π x) y).mul continuous_const
+    · exact continuous_finsetSum _ fun y _ =>
+        (continuous_id.matrix_elem x y).mul continuous_const
+  have hterm0 : ∀ n : ℕ, evDiff ((Nat.factorial n : ℂ)⁻¹ • M ^ n) = 0 := by
+    intro n
+    show (((Nat.factorial n : ℂ)⁻¹ • M ^ n).mulVec ψ) (permConfig π x)
+      - (((Nat.factorial n : ℂ)⁻¹ • M ^ n).mulVec ψ) x = 0
+    rw [Matrix.smul_mulVec, Pi.smul_apply, Pi.smul_apply, smul_eq_mul, smul_eq_mul,
+        hpow n π x, sub_self]
+  have hzero : HasSum (fun n : ℕ => evDiff ((Nat.factorial n : ℂ)⁻¹ • M ^ n)) 0 := by
+    simp only [hterm0]; exact hasSum_zero
+  have heq0 : evDiff (NormedSpace.exp M) = 0 := (hsum.map evDiff hcont).unique hzero
+  exact sub_eq_zero.mp heq0
+
+end BosonicSymmetricEvolve
+
+/-- **Feder's theorem (bosonic PST lift, unconditional).**
+If the single-particle host `G` has PST from `u` to `v` at time `τ`, then the
+bosonic `k`-particle Feder walk `G^{⊙k}` has PST from `diagConfig k u` to
+`diagConfig k v` at the **same** time `τ`:
+`‖(bosonicWalk G k).evolve τ (diagConfig k u) (diagConfig k v)‖ = 1`.
+
+By `bosonicWalk_evolve_apply` (the `k`-particle propagator factors over the
+commuting slot Hamiltonians) the `(u…u, v…v)` matrix element is
+`(G.evolve τ u v)^k`, whose modulus is `‖G.evolve τ u v‖^k = 1^k = 1`.  Both
+endpoints are symmetric states, and the symmetric sector is invariant under the
+walk (`bosonicWalk_evolve_preserves_symmetric`), so this is genuinely transfer
+within the bosonic sector.
 
 Reference: D. M. Feder, *Phys. Rev. Lett.* **97**, 180502 (2006);
 Ge, Greenberg, Perez, Tamon (arXiv:1009.1340). -/
-class FederBosonicLift.{u'} where
-  /-- Single-particle PST lifts to `k`-boson PST on the symmetric-power host. -/
-  bosonic_pst_lift :
-    ∀ {V : Type u'} [Fintype V] [DecidableEq V]
-      (G : WeightedGraph V) (k : ℕ) (u v : V) (τ : ℝ),
-      IsPST G u v τ →
-      IsPST (bosonicWalk G k) (diagConfig k u) (diagConfig k v) τ
-
-/-- **Feder's theorem (bosonic)**, *conditional on the local `FederBosonicLift`
-interface*.  If the single-particle host `G` has PST from `u` to `v` at time
-`τ`, then the bosonic `k`-particle Feder walk `G^{⊙k}` has PST from the all-`u`
-configuration to the all-`v` configuration at the **same** time `τ`.
-Concretely, `‖(bosonicWalk G k).evolve τ (diagConfig k u) (diagConfig k v)‖ = 1`.
-
-This is the original Feder PRL 97 180502 result: single-particle PST lifts to
-`k`-boson PST on the symmetric-power host.  (Deep: the `k`-particle propagator
-restricted to the symmetric subspace is the `k`-fold symmetric power of the
-single-particle propagator, whose `(u…u, v…v)` element is the `k`-th power of
-the single-particle PST amplitude, still of modulus one.)
-
-The deep symmetric-power propagator identity is supplied by the
-`[FederBosonicLift]` instance; this theorem discharges the lift
-*axiom-clean-conditionally* by feeding that interface the single-particle PST
-hypothesis. -/
-theorem feder_bosonic_pst_lift [inst : FederBosonicLift.{u}]
+theorem feder_bosonic_pst_lift
     (G : WeightedGraph V) (k : ℕ) (u v : V) (τ : ℝ)
     (hPST : IsPST G u v τ) :
-    IsPST (bosonicWalk G k) (diagConfig k u) (diagConfig k v) τ :=
-  inst.bosonic_pst_lift (V := V) G k u v τ hPST
+    IsPST (bosonicWalk G k) (diagConfig k u) (diagConfig k v) τ := by
+  have huv : ‖G.evolve τ u v‖ = 1 := hPST
+  unfold IsPST
+  rw [bosonicWalk_evolve_apply, norm_prod]
+  simp only [diagConfig, huv, Finset.prod_const_one]
 
 /-! ## 5.  Pair / plus-state PST
 

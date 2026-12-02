@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.DiracLimit
+# Graphplay.Frontier.DiracLimit
 
 ## The relativistic (Dirac / linear-dispersion) enrichment of the framework.
 

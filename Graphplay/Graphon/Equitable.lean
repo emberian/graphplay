@@ -786,13 +786,11 @@ theorem _root_.Graphplay.GraphonEquitablePartition.cellIndicator_coeFn
     with x hx hx2
   rw [hx, Pi.smul_apply, hx2, Pi.smul_apply]
 
-set_option backward.isDefEq.respectTransparency false in
 /-- The coeFn of `W.op (e_i)` is its pointwise integral action `opFun e_i`. -/
 theorem _root_.Graphplay.GraphonEquitablePartition.op_cellIndicator_coeFn [IsFiniteMeasure μ]
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i : I) :
     ⇑(W.op (P.cellIndicator i)) =ᵐ[μ] W.opFun ((P.cellIndicator i : Ω → ℂ)) := by
   unfold Graphon.op
-  rw [Graphplay.ForMathlib.kernelIntegralCLM_apply]
   exact (W.opFun_memLp (P.cellIndicator i)).coeFn_toLp
 
 /-- **The pointwise value of `W.op e_i`.**  For *every* `x`, the integral action

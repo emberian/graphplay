@@ -33,7 +33,6 @@ proves the ε-version of that spine:
 -/
 
 import Graphplay.Spectral
-import Graphplay.Integrations.StateSpaceDSL
 import Graphplay.ForMathlib.CourantFischer
 import Mathlib.Analysis.CStarAlgebra.Matrix
 
@@ -46,6 +45,19 @@ universe u v
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
 variable {I : Type v} [Fintype I] [DecidableEq I]
+
+/-- `liftVec P w` is the state vector with cell-coordinate `w i` on cell `i`:
+`liftVec P w = ∑ i, w i • (cellUniformVec i)`. -/
+noncomputable def EquitablePartition.liftVec {G : WeightedGraph V}
+    (P : EquitablePartition G I) (w : I → ℂ) : V → ℂ :=
+  fun v => ∑ i, w i * P.cellUniformVec i v
+
+/-- One step of a cell-uniform transition is one step of the symmetric
+quotient: `A · (lift w) = lift (Q̃ · w)`. -/
+theorem EquitablePartition.adj_mulVec_liftVec {G : WeightedGraph V}
+    (P : EquitablePartition G I) (w : I → ℂ) :
+    G.adj.mulVec (P.liftVec w) = P.liftVec (P.symmQuotient.mulVec w) :=
+  P.restrict_eq_symmQuotient w
 
 /-- `liftVec` is ℂ-homogeneous: scaling the quotient-side coefficients scales
 the lifted state vector. -/

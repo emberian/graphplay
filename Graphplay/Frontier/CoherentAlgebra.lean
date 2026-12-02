@@ -1,5 +1,5 @@
 /-
-# Graphplay.Dowsing.CoherentAlgebra
+# Graphplay.Frontier.CoherentAlgebra
 
 **Coherent algebra ↔ equitable partition (Tower 3, commutative case).**
 
@@ -18,7 +18,7 @@ connecting `coherentAlgebra G` to the orbit algebra of `Aut(G)`.
 The development sits inside the *commutative* boundary of the Tower 3 picture;
 the genuinely non-commutative coherent algebras (which appear for *quantum*
 graph isomorphism, quantum colourings and quantum permutation groups) are
-identified at the end as the natural successor object — developed in `Graphplay.Dowsing.NonCommutativeCoherent`.
+identified at the end as the natural successor object — developed in `Graphplay.Frontier.NonCommutativeCoherent`.
 
 References used:
 * Chan, Coutinho, Tamon, Vinet, Zhan, *Quantum fractional revival on graphs and
@@ -31,7 +31,7 @@ References used:
 This file is **statement-only**: heavy proofs (commutativity of the partition
 algebra, recovery of cells from projectors, equivalence with Bose-Mesner) are
 stated via explicit typeclass interfaces. Everything is structured so that downstream files can `import
-Graphplay.Dowsing.CoherentAlgebra` and use the API.
+Graphplay.Frontier.CoherentAlgebra` and use the API.
 -/
 
 import Mathlib.Algebra.Algebra.Basic
@@ -41,15 +41,13 @@ import Mathlib.Combinatorics.SimpleGraph.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.QuantumGraph
-import Graphplay.LiteratureInterfaces
 
 open scoped Matrix BigOperators
-open Graphplay.LiteratureInterfaces
 
 universe u v w
 
 namespace Graphplay
-namespace Dowsing
+namespace Frontier
 
 /-! ## 1. Schur (Hadamard, entrywise) product structure
 
@@ -170,7 +168,7 @@ theorem IsCoherent.toNoOne {S : Submodule ℂ (Matrix V V ℂ)} (h : IsCoherent 
 /-- A coherent subalgebra is **commutative** if matrix multiplication is
 commutative on it. The classical / Bose-Mesner regime sits at exactly this
 boundary; non-commutative coherent algebras are the right setting for the
-quantum colouring / quantum permutation group story (`Graphplay.Dowsing.NonCommutativeCoherent`). -/
+quantum colouring / quantum permutation group story (`Graphplay.Frontier.NonCommutativeCoherent`). -/
 def IsCoherent.IsCommutative {S : Submodule ℂ (Matrix V V ℂ)}
     (_h : IsCoherent S) : Prop :=
   ∀ A ∈ S, ∀ B ∈ S, A * B = B * A
@@ -845,7 +843,7 @@ We state both implications. The forward direction (→) is *constructive* and
 boils down to "send `P` to `blockAlgebra P.cells`"; the backward direction
 (←) uses the projector decomposition to recover the cell map `V → I`.
 
-The non-commutative analogue lives in `Graphplay.Dowsing.NonCommutativeCoherent`.
+The non-commutative analogue lives in `Graphplay.Frontier.NonCommutativeCoherent`.
 -/
 
 /-- The *forward* construction: every equitable partition produces a coherent
@@ -1231,37 +1229,161 @@ theorem basis_schur_offdiag_zero
   rw [hortho i j hij]
   exact Submodule.zero_mem _
 
-/-- **Bose-Mesner = Tower 3 commutative case.** A coherent subalgebra
-`A ⊆ Matrix V V ℂ` is the Bose-Mesner algebra of a **commutative,
-Schur-idempotent** association scheme if and only if (a) `A` is commutative,
-and (b) `A` admits a Schur-orthogonal basis of 0/1 Hermitian matrices summing
-to `J`.
+/-- **Association-scheme structure-constant reconstruction** (CCTVZ 2019 §3;
+Bannai–Ito, *Algebraic Combinatorics I*).  Any unital commutative `ℂ`-subalgebra
+`S ⊆ M_V(ℂ)` spanned by a Schur-orthogonal Hermitian basis summing to `J` contains
+`1` as one of its basis matrices and has non-negative integer structure constants
+`pᵢⱼᵏ` satisfying `basis i * basis j = ∑ k, pᵢⱼᵏ • basis k`. -/
+theorem reconstruct_structure_constants
+    {V : Type} [Fintype V] [DecidableEq V] (d : ℕ)
+    (basis : Fin (d + 1) → Matrix V V ℂ)
+    (S : Submodule ℂ (Matrix V V ℂ))
+    (hone : (1 : Matrix V V ℂ) ∈ S)
+    (hmul : ∀ i j, basis i * basis j ∈ S)
+    (hcomm : ∀ X ∈ S, ∀ Y ∈ S, X * Y = Y * X)
+    (_hherm : ∀ i, (basis i)ᴴ = basis i)
+    (horthoPt : ∀ i j, i ≠ j → ∀ x y, basis i x y * basis j x y = 0)
+    (hsum' : ∑ i, basis i = (fun _ _ => (1 : ℂ)))
+    (hspan : Submodule.span ℂ (Set.range basis) = S) :
+    (∃ i₀ : Fin (d + 1), basis i₀ = (1 : Matrix V V ℂ)) ∧
+    (∃ p : Fin (d + 1) → Fin (d + 1) → Fin (d + 1) → ℕ,
+      ∀ i j, basis i * basis j = ∑ k, (p i j k : ℂ) • basis k) ∧
+    (Submodule.span ℂ (Set.range basis) = S) := by
+  classical
+  have hmem : ∀ i, basis i ∈ S := fun i => hspan ▸ Submodule.subset_span ⟨i, rfl⟩
+  have hunique : ∀ k x y, basis k x y ≠ 0 → ∀ m, m ≠ k → basis m x y = 0 := by
+    intro k x y hk m hmk
+    rcases mul_eq_zero.mp (horthoPt k m (Ne.symm hmk) x y) with h | h
+    · exact absurd h hk
+    · exact h
+  have hzeroOne : ∀ i x y, basis i x y = 0 ∨ basis i x y = 1 := by
+    intro i x y
+    by_cases hbij : basis i x y = 0
+    · exact Or.inl hbij
+    · right
+      have hsumxy : (∑ j, basis j x y) = 1 := by
+        have := congrFun (congrFun hsum' x) y
+        rwa [Matrix.sum_apply] at this
+      have hcollapse : (∑ j, basis j x y) = basis i x y := by
+        rw [Finset.sum_eq_single i]
+        · intro j _ hji; exact hunique i x y hbij j hji
+        · intro h; exact absurd (Finset.mem_univ i) h
+      rwa [hcollapse] at hsumxy
+  have heval_combo : ∀ (α : Fin (d + 1) → ℂ) (k : Fin (d + 1)) (x y : V),
+      basis k x y = 1 → (∑ m, α m • basis m) x y = α k := by
+    intro α k x y hk
+    rw [Matrix.sum_apply, Finset.sum_eq_single k]
+    · simp [hk]
+    · intro m _ hmk
+      have hm0 : basis m x y = 0 := hunique k x y (by rw [hk]; exact one_ne_zero) m hmk
+      simp [hm0]
+    · intro h; exact absurd (Finset.mem_univ k) h
+  have hspan_fun : ∀ M ∈ Submodule.span ℂ (Set.range basis),
+      ∃ α : Fin (d + 1) → ℂ, (∑ k, α k • basis k) = M := by
+    intro M hM
+    refine Submodule.span_induction ?_ ?_ ?_ ?_ hM
+    · rintro _ ⟨k, rfl⟩
+      exact ⟨fun m => if m = k then 1 else 0, by simp⟩
+    · exact ⟨0, by simp⟩
+    · rintro _ _ _ _ ⟨α₁, rfl⟩ ⟨α₂, rfl⟩
+      exact ⟨α₁ + α₂, by simp [add_smul, Finset.sum_add_distrib]⟩
+    · rintro c _ _ ⟨α, rfl⟩
+      exact ⟨c • α, by simp [mul_smul, Finset.smul_sum]⟩
+  have hid : ∃ i₀ : Fin (d + 1), basis i₀ = (1 : Matrix V V ℂ) := by
+    by_cases hV : Nonempty V
+    · rcases hV with ⟨x₀⟩
+      have hex_i₀ : ∃ i₀ : Fin (d + 1), basis i₀ x₀ x₀ ≠ 0 := by
+        by_contra hall
+        push Not at hall
+        have hsum0 : (∑ j, basis j x₀ x₀) = 0 := Finset.sum_eq_zero fun j _ => hall j
+        have hsum1 : (∑ j, basis j x₀ x₀) = 1 := by
+          have := congrFun (congrFun hsum' x₀) x₀
+          rwa [Matrix.sum_apply] at this
+        rw [hsum0] at hsum1
+        exact zero_ne_one hsum1
+      rcases hex_i₀ with ⟨i₀, hi₀_nz⟩
+      have hi₀x₀ : basis i₀ x₀ x₀ = 1 := (hzeroOne i₀ x₀ x₀).resolve_left hi₀_nz
+      obtain ⟨c, hc⟩ := hspan_fun 1 (hspan.symm ▸ hone)
+      have hci₀ : c i₀ = 1 := by
+        have h1 := congrFun (congrFun hc x₀) x₀
+        rw [heval_combo c i₀ x₀ x₀ hi₀x₀, Matrix.one_apply_eq] at h1
+        exact h1
+      have hdiag : ∀ u v : V, u ≠ v → basis i₀ u v = 0 := by
+        intro u v huv
+        by_contra huv_nz
+        have huv1 : basis i₀ u v = 1 := (hzeroOne i₀ u v).resolve_left huv_nz
+        have h1 := congrFun (congrFun hc u) v
+        rw [heval_combo c i₀ u v huv1, Matrix.one_apply_ne huv, hci₀] at h1
+        exact one_ne_zero h1
+      set matJ' : Matrix V V ℂ := Matrix.of (fun _ _ => (1 : ℂ))
+      have hJ_mem : matJ' ∈ S := by
+        have hsumJ : ∑ j, basis j = matJ' := by
+          ext u v; simpa [matJ', Matrix.sum_apply] using congrFun (congrFun hsum' u) v
+        rw [← hsumJ]
+        exact Submodule.sum_mem S fun i _ => hmem i
+      have hcommJ : basis i₀ * matJ' = matJ' * basis i₀ :=
+        hcomm (basis i₀) (hmem i₀) matJ' hJ_mem
+      have hdiag_one : ∀ u : V, basis i₀ u u = 1 := by
+        intro u
+        have hJ := congrFun (congrFun hcommJ u) x₀
+        have hJL : (basis i₀ * matJ') u x₀ = basis i₀ u u := by
+          rw [Matrix.mul_apply, Finset.sum_eq_single u]
+          · simp [matJ']
+          · intro z _ hzu; simp [matJ', hdiag u z (Ne.symm hzu)]
+          · intro hu; exact absurd (Finset.mem_univ u) hu
+        have hJR : (matJ' * basis i₀) u x₀ = 1 := by
+          rw [Matrix.mul_apply, Finset.sum_eq_single x₀]
+          · simp [matJ', hi₀x₀]
+          · intro z _ hzx₀; simp [matJ', hdiag z x₀ hzx₀]
+          · intro hx; exact absurd (Finset.mem_univ x₀) hx
+        rwa [hJL, hJR] at hJ
+      refine ⟨i₀, ?_⟩
+      ext u v
+      by_cases huv : u = v
+      · subst huv; rw [hdiag_one u, Matrix.one_apply_eq]
+      · rw [hdiag u v huv, Matrix.one_apply_ne huv]
+    · have : IsEmpty V := not_nonempty_iff.mp hV
+      exact ⟨0, Matrix.ext fun x => isEmptyElim x⟩
+  let p : Fin (d + 1) → Fin (d + 1) → Fin (d + 1) → ℕ := fun i j k =>
+    if hk : ∃ xy : V × V, basis k xy.1 xy.2 ≠ 0 then
+      (Finset.univ.filter (fun z : V =>
+        basis i hk.choose.1 z = 1 ∧ basis j z hk.choose.2 = 1)).card
+    else 0
+  have hp : ∀ i j, basis i * basis j = ∑ k, (p i j k : ℂ) • basis k := by
+    intro i j
+    obtain ⟨α, hα⟩ := hspan_fun (basis i * basis j) (hspan.symm ▸ hmul i j)
+    rw [← hα]
+    apply Finset.sum_congr rfl
+    intro k _
+    by_cases hk : ∃ xy : V × V, basis k xy.1 xy.2 ≠ 0
+    · set xy := hk.choose
+      have hxy_nz : basis k xy.1 xy.2 ≠ 0 := hk.choose_spec
+      have hk1 : basis k xy.1 xy.2 = 1 := (hzeroOne k xy.1 xy.2).resolve_left hxy_nz
+      have hαk : α k = (basis i * basis j) xy.1 xy.2 := by
+        have h1 := congrFun (congrFun hα xy.1) xy.2
+        rwa [heval_combo α k xy.1 xy.2 hk1] at h1
+      have hcount : (basis i * basis j) xy.1 xy.2 = (p i j k : ℂ) := by
+        rw [Matrix.mul_apply]
+        have hterm : ∀ z : V, basis i xy.1 z * basis j z xy.2 =
+            if basis i xy.1 z = 1 ∧ basis j z xy.2 = 1 then (1 : ℂ) else 0 := by
+          intro z
+          rcases hzeroOne i xy.1 z with hi | hi <;>
+            rcases hzeroOne j z xy.2 with hj | hj <;>
+            simp [hi, hj]
+        rw [Finset.sum_congr rfl fun z _ => hterm z, ← Finset.sum_filter,
+          Finset.sum_const, nsmul_eq_mul, mul_one]
+        have hp_eq : p i j k = (Finset.univ.filter (fun z : V =>
+            basis i xy.1 z = 1 ∧ basis j z xy.2 = 1)).card :=
+          dite_eq_left_of_eq_true (eq_true hk)
+        rw [hp_eq]
+      rw [hαk, hcount]
+    · have hk_zero : basis k = 0 := by
+        ext x y
+        by_contra hne
+        exact hk ⟨(x, y), hne⟩
+      rw [hk_zero, smul_zero, smul_zero]
+  exact ⟨hid, ⟨p, hp⟩, hspan⟩
 
-CORRECTNESS NOTE: the LHS existential is over schemes carrying the
-commutativity and Schur-idempotency data (`SchemeCommutative`,
-`SchurIdempotent`).  Without those data the forward direction is false (a
-non-commutative scheme has a non-commutative Bose-Mesner algebra, and a scheme
-whose classes are not 0/1 has no Schur-orthogonal basis), so the original
-existential over *bare* schemes did not match the RHS.  The forward direction
-is proved from `BMAlgebra_isCommutative` and `hschur`.
-
-**Reverse direction wired to the literature.**  The reverse direction
-(reconstruct a scheme from a Schur-orthogonal Hermitian basis summing to `J`)
-is the deep CCTVZ §3 content, carried as the named interface
-`AssociationSchemeReconstruction`.  Its field `reconstruct_structure_constants`
-takes exactly the genuine structural hypotheses on the RHS — each `basis i`
-Hermitian, the family Schur(Hadamard)-orthogonal, and `∑ basis i = J` — and
-returns the **identity class** (`∃ i₀, basis i₀ = 1`) and the **multiplicative
-structure constants** (`basis i * basis j = ∑ₖ pᵢⱼᵏ basis k`), together with the
-spanning datum.  From these we assemble an honest `AssociationScheme`: we reindex
-by `Equiv.swap 0 i₀` so the identity class sits at `0`, derive `comm` from the
-coherent-algebra commutativity, and derive `schur` (the `0/1` Schur-idempotency)
-from the entrywise fact that a Schur-orthogonal family summing to `J` is `0/1`.
-The Bose-Mesner span identity `BMAlgebra S = A` is the consumer's *spanning
-datum* (`span (range basis) = A`), now carried in the RHS so the iff is faithful
-(the forward direction discharges it by `rfl`).  The result is axiom-clean:
-no `sorry`, no `sorryAx`, only the explicit `[AssociationSchemeReconstruction]`
-instance. -/
 theorem BMAlgebra_characterization
     {V : Type} [Fintype V] [DecidableEq V]
     (A : Submodule ℂ (Matrix V V ℂ)) (hA : IsCoherent A) :
@@ -1723,7 +1845,7 @@ theorem quantumChromatic_consistent
 We close with three explicit open questions, each pointing at a hole in the
 Tower 3 picture that this file does not (and cannot, in 600 lines) address.
 
-### Open 1. Commutative vs non-commutative coherent algebras (`Graphplay.Dowsing.NonCommutativeCoherent`).
+### Open 1. Commutative vs non-commutative coherent algebras (`Graphplay.Frontier.NonCommutativeCoherent`).
 
 The bridge from this file's *commutative* coherent algebras to genuinely
 non-commutative ones (the right home for *quantum* graph isomorphism, quantum
@@ -1739,7 +1861,7 @@ subalgebras of `Matrix V V ℂ` containing `G.adj`, presented by a *projective
 measurement system* (a family of projections summing to 1, not necessarily
 mutually orthogonal under matrix product)."
 
-This is the entire content of `Graphplay.Dowsing.NonCommutativeCoherent` and is **not** proved here.
+This is the entire content of `Graphplay.Frontier.NonCommutativeCoherent` and is **not** proved here.
 
 ### Open 2. The Schur product on the operator system.
 
@@ -1761,9 +1883,9 @@ crisp characterisation in terms of the **quantum automorphism group**
 *all* graphs.
 
 This is the "quantum WL" conjecture and the natural successor problem to
-`Graphplay.Dowsing.CoherentAlgebra`. It is essentially equivalent to: "are quantum-isomorphic graphs
+`Graphplay.Frontier.CoherentAlgebra`. It is essentially equivalent to: "are quantum-isomorphic graphs
 the same as graphs with the same coherent algebra"?
 -/
 
-end Dowsing
+end Frontier
 end Graphplay

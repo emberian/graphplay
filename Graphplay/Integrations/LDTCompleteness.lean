@@ -23,7 +23,7 @@ that, on a concrete deduction operator:
   **ABSTAINS** — despite the problem being solvable.  This is the formal content of
   "the projection lattice bounds which problems generalize" (AiDevCraft): affine /
   unbounded-width problems are **not** invisible to LDT because it errs — it
-  *abstains*, soundly.  The lattice (`Tower9.ldt_lossy`: per-cell sets forget
+  *abstains*, soundly.  The lattice (`AbstractInterpretation.ldt_lossy`: per-cell sets forget
   inter-cell correlation) is exactly what forces it.
 
 The pairing is the whole point: **one operator that is simultaneously a *sound*

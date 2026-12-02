@@ -258,7 +258,7 @@ products to products through the **support matrix** `cellSupport` (the
 diagonal idempotent remembering which cells are inhabited), and its range is
 closed under `conjTranspose`.  These closure laws are what let open-system
 (Lindblad) generators built from inflated operators be read off on the
-quotient; see `Graphplay.Dowsing.NoiseEquitable`. -/
+quotient; see `Graphplay.Frontier.NoiseEquitable`. -/
 
 /-- The cell of an actual vertex is nonempty, so its cardinality is positive. -/
 theorem cellCard_cells_pos (P : EquitablePartition G I) (v : V) :

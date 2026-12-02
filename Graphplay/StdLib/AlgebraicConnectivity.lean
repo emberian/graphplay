@@ -1,8 +1,8 @@
 /-
 # Graphplay.StdLib.AlgebraicConnectivity
 
-**Algebraic connectivity (the Fiedler value) and the genus / embedding upper
-bound.**
+**Algebraic connectivity (the Fiedler value) and equitable Laplacian
+interlacing.**
 
 For a weighted graph `G` with Laplacian `L = D − A`, the **algebraic
 connectivity** (Fiedler 1973) is the second-smallest Laplacian eigenvalue
@@ -16,33 +16,21 @@ The Fiedler value has the variational (Courant–Fischer) characterisation as a
   `a(G) = min { ⟨x, L x⟩ / ⟨x, x⟩ : x ≠ 0, x ⟪⊥⟫ 𝟙 }`.
 
 We take that Rayleigh-quotient infimum as the *concrete* definition (it is the
-faithful Fiedler/Courant–Fischer object; cf. math0109191 §2, Freitas et al.),
+faithful Fiedler/Courant–Fischer object; cf. Fiedler 1973),
 and connect it to the eigenvalue picture.
 
-The headline upper bound (math0109191, M. A. Fiedler and successors; see also
-Freitas, Del-Vecchio, Abreu) is the **genus / embedding bound**
-
-  `a(G) ≤ H(S)`,
-
-bounding the algebraic connectivity by a Heawood-type quantity `H(S)` of the
-surface `S` on which `G` embeds — concretely, of the orientable genus `g` of an
-embedding.  We connect `H` to `Graphplay.CombinatorialMap.genus`.
-
-We also record the spine connection: **equitable partitions interlace the
+The spine connection: **equitable partitions interlace the
 Laplacian spectrum**, so the quotient Laplacian's eigenvalues interlace those of
 `L`, which controls `a(G)` from the quotient.
 
 This is a *clean standalone* model on `Graphplay.Weighted` / `Graphplay.Loopy`
-(for the Laplacian `WeightedGraph.laplacian`) and `Graphplay.Equitable`.  The
-deep eigenvalue/embedding bounds carry explicit literature interface; all `def`s are concrete.
+(for the Laplacian `WeightedGraph.laplacian`) and `Graphplay.Equitable`; all
+`def`s are concrete.
 
 References:
 
   * M. Fiedler, "Algebraic connectivity of graphs", *Czech. Math. J.* **23**
     (1973), 298–305.
-  * "Algebraic connectivity and the genus of a graph" (arXiv:math/0109191).
-  * Freitas, Del-Vecchio, Abreu, "Spectral properties of the Laplacian of
-    graphs on surfaces".
   * Godsil–Royle, *Algebraic Graph Theory* (interlacing for equitable
     partitions).
 -/
@@ -53,7 +41,6 @@ import Mathlib.Analysis.InnerProductSpace.PiL2
 import Graphplay.Weighted
 import Graphplay.Loopy
 import Graphplay.Equitable
-import Graphplay.CombinatorialMap
 import Graphplay.ForMathlib.CourantFischer
 import Graphplay.Spectral
 
@@ -456,63 +443,7 @@ theorem algebraicConnectivity_mono (G G' : WeightedGraph V)
       positivity
     exact div_le_div_of_nonneg_right (hdom x) hpos.le
 
-/-! ## 4.  The genus / Heawood embedding upper bound -/
-
-/-- The **Heawood-type surface bound** `H(g)` for the orientable genus `g ≥ 0`:
-the value `H(g) = (7 + √(1 + 48 g)) / 2` (the Heawood number's analytic form,
-`Δ(S) = ⌊H(g)⌋` for the chromatic/connectivity bounds on a surface of genus
-`g`).  We keep the analytic (un-floored) form so the inequality `a(G) ≤ H(g)`
-is a clean real bound; cf. math0109191. -/
-noncomputable def heawoodBound (g : ℕ) : ℝ :=
-  (7 + Real.sqrt (1 + 48 * (g : ℝ))) / 2
-
-/-- **The genus–spectral input (math0109191, isolated form).**  The genuine deep
-content of "Algebraic connectivity and the genus of a graph" is the *Fiedler
-eigenvalue bound* in terms of the embedding surface: the second-smallest
-Laplacian eigenvalue of a graph embedded on a surface of orientable genus `g` is
-at most the Heawood quantity `H(g)`.  We isolate exactly this inequality (a
-property of the eigenvalue, *not* a restatement of the `algebraicConnectivity`
-goal — they are linked only through the Courant–Fischer identity
-`algebraicConnectivity_eq_secondSmallest`, which we discharge below) into a
-content-bearing local typeclass.
-
-The inequality combines two classical facts neither of which is in Mathlib: the
-Euler/Heawood inequality `E ≤ 3V + 6(g−1)` capping the average degree by the
-genus, and the Fiedler bound `λ₂(L) ≤ (V/(V−1))·δ_min ≤ (V/(V−1))·(2E/V)`
-relating `λ₂` to the average degree.  It is non-vacuous: for planar graphs
-(`g = 0`, `H(0) = (7+1)/2 = 4`) it is the classical `λ₂ ≤ 4` planar bound, and
-on any fixed surface it is a finite, achievable cap. -/
-class GenusSpectralBound
-    {E : Type v} [Fintype E] [DecidableEq E]
-    (G : WeightedGraph V) (M : CombinatorialMap V E) (g : ℕ) : Prop where
-  secondSmallest_le_heawood :
-    (h2 : 2 ≤ Fintype.card V) → RealNonnegWeights G →
-      M.genus = (g : ℤ) → M.toWeightedGraph.adj = G.adj →
-      secondSmallestLaplacianEigenvalue G h2 ≤ heawoodBound g
-
-/-- **Genus upper bound on algebraic connectivity (math0109191).**  If `G`
-embeds on an orientable surface of genus `g` — witnessed by a `CombinatorialMap`
-`M` with underlying graph `G` and orientable `genus` `g` — then, under the
-isolated genus–spectral input `GenusSpectralBound` and the standing real
-nonnegative-weight / two-vertex hypotheses, the algebraic connectivity is bounded
-by the Heawood surface quantity `a(G) ≤ H(g)`.
-
-Proof: by the proven Courant–Fischer identity `algebraicConnectivity_eq_
-secondSmallest`, `a(G)` *equals* the second-smallest Laplacian eigenvalue, which
-the typeclass caps by `H(g)`.  The genuinely deep Euler/Heawood + Fiedler input
-is quarantined in `GenusSpectralBound`; the reduction here is exact. -/
-theorem algebraicConnectivity_le_heawood
-    {E : Type v} [Fintype E] [DecidableEq E]
-    (G : WeightedGraph V) (M : CombinatorialMap V E) (g : ℕ)
-    [hgsb : GenusSpectralBound G M g]
-    (h2 : 2 ≤ Fintype.card V) (hw : RealNonnegWeights G)
-    (hgenus : M.genus = (g : ℤ))
-    (hunder : M.toWeightedGraph.adj = G.adj) :
-    algebraicConnectivity G ≤ heawoodBound g := by
-  rw [algebraicConnectivity_eq_secondSmallest G h2 hw]
-  exact hgsb.secondSmallest_le_heawood h2 hw hgenus hunder
-
-/-! ## 5.  Equitable partitions interlace the Laplacian spectrum -/
+/-! ## 4.  Equitable partitions interlace the Laplacian spectrum -/
 
 /-! ### The adjacency intertwining and the degree-alignment input
 

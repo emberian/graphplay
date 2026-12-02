@@ -26,7 +26,7 @@ This file formalizes the decomposition over the LDT abstract domain of
 
 * **`Solves` / `Abstains`** — the *real* quantity is COMPLETENESS (does it reach a
   checkable answer?).  This, not soundness, is what the projection-lattice
-  expressiveness (`Tower9.ldt_lossy`, `α∘γ ≠ id`) and the problem's width bound —
+  expressiveness (`AbstractInterpretation.ldt_lossy`, `α∘γ ≠ id`) and the problem's width bound —
   the honest home of the "which problems generalize" question.
 
 * **`certifiedStep_sound` / `certifiedSoundStep`** — if you want to trust the
@@ -123,7 +123,7 @@ def Solves (cons : Set (Str V k)) (solve : Abs V k → Abs V k) : Prop :=
 
 /-- The solver **abstains**: it reaches no checkable answer.  This — not
 soundness — is what fails when the projection lattice is too coarse for the
-problem (cf. `Tower9.ldt_lossy`: per-cell candidate sets cannot represent the
+problem (cf. `AbstractInterpretation.ldt_lossy`: per-cell candidate sets cannot represent the
 inter-cell correlations higher-width problems need). -/
 def Abstains (cons : Set (Str V k)) (solve : Abs V k → Abs V k) : Prop :=
   ¬ Solves cons solve

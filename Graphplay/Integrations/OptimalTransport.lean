@@ -231,8 +231,7 @@ coupling `π` of `(α, β)` and any admissible potential pair `(φ, ψ)`
 (`φ x + ψ y ≤ c x y`), the dual value is `≤` the primal cost:
   `∫ φ ∂α + ∫ ψ ∂β  ≤  ∫ c ∂π`,  i.e.  `P.dual φ ψ ≤ P.kantorovich π`.
 
-This is the continuous analogue of `FiniteOT.weak_duality`, and the inequality
-the strong-duality docstring above refers to.
+This is the continuous analogue of `FiniteOT.weak_duality`.
 
 Proof (the elementary half of Villani 5.10): push the marginals through `π`
 (`integral_map` with `π.map fst = α`, `π.map snd = β`) to rewrite the two dual
@@ -275,83 +274,6 @@ theorem kantorovich_weak_duality (P : OptimalTransportProblem Ω)
   -- pointwise admissibility, then `integral_mono`
   refine integral_mono (hφπ.add hψπ) hc (fun p => ?_)
   exact hadm p.1 p.2
-
-/-- **Villani's Kantorovich theory for a fixed OT problem** (external, cited).
-
-Two deep theorems of Villani, *Optimal Transport: Old and New* (2009), packaged as a
-single typeclass parameterised by the problem `P` and the regularity datum that they
-both genuinely require (lower-semicontinuity of the cost — without it strong duality
-**fails**, with a strictly positive duality gap):
-
-* `strong_duality` — **Theorem 5.10**: on a Polish space with an lsc, lower-bounded
-  cost the primal Kantorovich value equals the dual supremum.  Needs the Polish-space
-  minimax / Fenchel–Rockafellar argument, absent from Mathlib.
-* `optimal_coupling_exists` — **Theorem 4.1**: the Kantorovich infimum is attained by
-  an optimal coupling.  Needs tightness / weak compactness (Prokhorov) of the coupling
-  set on the Polish space.
-
-This is a *pure external assumption* (no instance): the always-true *weak* half (`≤`)
-is fully proven below (`kantorovich_weak_duality`, `FiniteOT.dualValue_le_value`) and
-needs none of this.
-
-**Note on `optimal_coupling_exists` .**  `P.value` is the genuine
-infimum `sInf {kantorovich π | π a coupling}`, and the problem's `cost_lb` field
-(`∃ M, ∀ x y, M ≤ c x y`) makes the cost integral against any probability coupling
-bounded below by `M`, so that value set is **bounded below** and `sInf` is the honest
-real infimum (not the `sInf ∅`/unbounded junk value).  Asserting the infimum is
-*attained* — `kantorovich π = value` exactly — is mildly over-strong relative to
-what `cost_lb` alone forces (attainment needs lsc + tightness, the genuine Prokhorov
-content); we keep it as the faithful Villani Thm 4.1 statement, with this note that
-the *value itself* is already a well-posed infimum under `cost_lb`.
-
-**Reachability assessment .**  Attainment is **not**
-assemblable from current Mathlib and stays honestly external.  The genuine proof
-chain is: (i) tightness of the coupling set `Π(α,β)` from tightness of the two
-marginals (each automatically tight on a Polish space by Ulam); (ii) Prokhorov
-`⟹` relative weak-sequential compactness of `Π(α,β)` — Mathlib *does* have
-`MeasureTheory.IsTightMeasureSet` / `Prokhorov` (`Mathlib/MeasureTheory/Measure/
-Prokhorov.lean`, `…/Tight.lean`), but **not** the tightness-of-couplings transfer
-nor the closedness of `Π(α,β)` under weak convergence; (iii) lower-semicontinuity
-of `π ↦ ∫ c ∂π` along weak limits, from the lsc cost via the portmanteau theorem
-(`…/Portmanteau.lean` has the half-space portmanteau but not the `∫`-lsc corollary
-for unbounded lsc integrands); (iv) the infimum-attainment glue.  Each of (ii)–(iv)
-is a substantial missing piece; we therefore keep `optimal_coupling_exists` external
-(no instance) rather than fake it.  *The finite/discrete analogue is in reach* and is
-the de-externalisation we deliver instead (`FiniteOT.strong_duality`,
-`FiniteOT.exists_optimal_finCoupling`). -/
-class VillaniKantorovich {Ω : Type u} [MeasurableSpace Ω] [TopologicalSpace Ω]
-    [PolishSpace Ω] [OpensMeasurableSpace Ω] (P : OptimalTransportProblem Ω)
-    (hlsc : LowerSemicontinuous (Function.uncurry P.cost)) : Prop where
-  /-- Villani Thm 5.10: strong Kantorovich duality — primal equals dual. -/
-  strong_duality :
-    P.value = sSup {d : ℝ | ∃ φ ψ, P.IsAdmissiblePotential φ ψ ∧ P.dual φ ψ = d}
-  /-- Villani Thm 4.1: the Kantorovich infimum is attained by an optimal coupling.
-  `P.value` is a genuine infimum (bounded below via `P.cost_lb`); attainment is the
-  external Prokhorov/lsc content. -/
-  optimal_coupling_exists : ∃ π, P.IsCoupling π ∧ P.kantorovich π = P.value
-
-/-- **Strong Kantorovich duality** (Villani Thm 5.10), conditional on
-`[VillaniKantorovich P hlsc]`.  On a Polish space with an lsc lower-bounded cost the
-primal value equals the dual supremum.  Derived from the named external hypothesis;
-the *weak* half (`≤`) is unconditional (`kantorovich_weak_duality`). -/
-theorem kantorovich_strong_duality [TopologicalSpace Ω] [PolishSpace Ω]
-    [OpensMeasurableSpace Ω] (P : OptimalTransportProblem Ω)
-    (hlsc : LowerSemicontinuous (Function.uncurry P.cost))
-    [h : VillaniKantorovich P hlsc] :
-    P.value =
-      sSup {d : ℝ | ∃ φ ψ, P.IsAdmissiblePotential φ ψ ∧ P.dual φ ψ = d} :=
-  h.strong_duality
-
-/-- **Existence of an optimal plan** (Villani Thm 4.1), conditional on
-`[VillaniKantorovich P hlsc]`.  On a Polish space with an lsc lower-bounded cost the
-infimum in `value` is attained by an optimal coupling.  Derived from the named
-external hypothesis. -/
-theorem exists_optimal_coupling [TopologicalSpace Ω] [PolishSpace Ω]
-    [OpensMeasurableSpace Ω] (P : OptimalTransportProblem Ω)
-    (hlsc : LowerSemicontinuous (Function.uncurry P.cost))
-    [h : VillaniKantorovich P hlsc] :
-    ∃ π, P.IsCoupling π ∧ P.kantorovich π = P.value :=
-  h.optimal_coupling_exists
 
 end OptimalTransportProblem
 
@@ -1114,81 +1036,241 @@ noncomputable def hilbertProjectiveDist (W₁ W₂ : Graphon Ω μ) : ℝ :=
       (fun p : Ω × Ω => - Real.log ((W₁.kernel p.1 p.2).re / (W₂.kernel p.1 p.2).re))
       (μ.prod μ))
 
-/-- **Birkhoff/IPF quotient Sinkhorn-rate bound** (external, cited).
+/-- Explicit `2 × 2` strictly positive doubly-stochastic matrix
+`B = !![3/5, 2/5; 2/5, 3/5]` (`0.6` on the diagonal, `0.4` off-diagonal). -/
+noncomputable def doublyStochasticTwoBlock : Matrix (Fin 2) (Fin 2) ℝ :=
+  fun i j => if i = j then 3 / 5 else 2 / 5
 
-The deep half of the Sinkhorn-rate dictionary: the finite quotient's Hilbert
-projective contraction rate `ρ_B = tanh(Δ(B)/4)` (the Birkhoff coefficient of
-`B = quotientTransportPlan P`) **lower-bounds** every valid host *projective*
-geometric decay rate `ρ_W`.  This is the finite Iterative-Proportional-Fitting /
-positive-cone Hilbert-metric contraction estimate (Birkhoff, *Extensions of
-Jentzsch's theorem*, Trans. AMS **85** (1957) 219–227; Franklin–Lorenz, *On the
-scaling of multidimensional matrices*, Linear Algebra Appl. **114/115** (1989)
-717–735; G. Carlier, *On the linear convergence of the Sinkhorn algorithm*, SIAM
-J. Optim. **32** (2022) 786–794), not available in Mathlib.
+/-- **Explicit 2-block doubly-stochastic Sinkhorn fixed-point separation.**
+`doublyStochasticTwoBlock` has strictly positive entries and unit row and column
+sums — so it is *already* a Sinkhorn–Knopp fixed point (zero step movement,
+single-trajectory decay rate `0`) — yet its Birkhoff projective contraction
+coefficient is **strictly positive** (`0 < birkhoffContractionCoeff doublyStochasticTwoBlock`).
+Consequently `birkhoffContractionCoeff B` governs worst-case positive-cone
+contraction rather than single-trajectory Sinkhorn fixed-point decay. -/
+theorem doublyStochasticTwoBlock_birkhoff_pos :
+    (∀ i j, 0 < doublyStochasticTwoBlock i j) ∧
+    (∀ i, ∑ j, doublyStochasticTwoBlock i j = 1) ∧
+    (∀ j, ∑ i, doublyStochasticTwoBlock i j = 1) ∧
+    0 < birkhoffContractionCoeff doublyStochasticTwoBlock := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro i j
+    dsimp only [doublyStochasticTwoBlock]
+    split_ifs <;> norm_num
+  · intro i
+    by_cases hi0 : i = 0
+    · subst hi0; rw [Fin.sum_univ_two]; norm_num [doublyStochasticTwoBlock]
+    · have hi1 : i = 1 := by
+        ext
+        have hlt := i.isLt
+        have hne : i.val ≠ 0 := Fin.val_ne_of_ne hi0
+        omega
+      subst hi1; rw [Fin.sum_univ_two]; norm_num [doublyStochasticTwoBlock]
+  · intro j
+    by_cases hj0 : j = 0
+    · subst hj0; rw [Fin.sum_univ_two]; norm_num [doublyStochasticTwoBlock]
+    · have hj1 : j = 1 := by
+        ext
+        have hlt := j.isLt
+        have hne : j.val ≠ 0 := Fin.val_ne_of_ne hj0
+        omega
+      subst hj1; rw [Fin.sum_univ_two]; norm_num [doublyStochasticTwoBlock]
+  · rw [birkhoffContractionCoeff, Real.tanh_eq_sinh_div_cosh]
+    refine div_pos (Real.sinh_pos_iff.mpr ?_) (Real.cosh_pos _)
+    have hbdd : BddAbove (Set.range (fun p : Fin 2 × Fin 2 × Fin 2 × Fin 2 =>
+        Real.log ((doublyStochasticTwoBlock p.1 p.2.2.1
+          * doublyStochasticTwoBlock p.2.1 p.2.2.2) /
+          (doublyStochasticTwoBlock p.1 p.2.2.2
+            * doublyStochasticTwoBlock p.2.1 p.2.2.1)))) :=
+      (Set.finite_range _).bddAbove
+    have hlog_pos : 0 < Real.log
+        ((doublyStochasticTwoBlock 0 0 * doublyStochasticTwoBlock 1 1) /
+          (doublyStochasticTwoBlock 0 1 * doublyStochasticTwoBlock 1 0)) := by
+      have hval : (doublyStochasticTwoBlock 0 0 * doublyStochasticTwoBlock 1 1) /
+          (doublyStochasticTwoBlock 0 1 * doublyStochasticTwoBlock 1 0) = 9 / 4 := by
+        norm_num [doublyStochasticTwoBlock]
+      rw [hval]
+      exact Real.log_pos (by norm_num)
+    have hdiam_pos : 0 < projectiveDiameter doublyStochasticTwoBlock :=
+      lt_of_lt_of_le hlog_pos (le_ciSup hbdd ((0 : Fin 2), (1 : Fin 2), (0 : Fin 2), (1 : Fin 2)))
+    linarith
 
-**Observable convention.**  The previous premise bounded
-`|totalMass(Sₖ)| ≤ ρ_W^k` — the *scaling sequence*, a single linear functional
-that Birkhoff's theorem says **nothing** about (it can decay at an unrelated rate,
-or be identically `0` for the zero graphon, while the projective shape converges
-at the genuine Birkhoff rate).  The honest premise is **projective-distance
-decay** to the doubly-stochastic Sinkhorn limit `S∞`:
-`d_H(Sₖ, S∞) ≤ C · ρ_W^k`.  That is the quantity the contraction coefficient
-`tanh(Δ(B)/4)` actually lower-bounds.
+/-- Finite Hilbert projective oscillation on `J → ℝ`:
+`d_H(u, v) = sup_j log(u_j / v_j) - inf_j log(u_j / v_j)`. -/
+noncomputable def hilbertVecDist {J : Type*} (u v : J → ℝ) : ℝ :=
+  (⨆ j : J, Real.log (u j / v j)) - (⨅ j : J, Real.log (u j / v j))
 
-A *pure external assumption* (no instance): the `[0,1)`-membership of `ρ_B` is proven
-unconditionally (`birkhoffContractionCoeff_nonneg`, `..._lt_one`); only this
-lower-bound implication is the genuine residual.  Non-hollow: `ρ_B` is pinned to the
-genuine Birkhoff coefficient, so a bogus `ρ_B = 0` cannot discharge the field. -/
-class BirkhoffSinkhornRate [Nonempty I]
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) : Prop where
-  /-- The Birkhoff/IPF contraction theorem: the quotient projective rate
-  `tanh(Δ(B)/4)` lower-bounds every valid host **projective** decay rate `ρ_W` —
-  i.e. every `ρ_W` for which the Sinkhorn iterates `Sₖ` approach some
-  doubly-stochastic limit `S∞` geometrically in the **Hilbert projective metric**
-  `d_H` (not in total mass). -/
-  rate_lower_bound : ∀ (ρ_W : ℝ), 0 ≤ ρ_W → ρ_W < 1 →
-    (∃ (Sinf : Graphon Ω μ) (C : ℝ), Graphon.IsStochastic Sinf ∧ 0 ≤ C ∧
-      ∀ k : ℕ, Graphon.hilbertProjectiveDist (sinkhornIterate W k) Sinf ≤ C * ρ_W ^ k) →
-    birkhoffContractionCoeff (quotientTransportPlan P) ≤ ρ_W
+/-- **Cell-uniform intertwining of the real kernel action.**
+For any vector `u : I → ℝ` lifted to the cell-constant profile `y ↦ u (P.cells y)`
+and any `x ∈ P.cell i` whose kernel slice is `μ`-integrable, integrating the real
+part of `W.kernel x ·` against `u ∘ P.cells` equals `(quotientTransportPlan P *ᵥ u) i`. -/
+theorem quotientTransportPlan_mulVec_eq_slice
+    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (u : I → ℝ) (i : I)
+    {x : Ω} (hxi : P.cells x = i)
+    (hint : Integrable (fun y => W.kernel x y) μ) :
+    ∫ y, (W.kernel x y).re * u (P.cells y) ∂μ = (quotientTransportPlan P *ᵥ u) i := by
+  classical
+  have hintre : Integrable (fun y => (W.kernel x y).re) μ := hint.re
+  have hBcell : ∀ j : I,
+      quotientTransportPlan P i j = ∫ y in P.cell j, (W.kernel x y).re ∂μ := by
+    intro j
+    have hxmem : x ∈ P.cell i := hxi
+    have hq : P.quotient i j = ∫ y in P.cell j, W.kernel x y ∂μ := by
+      rw [P.quotient_apply_of_mem i j hxmem]
+      have hind : (fun z => if P.cells z = j then W.kernel x z else 0)
+          = (P.cell j).indicator (fun z => W.kernel x z) := by
+        funext z; by_cases hz : P.cells z = j
+        · rw [ite_eq_left hz, Set.indicator_of_mem (show z ∈ P.cell j from hz)]
+        · rw [ite_eq_right hz, Set.indicator_of_notMem (show z ∉ P.cell j from hz)]
+      rw [hind, integral_indicator (P.measurableSet_cell j)]
+    show (P.quotient i j).re = ∫ y in P.cell j, (W.kernel x y).re ∂μ
+    rw [hq]
+    simp only [← Complex.reCLM_apply]
+    exact (ContinuousLinearMap.integral_comp_comm Complex.reCLM
+      (hint.integrableOn (s := P.cell j))).symm
+  have hdisj : Pairwise (Function.onFun Disjoint (fun j : I => P.cell j)) := by
+    intro a b hab
+    refine Set.disjoint_left.2 (fun z hza hzb => ?_)
+    exact hab (by rw [← (show P.cells z = a from hza), (show P.cells z = b from hzb)])
+  have hunion : ⋃ j : I, P.cell j = Set.univ := by
+    refine Set.eq_univ_of_forall (fun z => ?_)
+    exact Set.mem_iUnion.2 ⟨P.cells z, rfl⟩
+  have hIntOn : ∀ j : I, IntegrableOn (fun y => (W.kernel x y).re * u (P.cells y)) (P.cell j) μ := by
+    intro j
+    refine IntegrableOn.congr_fun (hintre.integrableOn.mul_const (u j)) ?_
+      (P.measurableSet_cell j)
+    intro y hy
+    dsimp only
+    have hyj : P.cells y = j := hy
+    rw [hyj]
+  calc ∫ y, (W.kernel x y).re * u (P.cells y) ∂μ
+      = ∫ y in Set.univ, (W.kernel x y).re * u (P.cells y) ∂μ := setIntegral_univ.symm
+    _ = ∫ y in (⋃ j : I, P.cell j), (W.kernel x y).re * u (P.cells y) ∂μ := by rw [hunion]
+    _ = ∑ j : I, ∫ y in P.cell j, (W.kernel x y).re * u (P.cells y) ∂μ :=
+        integral_iUnion_fintype (fun j => P.measurableSet_cell j) hdisj hIntOn
+    _ = ∑ j : I, quotientTransportPlan P i j * u j := by
+        refine Finset.sum_congr rfl fun j _ => ?_
+        have heq : Set.EqOn (fun y => (W.kernel x y).re * u (P.cells y))
+            (fun y => (W.kernel x y).re * u j) (P.cell j) := by
+          intro y hy
+          dsimp only
+          have hyj : P.cells y = j := hy
+          rw [hyj]
+        rw [setIntegral_congr_fun (P.measurableSet_cell j) heq, integral_mul_const, hBcell j]
+    _ = (quotientTransportPlan P *ᵥ u) i := by
+        rw [Matrix.mulVec, dotProduct]
 
-/-- **Quotient lower bound on the Sinkhorn rate .**  The Sinkhorn **projective** convergence
-rate of the host graphon `W` is lower-bounded by the **Birkhoff/Hilbert projective
-contraction coefficient** `ρ_B := birkhoffContractionCoeff (quotientTransportPlan P)
-= tanh(Δ(B)/4)` of its finite quotient kernel `B = quotientTransportPlan P`.
-
-**Two defects fixed.**
-
-* *Hollow witness (old).*  An earlier statement read `∃ ρ_B, 0 ≤ ρ_B ∧ ρ_B < 1 ∧
-  (∀ valid host rate ρ_W, ρ_B ≤ ρ_W)`; with `0 ≤ ρ_W` given, `ρ_B := 0` discharged
-  it for free.  Fixed by *pinning* `ρ_B` to the genuine Birkhoff coefficient
-  `tanh(Δ(B)/4)`, which is `0` only in the degenerate rank-one case `Δ(B)=0`.
-
-* *Wrong observable (this audit).*  The premise then bounded the **total mass**
-  `|totalMass(Sₖ)| ≤ ρ_W^k` — a single linear functional Birkhoff's theorem does
-  not govern (zero for the zero graphon, decays at an unrelated rate in general).
-  The honest premise is geometric decay of the **Hilbert projective distance**
-  `d_H(Sₖ, S∞) ≤ C·ρ_W^k` to the doubly-stochastic Sinkhorn limit `S∞` — the
-  quantity `tanh(Δ(B)/4)` actually lower-bounds.
-
-Its `[0,1)`-membership — the genuinely-provable content tying `ρ_B` to the real
-definition — is **PROVEN** here (`birkhoffContractionCoeff_nonneg`, `..._lt_one`;
-the `[Nonempty I]` makes the projective-diameter supremum a genuine maximum).  The
-*lower-bound implication* itself (`ρ_B ≤ ρ_W` for every host projective rate `ρ_W`)
-is the deep Birkhoff/IPF contraction theorem, supplied by the named external
-`[BirkhoffSinkhornRate P]` (Birkhoff 1957; Franklin–Lorenz 1989; Carlier 2022). -/
-theorem sinkhorn_rate_quotient_bound [Nonempty I]
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) [h : BirkhoffSinkhornRate P] :
-    -- `ρ_B` is **pinned** to the Birkhoff/Hilbert projective contraction
-    -- coefficient of the finite quotient kernel: it lies in `[0,1)` and
-    -- lower-bounds every valid host **projective** Sinkhorn rate `ρ_W` (external).
-    0 ≤ birkhoffContractionCoeff (quotientTransportPlan P) ∧
-      birkhoffContractionCoeff (quotientTransportPlan P) < 1 ∧
-      ∀ (ρ_W : ℝ), 0 ≤ ρ_W → ρ_W < 1 →
-        (∃ (Sinf : Graphon Ω μ) (C : ℝ), Graphon.IsStochastic Sinf ∧ 0 ≤ C ∧
-          ∀ k : ℕ, Graphon.hilbertProjectiveDist (sinkhornIterate W k) Sinf ≤ C * ρ_W ^ k) →
-        birkhoffContractionCoeff (quotientTransportPlan P) ≤ ρ_W :=
-  ⟨birkhoffContractionCoeff_nonneg _, birkhoffContractionCoeff_lt_one _,
-    h.rate_lower_bound⟩
+/-- **Host-to-quotient restriction of Hilbert projective contraction.**
+Over a finite measure space `[IsFiniteMeasure μ]` with `[Nonempty I]`, any
+projective contraction rate `ρ_W` valid for the host real kernel operator
+`f ↦ (x ↦ ∫ y, Re(W(x, y)) · f(y) dμ)` on bounded strictly-positive measurable
+profiles restricts to a valid projective contraction rate for the finite
+quotient matrix `quotientTransportPlan P` on strictly-positive vectors `I → ℝ`. -/
+theorem quotient_projective_contraction_of_host [IsFiniteMeasure μ] [Nonempty I]
+    (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    {ρ_W : ℝ}
+    (hhost : ∀ (f g : Ω → ℝ), Measurable f → Measurable g →
+      (∀ z, 0 < f z) → (∀ z, 0 < g z) →
+      (∃ M : ℝ, ∀ z, f z ≤ M ∧ g z ≤ M) →
+      ∀ x₁ x₂ : Ω,
+        Integrable (fun y => W.kernel x₁ y) μ →
+        Integrable (fun y => W.kernel x₂ y) μ →
+        Real.log ((∫ y, (W.kernel x₁ y).re * f y ∂μ) / (∫ y, (W.kernel x₁ y).re * g y ∂μ)) -
+          Real.log ((∫ y, (W.kernel x₂ y).re * f y ∂μ) / (∫ y, (W.kernel x₂ y).re * g y ∂μ))
+        ≤ ρ_W * (⨆ p : Ω × Ω, (Real.log (f p.1 / g p.1) - Real.log (f p.2 / g p.2))))
+    (u v : I → ℝ) (hu : ∀ i, 0 < u i) (hv : ∀ i, 0 < v i) :
+    hilbertVecDist (quotientTransportPlan P *ᵥ u) (quotientTransportPlan P *ᵥ v)
+      ≤ ρ_W * hilbertVecDist u v := by
+  classical
+  -- 1. Every cell `P.cell i` has positive measure, hence contains a slice-integrable representative.
+  have hslice_ae : ∀ᵐ x ∂μ, Integrable (fun y => W.kernel x y) μ :=
+    (Graphplay.ForMathlib.kernel_integrable W.measurable.aestronglyMeasurable W.bounded).prod_right_ae
+  have hex_rep : ∀ i : I, ∃ x : Ω, P.cells x = i ∧ Integrable (fun y => W.kernel x y) μ := by
+    intro i
+    by_contra hcon
+    push Not at hcon
+    have hsub : P.cell i ⊆ {x : Ω | ¬ Integrable (fun y => W.kernel x y) μ} :=
+      fun x hx hint => hcon x hx hint
+    have hnull : μ {x : Ω | ¬ Integrable (fun y => W.kernel x y) μ} = 0 := hslice_ae
+    exact (ne_of_gt (P.cell_pos i)) (measure_mono_null hsub hnull)
+  choose rep hrep_cell hrep_int using hex_rep
+  obtain ⟨i₀⟩ := ‹Nonempty I›
+  have : Nonempty (Ω × Ω) := ⟨(rep i₀, rep i₀)⟩
+  -- 2. Lift `u, v` to bounded strictly-positive measurable cell-constant profiles.
+  let f : Ω → ℝ := fun z => u (P.cells z)
+  let g : Ω → ℝ := fun z => v (P.cells z)
+  have hf_meas : Measurable f := by
+    let _ : MeasurableSpace I := ⊤
+    exact (measurable_from_top (f := u)).comp P.measurable_cells
+  have hg_meas : Measurable g := by
+    let _ : MeasurableSpace I := ⊤
+    exact (measurable_from_top (f := v)).comp P.measurable_cells
+  have hf_pos : ∀ z, 0 < f z := fun z => hu (P.cells z)
+  have hg_pos : ∀ z, 0 < g z := fun z => hv (P.cells z)
+  have hfg_bdd : ∃ M : ℝ, ∀ z, f z ≤ M ∧ g z ≤ M := by
+    refine ⟨(∑ j : I, u j) + (∑ j : I, v j), fun z => ⟨?_, ?_⟩⟩
+    · have h1 : u (P.cells z) ≤ ∑ j : I, u j :=
+        Finset.single_le_sum (fun j _ => (hu j).le) (Finset.mem_univ _)
+      have h2 : 0 ≤ ∑ j : I, v j := Finset.sum_nonneg fun j _ => (hv j).le
+      linarith
+    · have h1 : 0 ≤ ∑ j : I, u j := Finset.sum_nonneg fun j _ => (hu j).le
+      have h2 : v (P.cells z) ≤ ∑ j : I, v j :=
+        Finset.single_le_sum (fun j _ => (hv j).le) (Finset.mem_univ _)
+      linarith
+  -- 3. Identify the host oscillation of `log(f / g)` with `hilbertVecDist u v`.
+  have hbdd_above : BddAbove (Set.range fun i : I => Real.log (u i / v i)) :=
+    (Set.finite_range _).bddAbove
+  have hbdd_below : BddBelow (Set.range fun i : I => Real.log (u i / v i)) :=
+    (Set.finite_range _).bddBelow
+  have hosc_eq : (⨆ p : Ω × Ω, (Real.log (f p.1 / g p.1) - Real.log (f p.2 / g p.2)))
+      = hilbertVecDist u v := by
+    apply le_antisymm
+    · refine ciSup_le fun p => ?_
+      dsimp only [f, g, hilbertVecDist]
+      exact sub_le_sub (le_ciSup hbdd_above (P.cells p.1)) (ciInf_le hbdd_below (P.cells p.2))
+    · have hbdd_prod : BddAbove (Set.range fun p : Ω × Ω =>
+          Real.log (f p.1 / g p.1) - Real.log (f p.2 / g p.2)) := by
+        refine ⟨hilbertVecDist u v, ?_⟩
+        rintro _ ⟨p, rfl⟩
+        exact sub_le_sub (le_ciSup hbdd_above (P.cells p.1)) (ciInf_le hbdd_below (P.cells p.2))
+      dsimp only [hilbertVecDist]
+      rw [sub_le_iff_le_add]
+      refine ciSup_le fun i₁ => ?_
+      suffices h : Real.log (u i₁ / v i₁) -
+          (⨆ p : Ω × Ω, (Real.log (f p.1 / g p.1) - Real.log (f p.2 / g p.2)))
+          ≤ ⨅ i₂ : I, Real.log (u i₂ / v i₂) by linarith
+      refine le_ciInf fun i₂ => ?_
+      have hle := le_ciSup hbdd_prod (rep i₁, rep i₂)
+      dsimp only [f, g] at hle
+      rw [hrep_cell i₁, hrep_cell i₂] at hle
+      linarith
+  -- 4. Intertwine at `rep i₁`, `rep i₂` and take the finite supremum/infimum over `I`.
+  have hpair : ∀ i₁ i₂ : I,
+      Real.log (((quotientTransportPlan P *ᵥ u) i₁) / ((quotientTransportPlan P *ᵥ v) i₁)) -
+        Real.log (((quotientTransportPlan P *ᵥ u) i₂) / ((quotientTransportPlan P *ᵥ v) i₂))
+      ≤ ρ_W * hilbertVecDist u v := by
+    intro i₁ i₂
+    have h := hhost f g hf_meas hg_meas hf_pos hg_pos hfg_bdd (rep i₁) (rep i₂)
+      (hrep_int i₁) (hrep_int i₂)
+    rw [hosc_eq] at h
+    dsimp only [f, g] at h
+    rw [quotientTransportPlan_mulVec_eq_slice P u i₁ (hrep_cell i₁) (hrep_int i₁),
+      quotientTransportPlan_mulVec_eq_slice P v i₁ (hrep_cell i₁) (hrep_int i₁),
+      quotientTransportPlan_mulVec_eq_slice P u i₂ (hrep_cell i₂) (hrep_int i₂),
+      quotientTransportPlan_mulVec_eq_slice P v i₂ (hrep_cell i₂) (hrep_int i₂)] at h
+    exact h
+  dsimp only [hilbertVecDist]
+  rw [sub_le_iff_le_add]
+  refine ciSup_le fun i₁ => ?_
+  suffices h :
+      Real.log (((quotientTransportPlan P *ᵥ u) i₁) / ((quotientTransportPlan P *ᵥ v) i₁)) -
+        ρ_W * ((⨆ i : I, Real.log (u i / v i)) - (⨅ i : I, Real.log (u i / v i)))
+      ≤ ⨅ i₂ : I, Real.log (((quotientTransportPlan P *ᵥ u) i₂) / ((quotientTransportPlan P *ᵥ v) i₂))
+    by linarith
+  refine le_ciInf fun i₂ => ?_
+  have hp := hpair i₁ i₂
+  dsimp only [hilbertVecDist] at hp
+  linarith
 
 end Graphon
 

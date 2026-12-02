@@ -54,7 +54,7 @@ import Graphplay.PST.Cospectrality
 import Graphplay.PST.GodsilRatio
 import Graphplay.Product
 import Graphplay.Product.PST
-import Graphplay.Dowsing.FractionalRevivalNC
+import Graphplay.Frontier.FractionalRevivalNC
 
 open scoped Matrix Kronecker
 open NormedSpace
