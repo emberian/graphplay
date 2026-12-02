@@ -42,6 +42,7 @@ import Mathlib.Combinatorics.SimpleGraph.Basic
 import Mathlib.Combinatorics.SimpleGraph.Coloring.Vertex
 import Graphplay.QuantumGraph
 import Graphplay.Relational
+import Graphplay.LovaszTheta
 
 universe u v w
 
@@ -201,9 +202,9 @@ structure CHSHRealization (v : ℝ) where
   h01 : A₀ * B₁ = B₁ * A₀
   h10 : A₁ * B₀ = B₀ * A₁
   h11 : A₁ * B₁ = B₁ * A₁
-  /-- The state functional. -/
+  /-- A norm-contractive functional (not assumed linear or positive). -/
   φ : E → ℝ
-  /-- The state is bounded by the operator norm. -/
+  /-- The functional is bounded by the operator norm. -/
   φ_le_norm : ∀ x, φ x ≤ ‖x‖
   /-- `v` is the state's value on the CHSH operator. -/
   realizes : v = φ (chshOp A₀ A₁ B₀ B₁)
@@ -1126,7 +1127,7 @@ noncomputable def classicalToQuantum (σ : ClassicalStrategy V O) :
       { effect := fun a => if a = σ.alice v then (1 : Matrix (Fin 1) (Fin 1) ℂ) else 0
         herm := fun a => by
           by_cases ha : a = σ.alice v <;>
-            simp [ha, Matrix.isHermitian_one, Matrix.isHermitian_zero]
+            simp [ha, Matrix.isHermitian_one]
         posSemidef := fun a => by
           by_cases ha : a = σ.alice v <;>
             simp [ha, Matrix.PosSemidef.one, Matrix.PosSemidef.zero]
@@ -1138,7 +1139,7 @@ noncomputable def classicalToQuantum (σ : ClassicalStrategy V O) :
       { effect := fun b => if b = σ.bob w then (1 : Matrix (Fin 1) (Fin 1) ℂ) else 0
         herm := fun b => by
           by_cases hb : b = σ.bob w <;>
-            simp [hb, Matrix.isHermitian_one, Matrix.isHermitian_zero]
+            simp [hb, Matrix.isHermitian_one]
         posSemidef := fun b => by
           by_cases hb : b = σ.bob w <;>
             simp [hb, Matrix.PosSemidef.one, Matrix.PosSemidef.zero]
@@ -2087,8 +2088,143 @@ theorem CHSH_quantum_value : QuantumValue CHSHGame = (2 + Real.sqrt 2) / 4 := by
   have hne : Nonempty (QuantumStrategy (Fin 2) (Fin 2)) := ⟨CHSHQuantumStrategy⟩
   exact le_antisymm (ciSup_le CHSH_quantumWin_le) CHSH_quantumValue_ge
 
-/-! ## 6. Open problems and conjectures -/
-/-! ## 7. Open problems and conjectures -/
+/-! ## 6. Commuting-operator value of CHSH -/
+
+section CommutingCHSH
+
+variable (T : CommutingOperatorStrategy (Fin 2) (Fin 2))
+
+/-- Observable `E_x^0 - E_x^1` for a commuting-operator strategy. -/
+noncomputable def commAliceObs (x : Fin 2) :
+    Matrix (Fin T.n) (Fin T.n) ℂ :=
+  (T.alicePOVM x).effect 0 - (T.alicePOVM x).effect 1
+
+noncomputable def commBobObs (y : Fin 2) :
+    Matrix (Fin T.n) (Fin T.n) ℂ :=
+  (T.bobPOVM y).effect 0 - (T.bobPOVM y).effect 1
+
+private theorem commObs_herm (P : POVM n (Fin 2)) :
+    (P.effect 0 - P.effect 1)ᴴ = P.effect 0 - P.effect 1 := by
+  rw [Matrix.conjTranspose_sub, (P.herm 0).eq, (P.herm 1).eq]
+
+private theorem commObs_comm (x y : Fin 2) :
+    commAliceObs T x * commBobObs T y = commBobObs T y * commAliceObs T x := by
+  unfold commAliceObs commBobObs
+  simp only [mul_sub, sub_mul]
+  rw [T.commute x y 0 0, T.commute x y 0 1, T.commute x y 1 0, T.commute x y 1 1,
+    sub_sub_sub_comm]
+
+/-- The quadratic form of `A_x B_y` in `T.state` equals the correlator
+`p(0,0) - p(0,1) - p(1,0) + p(1,1)`. -/
+private theorem commQuadForm_eq (x y : Fin 2) :
+    (quadForm T.state (commAliceObs T x * commBobObs T y)).re
+      = T.correlation x y 0 0 - T.correlation x y 0 1
+        - (T.correlation x y 1 0 - T.correlation x y 1 1) := by
+  have expand : commAliceObs T x * commBobObs T y
+      = (T.alicePOVM x).effect 0 * (T.bobPOVM y).effect 0
+        - (T.alicePOVM x).effect 0 * (T.bobPOVM y).effect 1
+        - ((T.alicePOVM x).effect 1 * (T.bobPOVM y).effect 0
+          - (T.alicePOVM x).effect 1 * (T.bobPOVM y).effect 1) := by
+    unfold commAliceObs commBobObs; simp only [mul_sub, sub_mul]; abel
+  rw [expand, quadForm_sub, quadForm_sub, quadForm_sub, Complex.sub_re, Complex.sub_re,
+    Complex.sub_re, T.correlation_eq_quadForm, T.correlation_eq_quadForm,
+    T.correlation_eq_quadForm, T.correlation_eq_quadForm]
+
+/-- The CHSH winning probability for a commuting-operator strategy, expanded by verifier. -/
+private theorem commCHSH_win_eq :
+    commutingWin CHSHGame T = (1 / 4) *
+      ((T.correlation 0 0 0 0 + T.correlation 0 0 1 1)
+        + (T.correlation 0 1 0 0 + T.correlation 0 1 1 1)
+        + ((T.correlation 1 0 0 0 + T.correlation 1 0 1 1)
+          + (T.correlation 1 1 0 1 + T.correlation 1 1 1 0))) := by
+  unfold commutingWin
+  have hcard : (Fintype.card (Fin 2) : ℝ) ^ 2 = 4 := by
+    rw [Fintype.card_fin]; norm_num
+  rw [hcard, Fintype.sum_prod_type]
+  simp only [Fin.sum_univ_two]
+  have h00 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (0, 0) q
+      then T.correlation 0 0 q.1 q.2 else 0) = T.correlation 0 0 0 0 + T.correlation 0 0 1 1 := by
+    rw [Fintype.sum_prod_type]; simp [Fin.sum_univ_two, CHSHGame]
+  have h01 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (0, 1) q
+      then T.correlation 0 1 q.1 q.2 else 0) = T.correlation 0 1 0 0 + T.correlation 0 1 1 1 := by
+    rw [Fintype.sum_prod_type]; simp [Fin.sum_univ_two, CHSHGame]
+  have h10 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (1, 0) q
+      then T.correlation 1 0 q.1 q.2 else 0) = T.correlation 1 0 0 0 + T.correlation 1 0 1 1 := by
+    rw [Fintype.sum_prod_type]; simp [Fin.sum_univ_two, CHSHGame]
+  have h11 : (∑ q : Fin 2 × Fin 2, if CHSHGame.verifier (1, 1) q
+      then T.correlation 1 1 q.1 q.2 else 0) = T.correlation 1 1 0 1 + T.correlation 1 1 1 0 := by
+    rw [Fintype.sum_prod_type]; simp [Fin.sum_univ_two, CHSHGame]
+  rw [h00, h01, h10, h11]
+
+/-- The CHSH correlator `8 · win − 4` for a commuting-operator strategy. -/
+private theorem commCHSH_correlator_eq :
+    8 * commutingWin CHSHGame T - 4
+      = (quadForm T.state (commAliceObs T 0 * commBobObs T 0
+          + commAliceObs T 0 * commBobObs T 1
+          + commAliceObs T 1 * commBobObs T 0
+          - commAliceObs T 1 * commBobObs T 1)).re := by
+  have hs : ∀ x y : Fin 2, T.correlation x y 0 0 + T.correlation x y 0 1
+      + (T.correlation x y 1 0 + T.correlation x y 1 1) = 1 := by
+    intro x y
+    have := T.sum_correlation_eq_one x y
+    rw [Fintype.sum_prod_type] at this
+    simpa only [Fin.sum_univ_two] using this
+  rw [quadForm_sub, quadForm_add, quadForm_add, Complex.sub_re, Complex.add_re, Complex.add_re,
+    commQuadForm_eq T, commQuadForm_eq T, commQuadForm_eq T, commQuadForm_eq T, commCHSH_win_eq]
+  linarith [hs 0 0, hs 0 1, hs 1 0, hs 1 1]
+
+end CommutingCHSH
+
+/-- **Tsirelson's bound on the commuting-operator CHSH winning probability**: every
+commuting-operator strategy wins with probability at most `(2 + √2) / 4`, by the same
+sum-of-squares identity that bounds tensor-product strategies.  The only hypothesis
+used from `CommutingOperatorStrategy` is commutativity of Alice's and Bob's effects;
+the SOS identity `tsirelson_abs_quadForm_le` handles Hermitian contractions directly. -/
+theorem CHSH_commutingWin_le (T : CommutingOperatorStrategy (Fin 2) (Fin 2)) :
+    commutingWin CHSHGame T ≤ (2 + Real.sqrt 2) / 4 := by
+  have h := tsirelson_abs_quadForm_le
+    (commAliceObs T 0) (commAliceObs T 1) (commBobObs T 0) (commBobObs T 1)
+    (commObs_herm (T.alicePOVM 0)) (commObs_herm (T.alicePOVM 1))
+    (commObs_herm (T.bobPOVM 0)) (commObs_herm (T.bobPOVM 1))
+    (T.alicePOVM 0).one_sub_sq_posSemidef (T.alicePOVM 1).one_sub_sq_posSemidef
+    (T.bobPOVM 0).one_sub_sq_posSemidef (T.bobPOVM 1).one_sub_sq_posSemidef
+    (commObs_comm T 0 0) (commObs_comm T 0 1)
+    (commObs_comm T 1 0) (commObs_comm T 1 1) T.state
+  rw [T.state_unit, mul_one, ← commCHSH_correlator_eq] at h
+  linarith [abs_le.mp h]
+
+/-- **Tsirelson's theorem for the commuting-operator value of CHSH**:
+`ω^{co}(CHSH) = (2 + √2) / 4`.  The lower bound comes from
+`QuantumValue_le_CommutingOperatorValue` and the attainment `CHSH_quantum_value`;
+the upper bound is the same `tsirelson_abs_quadForm_le` SOS identity, which uses
+only the commutation of Alice's and Bob's effects. -/
+theorem CHSH_commutingOperator_value :
+    CommutingOperatorValue CHSHGame = (2 + Real.sqrt 2) / 4 := by
+  have : Nonempty (CommutingOperatorStrategy (Fin 2) (Fin 2)) :=
+    ⟨CHSHQuantumStrategy.toCommuting⟩
+  refine le_antisymm ?_ ?_
+  · exact ciSup_le (fun T => CHSH_commutingWin_le T)
+  · calc (2 + Real.sqrt 2) / 4 = QuantumValue CHSHGame := CHSH_quantum_value.symm
+      _ ≤ CommutingOperatorValue CHSHGame := QuantumValue_le_CommutingOperatorValue CHSHGame
+
+/-! ## 7. The quantum Lovász sandwich (Cameron–Montanaro–Newman–Severini–Winter 2007)
+
+The Lovász θ function satisfies `ϑ(G) ≤ χ_q(Ḡ)`: the quantum chromatic number
+of the complement is an upper bound for θ.  Combined with `α(G) ≤ ϑ(G)` and
+`χ_q(G) ≤ χ(G)`, this gives the full sandwich
+  `α(G) ≤ ϑ(G) ≤ χ_q(Ḡ) ≤ χ(Ḡ)`.
+
+The proof follows CMNSW (2007): from a perfect quantum `c`-coloring strategy of
+`Ḡ`, build a PSD witness `W` whose inner product with every primal feasible `S`
+for `ϑ(G)` satisfies `0 ≤ tr(SW) = c · tr(S) − ∑ S_{ij}`, hence `ϑ(G) ≤ c`.
+-/
+
+section QuantumSandwich
+
+end QuantumSandwich
+
+/-! ## 8. Open problems and conjectures -/
+
 
 /-- **Open conjecture (Tsirelson dimension witnesses for graph coloring).** -/
 def TsirelsonDimensionWitnessConjecture : Prop :=

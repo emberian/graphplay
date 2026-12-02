@@ -43,7 +43,7 @@ The core SDP and spectral-duality layers are proved unconditionally:
   the compact convex `spectraplex`;
 * the **refined sandwich** `alpha_le_theta_le_fractionalChiBar_le_chiBar`
   (`α(G) ≤ ϑ(G) ≤ χ_f(Ḡ) ≤ χ(Ḡ)`) through the fractional chromatic number;
-* the order lemma `ciSup_eq_ciInf_of_forall_le_of_approx`.
+* strong duality via Sion's minimax theorem on the spectraplex.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -378,7 +378,7 @@ we prove unconditionally:
 
 * `lovaszTheta_le_orthonormalRep_value` (`ϑ(G) ≤ ρ.value`, Lovász 1979 Lemma 3)
   and its clique-cover consequence `lovaszTheta_le_cliqueCover`;
-* the order lemma `ciSup_eq_ciInf_of_forall_le_of_approx` and the dual feasible set
+* Sion's minimax theorem and the dual feasible set
   `lovaszDualFeasible` with objective `lovaszDualObjective` (strong duality
   `lovaszTheta_eq_dualSDP` is proved after the sandwich theorem);
 * `lovaszTheta_le_ratioBound_of_regular` (`ϑ(G) ≤ ratioBound G` on any nonempty
@@ -756,37 +756,6 @@ theorem lovaszTheta_le_cliqueCover
   · exact (lovaszTheta_le_orthonormalRep_value G
       (OrthonormalRepresentation.ofComplColoring col)).trans
       (OrthonormalRepresentation.ofComplColoring_value_le col)
-
-/-- **Min-max equality from weak duality and vanishing gap.**  If every `primal p`
-is bounded above by every `dual d` and pairs with arbitrarily small gap
-`dual d - primal p < ε` exist for every `ε > 0`, then `⨆ p, primal p = ⨅ d, dual d`. -/
-theorem ciSup_eq_ciInf_of_forall_le_of_approx
-    {P D : Type*} (primal : P → ℝ) (dual : D → ℝ)
-    (hweak : ∀ p d, primal p ≤ dual d)
-    (hslater : ∀ ε > 0, ∃ p d, dual d - primal p < ε) :
-    ⨆ p, primal p = ⨅ d, dual d := by
-  obtain ⟨p₀, d₀, _⟩ := hslater 1 (by norm_num)
-  have hP : Nonempty P := ⟨p₀⟩
-  have hD : Nonempty D := ⟨d₀⟩
-  have hbddP : BddAbove (Set.range primal) := ⟨dual d₀, by
-    rintro _ ⟨p, rfl⟩; exact hweak p d₀⟩
-  have hbddD : BddBelow (Set.range dual) := ⟨primal p₀, by
-    rintro _ ⟨d, rfl⟩; exact hweak p₀ d⟩
-  refine le_antisymm ?_ ?_
-  · apply ciSup_le
-    intro p
-    apply le_ciInf
-    intro d
-    exact hweak p d
-  · by_contra hlt
-    push Not at hlt
-    set s := ⨆ p, primal p
-    set t := ⨅ d, dual d
-    have hgap : 0 < t - s := by linarith
-    obtain ⟨p, d, hpd⟩ := hslater (t - s) hgap
-    have hps : primal p ≤ s := le_ciSup hbddP p
-    have htd : t ≤ dual d := ciInf_le hbddD d
-    linarith
 
 /-- The **dual feasible set** of the Lovász θ SDP on `G`: real Hermitian
 matrices `M` whose `(i,j)` entry equals `1` whenever `i = j` or `i ≁_G j`
