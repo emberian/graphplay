@@ -19,9 +19,7 @@ Two pre-designed quotient families live here:
     `{±φ, ±1/φ}` with `φ = (1+√5)/2` the golden ratio; the ratio `φ² = φ + 1`
     is irrational, so the eigenvalues are not rationally commensurable and the
     Godsil ratio condition fails.  (Numerically the endpoint amplitude maxes
-    out near `0.986`, never reaching `1`.)  An earlier draft of this file
-    *incorrectly* asserted `P₄` PST at `τ = π/√5`; that claim is false and has
-    been replaced by the correct no-PST statement (`path_P4_no_PST`).
+    out near `0.986`, never reaching `1`.)  See `path_P4_no_PST`.
 
 2.  The **engineered weighted path** `WeightedPath n J` with arbitrary
     couplings `J : Fin n → ℝ`, and in particular the *Christandl–Landahl–
@@ -30,25 +28,25 @@ Two pre-designed quotient families live here:
     Landahl, Werner, *Perfect transfer of arbitrary states in quantum spin
     networks*, Phys. Rev. A 71, 032312 (2005), arXiv:quant-ph/0411020).
 
-Proof status (honest):
+Main results:
 
-* `P₂ = K₂` endpoint PST (`path_P2_PST_residual`) is **fully proved** here, by an
+* `P₂ = K₂` endpoint PST (`path_P2_PST_residual`) is proved by an
   explicit `2×2` diagonalize-and-exponentiate (`X = U·diag(1,-1)·U⁻¹`,
   `Matrix.exp_conj` + `Matrix.exp_diagonal`, then the `(0,1)` entry evaluates to
   `-i` at `τ = π/2`).  This is the smallest unweighted-path endpoint PST and the
   `n = 1` case of the classification; it is also the Godsil-backward-bridge case
   (spectrum `{+1,-1}` on `λ = 1 + 2k`, recorded as `path_P2_isPST_exists`).
-* `P₃` endpoint PST (`path_P3_PST_residual`) is **fully proved** here, by an
+* `P₃` endpoint PST (`path_P3_PST_residual`) is proved by an
   explicit `3×3` diagonalize-and-exponentiate (`A = U·diag(√2,0,-√2)·U⁻¹`,
   `Matrix.exp_conj` + `Matrix.exp_diagonal`, then the `(0,2)` entry evaluates
   to `-1` at `τ = π/√2`).
-* `cos_path_angle_irrational` (the Niven number-theoretic core of the negative
-  side) is **fully proved**.
+* `cos_path_angle_irrational` is the Niven number-theoretic core of the negative
+  side.
 * **Negative direction:** `P₄` no-PST
   (`path_P4_no_PST`) and the long-path no-PST (`path_long_no_PST_residual`,
-  `n ≥ 4`) are closed via the now-complete Godsil bridge — see the section
+  `n ≥ 4`) follow from the Godsil bridge — see the section
   "The Godsil-bridge no-PST classification" below.  The two exact spectral
-  inputs the capstone agent identified are both built here in full:
+  inputs are:
   (i) the explicit eigenvalue set (`pathEigenvalue_mem_range`: every
   `2cos((k+1)π/(n+2))` is a genuine eigenvalue, via `charpoly = U_{n+1}(X/2)`),
   and (ii) endpoint full support (`path_endpoint_fullSupport`), obtained
@@ -57,19 +55,20 @@ Proof status (honest):
   into `Graphplay.PST.isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport` and
   contradicting the Niven no-arithmetic-progression obstruction
   (`Graphplay.PST.Cospectrality.pathEigenvalue_not_arithmeticProgression`)
-  closes the direction with **no `sorry`**.
+  gives the direction.
 
-  (NOTE on the corrected classification: the genuine
-  Christandl–Datta–Ekert–Landahl / Coutinho result is that the *unweighted* path
-  has endpoint PST iff it has `2` or `3` vertices — i.e. `Path n` for `n ∈ {1,2}`.
-  `P₆` (`Path 5`) does **not** have endpoint PST; its `2cos(kπ/7)` spectrum is the
-  degree-3 irrational minimal field of `2cos(π/7)`, giving only *pretty good*
+  (The Christandl–Datta–Ekert–Landahl / Coutinho classification: the *unweighted*
+  path has endpoint PST iff it has `2` or `3` vertices — i.e. `Path n` for
+  `n ∈ {1,2}`.  For instance `P₆` (`Path 5`) has no endpoint PST; its `2cos(kπ/7)`
+  spectrum generates the cubic field of `2cos(π/7)`, giving only *pretty good*
   transfer with max endpoint amplitude `≈ 0.9997 < 1`.)
-* The Christandl–Landahl–Werner *engineered weighted-path* PST is recorded as a
-  cited **typeclass assumption** `CLWPathPST` (no instance — pure external,
-  arXiv:quant-ph/0411020 Thm 1): `weightedPath_PST` is axiom-clean and honestly
-  conditional on it, since the spin-`n/2` `Jₓ` identification is genuinely
-  deeper and out of scope of the unweighted classification.
+* The Christandl–Landahl–Werner *engineered weighted-path* PST (`isPST_CLWPath`,
+  `weightedPath_PST`, `weightedPath_PST_modulus_eq_one`) is obtained from the
+  Hamming-weight equitable partition `hammingPartition n` of `Hypercube n`: its
+  symmetric quotient `(hammingPartition n).symmQuotient` equals `(CLWPath n).adj`
+  by the handshake identity, and antipodal hypercube PST
+  (`hypercube_PST_xorFlip`) descends through
+  `EquitablePartition.quotientPST_of_cellUniformPST`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -84,6 +83,8 @@ import Graphplay.Weighted
 import Graphplay.PST
 import Graphplay.PST.Cospectrality
 import Graphplay.PST.Periodicity
+import Graphplay.PST.QuotientIff
+import Graphplay.StdLib.Hypercube
 
 open scoped Matrix Real
 open Real
@@ -100,8 +101,9 @@ adjacency matrix with `adj k l = 1` whenever `|k - l| = 1` and `0`
 otherwise.  This is the standard nearest-neighbour 1-D quantum spin chain.
 
 For `n = 0` this is the empty graph on one vertex; for `n = 1` it is a
-single edge; etc.  PST between the endpoints holds for `n = 2` and `n = 3`
-only (Christandl–Datta–Ekert–Landahl 2004, arXiv:quant-ph/0309131). -/
+single edge; etc.  PST between the endpoints holds for `n = 1` and `n = 2`
+only, i.e. on `P₂` and `P₃` (Christandl–Datta–Ekert–Landahl 2004,
+arXiv:quant-ph/0309131). -/
 noncomputable def Path (n : ℕ) : WeightedGraph (Fin (n + 1)) where
   adj := fun k l =>
     if (k.val + 1 = l.val) ∨ (l.val + 1 = k.val) then (1 : ℂ) else 0
@@ -135,8 +137,7 @@ The `3×3` path Hamiltonian `A = !![0,1,0; 1,0,1; 0,1,0]` has spectrum
 Writing `U` for the eigenvector matrix and diagonalizing `A = U·diag(√2,0,-√2)·U⁻¹`,
 we get `exp(s·A) = U·diag(e^{s√2}, 1, e^{-s√2})·U⁻¹`, whose `(0,2)` entry is
 `(e^{s√2}+e^{-s√2})/4 - 1/2`.  At `s = -i(π/√2)` this evaluates to
-`(e^{-iπ}+e^{iπ})/4 - 1/2 = -1/2 - 1/2 = -1`, of modulus `1`.  Everything below
-is the genuine finite computation; nothing is `sorry`-ed. -/
+`(e^{-iπ}+e^{iπ})/4 - 1/2 = -1/2 - 1/2 = -1`, of modulus `1`. -/
 
 section P3Diag
 
@@ -159,48 +160,45 @@ private noncomputable def UP3 : Matrix (Fin 3) (Fin 3) ℂ :=
 private noncomputable def UP3inv : Matrix (Fin 3) (Fin 3) ℂ :=
   !![1/4, r2/4, 1/4; 1/2, 0, -1/2; 1/4, -r2/4, 1/4]
 
-set_option maxHeartbeats 1000000 in
 private theorem UP3_mul_inv : UP3 * UP3inv = 1 := by
-  unfold UP3 UP3inv
-  rw [Matrix.mul_fin_three]
   have h2 : r2 * r2 = 2 := r2_sq
   ext i j
+  rw [Matrix.mul_apply, Fin.sum_univ_three]
   fin_cases i <;> fin_cases j <;>
-    simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-    first | linear_combination (1/2 : ℂ) * h2 | ring
+    simp [UP3, UP3inv, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+    first | ring1 | linear_combination (1 / 2 : ℂ) * h2
 
-set_option maxHeartbeats 1000000 in
 private theorem UP3_isUnit : IsUnit UP3 :=
   ⟨⟨UP3, UP3inv, UP3_mul_inv, by
-    unfold UP3 UP3inv
-    rw [Matrix.mul_fin_three]
     have h2 : r2 * r2 = 2 := r2_sq
     ext i j
+    rw [Matrix.mul_apply, Fin.sum_univ_three]
     fin_cases i <;> fin_cases j <;>
-      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-      first | linear_combination (1/4 : ℂ) * h2 | linear_combination (-1/4 : ℂ) * h2
-            | ring⟩, rfl⟩
+      simp [UP3, UP3inv, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+      first | ring1 | linear_combination (1 / 4 : ℂ) * h2
+            | linear_combination (-1 / 4 : ℂ) * h2⟩, rfl⟩
 
 private theorem UP3inv_eq : UP3⁻¹ = UP3inv :=
   Matrix.inv_eq_right_inv UP3_mul_inv
 
-set_option maxHeartbeats 1000000 in
 /-- The `P₃` path Hamiltonian diagonalizes: `A = U·diag(√2,0,-√2)·U⁻¹`. -/
 private theorem path2_eq_conj_diag :
     (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)
       = UP3 * (Matrix.diagonal ![r2, 0, -r2]) * UP3inv := by
   have h2 : r2 * r2 = 2 := r2_sq
-  unfold UP3 UP3inv
-  rw [show (Matrix.diagonal ![r2, 0, -r2] : Matrix (Fin 3) (Fin 3) ℂ)
-        = !![r2, 0, 0; 0, 0, 0; 0, 0, -r2] by
-    ext i j; fin_cases i <;> fin_cases j <;>
-      simp [Matrix.diagonal, Matrix.cons_val_zero, Matrix.cons_val_one]]
-  rw [Matrix.mul_fin_three, Matrix.mul_fin_three]
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-    first | linear_combination (1/2 : ℂ) * h2 | linear_combination (-1/2 : ℂ) * h2
-          | ring
+  have hAU : (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ) * UP3
+      = UP3 * Matrix.diagonal ![r2, 0, -r2] := by
+    ext i j
+    rw [Matrix.mul_apply, Fin.sum_univ_three, Matrix.mul_diagonal]
+    fin_cases i <;> fin_cases j <;>
+      simp [UP3, Matrix.cons_val_zero, Matrix.cons_val_one] <;>
+      linear_combination -h2
+  calc (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)
+      = (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ) * (UP3 * UP3inv) := by
+          rw [UP3_mul_inv, Matrix.mul_one]
+    _ = ((!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ) * UP3) * UP3inv :=
+          (Matrix.mul_assoc _ _ _).symm
+    _ = UP3 * (Matrix.diagonal ![r2, 0, -r2]) * UP3inv := by rw [hAU]
 
 /-- Scaled diagonalization: `s • A = U·diag(s√2, 0, -s√2)·U⁻¹`. -/
 private theorem smul_path2_eq_conj_diag (s : ℂ) :
@@ -228,22 +226,13 @@ private theorem exp_smul_path2 (s : ℂ) :
     funext k; fin_cases k <;> simp
   rw [Pi.exp_def, hvec]
 
-set_option maxHeartbeats 1000000 in
 /-- The `(0,2)` entry of `exp(s • A(P₃))` is `(exp(s√2) + exp(-s√2))/4 - 1/2`. -/
 private theorem exp_smul_path2_entry02 (s : ℂ) :
     NormedSpace.exp (s • (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 0 2
       = (NormedSpace.exp (s * r2) + NormedSpace.exp (-(s * r2))) / 4 - 1/2 := by
-  rw [exp_smul_path2]
-  unfold UP3 UP3inv
-  rw [show (Matrix.diagonal
-        ![NormedSpace.exp (s * r2), NormedSpace.exp 0, NormedSpace.exp (-(s * r2))]
-        : Matrix (Fin 3) (Fin 3) ℂ)
-      = !![NormedSpace.exp (s*r2), 0, 0; 0, NormedSpace.exp 0, 0;
-           0, 0, NormedSpace.exp (-(s*r2))] by
-    ext i j; fin_cases i <;> fin_cases j <;>
-      simp [Matrix.diagonal, Matrix.cons_val_zero, Matrix.cons_val_one]]
-  rw [Matrix.mul_fin_three, Matrix.mul_fin_three]
-  simp [Matrix.cons_val_zero, NormedSpace.exp_zero]
+  rw [exp_smul_path2, Matrix.mul_apply, Fin.sum_univ_three]
+  simp [Matrix.mul_diagonal, UP3, UP3inv, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, NormedSpace.exp_zero]
   ring
 
 /-- At `s = -i(π/√2)` the `(0,2)` entry of `exp(s•A(P₃))` equals `-1`. -/
@@ -284,10 +273,7 @@ The `3×3` path Hamiltonian has spectrum `{√2, 0, -√2}`; diagonalizing
 `A = U·diag(√2,0,-√2)·U⁻¹` (explicit eigenvector matrix `U`) and exponentiating
 (`Matrix.exp_conj` + `Matrix.exp_diagonal`), the endpoint `(0,2)` amplitude of
 `exp(s·A)` is `(e^{s√2}+e^{-s√2})/4 - 1/2`, which at `s = -i(π/√2)` equals `-1`,
-of modulus `1`.  True and non-vacuous (the amplitude is *exactly* `-1`).
-
-This is the genuine finite diagonalize-and-exponentiate computation, carried out
-in full above (`path2_entry02_at_time`); no `sorry`.
+of modulus `1` (`path2_entry02_at_time`).
 
 Reference: Christandl, Datta, Ekert, Landahl, arXiv:quant-ph/0309131, Thm 1. -/
 theorem path_P3_PST_residual :
@@ -309,13 +295,12 @@ with orthonormal eigenvectors `(1,1)/√2`, `(1,-1)/√2`; diagonalizing
 (`Matrix.exp_conj` + `Matrix.exp_diagonal`), the endpoint `(0,1)` amplitude of
 `exp(s·X)` is `(e^{s}-e^{-s})/2 = sinh s`, which at `s = -i(π/2)` equals
 `-i·sin(π/2) = -i`, of modulus `1`.  This is the textbook one-edge PST at
-`τ = π/2` (Christandl–Datta–Ekert–Landahl).  Everything below is the genuine
-finite computation; nothing is `sorry`-ed.
+`τ = π/2` (Christandl–Datta–Ekert–Landahl).
 
 This is the `n = 1` endpoint case of the Christandl et al. classification (path
 on `n + 1 = 2` vertices), the smallest unweighted-path endpoint PST.  It is the
 companion to `path_P3_PST_residual` (`n = 2`).  The result is *also* an instance
-of the now-closed Godsil backward bridge `isPST_exists_of_isGodsilPSTReady`
+of the Godsil backward bridge `isPST_exists_of_isGodsilPSTReady`
 (`Graphplay.PST.GodsilRatio`): the spectrum `{+1, -1}` sits on the arithmetic
 progression `λ = 1 + 2·k` (`a = 2`, `b = 1`, `kof(+1) = 0`, `kof(-1) = -1`) with
 the parity-signed cross-projector structure required, giving PST at `τ = π/a =
@@ -435,11 +420,9 @@ end P2Diag
 The `2×2` path Hamiltonian `A(P₂) = !![0,1;1,0]` (Pauli-`X`) has spectrum
 `{+1, -1}`; diagonalizing `X = U·diag(1,-1)·U⁻¹` and exponentiating, the
 endpoint `(0,1)` amplitude of `exp(s·X)` is `sinh s`, which at `s = -i(π/2)`
-equals `-i`, of modulus `1`.  True and non-vacuous (the amplitude is *exactly*
-`-i`).  This is the smallest unweighted-path endpoint PST (the `n = 1` case of
-the Christandl et al. classification).
-
-Genuine finite diagonalize-and-exponentiate (`X2_entry01_at_time`); no `sorry`.
+equals `-i`, of modulus `1` (`X2_entry01_at_time`).  This is the smallest
+unweighted-path endpoint PST (the `n = 1` case of the Christandl et al.
+classification).
 
 Reference: Christandl, Datta, Ekert, Landahl, arXiv:quant-ph/0309131; the
 one-edge PST at `τ = π/2`. -/
@@ -462,10 +445,8 @@ sits on the arithmetic progression `λ = 1 + 2·k` (`a = 2`, `b = 1`,
 structure `(E_λ)_{0,1} = (-1)^{kof λ}(E_λ)_{0,0}`, so `IsGodsilPSTReady (Path 1)
 0 1` holds and PST follows at `τ = π/a = π/2`.
 
-We discharge it from the *explicit* finite computation `path_P2_PST_residual`
-(which pins the time to `τ = π/2` and the amplitude to exactly `-i` — strictly
-stronger than the bare existence the bridge yields), so the proof is axiom-clean
-and does not route through Mathlib's opaque eigenvector unitary. -/
+The proof uses the explicit finite computation `path_P2_PST_residual`, which
+pins the time to `τ = π/2` and the amplitude to exactly `-i`. -/
 theorem path_P2_isPST_exists :
     ∃ τ : ℝ, IsPST (Path 1) (0 : Fin 2) (Fin.last 1) τ :=
   ⟨pathPSTTime 1, path_P2_PST_residual⟩
@@ -499,7 +480,7 @@ particular requires their pairwise ratios to be rational.  The number-theoretic
 obstruction is **Niven's theorem**: the cosine of a rational multiple `r·π` of
 `π` is irrational whenever the reduced denominator `r.den` exceeds `3`.
 
-We make this content explicit and *fully proved* (Mathlib supplies Niven as
+We make this content explicit (Mathlib supplies Niven as
 `Real.irrational_cos_rat_mul_pi`): for `n ≥ 4` the smallest path eigenvalue
 angle `π/(n+2)` already produces an **irrational** cosine, so the path spectrum
 cannot be rationally commensurable, which is the algebraic heart of the
@@ -526,12 +507,11 @@ theorem cos_path_angle_irrational (n : ℕ) (hn : 4 ≤ n) :
   exact irrational_cos_rat_mul_pi hden
 
 
-/-! ## The Godsil-bridge no-PST classification (the now-complete spectral spine)
+/-! ## The Godsil-bridge no-PST classification
 
-We close the negative side of the unweighted-path endpoint-PST classification
-(`P_{n+1}` on `≥ 4` vertices has **no** endpoint PST) by assembling the two
-exact spectral inputs the capstone agent identified, both now built in full and
-axiom-clean:
+The negative side of the unweighted-path endpoint-PST classification
+(`P_{n+1}` on `≥ 4` vertices has **no** endpoint PST) rests on two exact
+spectral inputs:
 
 * **(i) the explicit eigenvalue set** — every Chebyshev value
   `pathEigenvalue (n+1) k = 2cos((k+1)π/(n+2))` is a genuine eigenvalue of
@@ -540,9 +520,9 @@ axiom-clean:
   `roots_charpoly_eq_eigenvalues`; and
 
 * **(ii) endpoint full support** — every eigenvalue lies in the eigenvalue
-  support of the endpoint `0` (`path_endpoint_fullSupport`).  This is the piece
-  an earlier approach required "needs the explicit eigenvector
-  `ψ_k(1) = sin(kπ/(n+1)) ≠ 0`"; we obtain it **spectrum-free** through a general
+  support of the endpoint `0` (`path_endpoint_fullSupport`).  Classically this is
+  read off the explicit eigenvector `ψ_k(1) = sin(kπ/(n+1)) ≠ 0`; here it is
+  obtained **spectrum-free** through a general
   **controllability / Krylov bridge**: the endpoint is a *cyclic vector* for the
   path adjacency matrix (its Krylov matrix is upper-triangular with unit diagonal,
   `path_krylov_det = 1`), and cyclicity forces every eigenvector coordinate at the
@@ -553,8 +533,8 @@ Feeding these into the downstream Godsil forward bridge
 symmetry + full support ⇒ the support eigenvalues form an arithmetic progression)
 and contradicting the Niven obstruction
 `Graphplay.PST.Cospectrality.pathEigenvalue_not_arithmeticProgression` (the path
-eigenvalues admit no arithmetic progression for `n+1 ≥ 5`) closes the no-PST
-direction with **no `sorry`**. -/
+eigenvalues admit no arithmetic progression for `n+1 ≥ 5`) gives the no-PST
+direction. -/
 
 attribute [local instance] Classical.propDecidable
 
@@ -892,8 +872,7 @@ theorem path_isPST_neg_iff (n : ℕ) (τ : ℝ) :
     rw [Matrix.conjTranspose_apply]
   rw [hconj, norm_star, evolve_symm_of_isSymm (Path n) hsymm τ (0 : Fin (n+1)) (Fin.last n)]
 
-/-- **No endpoint PST for long paths, all times (`n ≥ 4`).**  Closes the residual
-`path_long_no_PST_residual` cleanly. -/
+/-- **No endpoint PST for paths on at least four vertices, at any time (`n ≥ 3`).** -/
 theorem path_no_PST_of_ge_three (n : ℕ) (hn : 3 ≤ n) :
     ∀ τ : ℝ, ¬ IsPST (Path n) (0 : Fin (n+1)) (Fin.last n) τ := by
   intro τ hpst
@@ -911,15 +890,14 @@ theorem path_no_PST_of_ge_three (n : ℕ) (hn : 3 ≤ n) :
     exact zero_ne_one hpst
   · exact path_no_PST_pos_of_ge_three n hn τ hpos hpst
 
-/-- **`P₄` has NO endpoint PST** (corrected statement; an earlier draft of
-this file falsely asserted `P₄` PST at `τ = π/√5`).
+/-- **`P₄` has no endpoint PST.**
 
 The `4×4` path Hamiltonian has spectrum `{±φ, ±1/φ}` with `φ = (1+√5)/2`; the
 ratio `φ/(1/φ) = φ² = φ + 1` is irrational, so the eigenvalues are *not*
 rationally commensurable.  By the Godsil ratio condition this rules out PST at
 every time `τ` (numerically the endpoint amplitude maxes out near `0.986 < 1`).
 
-CLOSED axiom-cleanly: `Path 3` (`n = 3`) is covered by `path_no_PST_of_ge_three`,
+`Path 3` (`n = 3`) is covered by `path_no_PST_of_ge_three`,
 which assembles the explicit eigenvalue set, endpoint full support (via the
 controllability/Krylov bridge), the Godsil forward bridge, and the Niven
 no-arithmetic-progression obstruction `pathEigenvalue_not_arithmeticProgression`
@@ -931,13 +909,13 @@ theorem path_P4_no_PST :
     ∀ τ : ℝ, ¬ IsPST (Path 3) (0 : Fin 4) (Fin.last 3) τ :=
   path_no_PST_of_ge_three 3 (by norm_num)
 
-/-- **Long-path no-PST (the Godsil PST⇒ratio obstruction, now assembled).**
+/-- **Long-path no-PST (the Godsil PST⇒ratio obstruction).**
 For `n ≥ 4` the path eigenvalues `2 cos((k+1)π/(n+2))` are *not* rationally
 commensurable (the number-theoretic core, proved in
 `Graphplay.PST.Cospectrality.pathEigenvalue_not_arithmeticProgression` via Niven),
 so the Godsil ratio condition fails and no PST occurs at any time.
 
-CLOSED axiom-cleanly via `path_no_PST_of_ge_three` (`n ≥ 3 ⊇ n ≥ 4`): PST at any
+Via `path_no_PST_of_ge_three` (`n ≥ 3 ⊇ n ≥ 4`): PST at any
 `τ`, together with real symmetry (`Path_adj_isSymm`) and endpoint full support
 (`path_endpoint_fullSupport`, obtained spectrum-free from the controllability/Krylov
 bridge), forces `IsGodsilPSTReady` via the downstream
@@ -957,8 +935,7 @@ endpoint PST at any time `τ`.
 Reference: arXiv:quant-ph/0309131; Godsil–Kirkland–Severini–Smith
 (arXiv:1201.4822); Coutinho thesis (2014) §2.4.
 
-**Audit note (corrected classification).**  The genuine CDEL classification is
-that *uniformly coupled* endpoint PST holds for chains of exactly `2` or `3`
+The CDEL classification is that *uniformly coupled* endpoint PST holds for chains of exactly `2` or `3`
 vertices — i.e. for `n ∈ {1, 2}` (`P₂ = K₂` at `τ = π/2`, proven as
 `Graphplay.StdLib.HypercubeProduct.isPST_K2`; and `P₃` at `τ = π/√2`, proven
 here as `path_P3_PST_residual`).  **`P₄` (`n = 3`) has no endpoint PST** — its
@@ -966,12 +943,10 @@ golden-ratio spectrum `{±φ, ±1/φ}` is not rationally commensurable
 (`path_P4_no_PST`).  Hence the no-PST regime is `n ≥ 3`.
 
 This theorem covers the `n ≥ 4` part of that regime; the `n = 3` (`P₄`) endpoint
-is handled separately by `path_P4_no_PST`.  (An earlier draft both (a) carried a
-wrong hypothesis `1 ≤ n ∧ n ∉ {2,3}` that is false at `n = 1` = `K₂`, and
-(b) elsewhere *falsely asserted* `P₄` PST; both are corrected.)
+is handled separately by `path_P4_no_PST`.
 
-The proof is `path_long_no_PST_residual`, now **fully closed** (axiom-clean) via
-the assembled Godsil bridge: endpoint full support (controllability/Krylov) +
+The proof is `path_long_no_PST_residual`, via the Godsil bridge: endpoint full
+support (controllability/Krylov) +
 the Godsil forward direction + the Niven no-arithmetic-progression obstruction.
 -/
 theorem path_no_PST_endpoint_endpoint
@@ -982,7 +957,7 @@ theorem path_no_PST_endpoint_endpoint
 /-! ## The full unweighted-path endpoint-PST biconditional (assembled here)
 
 Both halves of the Christandl–Datta–Ekert–Landahl / Coutinho endpoint-PST
-classification are now in-corpus and axiom-clean:
+classification are available:
 
 * **backward** (`n ∈ {1,2}` ⇒ PST) — `path_PST_endpoint_endpoint`, the explicit
   `K₂`/`P₃` diagonalize-and-exponentiate;
@@ -991,13 +966,10 @@ classification are now in-corpus and axiom-clean:
   + the Godsil forward direction + the Niven no-arithmetic-progression
   obstruction `pathEigenvalue_not_arithmeticProgression`).
 
-The biconditional below is the *relocation* of the slot
-`Graphplay.PST.isPST_exists_path_iff`, which could only be left as an honest
-`sorry` in `GodsilRatio` because the Niven obstruction
-`pathEigenvalue_not_arithmeticProgression` lives **downstream** in
-`Graphplay.PST.Cospectrality` (importing `GodsilRatio`), so assembling it there
-would be circular.  `Path.lean` imports *both* `GodsilRatio` and `Cospectrality`,
-so the assembly is sound here.  No new mathematics — pure assembly. -/
+The biconditional is stated here rather than in `Graphplay.PST.GodsilRatio`
+because the Niven obstruction `pathEigenvalue_not_arithmeticProgression` lives
+downstream in `Graphplay.PST.Cospectrality`, which imports `GodsilRatio`; this
+file imports both. -/
 
 /-- **`IsPST` is an adjacency-only invariant.**  Two `WeightedGraph`s with equal
 adjacency matrices have identical quantum-walk evolution, hence identical PST.
@@ -1070,7 +1042,6 @@ unweighted path `Path n` on `n + 1` vertices admits endpoint-to-endpoint PST at
 
 Backward via `path_PST_endpoint_endpoint` (the explicit `K₂`/`P₃` exponential);
 forward via `path_no_PST_of_ge_three` (the Godsil-bridge + Niven obstruction).
-Fully assembled, axiom-clean.
 
 Reference: Christandl–Datta–Ekert–Landahl, arXiv:quant-ph/0309131, Thm 1;
 Coutinho thesis (2014) §2.4. -/
@@ -1165,41 +1136,480 @@ the weighted path with edge weights `J_k = √(k(n - k + 1))`. -/
 noncomputable def CLWPath (n : ℕ) : WeightedGraph (Fin (n + 1)) :=
   WeightedPath n (CLWCouplings n)
 
-/-- **Christandl–Landahl–Werner (2005) engineered-path PST** (external).
+/-- Symmetric adjacency of `WeightedPath n J`. -/
+theorem WeightedPath_adj_isSymm (n : ℕ) (J : Fin n → ℝ) :
+    (WeightedPath n J).adj.IsSymm := by
+  ext k l
+  rw [Matrix.transpose_apply]
+  unfold WeightedPath
+  dsimp only
+  by_cases h1 : l.val + 1 = k.val
+  · have h2 : ¬ k.val + 1 = l.val := by omega
+    rw [dite_eq_left h1, dite_eq_right h2, dite_eq_left h1]
+  · by_cases h2 : k.val + 1 = l.val
+    · rw [dite_eq_right h1, dite_eq_left h2, dite_eq_left h2]
+    · rw [dite_eq_right h1, dite_eq_right h2, dite_eq_right h2, dite_eq_right h1]
 
-The engineered weighted path with couplings `J_k = √(k(n - k + 1))` exhibits PST
-between the two endpoints `0` and `n` at time `τ = π / 2`, for every `n ≥ 1`.
-The proof factors through the observation that the Hamiltonian is a faithful
-representation of the spin-`n/2` angular momentum operator `J_x`, whose evolution
-`exp(-iπ J_x/2)` is the antipodal flip with a unit-modulus `(0,n)` entry; its
-spectrum is the arithmetic progression `{-n/2, …, n/2}`.
+/-! ### `CLWPath` PST via the Hamming-weight equitable partition
 
-Recorded as a `Prop`-valued **typeclass assumption, not a bare axiom** (following
-the `LovaszTheta` pattern): the spin-`n/2` `J_x` identification is a genuinely
-deeper representation-theoretic input not built in this module, so **no instance
-is provided** — pure cited external (arXiv:quant-ph/0411020, Thm 1). -/
-class CLWPathPST : Prop where
-  /-- The Christandl–Landahl–Werner engineered path has endpoint PST at `π/2`
-  for every `n ≥ 1` (arXiv:quant-ph/0411020, Thm 1). -/
-  pst : ∀ (n : ℕ), 1 ≤ n →
-    IsPST (CLWPath n) (0 : Fin (n + 1)) (Fin.last n) (Real.pi / 2)
+Following Christandl–Landahl–Werner (2005), we partition the Boolean hypercube
+`Hypercube n` on `Fin (2^n)` into the `n + 1` Hamming-weight shells
+`hammingWeight n : Fin (2^n) → Fin (n + 1)`.  A vertex of weight `k` has `k`
+neighbors in shell `k - 1` (flipping a `true` bit) and `n - k` neighbors in
+shell `k + 1` (flipping a `false` bit).  By the equitable-partition handshake
+identity `|C_k| · (n - k) = |C_{k+1}| · (k + 1)`, the symmetric quotient
+`(hammingPartition n).symmQuotient` equals `(CLWPath n).adj` without any binomial
+identities, and antipodal hypercube PST (`hypercube_PST_xorFlip`) descends
+to endpoint PST on `CLWPath n` via `EquitablePartition.quotientPST_of_cellUniformPST`. -/
+
+/-- Hamming weight of `x : Fin (2 ^ n)` (distance from `hypercubeOrigin n`),
+packaged as a cell index in `Fin (n + 1)`. -/
+def hammingWeight (n : ℕ) (x : Fin (2 ^ n)) : Fin (n + 1) :=
+  ⟨hammingDist n x (hypercubeOrigin n),
+    Nat.lt_succ_of_le ((Finset.card_filter_le _ _).trans_eq (Fintype.card_fin n))⟩
+
+private theorem hammingWeight_val_eq_card_true (n : ℕ) (x : Fin (2 ^ n)) :
+    (hammingWeight n x).val =
+      (Finset.univ.filter (fun i : Fin n => x.val.testBit i.val = true)).card := by
+  unfold hammingWeight hammingDist bitOf hypercubeOrigin
+  dsimp only
+  congr 1
+  apply Finset.filter_congr
+  intro i _
+  rw [Nat.zero_testBit]
+  cases x.val.testBit i.val <;> simp
+
+private def bitFlip (n : ℕ) (x : Fin (2 ^ n)) (i : Fin n) : Fin (2 ^ n) :=
+  ⟨x.val ^^^ 2 ^ i.val,
+    Nat.xor_lt_two_pow x.isLt (Nat.pow_lt_pow_right (by norm_num) i.isLt)⟩
+
+private theorem bitFlip_testBit (n : ℕ) (x : Fin (2 ^ n)) (i j : Fin n) :
+    (bitFlip n x i).val.testBit j.val =
+      if j = i then !(x.val.testBit i.val) else x.val.testBit j.val := by
+  dsimp only [bitFlip]
+  rw [Nat.testBit_xor, Nat.testBit_two_pow]
+  by_cases hji : j = i
+  · subst hji
+    cases x.val.testBit j.val <;> simp
+  · have hne : i.val ≠ j.val := fun h => hji (Fin.ext h.symm)
+    cases x.val.testBit j.val <;> simp [hji, hne]
+
+private theorem hammingDist_bitFlip (n : ℕ) (x : Fin (2 ^ n)) (i : Fin n) :
+    hammingDist n x (bitFlip n x i) = 1 := by
+  unfold hammingDist bitOf
+  have hfilt :
+      Finset.univ.filter (fun r : Fin n =>
+        x.val.testBit r.val ≠ (bitFlip n x i).val.testBit r.val) = {i} := by
+    ext r
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton, bitFlip_testBit]
+    by_cases hri : r = i
+    · subst hri; cases x.val.testBit r.val <;> simp
+    · simp [hri]
+  rw [hfilt, Finset.card_singleton]
+
+private theorem bitFlip_injective (n : ℕ) (x : Fin (2 ^ n)) :
+    Function.Injective (bitFlip n x) := by
+  intro i₁ i₂ heq
+  by_contra hne
+  have h1 : (bitFlip n x i₁).val.testBit i₁.val = (bitFlip n x i₂).val.testBit i₁.val :=
+    congrArg (fun z : Fin (2 ^ n) => z.val.testBit i₁.val) heq
+  rw [bitFlip_testBit, bitFlip_testBit, ite_eq_left rfl, ite_eq_right hne] at h1
+  cases x.val.testBit i₁.val <;> simp at h1
+
+private theorem exists_bitFlip_of_hammingDist_eq_one (n : ℕ) (x z : Fin (2 ^ n))
+    (h : hammingDist n x z = 1) : ∃ i : Fin n, bitFlip n x i = z := by
+  unfold hammingDist bitOf at h
+  obtain ⟨i, hi⟩ := Finset.card_eq_one.mp h
+  refine ⟨i, Fin.ext (Nat.eq_of_testBit_eq (fun r => ?_))⟩
+  by_cases hr : r < n
+  · let jr : Fin n := ⟨r, hr⟩
+    have hmem : jr ∈ Finset.univ.filter (fun j : Fin n =>
+        x.val.testBit j.val ≠ z.val.testBit j.val) ↔ jr = i := by
+      rw [hi, Finset.mem_singleton]
+    change (bitFlip n x i).val.testBit jr.val = z.val.testBit jr.val
+    rw [bitFlip_testBit]
+    by_cases hjr : jr = i
+    · have hne : x.val.testBit jr.val ≠ z.val.testBit jr.val :=
+        (Finset.mem_filter.mp (hmem.mpr hjr)).2
+      rw [ite_eq_left hjr, ← hjr]
+      cases hbx : x.val.testBit jr.val <;> cases hbz : z.val.testBit jr.val <;> simp_all
+    · have heq : x.val.testBit jr.val = z.val.testBit jr.val := by
+        by_contra hne
+        exact hjr (hmem.mp (Finset.mem_filter.mpr ⟨Finset.mem_univ _, hne⟩))
+      rw [ite_eq_right hjr, heq]
+  · push Not at hr
+    have hpow : 2 ^ n ≤ 2 ^ r := Nat.pow_le_pow_right (by norm_num) hr
+    rw [Nat.testBit_lt_two_pow ((bitFlip n x i).isLt.trans_le hpow),
+      Nat.testBit_lt_two_pow (z.isLt.trans_le hpow)]
+
+private theorem hammingWeight_bitFlip_of_true (n : ℕ) (x : Fin (2 ^ n)) (i : Fin n)
+    (hi : x.val.testBit i.val = true) :
+    1 ≤ (hammingWeight n x).val ∧
+      (hammingWeight n (bitFlip n x i)).val = (hammingWeight n x).val - 1 := by
+  rw [hammingWeight_val_eq_card_true, hammingWeight_val_eq_card_true]
+  set S := Finset.univ.filter (fun j : Fin n => x.val.testBit j.val = true)
+  have himem : i ∈ S := Finset.mem_filter.mpr ⟨Finset.mem_univ i, hi⟩
+  refine ⟨Finset.card_pos.mpr ⟨i, himem⟩, ?_⟩
+  have hS : Finset.univ.filter (fun j : Fin n => (bitFlip n x i).val.testBit j.val = true) =
+      S.erase i := by
+    ext j
+    simp only [S, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_erase, bitFlip_testBit]
+    by_cases hji : j = i
+    · subst hji; simp [hi]
+    · simp [hji]
+  rw [hS, Finset.card_erase_of_mem himem]
+
+private theorem hammingWeight_bitFlip_of_false (n : ℕ) (x : Fin (2 ^ n)) (i : Fin n)
+    (hi : x.val.testBit i.val = false) :
+    (hammingWeight n (bitFlip n x i)).val = (hammingWeight n x).val + 1 := by
+  rw [hammingWeight_val_eq_card_true, hammingWeight_val_eq_card_true]
+  set S := Finset.univ.filter (fun j : Fin n => x.val.testBit j.val = true)
+  have hinot : i ∉ S := by simp [S, hi]
+  have hS : Finset.univ.filter (fun j : Fin n => (bitFlip n x i).val.testBit j.val = true) =
+      insert i S := by
+    ext j
+    simp only [S, Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert, bitFlip_testBit]
+    by_cases hji : j = i
+    · subst hji; simp [hi]
+    · simp [hji]
+  rw [hS, Finset.card_insert_of_notMem hinot]
+
+private theorem hamming_branching_eq (n : ℕ) (x : Fin (2 ^ n)) (j : Fin (n + 1)) :
+    (∑ z : Fin (2 ^ n), if hammingWeight n z = j then (Hypercube n).adj x z else 0) =
+      if (hammingWeight n x).val + 1 = j.val then ((n - (hammingWeight n x).val : ℕ) : ℂ)
+      else if j.val + 1 = (hammingWeight n x).val then ((hammingWeight n x).val : ℂ)
+      else 0 := by
+  have hsum :
+      (∑ z : Fin (2 ^ n), if hammingWeight n z = j then (Hypercube n).adj x z else 0) =
+        ((Finset.univ.filter (fun z : Fin (2 ^ n) =>
+          hammingDist n x z = 1 ∧ hammingWeight n z = j)).card : ℂ) := by
+    have hterm : ∀ z : Fin (2 ^ n),
+        (if hammingWeight n z = j then (Hypercube n).adj x z else 0) =
+          if hammingDist n x z = 1 ∧ hammingWeight n z = j then (1 : ℂ) else 0 := by
+      intro z
+      unfold Hypercube
+      dsimp only
+      by_cases hz : hammingWeight n z = j <;> by_cases hd : hammingDist n x z = 1 <;>
+        simp [hz, hd]
+    simp_rw [hterm]
+    rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_one]
+  rw [hsum]
+  have hbij :
+      (Finset.univ.filter (fun i : Fin n => hammingWeight n (bitFlip n x i) = j)).card =
+        (Finset.univ.filter (fun z : Fin (2 ^ n) =>
+          hammingDist n x z = 1 ∧ hammingWeight n z = j)).card := by
+    refine Finset.card_nbij (bitFlip n x) ?_ ?_ ?_
+    · intro i hi
+      rw [Finset.mem_coe, Finset.mem_filter] at hi ⊢
+      exact ⟨Finset.mem_univ _, hammingDist_bitFlip n x i, hi.2⟩
+    · intro i₁ _ i₂ _ h12
+      exact bitFlip_injective n x h12
+    · intro z hz
+      rw [Finset.mem_coe, Finset.mem_filter] at hz
+      obtain ⟨i, rfl⟩ := exists_bitFlip_of_hammingDist_eq_one n x z hz.2.1
+      exact ⟨i, Finset.mem_coe.mpr (Finset.mem_filter.mpr ⟨Finset.mem_univ i, hz.2.2⟩), rfl⟩
+  rw [← hbij]
+  set k := (hammingWeight n x).val
+  set S_t := Finset.univ.filter (fun i : Fin n => x.val.testBit i.val = true)
+  set S_f := Finset.univ.filter (fun i : Fin n => x.val.testBit i.val = false)
+  have hcard_true : S_t.card = k := (hammingWeight_val_eq_card_true n x).symm
+  have hcard_false : S_f.card = n - k := by
+    have hdisj : Disjoint S_t S_f := by
+      rw [Finset.disjoint_left]
+      intro i ht hf
+      have h1 := (Finset.mem_filter.mp ht).2
+      have h2 := (Finset.mem_filter.mp hf).2
+      rw [h1] at h2
+      exact Bool.noConfusion h2
+    have hunion : S_t ∪ S_f = Finset.univ := by
+      ext i
+      simp only [S_t, S_f, Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and, iff_true]
+      cases x.val.testBit i.val <;> simp
+    have htot : S_t.card + S_f.card = n := by
+      rw [← Finset.card_union_of_disjoint hdisj, hunion, Finset.card_univ, Fintype.card_fin]
+    omega
+  by_cases hup : k + 1 = j.val
+  · rw [ite_eq_left hup]
+    have hfilt : Finset.univ.filter (fun i : Fin n => hammingWeight n (bitFlip n x i) = j) = S_f := by
+      ext i
+      simp only [S_f, Finset.mem_filter, Finset.mem_univ, true_and]
+      constructor
+      · intro heq
+        by_contra hb'
+        have hb : x.val.testBit i.val = true := by simpa using hb'
+        have ⟨h1, hm⟩ := hammingWeight_bitFlip_of_true n x i hb
+        have hv : (hammingWeight n (bitFlip n x i)).val = j.val := congrArg Fin.val heq
+        omega
+      · intro hb
+        apply Fin.ext
+        rw [hammingWeight_bitFlip_of_false n x i hb]
+        exact hup
+    rw [hfilt, hcard_false]
+  · rw [ite_eq_right hup]
+    by_cases hdn : j.val + 1 = k
+    · rw [ite_eq_left hdn]
+      have hfilt : Finset.univ.filter (fun i : Fin n => hammingWeight n (bitFlip n x i) = j) = S_t := by
+        ext i
+        simp only [S_t, Finset.mem_filter, Finset.mem_univ, true_and]
+        constructor
+        · intro heq
+          by_contra hb'
+          have hb : x.val.testBit i.val = false := by simpa using hb'
+          have hm := hammingWeight_bitFlip_of_false n x i hb
+          have hv : (hammingWeight n (bitFlip n x i)).val = j.val := congrArg Fin.val heq
+          omega
+        · intro hb
+          apply Fin.ext
+          have ⟨h1, hm⟩ := hammingWeight_bitFlip_of_true n x i hb
+          omega
+      rw [hfilt, hcard_true]
+    · rw [ite_eq_right hdn]
+      have hempty : Finset.univ.filter (fun i : Fin n => hammingWeight n (bitFlip n x i) = j) = ∅ := by
+        rw [Finset.filter_eq_empty_iff]
+        intro i _ heq
+        have hv : (hammingWeight n (bitFlip n x i)).val = j.val := congrArg Fin.val heq
+        cases hb : x.val.testBit i.val
+        · have hm := hammingWeight_bitFlip_of_false n x i hb; omega
+        · have ⟨h1, hm⟩ := hammingWeight_bitFlip_of_true n x i hb; omega
+      rw [hempty, Finset.card_empty, Nat.cast_zero]
+
+/-- The **Hamming-weight equitable partition** of `Hypercube n` into `n + 1` shells. -/
+noncomputable def hammingPartition (n : ℕ) : EquitablePartition (Hypercube n) (Fin (n + 1)) where
+  cells := hammingWeight n
+  uniform := by
+    intro i j x y hx hy
+    rw [hamming_branching_eq, hamming_branching_eq, hx, hy]
+
+private def hammingWitness (n : ℕ) (k : Fin (n + 1)) : Fin (2 ^ n) :=
+  ⟨2 ^ k.val - 1, by
+    have hk : k.val ≤ n := Nat.le_of_lt_succ k.isLt
+    have hpow : 2 ^ k.val ≤ 2 ^ n := Nat.pow_le_pow_right (by norm_num) hk
+    have hpos : 0 < 2 ^ k.val := Nat.two_pow_pos k.val
+    omega⟩
+
+private theorem hammingWeight_witness (n : ℕ) (k : Fin (n + 1)) :
+    hammingWeight n (hammingWitness n k) = k := by
+  apply Fin.ext
+  rw [hammingWeight_val_eq_card_true]
+  symm
+  calc k.val = (Finset.univ : Finset (Fin k.val)).card := by rw [Finset.card_univ, Fintype.card_fin]
+    _ = (Finset.univ.filter (fun i : Fin n =>
+          (hammingWitness n k).val.testBit i.val = true)).card := by
+        refine Finset.card_nbij
+          (fun m : Fin k.val =>
+            (⟨m.val, Nat.lt_of_lt_of_le m.isLt (Nat.le_of_lt_succ k.isLt)⟩ : Fin n))
+          ?_ ?_ ?_
+        · intro m _
+          simp [hammingWitness, Nat.testBit_two_pow_sub_one, m.isLt]
+        · intro m₁ _ m₂ _ heq
+          have hval := congrArg Fin.val heq
+          exact Fin.ext hval
+        · intro i hi
+          rw [Finset.mem_coe, Finset.mem_filter] at hi
+          have hlt : i.val < k.val := by
+            simpa [hammingWitness, Nat.testBit_two_pow_sub_one] using hi.2
+          exact ⟨⟨i.val, hlt⟩, Finset.mem_coe.mpr (Finset.mem_univ _), Fin.ext rfl⟩
+
+theorem hammingPartition_cellCard_pos (n : ℕ) (k : Fin (n + 1)) :
+    0 < (hammingPartition n).cellCard k := by
+  have hw : (hammingPartition n).cells (hammingWitness n k) = k := hammingWeight_witness n k
+  rw [← hw]
+  exact (hammingPartition n).cellCard_cells_pos (hammingWitness n k)
+
+theorem hammingPartition_cellCard_ne_zero (n : ℕ) (k : Fin (n + 1)) :
+    (hammingPartition n).cellCard k ≠ 0 :=
+  ne_of_gt (hammingPartition_cellCard_pos n k)
+
+private theorem hammingPartition_quotient_apply (n : ℕ) (i j : Fin (n + 1)) :
+    (hammingPartition n).quotient i j =
+      if i.val + 1 = j.val then ((n - i.val : ℕ) : ℂ)
+      else if j.val + 1 = i.val then (i.val : ℂ)
+      else 0 := by
+  have hw : (hammingPartition n).cells (hammingWitness n i) = i := hammingWeight_witness n i
+  rw [(hammingPartition n).quotient_apply i j (hammingWitness n i) hw]
+  unfold EquitablePartition.branching
+  change (∑ z : Fin (2 ^ n), if hammingWeight n z = j
+    then (Hypercube n).adj (hammingWitness n i) z else 0) = _
+  rw [hamming_branching_eq, hammingWeight_witness]
+
+/-- **Symmetric quotient identity:** the normalized quotient of `Hypercube n`
+by Hamming weight equals `(CLWPath n).adj`. -/
+theorem hammingPartition_symmQuotient (n : ℕ) :
+    (hammingPartition n).symmQuotient = (CLWPath n).adj := by
+  have hup : ∀ (a b : Fin (n + 1)) (hab : a.val + 1 = b.val),
+      (hammingPartition n).symmQuotient a b =
+        ((CLWCouplings n ⟨a.val, by omega⟩ : ℝ) : ℂ) := by
+    intro a b hab
+    have ha_le : a.val ≤ n := by omega
+    have hhand := (hammingPartition n).quotient_handshake a b
+    have hqa : (hammingPartition n).quotient a b = ((n - a.val : ℕ) : ℂ) := by
+      rw [hammingPartition_quotient_apply, ite_eq_left hab]
+    have hqb : (hammingPartition n).quotient b a = (b.val : ℂ) := by
+      have hne : ¬ b.val + 1 = a.val := by omega
+      rw [hammingPartition_quotient_apply, ite_eq_right hne, ite_eq_left hab]
+    rw [hqa, hqb, Complex.star_def, map_mul, Complex.conj_ofReal, map_natCast] at hhand
+    have hhandR : (hammingPartition n).cellCard a * ((n - a.val : ℕ) : ℝ) =
+        (hammingPartition n).cellCard b * (b.val : ℝ) := by
+      exact_mod_cast hhand
+    have hsub : ((n - a.val : ℕ) : ℝ) = (n : ℝ) - a.val := Nat.cast_sub ha_le
+    have hbR : (b.val : ℝ) = (a.val : ℝ) + 1 := by exact_mod_cast hab.symm
+    rw [hsub, hbR] at hhandR
+    set ca := (hammingPartition n).cellCard a
+    set cb := (hammingPartition n).cellCard b
+    have hca_pos : 0 < ca := hammingPartition_cellCard_pos n a
+    have hcb_pos : 0 < cb := hammingPartition_cellCard_pos n b
+    have hlhs_nn : 0 ≤ Real.sqrt ca * ((n : ℝ) - a.val) / Real.sqrt cb := by
+      have hna : 0 ≤ (n : ℝ) - a.val := by
+        have : (a.val : ℝ) ≤ (n : ℝ) := by exact_mod_cast ha_le
+        linarith
+      positivity
+    have hreal_eq : Real.sqrt ca * ((n : ℝ) - a.val) / Real.sqrt cb =
+        CLWCouplings n ⟨a.val, by omega⟩ := by
+      unfold CLWCouplings
+      dsimp only
+      rw [← Real.sqrt_sq hlhs_nn]
+      congr 1
+      rw [div_pow, mul_pow, Real.sq_sqrt hca_pos.le, Real.sq_sqrt hcb_pos.le,
+        div_eq_iff (ne_of_gt hcb_pos)]
+      linear_combination ((n : ℝ) - a.val) * hhandR
+    unfold EquitablePartition.symmQuotient
+    rw [hqa, ← hreal_eq]
+    have hcast : ((n - a.val : ℕ) : ℂ) = (((n : ℝ) - a.val : ℝ) : ℂ) := by
+      rw [← hsub, Complex.ofReal_natCast]
+    rw [hcast]
+    push_cast
+    ring
+  ext i j
+  unfold CLWPath WeightedPath
+  dsimp only
+  by_cases h1 : i.val + 1 = j.val
+  · rw [dite_eq_left h1, hup i j h1]
+  · rw [dite_eq_right h1]
+    by_cases h2 : j.val + 1 = i.val
+    · rw [dite_eq_left h2]
+      have hsym := (hammingPartition n).symmQuotient_isHermitian.apply i j
+      rw [hup j i h2, Complex.star_def, Complex.conj_ofReal] at hsym
+      exact hsym.symm
+    · rw [dite_eq_right h2]
+      unfold EquitablePartition.symmQuotient
+      rw [hammingPartition_quotient_apply, ite_eq_right h1, ite_eq_right h2, mul_zero, zero_div]
+
+private theorem hammingWeight_eq_zero_iff (n : ℕ) (x : Fin (2 ^ n)) :
+    hammingWeight n x = 0 ↔ x = hypercubeOrigin n := by
+  constructor
+  · intro hx
+    have hcard : (Finset.univ.filter (fun i : Fin n => x.val.testBit i.val = true)).card = 0 := by
+      rw [← hammingWeight_val_eq_card_true]; exact congrArg Fin.val hx
+    rw [Finset.card_eq_zero, Finset.filter_eq_empty_iff] at hcard
+    apply Fin.ext
+    apply Nat.eq_of_testBit_eq
+    intro r
+    rw [show (hypercubeOrigin n).val = 0 from rfl, Nat.zero_testBit]
+    by_cases hr : r < n
+    · cases hb : x.val.testBit r
+      · rfl
+      · exfalso; exact hcard (Finset.mem_univ (⟨r, hr⟩ : Fin n)) hb
+    · push Not at hr
+      exact Nat.testBit_lt_two_pow (x.isLt.trans_le (Nat.pow_le_pow_right (by norm_num) hr))
+  · rintro rfl
+    have hw : hypercubeOrigin n = hammingWitness n 0 := Fin.ext rfl
+    rw [hw]
+    exact hammingWeight_witness n 0
+
+private theorem hammingWeight_eq_last_iff (n : ℕ) (x : Fin (2 ^ n)) :
+    hammingWeight n x = Fin.last n ↔ x = hypercubeAntipode n := by
+  constructor
+  · intro hx
+    have hcard :
+        (Finset.univ.filter (fun i : Fin n => x.val.testBit i.val = true)).card =
+          Fintype.card (Fin n) := by
+      rw [Fintype.card_fin, ← hammingWeight_val_eq_card_true]
+      simpa [Fin.last] using congrArg Fin.val hx
+    have huniv := (Finset.card_eq_iff_eq_univ _).mp hcard
+    apply Fin.ext
+    apply Nat.eq_of_testBit_eq
+    intro r
+    rw [show (hypercubeAntipode n).val = 2 ^ n - 1 from rfl, Nat.testBit_two_pow_sub_one]
+    by_cases hr : r < n
+    · simp only [hr, decide_true]
+      have hmem : (⟨r, hr⟩ : Fin n) ∈
+          Finset.univ.filter (fun i : Fin n => x.val.testBit i.val = true) := by
+        rw [huniv]; exact Finset.mem_univ _
+      exact (Finset.mem_filter.mp hmem).2
+    · simp only [hr, decide_false]
+      push Not at hr
+      exact Nat.testBit_lt_two_pow (x.isLt.trans_le (Nat.pow_le_pow_right (by norm_num) hr))
+  · rintro rfl
+    have hw : hypercubeAntipode n = hammingWitness n (Fin.last n) := Fin.ext rfl
+    rw [hw]
+    exact hammingWeight_witness n (Fin.last n)
+
+/-- **Christandl–Landahl–Werner (2005) engineered-path PST.**
+The engineered weighted path `CLWPath n` with couplings `J_k = √((k+1)(n-k))`
+exhibits perfect state transfer between its endpoints `0` and `Fin.last n` at
+time `τ = π / 2` for every `n : ℕ`. -/
+theorem isPST_CLWPath (n : ℕ) :
+    IsPST (CLWPath n) (0 : Fin (n + 1)) (Fin.last n) (Real.pi / 2) := by
+  have hcard0 : (hammingPartition n).cellCard 0 = 1 := by
+    unfold EquitablePartition.cellCard
+    have hfilt : Finset.univ.filter (fun w : Fin (2 ^ n) => (hammingPartition n).cells w = 0) =
+        {hypercubeOrigin n} := by
+      ext w; simp [hammingPartition, hammingWeight_eq_zero_iff]
+    rw [hfilt, Finset.card_singleton, Nat.cast_one]
+  have hcardL : (hammingPartition n).cellCard (Fin.last n) = 1 := by
+    unfold EquitablePartition.cellCard
+    have hfilt : Finset.univ.filter (fun w : Fin (2 ^ n) =>
+        (hammingPartition n).cells w = Fin.last n) = {hypercubeAntipode n} := by
+      ext w; simp [hammingPartition, hammingWeight_eq_last_iff]
+    rw [hfilt, Finset.card_singleton, Nat.cast_one]
+  have hcell : IsCellUniformPST (Hypercube n) (hammingPartition n) 0 (Fin.last n) (Real.pi / 2) := by
+    unfold IsCellUniformPST
+    rw [hcard0, hcardL, Real.sqrt_one, Complex.ofReal_one, mul_one, div_one]
+    have hsum :
+        (∑ x : Fin (2 ^ n), ∑ y : Fin (2 ^ n),
+            if (hammingPartition n).cells x = 0 ∧ (hammingPartition n).cells y = Fin.last n
+            then (Hypercube n).evolve (Real.pi / 2) y x else 0) =
+          (Hypercube n).evolve (Real.pi / 2) (hypercubeAntipode n) (hypercubeOrigin n) := by
+      rw [Finset.sum_eq_single (hypercubeOrigin n)]
+      · rw [Finset.sum_eq_single (hypercubeAntipode n)]
+        · have hc0 : (hammingPartition n).cells (hypercubeOrigin n) = 0 :=
+            (hammingWeight_eq_zero_iff n _).mpr rfl
+          have hcL : (hammingPartition n).cells (hypercubeAntipode n) = Fin.last n :=
+            (hammingWeight_eq_last_iff n _).mpr rfl
+          rw [ite_eq_left ⟨hc0, hcL⟩]
+        · intro y _ hy
+          rw [ite_eq_right (fun h => hy ((hammingWeight_eq_last_iff n y).mp h.2))]
+        · intro h; exact absurd (Finset.mem_univ _) h
+      · intro x _ hx
+        refine Finset.sum_eq_zero (fun y _ => ?_)
+        rw [ite_eq_right (fun h => hx ((hammingWeight_eq_zero_iff n x).mp h.1))]
+      · intro h; exact absurd (Finset.mem_univ _) h
+    rw [hsum]
+    have hflip : xorFlip n (hypercubeAntipode n) = hypercubeOrigin n :=
+      Fin.ext (Nat.xor_self (2 ^ n - 1))
+    rw [← hflip]
+    exact hypercube_PST_xorFlip n (hypercubeAntipode n)
+  have hquot := (hammingPartition n).quotientPST_of_cellUniformPST
+    (hammingPartition_cellCard_ne_zero n) hcell
+  rw [hammingPartition_symmQuotient n] at hquot
+  have hrev : IsPST (CLWPath n) (Fin.last n) 0 (Real.pi / 2) := hquot
+  unfold IsPST at hrev ⊢
+  rwa [evolve_symm_of_isSymm (CLWPath n) (WeightedPath_adj_isSymm n (CLWCouplings n))
+    (Real.pi / 2) 0 (Fin.last n)] at hrev
 
 /-- **Christandl–Landahl–Werner (2005).**  The engineered weighted path with
 couplings `J_k = √(k(n - k + 1))` exhibits PST between the two endpoints `0` and
-`n` at time `τ = π / 2`, for every `n ≥ 1`.  Axiom-clean and honestly conditional
-on the cited external `[CLWPathPST]` (arXiv:quant-ph/0411020, Thm 1). -/
-theorem weightedPath_PST (h : CLWPathPST) (n : ℕ) (hn : 1 ≤ n) :
+`n` at time `τ = π / 2`, for every `n ≥ 1` (see `isPST_CLWPath`, which also
+covers `n = 0`). -/
+theorem weightedPath_PST (n : ℕ) (_hn : 1 ≤ n) :
     IsPST (CLWPath n) (0 : Fin (n + 1)) (Fin.last n) (Real.pi / 2) :=
-  h.pst n hn
+  isPST_CLWPath n
 
 /-- The endpoint amplitude of the CLW engineered path reaches modulus `1` at
-`τ = π/2` (the modulus form of `weightedPath_PST`), conditional on `[CLWPathPST]`.
-More generally *any* mirror-symmetric coupling profile whose single-excitation
-spectrum has integer commensurable gaps yields PST (Karbach–Stolze 2005, Yung
-2006); here specialized to CLW. -/
-theorem weightedPath_PST_modulus_eq_one (h : CLWPathPST) (n : ℕ) (hn : 1 ≤ n) :
+`τ = π/2` (modulus form of `isPST_CLWPath`). -/
+theorem weightedPath_PST_modulus_eq_one (n : ℕ) (hn : 1 ≤ n) :
     ‖(CLWPath n).evolve (Real.pi / 2) 0 (Fin.last n)‖ = 1 :=
-  weightedPath_PST h n hn
+  weightedPath_PST n hn
 
 /-! ## Convenience aliases -/
 
@@ -1235,8 +1645,6 @@ example : (Path.adjMatrixℚ 4) ⟨0, by decide⟩ ⟨1, by decide⟩ = 1 := by 
 example : Matrix.trace (Path.adjMatrixℚ 4) = 0 := by
   simp [Matrix.trace, Matrix.diag, Path.adjMatrixℚ]
 
-#eval (Path.adjMatrixℚ 4) ⟨0, by decide⟩ ⟨1, by decide⟩
-#eval Matrix.trace (Path.adjMatrixℚ 4)
 
 /-- The path on two vertices (`P_2 = K_2` in graph-theory notation), the single
 edge, the smallest graph of all that exhibits endpoint-to-endpoint PST (at
@@ -1252,18 +1660,16 @@ endpoint-to-endpoint PST (golden-ratio spectrum `{±φ, ±1/φ}` is not rational
 commensurable; see `P4_no_PST`). -/
 noncomputable def P4 : WeightedGraph (Fin 4) := Path 3
 
-/-- **PST on `P_2 = K_2`** at `τ = π/2` (proven, via `path_P2_PST_residual`). -/
+/-- **PST on `P_2 = K_2`** at `τ = π/2`. -/
 theorem P2_PST : IsPST P2 (0 : Fin 2) (Fin.last 1) (Real.pi / 2) :=
   path_P2_PST_residual
 
-/-- PST on `P_3` at `τ = π / √2` (proven, via `path_P3_PST_residual`). -/
+/-- PST on `P_3` at `τ = π / √2`. -/
 theorem P3_PST : IsPST P3 (0 : Fin 3) (Fin.last 2) (Real.pi / Real.sqrt 2) :=
   path_PST_endpoint_endpoint 2 (Or.inr rfl)
 
-/-- **No PST on `P_4`** at any time `τ` (corrected: an earlier draft falsely
-claimed `P₄` PST at `τ = π/√5`).  The golden-ratio spectrum `{±φ, ±1/φ}` is not
-rationally commensurable; **PROVEN** axiom-cleanly (`path_P4_no_PST`) via the
-assembled Godsil bridge. -/
+/-- **No PST on `P_4`** at any time `τ`.  The golden-ratio spectrum
+`{±φ, ±1/φ}` is not rationally commensurable (`path_P4_no_PST`). -/
 theorem P4_no_PST : ∀ τ : ℝ, ¬ IsPST P4 (0 : Fin 4) (Fin.last 3) τ :=
   path_P4_no_PST
 

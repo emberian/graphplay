@@ -89,12 +89,6 @@ example : (Cycle.adjMatrixℚ 5) ⟨0, by decide⟩ ⟨4, by decide⟩ = 1 := by
 example : (Cycle.adjMatrixℚ 5) ⟨0, by decide⟩ ⟨2, by decide⟩ = 0 := by decide
 example : (Cycle.adjMatrixℚ 5) ⟨0, by decide⟩ ⟨0, by decide⟩ = 0 := by decide
 
-#eval Cycle.numVertices 5
-#eval Cycle.numEdges 5
-#eval Cycle.degree 5 ()
-#eval (Cycle.adjMatrixℚ 5) ⟨0, by decide⟩ ⟨1, by decide⟩
-#eval (Cycle.adjMatrixℚ 5) ⟨0, by decide⟩ ⟨4, by decide⟩
-#eval (Cycle.adjMatrixℚ 5) ⟨2, by decide⟩ ⟨3, by decide⟩
 
 end StdLib
 end Graphplay

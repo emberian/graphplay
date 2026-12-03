@@ -24,9 +24,10 @@ Complementation Propagator Identities.**
      (`Fin 2 × Fin 2`, integer edge weights `3` and `4`), vertex `(0, 0)` has
      nontrivial `IsFR` (`α ≠ 0 ∧ β ≠ 0`) with `(0, 1)` at `τ₁ = π / 3` and
      nontrivial `IsFR` with `(1, 0)` at `τ₂ = π / 4`.
-   * **Real Peak ST is not monogamous** (`peakST_non_monogamous_completeGraph`):
-     on unweighted `K_n` (`n ≥ 3`), vertex `0` achieves its universal spectral
-     bound `2 / n` simultaneously to every `v ≠ 0` at `τ = π / n`.
+   * **Real Peak ST is not monogamous** (`completeWeightedGraph_isPeakST`,
+     `peakST_non_monogamous_completeGraph`): on unweighted `K_n`, every pair of distinct
+     vertices satisfies `IsPeakST` at `τ = π / n` with bounding-matrix entry `2 / n`, so
+     for `n ≥ 3` each vertex has peak state transfer to all `n - 1 ≥ 2` others.
 3. **Graph complementation walk identity & `2 / n` asymptotic coincidence**
    (`complement_evolve_eq`, `abs_norm_complement_evolve_sub_le`,
    `abs_norm_complement_evolve_sub_le_two_div_card`,
@@ -35,6 +36,21 @@ Complementation Propagator Identities.**
    and `X.toWeighted.evolve (-t)` via `allOnesMatrix V` on any `k`-regular simple
    graph `X`, yielding the uniform `2 / n` amplitude difference bound and exact
    equality at lattice times `t = 2π j / n`.
+4. **Connected regular graphs and their complements**
+   (`eigenProjEntry_degree_of_connected_regular`,
+   `regular_boundingMatrix_ge_two_div_card`, `boundingMatrix_complement_le`,
+   `isPeakST_complement_of_lattice_time`, `isPST_complement_of_lattice_time`,
+   `isPGST_complement_of_lattice_times`): on a connected `k`-regular simple graph on `n`
+   vertices `(E_k)_{u,v} = 1 / n`, hence `2 / n ≤ M_{u,v}` for `u ≠ v`; complementation
+   never increases `M_{u,v}`; and `IsPeakST`, `IsPST` and lattice-witnessed `IsPGST` pass
+   to the complement at the lattice times `2π j / n`.  The general tools are
+   `eigenProjEntry_eq_sum_of_eigen_decomp`, `boundingMatrix_le_sum_of_eigen_decomp` and
+   `evolve_mulVec_of_eigenvector`.
+5. **Chiral triangle** (`chiralK3`, `chiralK3_isPST_succ`, `chiralK3_isPST_pred`,
+   `chiralK3_universal_pst`, `chiralK3_pst_not_monogamous`): the complex Hermitian
+   triangle with weights `±i` has perfect state transfer between every ordered pair of
+   distinct vertices (at `2π / (3√3)` along the orientation and `4π / (3√3)` against it),
+   so the realness hypothesis of `isPST_monogamous_of_real` cannot be dropped.
 
 ## References
 
@@ -48,13 +64,16 @@ Complementation Propagator Identities.**
 
 import Mathlib.Topology.Instances.AddCircle.DenseSubgroup
 import Mathlib.NumberTheory.Real.Irrational
+import Mathlib.Combinatorics.SimpleGraph.LapMatrix
 import Graphplay.Weighted
 import Graphplay.PST
 import Graphplay.PST.Cospectrality
 import Graphplay.PST.GodsilRatio
+import Graphplay.PST.PeakStateTransfer
 import Graphplay.Product
 import Graphplay.Product.PST
 import Graphplay.Frontier.FractionalRevivalNC
+import Graphplay.Frontier.BundlePSTLift
 
 open scoped Matrix Kronecker
 open NormedSpace
@@ -1044,7 +1063,7 @@ theorem norm_complement_evolve_eq_at_lattice_time [Nonempty V]
   rw [hexp_one, sub_self, norm_zero, zero_div] at hbound
   exact sub_eq_zero.mp (abs_nonpos_iff.mp hbound)
 
-/-! ### 2c. Real Peak ST is not monogamous: unweighted `K_n` (`n ≥ 3`) -/
+/-! ### Real Peak ST is not monogamous: unweighted `K_n` (`n ≥ 3`) -/
 
 /-- Unweighted complete graph `K_n` on `Fin n`, promoted to `WeightedGraph (Fin n)`. -/
 noncomputable def completeWeightedGraph (n : ℕ) : WeightedGraph (Fin n) :=
@@ -1088,50 +1107,6 @@ theorem completeWeightedGraph_evolve_offDiag {n : ℕ} (hn : 1 ≤ n)
     rw [hX_adj0, smul_zero, NormedSpace.exp_zero, Matrix.one_apply_ne hvu]
   rw [hK_ev, hid]
   simp [hX_evolve, Fintype.card_fin]
-
-/-- **Real Peak ST is NOT monogamous**: on unweighted `K_n` (`n ≥ 3`), every
-off-diagonal vertex `v ≠ 0` (in particular the distinct vertices `1` and `2`)
-has maximum transition amplitude `2 / n` from `0`, achieved simultaneously at
-`τ = π / n` (matching the spectral bounding-matrix sum `2 / n`). -/
-theorem peakST_non_monogamous_completeGraph {n : ℕ} (hn : 3 ≤ n) :
-    let u0 : Fin n := ⟨0, by omega⟩
-    let v1 : Fin n := ⟨1, by omega⟩
-    let v2 : Fin n := ⟨2, by omega⟩
-    v1 ≠ u0 ∧ v2 ≠ u0 ∧ v1 ≠ v2 ∧
-      (∀ x y : Fin n, ((completeWeightedGraph n).adj x y).im = 0) ∧
-      (∀ v : Fin n, v ≠ u0 →
-        (∀ t : ℝ, ‖(completeWeightedGraph n).evolve t v u0‖ ≤ 2 / (n : ℝ)) ∧
-        ‖(completeWeightedGraph n).evolve (Real.pi / (n : ℝ)) v u0‖ = 2 / (n : ℝ)) := by
-  intro u0 v1 v2
-  have hn1 : 1 ≤ n := by omega
-  have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
-  have hn_ne : (n : ℝ) ≠ 0 := ne_of_gt hn_pos
-  refine ⟨by simp [u0, v1, Fin.ext_iff], by simp [u0, v2, Fin.ext_iff],
-    by simp [v1, v2, Fin.ext_iff], completeWeightedGraph_adj_real n, fun v hv => ⟨?_, ?_⟩⟩
-  · intro t
-    rw [completeWeightedGraph_evolve_offDiag hn1 t hv, norm_div, norm_mul]
-    have hexp_t : ‖Complex.exp (Complex.I * (t : ℂ))‖ = 1 := by
-      rw [mul_comm, Complex.norm_exp_ofReal_mul_I]
-    have hexp_nt : ‖Complex.exp (-(Complex.I * (n : ℂ) * (t : ℂ)))‖ = 1 := by
-      rw [Complex.norm_exp]; simp
-    rw [hexp_t, one_mul, Complex.norm_natCast]
-    refine div_le_div_of_nonneg_right ?_ hn_pos.le
-    calc ‖Complex.exp (-(Complex.I * (n : ℂ) * (t : ℂ))) - 1‖
-        ≤ ‖Complex.exp (-(Complex.I * (n : ℂ) * (t : ℂ)))‖ + ‖(1 : ℂ)‖ := norm_sub_le _ _
-      _ = 2 := by rw [hexp_nt, norm_one]; norm_num
-  · rw [completeWeightedGraph_evolve_offDiag hn1 (Real.pi / (n : ℝ)) hv, norm_div, norm_mul]
-    have hexp_t : ‖Complex.exp (Complex.I * ((Real.pi / (n : ℝ) : ℝ) : ℂ))‖ = 1 := by
-      rw [mul_comm, Complex.norm_exp_ofReal_mul_I]
-    have harg : -(Complex.I * (n : ℂ) * ((Real.pi / (n : ℝ) : ℝ) : ℂ)) =
-        ((-Real.pi : ℝ) : ℂ) * Complex.I := by
-      have hnC_ne : (n : ℂ) ≠ 0 := by exact_mod_cast hn_ne
-      push_cast; field_simp
-    have hexp_pi : Complex.exp (((-Real.pi : ℝ) : ℂ) * Complex.I) = -1 := by
-      rw [Complex.exp_ofReal_mul_I, Real.cos_neg, Real.sin_neg, Real.cos_pi, Real.sin_pi]
-      push_cast; ring
-    rw [hexp_t, one_mul, Complex.norm_natCast, harg, hexp_pi]
-    norm_num
-
 
 /-- Spectral bounding sum of `K_n` (`n ≥ 2`) at any off-diagonal pair `v ≠ u`:
 `∑_{λ ∈ spec(K_n)} ‖(E_λ)_{v,u}‖ = 2 / n`, matching the peak amplitude attained
@@ -1318,6 +1293,488 @@ theorem completeWeightedGraph_boundingSum_eq {n : ℕ} (hn : 2 ≤ n)
       _ = 2 / (n : ℝ) := by ring
   exact le_antisymm hhigh hlow
 
+/-- Bounding-matrix entry of `K_n` (`n ≥ 2`) at distinct vertices: `M_{u,v} = 2 / n`. -/
+theorem completeWeightedGraph_boundingMatrix_eq {n : ℕ} (hn : 2 ≤ n)
+    {u v : Fin n} (huv : u ≠ v) :
+    boundingMatrix (completeWeightedGraph n) u v = 2 / (n : ℝ) :=
+  completeWeightedGraph_boundingSum_eq hn huv
+
+/-- Transition amplitude of `K_n` at `τ = π / n` between distinct vertices: `2 / n`. -/
+theorem completeWeightedGraph_norm_evolve_pi_div {n : ℕ} (hn : 1 ≤ n)
+    {u v : Fin n} (huv : u ≠ v) :
+    ‖(completeWeightedGraph n).evolve (Real.pi / (n : ℝ)) u v‖ = 2 / (n : ℝ) := by
+  have hn_ne : (n : ℝ) ≠ 0 := by exact_mod_cast (by omega : n ≠ 0)
+  have hnC_ne : (n : ℂ) ≠ 0 := by exact_mod_cast hn_ne
+  rw [completeWeightedGraph_evolve_offDiag hn (Real.pi / (n : ℝ)) huv, norm_div, norm_mul]
+  have hexp_t : ‖Complex.exp (Complex.I * ((Real.pi / (n : ℝ) : ℝ) : ℂ))‖ = 1 := by
+    rw [mul_comm, Complex.norm_exp_ofReal_mul_I]
+  have harg : -(Complex.I * (n : ℂ) * ((Real.pi / (n : ℝ) : ℝ) : ℂ)) =
+      -((Real.pi : ℂ) * Complex.I) := by
+    rw [Complex.ofReal_div, Complex.ofReal_natCast, mul_assoc, mul_div_cancel₀ _ hnC_ne, mul_comm]
+  rw [hexp_t, one_mul, Complex.norm_natCast, harg, Complex.exp_neg, Complex.exp_pi_mul_I]
+  norm_num
+
+/-- **Peak state transfer on `K_n`** (`n ≥ 2`): every pair of distinct vertices attains its
+bounding-matrix entry `2 / n` at time `π / n`. -/
+theorem completeWeightedGraph_isPeakST {n : ℕ} (hn : 2 ≤ n) {u v : Fin n} (huv : u ≠ v) :
+    IsPeakST (completeWeightedGraph n) u v (Real.pi / (n : ℝ)) := by
+  have hM := completeWeightedGraph_boundingMatrix_eq hn huv
+  have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
+  refine ⟨by rw [hM]; positivity, ?_⟩
+  rw [hM]
+  exact completeWeightedGraph_norm_evolve_pi_div (by omega) huv
+
+/-- **Real Peak ST is not monogamous**: on the real-weighted graph `K_n` with `n ≥ 3`, every
+vertex `u` has peak state transfer to each of its `n - 1 ≥ 2` other vertices, all at the
+common time `π / n`. -/
+theorem peakST_non_monogamous_completeGraph {n : ℕ} (hn : 3 ≤ n) :
+    (∀ x y : Fin n, ((completeWeightedGraph n).adj x y).im = 0) ∧
+      ∀ u v : Fin n, u ≠ v →
+        IsPeakST (completeWeightedGraph n) u v (Real.pi / (n : ℝ)) :=
+  ⟨completeWeightedGraph_adj_real n,
+    fun _ _ huv => completeWeightedGraph_isPeakST (by omega) huv⟩
+
+/-! ### Eigenvector decompositions, connected regular graphs, and complements -/
+
+/-- Spectral projector entries read off from any decomposition of `e_v` into eigenvectors. -/
+theorem eigenProjEntry_eq_sum_of_eigen_decomp (G : WeightedGraph V) {ι : Type*} (S : Finset ι)
+    (μ : ι → ℝ) (y : ι → V → ℂ) {v : V}
+    (hy : ∀ j ∈ S, G.adj *ᵥ y j = ((μ j : ℝ) : ℂ) • y j)
+    (hsum : ∑ j ∈ S, y j = Pi.single v 1) (θ : ℝ) (u : V) :
+    eigenProjEntry G θ u v = ∑ j ∈ S, if μ j = θ then y j u else 0 := by
+  rw [eigenProjEntry_eq_mulVec_single, ← hsum, Matrix.mulVec_sum, Finset.sum_apply]
+  refine Finset.sum_congr rfl (fun j hj => ?_)
+  by_cases h : μ j = θ
+  · rw [ite_eq_left h, ← h, eigenProj_mulVec_self G (hy j hj)]
+  · rw [ite_eq_right h, eigenProj_mulVec_eq_zero_of_ne G (hy j hj) (Ne.symm h), Pi.zero_apply]
+
+/-- The bounding matrix is dominated by the entrywise `ℓ¹` mass of any decomposition of
+`e_v` into eigenvectors (eigenvalues may repeat). -/
+theorem boundingMatrix_le_sum_of_eigen_decomp (G : WeightedGraph V) {ι : Type*} (S : Finset ι)
+    (μ : ι → ℝ) (y : ι → V → ℂ) {v : V}
+    (hy : ∀ j ∈ S, G.adj *ᵥ y j = ((μ j : ℝ) : ℂ) • y j)
+    (hsum : ∑ j ∈ S, y j = Pi.single v 1) (u : V) :
+    boundingMatrix G u v ≤ ∑ j ∈ S, ‖y j u‖ := by
+  rw [boundingMatrix_apply]
+  calc ∑ lam ∈ specFinset G, ‖eigenProjEntry G lam u v‖
+      ≤ ∑ lam ∈ specFinset G, ∑ j ∈ S, (if μ j = lam then ‖y j u‖ else 0) := by
+        refine Finset.sum_le_sum (fun lam _ => ?_)
+        rw [eigenProjEntry_eq_sum_of_eigen_decomp G S μ y hy hsum lam u]
+        refine (norm_sum_le _ _).trans (le_of_eq (Finset.sum_congr rfl (fun j _ => ?_)))
+        split_ifs
+        · rfl
+        · exact norm_zero
+    _ = ∑ j ∈ S, ∑ lam ∈ specFinset G, (if μ j = lam then ‖y j u‖ else 0) := Finset.sum_comm
+    _ ≤ ∑ j ∈ S, ‖y j u‖ := by
+        refine Finset.sum_le_sum (fun j _ => ?_)
+        rw [Finset.sum_ite_eq]
+        split_ifs
+        · exact le_rfl
+        · exact norm_nonneg _
+
+/-- The propagator acts on an eigenvector of `G.adj` by the scalar `e^{-itμ}`. -/
+theorem evolve_mulVec_of_eigenvector (G : WeightedGraph V) {x : V → ℂ} {μ : ℂ}
+    (h : G.adj *ᵥ x = μ • x) (t : ℝ) :
+    G.evolve t *ᵥ x = Complex.exp (-(Complex.I * (t : ℂ)) * μ) • x := by
+  unfold WeightedGraph.evolve
+  exact BundlePSTCorollaries.exp_mulVec_eigen _ (by rw [Matrix.smul_mulVec, h, smul_smul])
+
+private theorem const_of_neighbor_sum_eq (X : _root_.SimpleGraph V) [DecidableRel X.Adj]
+    (hconn : X.Connected) (k : ℕ) (hreg : ∀ v : V, (X.neighborFinset v).card = k)
+    (x : V → ℝ) (hx : ∀ i, ∑ j ∈ X.neighborFinset i, x j = (k : ℝ) * x i) (i j : V) :
+    x i = x j := by
+  have hlap : X.lapMatrix ℝ *ᵥ x = 0 := by
+    funext i
+    have hdeg : X.degree i = k := hreg i
+    rw [_root_.SimpleGraph.lapMatrix_mulVec_apply, hx i, hdeg, sub_self, Pi.zero_apply]
+  exact (_root_.SimpleGraph.lapMatrix_mulVec_eq_zero_iff_forall_reachable (G := X)).mp hlap i j
+    (hconn.preconnected i j)
+
+/-- On a connected `k`-regular simple graph the `k`-eigenspace is the line of constant
+vectors, so `E_k e_v = (1 / n) 𝟙`. -/
+theorem eigenProj_mulVec_single_of_connected_regular (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] (hconn : X.Connected) (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k) (v : V) :
+    PST.eigenProj (SimpleGraph.toWeighted X) (k : ℝ) *ᵥ Pi.single v 1 =
+      fun _ => (1 : ℂ) / (Fintype.card V : ℂ) := by
+  obtain ⟨w, hw⟩ : ∃ w : V → ℂ,
+      w = PST.eigenProj (SimpleGraph.toWeighted X) (k : ℝ) *ᵥ Pi.single v 1 := ⟨_, rfl⟩
+  rw [← hw]
+  have hAw : (SimpleGraph.toWeighted X).adj *ᵥ w = ((k : ℝ) : ℂ) • w := by
+    rw [hw, Matrix.mulVec_mulVec, PST.adj_mul_eigenProj, Matrix.smul_mulVec]
+  have hnbr : ∀ i : V, ∑ j ∈ X.neighborFinset i, w j = (k : ℂ) * w i := by
+    intro i
+    have h := congrFun hAw i
+    change (X.adjMatrix ℂ *ᵥ w) i = _ at h
+    rw [_root_.SimpleGraph.adjMatrix_mulVec_apply, Pi.smul_apply, smul_eq_mul,
+      Complex.ofReal_natCast] at h
+    exact h
+  have hre : ∀ i j, (w i).re = (w j).re :=
+    const_of_neighbor_sum_eq X hconn k hreg (fun i => (w i).re) (fun i => by
+      have h := congrArg Complex.re (hnbr i)
+      rw [Complex.re_sum] at h
+      rw [h]
+      simp)
+  have him : ∀ i j, (w i).im = (w j).im :=
+    const_of_neighbor_sum_eq X hconn k hreg (fun i => (w i).im) (fun i => by
+      have h := congrArg Complex.im (hnbr i)
+      rw [Complex.im_sum] at h
+      rw [h]
+      simp)
+  have hall : ∀ i j, w i = w j := fun i j => Complex.ext (hre i j) (him i j)
+  have hone : (SimpleGraph.toWeighted X).adj *ᵥ (fun _ => (1 : ℂ)) =
+      ((k : ℝ) : ℂ) • (fun _ => (1 : ℂ)) := by
+    funext i
+    change (X.adjMatrix ℂ *ᵥ fun _ => (1 : ℂ)) i = _
+    rw [_root_.SimpleGraph.adjMatrix_mulVec_apply, Finset.sum_const, hreg i, nsmul_eq_mul,
+      Pi.smul_apply, smul_eq_mul, Complex.ofReal_natCast]
+  have hE1 := eigenProj_mulVec_self (SimpleGraph.toWeighted X) hone
+  have hsumw : ∑ i, w i = 1 := by
+    have h1 : ∀ i, w i = star (PST.eigenProj (SimpleGraph.toWeighted X) (k : ℝ) v i) := by
+      intro i
+      rw [hw, Matrix.mulVec_single_one]
+      exact PST.eigenProj_conjTranspose_apply (SimpleGraph.toWeighted X) (k : ℝ) v i
+    simp_rw [h1]
+    rw [← star_sum]
+    have h2 := congrFun hE1 v
+    simp only [Matrix.mulVec, dotProduct, mul_one] at h2
+    rw [h2, star_one]
+  funext u
+  have hcard : (Fintype.card V : ℂ) * w u = 1 := by
+    rw [← hsumw, Finset.sum_congr rfl (fun i _ => hall i u), Finset.sum_const, Finset.card_univ,
+      nsmul_eq_mul]
+  have hne : (Fintype.card V : ℂ) ≠ 0 := by
+    intro h0
+    rw [h0, zero_mul] at hcard
+    exact zero_ne_one hcard
+  exact eq_div_of_mul_eq hne (by rw [mul_comm]; exact hcard)
+
+/-- On a connected `k`-regular simple graph on `n` vertices, `(E_k)_{u,v} = 1 / n`. -/
+theorem eigenProjEntry_degree_of_connected_regular (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] (hconn : X.Connected) (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k) (u v : V) :
+    eigenProjEntry (SimpleGraph.toWeighted X) (k : ℝ) u v = 1 / (Fintype.card V : ℂ) := by
+  rw [eigenProjEntry_eq_mulVec_single,
+    eigenProj_mulVec_single_of_connected_regular X hconn k hreg v]
+
+/-- **Universal `2 / n` floor on connected regular graphs**: for distinct vertices of a
+connected `k`-regular simple graph on `n` vertices, `2 / n ≤ M_{u,v}`.  The constant
+eigenvector contributes `1 / n`, and completeness `∑_λ (E_λ)_{u,v} = 0` forces the remaining
+projectors to contribute at least as much.  `K_n` attains the bound. -/
+theorem regular_boundingMatrix_ge_two_div_card (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] (hconn : X.Connected) (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k) {u v : V} (huv : u ≠ v) :
+    2 / (Fintype.card V : ℝ) ≤ boundingMatrix (SimpleGraph.toWeighted X) u v := by
+  have hn_pos : (0 : ℝ) < (Fintype.card V : ℝ) := by
+    have : Nonempty V := hconn.nonempty
+    exact_mod_cast Fintype.card_pos (α := V)
+  have hEk := eigenProjEntry_degree_of_connected_regular X hconn k hreg u v
+  have hnC : (1 : ℂ) / (Fintype.card V : ℂ) ≠ 0 :=
+    div_ne_zero one_ne_zero (by exact_mod_cast hn_pos.ne')
+  have hk_mem : (k : ℝ) ∈ specFinset (SimpleGraph.toWeighted X) := by
+    by_contra hnot
+    rw [eigenProjEntry_eq_zero_of_notMem_specFinset _ hnot] at hEk
+    exact hnC hEk.symm
+  have hsum0 := sum_specFinset_eigenProjEntry (SimpleGraph.toWeighted X) u v
+  rw [Matrix.one_apply_ne huv, ← Finset.add_sum_erase _ _ hk_mem, hEk] at hsum0
+  have hrest : ∑ lam ∈ (specFinset (SimpleGraph.toWeighted X)).erase (k : ℝ),
+      eigenProjEntry (SimpleGraph.toWeighted X) lam u v = -(1 / (Fintype.card V : ℂ)) := by
+    linear_combination hsum0
+  have hnorm : ‖(1 : ℂ) / (Fintype.card V : ℂ)‖ = 1 / (Fintype.card V : ℝ) := by
+    rw [norm_div, norm_one, Complex.norm_natCast]
+  have htri := norm_sum_le ((specFinset (SimpleGraph.toWeighted X)).erase (k : ℝ))
+    (fun lam => eigenProjEntry (SimpleGraph.toWeighted X) lam u v)
+  rw [hrest, norm_neg, hnorm] at htri
+  rw [boundingMatrix_apply, ← Finset.add_sum_erase _ _ hk_mem, hEk, hnorm]
+  have h2 : (2 : ℝ) / (Fintype.card V : ℝ) =
+      1 / (Fintype.card V : ℝ) + 1 / (Fintype.card V : ℝ) := by ring
+  linarith
+
+/-- **Complementation never increases the bounding matrix of a connected regular graph**:
+`M_{u,v}(Xᶜ) ≤ M_{u,v}(X)`.  Each `E_λ e_v` is an eigenvector of the complement (with
+eigenvalue `n - 1 - k` at `λ = k` and `-1 - λ` otherwise), so the spectral resolution of `X`
+is an eigenvector decomposition of `e_v` for `Xᶜ`. -/
+theorem boundingMatrix_complement_le (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] [DecidableRel (Xᶜ).Adj] (hconn : X.Connected) (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k) (u v : V) :
+    boundingMatrix (SimpleGraph.toWeighted (Xᶜ)) u v ≤
+      boundingMatrix (SimpleGraph.toWeighted X) u v := by
+  have hn_ne : (Fintype.card V : ℂ) ≠ 0 := by
+    have : Nonempty V := hconn.nonempty
+    exact_mod_cast (Fintype.card_pos (α := V)).ne'
+  have hcancel : (Fintype.card V : ℂ) * (1 / (Fintype.card V : ℂ)) = 1 :=
+    mul_one_div_cancel hn_ne
+  let μ : ℝ → ℝ := fun lam =>
+    if lam = (k : ℝ) then (Fintype.card V : ℝ) - 1 - (k : ℝ) else -1 - lam
+  let y : ℝ → V → ℂ := fun lam =>
+    PST.eigenProj (SimpleGraph.toWeighted X) lam *ᵥ Pi.single v 1
+  have hy_def : ∀ lam, y lam =
+      PST.eigenProj (SimpleGraph.toWeighted X) lam *ᵥ Pi.single v 1 := fun _ => rfl
+  have hJA := regular_toWeighted_mul_allOnesMatrix X k hreg
+  have hAc := complement_toWeighted_adj X
+  have hAy : ∀ lam, (SimpleGraph.toWeighted X).adj *ᵥ y lam = (lam : ℂ) • y lam := by
+    intro lam
+    rw [hy_def, Matrix.mulVec_mulVec, PST.adj_mul_eigenProj, Matrix.smul_mulVec]
+  have hy : ∀ lam ∈ specFinset (SimpleGraph.toWeighted X),
+      (SimpleGraph.toWeighted (Xᶜ)).adj *ᵥ y lam = ((μ lam : ℝ) : ℂ) • y lam := by
+    intro lam _
+    by_cases hlam : lam = (k : ℝ)
+    · have hyk : y lam = fun _ => (1 : ℂ) / (Fintype.card V : ℂ) := by
+        rw [hy_def, hlam]
+        exact eigenProj_mulVec_single_of_connected_regular X hconn k hreg v
+      have hμ : μ lam = (Fintype.card V : ℝ) - 1 - (k : ℝ) := ite_eq_left hlam
+      rw [hμ, hyk, hAc, Matrix.sub_mulVec, Matrix.sub_mulVec, Matrix.one_mulVec]
+      funext i
+      have hJ : (allOnesMatrix V *ᵥ fun _ => (1 : ℂ) / (Fintype.card V : ℂ)) i = 1 := by
+        change ∑ j, allOnesMatrix V i j * ((1 : ℂ) / (Fintype.card V : ℂ)) = 1
+        simp only [allOnesMatrix_apply, one_mul, Finset.sum_const, Finset.card_univ,
+          nsmul_eq_mul]
+        exact hcancel
+      have hA : ((SimpleGraph.toWeighted X).adj *ᵥ
+          fun _ => (1 : ℂ) / (Fintype.card V : ℂ)) i =
+            (k : ℂ) * (1 / (Fintype.card V : ℂ)) := by
+        change (X.adjMatrix ℂ *ᵥ fun _ => (1 : ℂ) / (Fintype.card V : ℂ)) i = _
+        rw [_root_.SimpleGraph.adjMatrix_mulVec_apply, Finset.sum_const, hreg i, nsmul_eq_mul]
+      rw [Pi.sub_apply, Pi.sub_apply, hJ, hA, Pi.smul_apply, smul_eq_mul]
+      push_cast
+      linear_combination (-1 : ℂ) * hcancel
+    · have hμ : μ lam = -1 - lam := ite_eq_right hlam
+      have hJE : allOnesMatrix V * PST.eigenProj (SimpleGraph.toWeighted X) lam = 0 := by
+        have key : ((k : ℂ) - (lam : ℂ)) •
+            (allOnesMatrix V * PST.eigenProj (SimpleGraph.toWeighted X) lam) = 0 := by
+          rw [sub_smul, ← Matrix.smul_mul, ← hJA.2, Matrix.mul_assoc, PST.adj_mul_eigenProj,
+            Matrix.mul_smul, sub_self]
+        refine (smul_eq_zero.mp key).resolve_left (sub_ne_zero.mpr (fun h => hlam ?_))
+        have h' : ((k : ℝ) : ℂ) = (lam : ℂ) := by rw [Complex.ofReal_natCast]; exact h
+        exact (Complex.ofReal_injective h').symm
+      have hJy : allOnesMatrix V *ᵥ y lam = 0 := by
+        rw [hy_def, Matrix.mulVec_mulVec, hJE, Matrix.zero_mulVec]
+      rw [hμ, hAc, Matrix.sub_mulVec, Matrix.sub_mulVec, Matrix.one_mulVec, hJy, hAy lam]
+      funext i
+      rw [Pi.sub_apply, Pi.sub_apply, Pi.zero_apply, Pi.smul_apply, Pi.smul_apply, smul_eq_mul,
+        smul_eq_mul]
+      push_cast
+      ring
+  have hsum : ∑ lam ∈ specFinset (SimpleGraph.toWeighted X), y lam = Pi.single v 1 := by
+    change ∑ lam ∈ Finset.univ.image (SimpleGraph.toWeighted X).herm.eigenvalues,
+      PST.eigenProj (SimpleGraph.toWeighted X) lam *ᵥ Pi.single v 1 = Pi.single v 1
+    rw [← Matrix.sum_mulVec, PST.sum_eigenProj, Matrix.one_mulVec]
+  refine (boundingMatrix_le_sum_of_eigen_decomp _ _ μ y hy hsum u).trans (le_of_eq ?_)
+  rw [boundingMatrix_apply]
+  exact Finset.sum_congr rfl (fun lam _ =>
+    congrArg norm (eigenProjEntry_eq_mulVec_single (SimpleGraph.toWeighted X) lam u v).symm)
+
+/-- **Peak state transfer is inherited by the complement at lattice times**: on a connected
+`k`-regular simple graph on `n` vertices, `IsPeakST X u v t` at `t = 2π j / n` implies
+`IsPeakST Xᶜ u v t`, with the same bounding-matrix entry. -/
+theorem isPeakST_complement_of_lattice_time (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] [DecidableRel (Xᶜ).Adj] (hconn : X.Connected) (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k)
+    (j : ℤ) {t : ℝ} (ht : t = 2 * Real.pi * (j : ℝ) / (Fintype.card V : ℝ)) {u v : V}
+    (h : IsPeakST (SimpleGraph.toWeighted X) u v t) :
+    IsPeakST (SimpleGraph.toWeighted (Xᶜ)) u v t ∧
+      boundingMatrix (SimpleGraph.toWeighted (Xᶜ)) u v =
+        boundingMatrix (SimpleGraph.toWeighted X) u v := by
+  have : Nonempty V := hconn.nonempty
+  obtain ⟨hpos, heq⟩ := h
+  have hnorm := norm_complement_evolve_eq_at_lattice_time X k hreg j ht u v
+  have hle := boundingMatrix_complement_le X hconn k hreg u v
+  have hge : boundingMatrix (SimpleGraph.toWeighted X) u v ≤
+      boundingMatrix (SimpleGraph.toWeighted (Xᶜ)) u v := by
+    rw [← heq, ← hnorm]
+    exact norm_evolve_le_boundingMatrix _ t u v
+  have hM := le_antisymm hle hge
+  exact ⟨⟨by rw [hM]; exact hpos, by rw [hnorm, heq, hM]⟩, hM⟩
+
+/-- **Perfect state transfer passes to the complement at lattice times** `t = 2π j / n` of
+a `k`-regular simple graph. -/
+theorem isPST_complement_of_lattice_time [Nonempty V] (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] [DecidableRel (Xᶜ).Adj] (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k)
+    (j : ℤ) {t : ℝ} (ht : t = 2 * Real.pi * (j : ℝ) / (Fintype.card V : ℝ)) {u v : V}
+    (h : IsPST (SimpleGraph.toWeighted X) u v t) :
+    IsPST (SimpleGraph.toWeighted (Xᶜ)) u v t := by
+  unfold IsPST at h ⊢
+  rw [norm_complement_evolve_eq_at_lattice_time X k hreg j ht u v]
+  exact h
+
+/-- **Lattice-time PGST transfer**: if a `k`-regular simple graph on `n` vertices has
+pretty-good state transfer from `u` to `v` witnessed along the lattice times `2π j / n`,
+then so does its complement. -/
+theorem isPGST_complement_of_lattice_times [Nonempty V] (X : _root_.SimpleGraph V)
+    [DecidableRel X.Adj] [DecidableRel (Xᶜ).Adj] (k : ℕ)
+    (hreg : ∀ v : V, (X.neighborFinset v).card = k) {u v : V}
+    (h : ∀ ε : ℝ, 0 < ε → ∃ j : ℤ,
+      |‖(SimpleGraph.toWeighted X).evolve
+        (2 * Real.pi * (j : ℝ) / (Fintype.card V : ℝ)) u v‖ - 1| < ε) :
+    IsPGST (SimpleGraph.toWeighted (Xᶜ)) u v := by
+  intro ε hε
+  obtain ⟨j, hj⟩ := h ε hε
+  refine ⟨2 * Real.pi * (j : ℝ) / (Fintype.card V : ℝ), ?_⟩
+  rw [norm_complement_evolve_eq_at_lattice_time X k hreg j rfl u v]
+  exact hj
+
 end ComplementationAndComplete
+
+/-! ## 4. The chiral triangle: complex Hermitian PST is not monogamous -/
+
+section ChiralTriangle
+
+local notation "s₃" => ((Real.sqrt 3 : ℝ) : ℂ)
+
+/-- The chiral triangle: the oriented 3-cycle `0 → 1 → 2 → 0` with Hermitian weights `±i`. -/
+noncomputable def chiralK3 : WeightedGraph (Fin 3) where
+  adj := !![0, Complex.I, -Complex.I; -Complex.I, 0, Complex.I; Complex.I, -Complex.I, 0]
+  herm := by
+    ext i j
+    fin_cases i <;> fin_cases j <;> simp [Matrix.conjTranspose_apply]
+  loopless := by
+    intro v
+    fin_cases v <;> simp
+
+theorem chiralK3_adj :
+    chiralK3.adj =
+      !![0, Complex.I, -Complex.I; -Complex.I, 0, Complex.I; Complex.I, -Complex.I, 0] :=
+  rfl
+
+private theorem s₃_mul_self : s₃ * s₃ = 3 := by
+  rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
+  norm_num
+
+private noncomputable def chiVec₁ : Fin 3 → ℂ :=
+  ![2, -1 + s₃ * Complex.I, -1 - s₃ * Complex.I]
+
+private noncomputable def chiVec₂ : Fin 3 → ℂ :=
+  ![2, -1 - s₃ * Complex.I, -1 + s₃ * Complex.I]
+
+private theorem chiralK3_mulVec_one :
+    chiralK3.adj *ᵥ (fun _ => (1 : ℂ)) = ((0 : ℝ) : ℂ) • (fun _ => (1 : ℂ)) := by
+  funext i
+  fin_cases i <;> simp [chiralK3_adj, Matrix.mulVec, dotProduct, Fin.sum_univ_three]
+
+private theorem chiralK3_mulVec₁ :
+    chiralK3.adj *ᵥ chiVec₁ = ((-Real.sqrt 3 : ℝ) : ℂ) • chiVec₁ := by
+  have hs := s₃_mul_self
+  have hI := Complex.I_mul_I
+  funext i
+  fin_cases i <;>
+    simp [chiralK3_adj, chiVec₁, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> grind
+
+private theorem chiralK3_mulVec₂ :
+    chiralK3.adj *ᵥ chiVec₂ = ((Real.sqrt 3 : ℝ) : ℂ) • chiVec₂ := by
+  have hs := s₃_mul_self
+  have hI := Complex.I_mul_I
+  funext i
+  fin_cases i <;>
+    simp [chiralK3_adj, chiVec₂, Matrix.mulVec, dotProduct, Fin.sum_univ_three] <;> grind
+
+private theorem chiralK3_single (v : Fin 3) :
+    (Pi.single v 1 : Fin 3 → ℂ) =
+      (1 / 3 : ℂ) • (fun _ => (1 : ℂ)) + (chiVec₂ v / 12) • chiVec₁ +
+        (chiVec₁ v / 12) • chiVec₂ := by
+  have hs := s₃_mul_self
+  have hI := Complex.I_mul_I
+  funext u
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul, mul_one]
+  fin_cases v <;> fin_cases u <;> simp [chiVec₁, chiVec₂] <;> grind
+
+/-- Closed form of the chiral-triangle propagator. -/
+private theorem chiralK3_evolve_apply (τ : ℝ) (u v : Fin 3) :
+    chiralK3.evolve τ u v =
+      1 / 3 +
+        chiVec₂ v / 12 *
+          (Complex.exp (Complex.I * ((τ * Real.sqrt 3 : ℝ) : ℂ)) * chiVec₁ u) +
+        chiVec₁ v / 12 *
+          (Complex.exp (-(Complex.I * ((τ * Real.sqrt 3 : ℝ) : ℂ))) * chiVec₂ u) := by
+  have key : chiralK3.evolve τ u v = (chiralK3.evolve τ *ᵥ Pi.single v 1) u := by
+    rw [Matrix.mulVec_single_one]
+    rfl
+  have e0 : Complex.exp (-(Complex.I * (τ : ℂ)) * ((0 : ℝ) : ℂ)) = 1 := by
+    rw [Complex.ofReal_zero, mul_zero, Complex.exp_zero]
+  have e1 : Complex.exp (-(Complex.I * (τ : ℂ)) * ((-Real.sqrt 3 : ℝ) : ℂ)) =
+      Complex.exp (Complex.I * ((τ * Real.sqrt 3 : ℝ) : ℂ)) := by
+    congr 1; push_cast; ring
+  have e2 : Complex.exp (-(Complex.I * (τ : ℂ)) * ((Real.sqrt 3 : ℝ) : ℂ)) =
+      Complex.exp (-(Complex.I * ((τ * Real.sqrt 3 : ℝ) : ℂ))) := by
+    congr 1; push_cast; ring
+  rw [key, chiralK3_single v, Matrix.mulVec_add, Matrix.mulVec_add, Matrix.mulVec_smul,
+    Matrix.mulVec_smul, Matrix.mulVec_smul,
+    evolve_mulVec_of_eigenvector _ chiralK3_mulVec_one,
+    evolve_mulVec_of_eigenvector _ chiralK3_mulVec₁,
+    evolve_mulVec_of_eigenvector _ chiralK3_mulVec₂, e0, e1, e2]
+  simp only [Pi.add_apply, Pi.smul_apply, smul_eq_mul]
+  ring
+
+private theorem exp_I_two_pi_div_three :
+    Complex.exp (Complex.I * ((2 * Real.pi / 3 : ℝ) : ℂ)) = (-1 + s₃ * Complex.I) / 2 := by
+  rw [mul_comm, Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin,
+    show (2 * Real.pi / 3 : ℝ) = Real.pi - Real.pi / 3 by ring, Real.cos_pi_sub,
+    Real.sin_pi_sub, Real.cos_pi_div_three, Real.sin_pi_div_three]
+  push_cast
+  ring
+
+private theorem exp_neg_I_two_pi_div_three :
+    Complex.exp (-(Complex.I * ((2 * Real.pi / 3 : ℝ) : ℂ))) = (-1 - s₃ * Complex.I) / 2 := by
+  rw [show -(Complex.I * ((2 * Real.pi / 3 : ℝ) : ℂ)) =
+      ((-(2 * Real.pi / 3) : ℝ) : ℂ) * Complex.I by push_cast; ring,
+    Complex.exp_mul_I, ← Complex.ofReal_cos, ← Complex.ofReal_sin, Real.cos_neg, Real.sin_neg,
+    show (2 * Real.pi / 3 : ℝ) = Real.pi - Real.pi / 3 by ring, Real.cos_pi_sub,
+    Real.sin_pi_sub, Real.cos_pi_div_three, Real.sin_pi_div_three]
+  push_cast
+  ring
+
+/-- Perfect state transfer along the orientation: `u → u + 1` at `τ = 2π / (3√3)`. -/
+theorem chiralK3_isPST_succ (u : Fin 3) :
+    IsPST chiralK3 u (u + 1) (2 * Real.pi / (3 * Real.sqrt 3)) := by
+  have hs := s₃_mul_self
+  have hI := Complex.I_mul_I
+  have hsqrt : Real.sqrt 3 ≠ 0 := (Real.sqrt_pos.mpr (by norm_num)).ne'
+  have hτ : 2 * Real.pi / (3 * Real.sqrt 3) * Real.sqrt 3 = 2 * Real.pi / 3 := by
+    field_simp
+  have hval : chiralK3.evolve (2 * Real.pi / (3 * Real.sqrt 3)) u (u + 1) = 1 := by
+    rw [chiralK3_evolve_apply, hτ, exp_I_two_pi_div_three, exp_neg_I_two_pi_div_three]
+    fin_cases u <;> simp [chiVec₁, chiVec₂] <;> grind
+  unfold IsPST
+  rw [hval, norm_one]
+
+/-- Perfect state transfer against the orientation: `u → u + 2` at `τ = 4π / (3√3)`. -/
+theorem chiralK3_isPST_pred (u : Fin 3) :
+    IsPST chiralK3 u (u + 2) (4 * Real.pi / (3 * Real.sqrt 3)) := by
+  have hs := s₃_mul_self
+  have hI := Complex.I_mul_I
+  have hsqrt : Real.sqrt 3 ≠ 0 := (Real.sqrt_pos.mpr (by norm_num)).ne'
+  have hτ : 4 * Real.pi / (3 * Real.sqrt 3) * Real.sqrt 3 = 2 * Real.pi / 3 + 2 * Real.pi / 3 := by
+    field_simp
+    ring
+  have hval : chiralK3.evolve (4 * Real.pi / (3 * Real.sqrt 3)) u (u + 2) = 1 := by
+    rw [chiralK3_evolve_apply, hτ, Complex.ofReal_add, mul_add, neg_add, Complex.exp_add,
+      Complex.exp_add, exp_I_two_pi_div_three, exp_neg_I_two_pi_div_three]
+    fin_cases u <;> simp [chiVec₁, chiVec₂] <;> grind
+  unfold IsPST
+  rw [hval, norm_one]
+
+/-- **Universal perfect state transfer on the chiral triangle**: every ordered pair of
+distinct vertices of `chiralK3` has perfect state transfer at a positive time. -/
+theorem chiralK3_universal_pst :
+    ∀ u v : Fin 3, u ≠ v → ∃ τ > 0, IsPST chiralK3 u v τ := by
+  intro u v huv
+  have hs : 0 < Real.sqrt 3 := Real.sqrt_pos.mpr (by norm_num)
+  have h1 : (0 : ℝ) < 2 * Real.pi / (3 * Real.sqrt 3) := by positivity
+  have h2 : (0 : ℝ) < 4 * Real.pi / (3 * Real.sqrt 3) := by positivity
+  have hv : v = u + 1 ∨ v = u + 2 := by
+    revert u v
+    decide
+  rcases hv with rfl | rfl
+  · exact ⟨_, h1, chiralK3_isPST_succ u⟩
+  · exact ⟨_, h2, chiralK3_isPST_pred u⟩
+
+/-- **The realness hypothesis of `isPST_monogamous_of_real` is sharp**: the complex Hermitian
+graph `chiralK3` has perfect state transfer from vertex `0` to both `1` and `2`. -/
+theorem chiralK3_pst_not_monogamous :
+    (∃ x y : Fin 3, (chiralK3.adj x y).im ≠ 0) ∧
+      ∃ τ₁ τ₂ : ℝ, IsPST chiralK3 0 1 τ₁ ∧ IsPST chiralK3 0 2 τ₂ :=
+  ⟨⟨0, 1, by simp [chiralK3_adj]⟩, _, _, chiralK3_isPST_succ 0, chiralK3_isPST_pred 0⟩
+
+end ChiralTriangle
 
 end Graphplay

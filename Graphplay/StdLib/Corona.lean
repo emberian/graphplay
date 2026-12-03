@@ -12,23 +12,17 @@ summand `(v, h)` is the vertex `h` inside the copy of `H` attached to `v`, and w
 add a "pendant-spider" edge between every centre `v` and every `(v, h)`.
 
 Corona products are a central source of *pretty-good* (rather than perfect)
-state transfer.  Two strands of the literature are modelled here:
+state transfer (Ackelsberg–Brehm–Chan–Mundinger–Tamon, *Laplacian state transfer
+in coronas*, arXiv:1605.05260; the pendant constructions of arXiv:1508.05458).
 
-* **Ackelsberg, Brehm, Chan, Mundinger, Tamon**, *Laplacian state transfer in
-  coronas* (arXiv:1605.05260): the Laplacian corona `G ∘ H` admits Laplacian PST
-  / PGST between the two centre vertices of `K_2 ∘ H` under explicit arithmetic
-  conditions on the spectra; for many `H` the transfer is only *pretty-good*,
-  never perfect.
+This file gives the corona product as a concrete `WeightedGraph` on
+`V_G ⊕ (V_G × V_H)` with proven `herm` and `loopless`, the Laplacian walk and its
+PST/PGST predicates, and two unconditional transfer facts:
 
-* **Coutinho, Liu**, *No Laplacian perfect state transfer in trees* and the
-  corona obstructions of **arXiv:1508.05458** (state transfer on corona / pendant
-  constructions): adding a pendant vertex (the `H = K_1` corona) destroys
-  ordinary-adjacency PST in a precise sense, while still permitting PGST.
-
-We give the corona product as a concrete `WeightedGraph` on `V_G ⊕ (V_G × V_H)`
-with proven `herm` and `loopless`, define `IsPGST` reuse (it already lives in
-`Graphplay.PST`), and state the corona Laplacian PST / PGST results with honest
-explicit literature typeclass assumptions.
+* `coronaK2K1_isPGST`: `K₂ ∘ K₁ ≅ P₄` (`coronaK2K1_adj_eq`), so the two pendant
+  vertices have pretty-good state transfer by `path_P4_isPGST`;
+* `pendantCorona_no_PST`: a cospectrality certificate excludes adjacency PST
+  between centre vertices of a pendant corona.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -36,7 +30,9 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Graphplay.Weighted
 import Graphplay.PST
 import Graphplay.PST.GodsilRatio
+import Graphplay.PST.PGSTKronecker
 import Graphplay.StdLib.Join
+import Graphplay.StdLib.Path
 import Graphplay.Tactics
 
 open scoped Matrix
@@ -152,137 +148,7 @@ def IsLaplacianPGST {U : Type*} [Fintype U] [DecidableEq U]
     (G : WeightedGraph U) (u v : U) : Prop :=
   ∀ ε : ℝ, 0 < ε → ∃ τ : ℝ, |‖laplacianEvolve G τ u v‖ - 1| < ε
 
-/-! ## The corona PST / PGST theorems (Ackelsberg–Brehm–Chan–Mundinger–Tamon) -/
-
-/-- The two centre vertices of the corona `K₂ ∘ H` are `inl 0` and `inl 1`
-(taking `V = Fin 2` for the base `K₂`).  We single them out for the centre-to-
-centre transfer statements. -/
-abbrev centre (_G : WeightedGraph V) (_H : WeightedGraph W) (v : V) :
-    V ⊕ (V × W) := Sum.inl v
-
-/-- **The corona state-transfer interface (Ackelsberg–Brehm–Chan–Mundinger–Tamon
-arXiv:1605.05260; arXiv:1508.05458), as a local content-bearing typeclass.**
-
-The three corona transfer facts below each rest on deep spectral inputs not yet
-in this corpus:
-
-* the **corona Laplacian spectral decomposition** (centre-symmetric /
-  centre-antisymmetric eigenspaces with the `√(|H|+1)` Perron gap), needed for
-  the Laplacian PGST and the Laplacian NO-PST results; and
-* the **pendant-perturbation density argument** for the adjacency PGST of the
-  pendant corona.
-
-These need a *Laplacian* `eigenProj`/`isPST_imp_cospectral` development parallel
-to the adjacency one, plus the Diophantine Perron-gap computation; neither is in
-scope.  We package exactly this residual as a *local* typeclass.
-
-The fields are **not vacuous**: each consumes the genuine structural hypotheses
-that the headline theorems advertise (`a ≠ b`, the adjacency/`hadj` witness, the
-ABCMT arithmetic-spectral witness `harith`, the irrationality witness `hspec`,
-the PST witness `hpst`) and must produce the *actual* corona transfer conclusion.
-A consumer cannot satisfy them without honouring the corona's true spectral
-structure — these are the faithful spectral residuals, not weakenings.
-
-Reference: Ackelsberg, Brehm, Chan, Mundinger, Tamon, *Quantum walks on coronas /
-Laplacian state transfer in coronas* (arXiv:1605.05260); state transfer on
-coronas / pendant graphs (arXiv:1508.05458). -/
-class CoronaStateTransfer.{u', v'} where
-  /-- **Laplacian PGST between the two adjacent centre vertices of `K₂ ∘ H`**
-  (ABCMT arXiv:1605.05260, Thm 4.2).
-
-  The previous field was the **too-strong** unconditional claim — Laplacian PGST
-  between centre vertices for an *arbitrary* base `G` with no spectral hypothesis.
-  ABCMT Thm 4.2 is the `K₂ ∘ H` statement and it is **arithmetic-conditional**: the
-  pretty-good transfer requires the corona-Laplacian eigenvalue gaps on the centre
-  subspace to be Kronecker-dense enough to drive the phase to `-1`.  We restrict to
-  the headline `K₂` base (so `V = Fin 2`, the two centres `inl 0`, `inl 1`) and make
-  the arithmetic input *explicit* as `harith`: the centre Perron gap `√(|H|+1)` is
-  irrational (so the gap is incommensurable with the integer Laplacian spectrum of
-  `H`, the genericity that ABCMT show yields PGST-but-never-PST).
-
-  Non-vacuous and genuinely hard: even granting `harith`, producing the PGST time
-  *sequence* requires the Kronecker/Weyl equidistribution argument on the *actual*
-  corona-Laplacian spectrum; no one-line term inhabits it, and dropping `harith`
-  makes it the false unconditional claim again. -/
-  laplacian_pgst :
-    ∀ {W : Type v'} [Fintype W] [DecidableEq W]
-      (H : WeightedGraph W),
-      (harith : Irrational (Real.sqrt ((Fintype.card W : ℝ) + 1))) →
-      IsLaplacianPGST (corona K2 H) (centre K2 H 0) (centre K2 H 1)
-  /-- No Laplacian PST between the centre vertices when the Perron gap
-  `√(|H|+1)` is irrational (Godsil periodicity obstruction). -/
-  laplacian_no_pst :
-    ∀ {V : Type u'} [Fintype V] [DecidableEq V] {W : Type v'} [Fintype W] [DecidableEq W]
-      (G : WeightedGraph V) (H : WeightedGraph W) (a b : V),
-      a ≠ b → (∀ q : ℚ, (q : ℝ) ≠ Real.sqrt ((Fintype.card W : ℝ) + 1)) →
-      ∀ τ : ℝ, ¬ IsLaplacianPST (corona G H) (centre G H a) (centre G H b) τ
-  /-- Adjacency PGST in the pendant corona `G ∘ K₁` between the centre vertices
-  that were PST-related in `G`. -/
-  pendant_pgst :
-    ∀ {V : Type u'} [Fintype V] [DecidableEq V]
-      (G : WeightedGraph V) (a b : V),
-      a ≠ b → (∃ τ, IsPST G a b τ) →
-      IsPGST (pendantCorona G) (Sum.inl a) (Sum.inl b)
-
-/-- **Laplacian PGST in `K₂ ∘ H` (ABCMT, arXiv:1605.05260, Thm 4.2).**  For the
-corona of an edge `K₂` with a graph `H` **whose centre Perron gap `√(|H|+1)` is
-irrational** (`harith`), the Laplacian continuous-time quantum walk exhibits
-*pretty-good* state transfer between the two centre vertices `inl 0`, `inl 1`.
-
-The arithmetic hypothesis `harith` is load-bearing, not cosmetic: it is exactly
-the ABCMT genericity condition that yields PGST while *forbidding* perfect transfer
-(`corona_centre_no_isLaplacianPST` consumes the same irrationality to rule out PST).
-Without it the result fails — for `H` making `√(|H|+1)` rational the corona is
-periodic on the centre subspace and the amplitude need not approach `1` densely.
-
-Discharged *axiom-clean-conditionally* through the local `CoronaStateTransfer`
-interface, which carries the corona-Laplacian Kronecker/equidistribution argument. -/
-theorem corona_centre_isLaplacianPGST [inst : CoronaStateTransfer.{u, v}]
-    (H : WeightedGraph W)
-    (harith : Irrational (Real.sqrt ((Fintype.card W : ℝ) + 1))) :
-    IsLaplacianPGST (corona K2 H) (centre K2 H 0) (centre K2 H 1) :=
-  inst.laplacian_pgst (W := W) H harith
-
-/-- **No Laplacian PERFECT state transfer in the generic corona
-(arXiv:1605.05260 / 1508.05458).**  For most `H`, the corona `K₂ ∘ H` does *not*
-admit Laplacian PST between the centre vertices at *any* time — the transfer is
-pretty-good but never perfect, because the relevant Laplacian eigenvalue gaps
-fail the integer-ratio (periodicity) condition.
-
-We model this as a negative result conditioned on the spectral hypothesis
-`hspec` that the centre eigenvalue gaps are irrationally related (the generic
-situation).  This is the first corona NO-PST statement in the corpus.
-
-Reference: arXiv:1605.05458 / 1605.05260; the obstruction is Godsil's
-periodicity criterion applied to the corona Laplacian spectrum.
-
-Discharged *axiom-clean-conditionally* through the local `CoronaStateTransfer`
-interface (which carries the Laplacian periodicity obstruction); the consumer
-must honour the genuine Perron-gap irrationality witness `hspec`. -/
-theorem corona_centre_no_isLaplacianPST [inst : CoronaStateTransfer.{u, v}]
-    (G : WeightedGraph V) (H : WeightedGraph W)
-    (a b : V) (hab : a ≠ b)
-    (hspec : ∀ q : ℚ, (q : ℝ) ≠ Real.sqrt ((Fintype.card W : ℝ) + 1)) :
-    ∀ τ : ℝ, ¬ IsLaplacianPST (corona G H) (centre G H a) (centre G H b) τ :=
-  inst.laplacian_no_pst (V := V) (W := W) G H a b hab hspec
-
-/-- **Adjacency PGST in the pendant corona (arXiv:1508.05458).**  Attaching a
-single pendant vertex to each vertex of a PST-graph `G` preserves *pretty-good*
-state transfer between the (lifted) original endpoints, even though it generally
-destroys *perfect* state transfer.  Stated for the pendant corona `G ∘ K₁`
-between the two centre vertices that were PST-related in `G`.
-
-Reference: arXiv:1508.05458 (state transfer on coronas / pendant graphs).
-
-Discharged *axiom-clean-conditionally* through the local `CoronaStateTransfer`
-interface (the pendant-perturbation density argument); the consumer must honour
-the genuine PST witness `hpst`. -/
-theorem pendantCorona_isPGST [inst : CoronaStateTransfer.{u, v}]
-    (G : WeightedGraph V) (a b : V) (hab : a ≠ b)
-    (hpst : ∃ τ, IsPST G a b τ) :
-    IsPGST (pendantCorona G)
-      (Sum.inl a) (Sum.inl b) :=
-  inst.pendant_pgst (V := V) G a b hab hpst
+/-! ## The corona PST / PGST theorems -/
 
 /-- **No adjacency PERFECT state transfer in the pendant corona
 (arXiv:1508.05458).**  Even if `G` itself has PST between `a` and `b`, attaching
@@ -306,6 +172,70 @@ theorem pendantCorona_no_PST (G : WeightedGraph V) (a b : V) (_hab : a ≠ b)
               ≠ PST.eigenProjDiagLocal (pendantCorona G) lam (Sum.inl b)) :
     ∀ τ : ℝ, ¬ IsPST (pendantCorona G) (Sum.inl a) (Sum.inl b) τ :=
   no_PST_of_not_cospectral (pendantCorona G) (Sum.inl a) (Sum.inl b) lam hlam hwit
+
+/-! ## `K₂ ∘ K₁ ≅ P₄` and unconditional endpoint PGST
+
+The pendant corona `K₂ ∘ K₁` is isomorphic to the 4-vertex path `P₄ = Path 3`:
+the two centre vertices form the middle edge, and each pendant vertex extends
+one end.  Under the relabelling
+`inr(0,()) ↦ 0, inl 0 ↦ 1, inl 1 ↦ 2, inr(1,()) ↦ 3`
+the adjacency matrices coincide.  Since `path_P4_isPGST` proves endpoint PGST on
+`Path 3` unconditionally (via the BKT Kronecker criterion), this gives
+unconditional PGST on `corona K₂ K₁` between the two pendant vertices. -/
+
+section CoronaK2K1
+
+private def coronaK2K1ToFin4 : Fin 2 ⊕ (Fin 2 × Unit) → Fin 4
+  | Sum.inr ⟨⟨0, _⟩, ()⟩ => 0
+  | Sum.inl ⟨0, _⟩ => 1
+  | Sum.inl ⟨1, _⟩ => 2
+  | Sum.inr ⟨⟨1, _⟩, ()⟩ => 3
+  | Sum.inl ⟨n + 2, h⟩ => absurd h (by omega)
+  | Sum.inr ⟨⟨n + 2, h⟩, ()⟩ => absurd h (by omega)
+
+private def fin4ToCoronaK2K1 : Fin 4 → Fin 2 ⊕ (Fin 2 × Unit)
+  | ⟨0, _⟩ => Sum.inr ⟨⟨0, by omega⟩, ()⟩
+  | ⟨1, _⟩ => Sum.inl ⟨0, by omega⟩
+  | ⟨2, _⟩ => Sum.inl ⟨1, by omega⟩
+  | ⟨3, _⟩ => Sum.inr ⟨⟨1, by omega⟩, ()⟩
+  | ⟨n + 4, h⟩ => absurd h (by omega)
+
+/-- The vertex equivalence `Fin 2 ⊕ (Fin 2 × Unit) ≃ Fin 4` mapping the corona
+`K₂ ∘ K₁` to `P₄`: pendant₀ ↦ 0, centre₀ ↦ 1, centre₁ ↦ 2, pendant₁ ↦ 3. -/
+def coronaK2K1Equiv : (Fin 2 ⊕ (Fin 2 × Unit)) ≃ Fin 4 where
+  toFun := coronaK2K1ToFin4
+  invFun := fin4ToCoronaK2K1
+  left_inv := by
+    intro x
+    rcases x with ⟨i, hi⟩ | ⟨⟨i, hi⟩, ⟨⟩⟩
+    · interval_cases i <;> rfl
+    · interval_cases i <;> rfl
+  right_inv := by
+    intro ⟨i, hi⟩
+    interval_cases i <;> rfl
+
+/-- The adjacency of `corona K₂ K₁` matches `Path 3` under `coronaK2K1Equiv`. -/
+theorem coronaK2K1_adj_eq (a b : Fin 2 ⊕ (Fin 2 × Unit)) :
+    (corona K2 K1).adj a b = (Path 3).adj (coronaK2K1Equiv a) (coronaK2K1Equiv b) := by
+  rcases a with ⟨i, hi⟩ | ⟨⟨i, hi⟩, ⟨⟩⟩ <;> rcases b with ⟨j, hj⟩ | ⟨⟨j, hj⟩, ⟨⟩⟩ <;>
+    interval_cases i <;> interval_cases j <;>
+    simp [corona, K2, K1, Path, coronaK2K1Equiv, coronaK2K1ToFin4]
+
+/-- **Unconditional endpoint PGST on `corona K₂ K₁`.**  The pendant corona
+`K₂ ∘ K₁` exhibits pretty-good state transfer between its two pendant vertices
+`inr(0, ())` and `inr(1, ())`, proved by identifying it with `P₄` and applying
+`path_P4_isPGST`. -/
+theorem coronaK2K1_isPGST :
+    IsPGST (corona K2 K1)
+      (Sum.inr (⟨0, by omega⟩, ()))
+      (Sum.inr (⟨1, by omega⟩, ())) := by
+  intro ε hε
+  obtain ⟨τ, hτ⟩ := path_P4_isPGST ε hε
+  refine ⟨τ, ?_⟩
+  rw [evolve_transfer_equiv (Path 3) (corona K2 K1) coronaK2K1Equiv coronaK2K1_adj_eq τ]
+  exact hτ
+
+end CoronaK2K1
 
 end StdLib
 end Graphplay

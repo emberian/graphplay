@@ -178,7 +178,6 @@ private theorem star_I_mul_sub (a b : ℝ) :
     Complex.conj_ofReal]
   ring
 
-set_option maxHeartbeats 600000 in
 private theorem hasDerivAt_exp_comp_smul {M : Matrix V V ℂ}
     {φ : ℝ → ℂ} {φ' : ℂ} {s : ℝ} (hφ : HasDerivAt φ φ' s) :
     HasDerivAt (fun u : ℝ => NormedSpace.exp (φ u • M))
@@ -186,7 +185,6 @@ private theorem hasDerivAt_exp_comp_smul {M : Matrix V V ℂ}
   simpa only [Function.comp_def] using
     HasDerivAt.scomp (𝕜 := ℝ) s (hasDerivAt_exp_smul_const M (φ s)) hφ
 
-set_option maxHeartbeats 600000 in
 private theorem hasDerivAt_exp_comp_smul' {M : Matrix V V ℂ}
     {φ : ℝ → ℂ} {φ' : ℂ} {s : ℝ} (hφ : HasDerivAt φ φ' s) :
     HasDerivAt (fun u : ℝ => NormedSpace.exp (φ u • M))

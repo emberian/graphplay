@@ -644,17 +644,6 @@ structure Refines {I' : Type w} [Fintype I'] [DecidableEq I']
   fine label. -/
   coarsen_cells : ∀ v, P.cells v = coarsen (P'.cells v)
 
-/-- Any refinement of an equitable partition is itself equitable. -/
-def refine {I' : Type w} [Fintype I'] [DecidableEq I']
-    (_P : EquitablePartition G I) (cells' : V → I')
-    (huniform' :
-      ∀ (i' j' : I') (x y : V), cells' x = i' → cells' y = i' →
-        (∑ z, (if cells' z = j' then G.adj x z else 0))
-        = (∑ z, (if cells' z = j' then G.adj y z else 0)))
-    : EquitablePartition G I' where
-  cells := cells'
-  uniform := huniform'
-
 /-- The **trivial** partition into singletons is always equitable. -/
 def discrete (G : WeightedGraph V) : EquitablePartition G V where
   cells := id

@@ -658,12 +658,6 @@ example : (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨3, by decide⟩ = 0 := by 
 -- loopless diagonal
 example : (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨0, by decide⟩ = 0 := by decide
 
-#eval Tree.numVertices 4
-#eval Tree.numEdges 4
-#eval Tree.roleDegree 4 0   -- root: 2
-#eval Tree.roleDegree 4 1   -- internal: 3
-#eval Tree.roleDegree 4 8   -- leaf: 1
-#eval (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨1, by decide⟩
 
 end StdLib
 end Graphplay

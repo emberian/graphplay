@@ -1,57 +1,44 @@
 /-
 # Graphplay.Information
 
-**information-theoretic content of an equitable partition.**
+**Information-theoretic content of an equitable partition.**
 
-An equitable partition is a *lossy compression* of a (Hermitian) operator: we
-throw away the fiber directions inside each cell and keep only the
-cell-uniform sector.  The PST / mixing / search reduction theorems
-(Bachman–Tamon `1108.0339`, Godsil–Smith `1311.3681`, Chan–Coutinho–Tamon
-`1612.06163`) all say the same thing in different vocabularies:
+An equitable partition `P : EquitablePartition G I` compresses operators on `V`
+onto the `|I|`-dimensional cell-uniform sector.  On top of the entropy theory of
+`Graphplay.Information.Entropy` (von Neumann entropy via the continuous functional
+calculus, Umegaki relative entropy, Klein's inequality, pinching) this file develops:
 
-> The quotient compression `quotient ∘ cellInflate` is **lossless on
-> cell-uniform inputs** for the *graph dynamics*; it loses information only
-> in the orthogonal complement.
-
-This file gives this slogan its information-theoretic formulation.  We
-introduce a `CompressionRate`, an `isLossless` predicate, a
-`QuantumChannel` interpretation of the quotient map, the Schumacher
-typical-subspace interpretation of the cell-uniform projector, and the
-hardware corollary: the classical capacity of the quotient channel is a
-fundamental limit on parallel distinguishable graphplay-host computations.
-
-All statements compile against the canonical `Graphplay.WeightedGraph` and
-`Graphplay.EquitablePartition`.  The substantive dynamical fact
-`not_isLossless_outside_cellUniform` (a vector
-outside the cell-uniform subspace never re-enters it under the unitary flow)
-is discharged from `noLeakage_of_equitable` together with reversibility of
-`evolve`.
-
-References inside `references/`:
-* `1108.0339.txt` — Bachman & Tamon, PST equivalence with the quotient.
-* `1907.04729.txt` — Tamon (et al.) on association schemes / Bose–Mesner.
-* `quant-ph/9501020` — Schumacher, "Quantum coding"; the typical subspace.
-
-Mathlib imports kept light because Mathlib's `InformationTheory` library
-is currently sparse on quantum-information primitives; we provide local
-placeholder structures for `QuantumChannel`, `Entropy`, `CoherentInfo`,
-`TypicalSubspace`, etc., in the spirit of Toolkit.Spec.
+1. **Compression rate and the lossless sector** (`CompressionRate`,
+   `isLossless_cellUniform`, `not_isLossless_outside_cellUniform`).
+2. **Kraus-certified CPTP channels and Holevo information** (`QuantumChannel`,
+   `holevoChi`, `holevoCapacity`): `holevoChi Φ p ρ ≤ log₂ (dim B)` for every ensemble.
+3. **The quotient channel** (`quotientChannel`), the cell measurement
+   `Mat_V(ℂ) → Mat_I(ℂ)`: its Holevo information is at most `log₂ |I|`
+   (`quotientChannel_classical_capacity_le`), with equality on the uniform ensemble of
+   cell states (`quotientChannel_capacity_saturates`), so
+   `holevoCapacity (quotientChannel P) = log₂ |I|`.
+4. **Cell dephasing and entropy production** (`cellDephase`, `sectorProj`,
+   `dephasingGenerator`, `dephasingSemigroup`, `entropyProduction`): pinching increases
+   entropy, the GKLS dephasing semigroup `exp (t • 𝓛)` relaxes exponentially onto the
+   pinched state, and `ΔS(t) = S(exp (t • 𝓛) ρ) - S(ρ) ≥ 0`, with `ΔS ≡ 0` on states
+   supported on the cell-uniform sector.
+5. **Coherent information** (`channelCoherentInfo`, `coherentInfo`):
+   `I_c(ρ, Φ) = S(Φ(ρ)) - S((Φ ⊗ id)(|ψ_ρ⟩⟨ψ_ρ|))`, bounded by `log₂ (dim B)`, equal to
+   `S(ρ)` for isometric channels; the cell-uniform sector carries `I_c(σ) = S(σ)`, at
+   most `log₂ |I|` and strictly less away from the maximally mixed state.
+6. **Schumacher coding** (`GraphSymmetricSource`, `schumacherRate`, `TypicalSubspace`):
+   the maximally mixed cell-uniform source has rate `log₂ |I|` and typical subspace
+   `P.cellUniformSubspace`.
 -/
 
-import Mathlib.Analysis.SpecialFunctions.Log.Basic
-import Mathlib.Basic.Real.Basic
-import Mathlib.LinearAlgebra.Matrix.Hermitian
-import Mathlib.LinearAlgebra.Matrix.Trace
-import Mathlib.LinearAlgebra.Matrix.PosDef
-import Mathlib.Probability.Notation
-import Mathlib.MeasureTheory.Function.L2Space
-import Mathlib.InformationTheory.Hamming
+import Graphplay.Information.Entropy
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.PST.QuotientIff
 
-open scoped Matrix
-open scoped ComplexOrder
+set_option autoImplicit false
+
+open scoped Matrix BigOperators Kronecker ComplexOrder MatrixOrder
 open Classical
 
 universe u v w
@@ -59,119 +46,28 @@ universe u v w
 namespace Graphplay
 namespace Information
 
-variable {V : Type u} [Fintype V] [DecidableEq V]
-  {G : WeightedGraph V}
-  {I : Type v} [Fintype I] [DecidableEq I]
+/-! ## 1. The walk-invariant sector -/
 
-/-! ## 1. Compression rate -/
+/-- A set `S` of vertex states is **invariant under the walk** if `G.evolve t` maps `S`
+into itself at all times. -/
+def EvolveInvariant {V : Type u} [Fintype V] [DecidableEq V]
+    (G : WeightedGraph V) (S : Set (V → ℂ)) : Prop :=
+  ∀ v ∈ S, ∀ t : ℝ, G.evolve t *ᵥ v ∈ S
 
-/-- The **compression rate** of an equitable partition with `|I|` cells on
-a graph with `|V|` vertices: `R = log |I| / log |V|`.
-
-* `R = 1` when no compression occurs (`|I| = |V|`, every cell a singleton).
-* `R → 0` as the partition becomes maximally coarse (`|I| = 1`, every
-  vertex in one cell — but then `log |I| = 0`).
-
-This is the natural object to compare against the Schumacher rate for the
-"graph-symmetric quantum source" defined in §7. -/
-noncomputable def CompressionRate (V I : Type*) [Fintype V] [Fintype I] : ℝ :=
-  Real.log (Fintype.card I : ℝ) / Real.log (Fintype.card V : ℝ)
-
-/-- The compression rate is bounded above by `1` whenever `1 ≤ |I| ≤ |V|`,
-which is the only interesting regime (cells are nonempty and at least one
-cell exists). -/
-theorem compressionRate_le_one {V I : Type*} [Fintype V] [Fintype I]
-    (h1 : 1 ≤ Fintype.card I) (h2 : Fintype.card I ≤ Fintype.card V) :
-    CompressionRate V I ≤ 1 := by
-  -- `log` is monotone on `[1, ∞)` and `log |V| > 0` when `|V| ≥ 2`.
-  unfold CompressionRate
-  rcases Nat.lt_or_ge (Fintype.card V) 2 with hV | hV
-  · -- `|V| ≤ 1`, and `1 ≤ |I| ≤ |V|` forces `|I| = |V| = 1`, so `log/log = 0`.
-    interval_cases h : Fintype.card V
-    · -- `|V| = 0` contradicts `1 ≤ |I| ≤ 0`.
-      omega
-    · -- `|V| = 1`, so `|I| = 1`.
-      have : Fintype.card I = 1 := le_antisymm (by omega) h1
-      simp [this]
-  · -- `|V| ≥ 2`, so `log |V| > 0`.
-    have hVpos : (0 : ℝ) < Real.log (Fintype.card V : ℝ) := by
-      apply Real.log_pos
-      exact_mod_cast hV.trans_lt' (by norm_num)
-    rw [div_le_one hVpos]
-    apply Real.log_le_log
-    · exact_mod_cast h1.trans_lt' (by norm_num)
-    · exact_mod_cast h2
-
-/-- For the partition that collapses every vertex into a single cell,
-the compression rate is `0`. -/
-theorem compressionRate_singleton (V : Type*) [Fintype V]
-    (Unit_inst : Fintype Unit) :
-    CompressionRate V Unit = 0 := by
-  -- `log 1 = 0`.
-  unfold CompressionRate
-  have : @Fintype.card Unit Unit_inst = 1 := by
-    rw [Subsingleton.elim Unit_inst PUnit.fintype]; exact Fintype.card_unit
-  rw [this]
-  simp
-
-/-- For the discrete partition (singleton cells, `I ≃ V`), the rate is `1`. -/
-theorem compressionRate_discrete (V : Type*) [Fintype V] (h : 2 ≤ Fintype.card V) :
-    CompressionRate V V = 1 := by
-  -- `log |V| / log |V| = 1`.
-  unfold CompressionRate
-  have hVpos : (0 : ℝ) < Real.log (Fintype.card V : ℝ) := by
-    apply Real.log_pos
-    exact_mod_cast h.trans_lt' (by norm_num)
-  exact div_self (ne_of_gt hVpos)
-
-/-! ## 2. Lossless compression on a subspace -/
-
-/-- An equitable-partition compression `quotient ∘ cellInflate` is
-**lossless on a set `S` of input vectors** when, for every `v ∈ S`, the
-roundtrip `cellInflate (quotient-vector of v)` recovers `v` exactly under
-the canonical isometry.
-
-We package the statement at the level of the dynamics: a state `v` is
-losslessly transported if `evolve` and the cell-quotient-evolve commute on
-it.  The headline fact is `isLossless_cellUniform`: `S = cellUniformSubspace`
-is the (largest) lossless set. -/
-def isLossless (G : WeightedGraph V) (_P : EquitablePartition G I)
-    (S : Set (V → ℂ)) : Prop :=
-  ∀ v ∈ S, ∀ t : ℝ,
-    -- The full-graph evolution of `v` lies again in `S`, and equals the
-    -- pull-back of the quotient evolution applied to the cell-uniform
-    -- coefficients of `v`.  We state this in `cellUniformSubspace`-flavoured
-    -- form; for `S = cellUniformSubspace` it follows from
-    -- `restrict_eq_quotient`.
-    G.evolve t *ᵥ v ∈ S
-
-/-- **Headline:** the cell-uniform subspace is lossless. -/
-theorem isLossless_cellUniform (P : EquitablePartition G I) :
-    isLossless G P (P.cellUniformSubspace : Set (V → ℂ)) := by
-  -- This is exactly the (proven) `noLeakage_of_equitable`: the cell-uniform
-  -- subspace is invariant under every `evolve t`.
+/-- The cell-uniform subspace of an equitable partition is invariant under the walk. -/
+theorem evolveInvariant_cellUniformSubspace {V : Type u} [Fintype V] [DecidableEq V]
+    {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) :
+    EvolveInvariant G (P.cellUniformSubspace : Set (V → ℂ)) := by
   intro v hv t
   exact P.noLeakage_of_equitable t v hv
 
-/-- Conversely, a vector outside the cell-uniform subspace **never** enters it
-under the unitary flow: for every time `t`, `G.evolve t *ᵥ v ∉
-cellUniformSubspace`.  Hence any set `S ⊋ cellUniformSubspace` that contains
-such a `v` is not lossless (the evolution carries `v` permanently outside the
-sector).
-
-The universal quantifier is the content here: the existential form
-`∃ t, evolve t *ᵥ v ∉ …` is trivially witnessed by `t = 0` and captures no
-dynamical content.  The `∀ t` statement is provable because the
-subspace is `evolve`-invariant at *every* time (`noLeakage_of_equitable`), and
-`evolve` is invertible (`evolve (-t)` undoes `evolve t`), so if `evolve t *ᵥ v`
-were in the sector then `v = evolve(-t) *ᵥ (evolve t *ᵥ v)` would be too —
-contradicting `hv`.  No spectral/orthogonal-complement machinery is needed. -/
-theorem not_isLossless_outside_cellUniform (P : EquitablePartition G I)
-    (v : V → ℂ) (hv : v ∉ P.cellUniformSubspace) :
+/-- A vector outside the cell-uniform subspace never enters it under the walk. -/
+theorem evolve_notMem_cellUniformSubspace {V : Type u} [Fintype V] [DecidableEq V]
+    {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) (v : V → ℂ) (hv : v ∉ P.cellUniformSubspace) :
     ∀ t : ℝ, G.evolve t *ᵥ v ∉ P.cellUniformSubspace := by
   intro t hmem
-  -- If `evolve t *ᵥ v ∈ subspace`, undo the flow with `evolve (-t)` (no leakage),
-  -- recovering `v ∈ subspace`, contradicting `hv`.
   apply hv
   have hback : G.evolve (-t) *ᵥ (G.evolve t *ᵥ v) ∈ P.cellUniformSubspace :=
     P.noLeakage_of_equitable (-t) _ hmem
@@ -180,490 +76,1072 @@ theorem not_isLossless_outside_cellUniform (P : EquitablePartition G I)
       Matrix.one_mulVec]
   rwa [hid] at hback
 
-/-! ## 3. Quantum-channel interpretation -/
+/-! ## 2. Kraus-certified CPTP channels and Holevo information -/
 
-/-- A finite-dimensional **quantum channel** between matrix algebras
-`Mat_n(ℂ) → Mat_m(ℂ)`, packaged here as a CPTP map at the level of
-"density operators on `V → ℂ`".  We give a minimal scaffolding sufficient
-for the statements below; full CPTP / Choi-state development is left to
-future Toolkit work. -/
-structure QuantumChannel (A B : Type*) [Fintype A] [Fintype B] where
-  /-- The action on density matrices. -/
+section Channels
+
+/-- A finite-dimensional **CPTP quantum channel** `Mat_A(ℂ) → Mat_B(ℂ)`, certified by
+a finite Kraus decomposition with `∑ s, (K s)ᴴ * K s = 1`. -/
+structure QuantumChannel (A : Type*) (B : Type*) [Fintype A] [DecidableEq A]
+    [Fintype B] [DecidableEq B] where
+  /-- Action on operators. -/
   apply : Matrix A A ℂ → Matrix B B ℂ
-  /-- Trace-preservation. -/
-  trace_preserving : ∀ ρ : Matrix A A ℂ, (apply ρ).trace = ρ.trace
-  /-- Complete positivity is recorded as a `Prop` placeholder. -/
-  completelyPositive : Prop
+  /-- Complete positivity and trace preservation, via a Kraus representation. -/
+  completelyPositive :
+    ∃ (r : ℕ) (K : Fin r → Matrix B A ℂ),
+      (∑ s : Fin r, (K s)ᴴ * K s = 1) ∧
+      ∀ X : Matrix A A ℂ, apply X = ∑ s : Fin r, K s * X * (K s)ᴴ
 
-/-- The **quotient channel** induced by an equitable partition: the
-cell-measurement (completely-dephasing) channel that records *which cell* a
-state occupies, discarding intra- and inter-cell coherences.
+namespace QuantumChannel
 
-Concretely the output entry `(i, j)` of `apply ρ` is
+variable {A : Type*} {B : Type*} [Fintype A] [DecidableEq A] [Fintype B] [DecidableEq B]
 
-`δ_{ij} · ∑_{x ∈ C_i} ρ x x`,
+/-- The channel with Kraus operators `K s`, indexed by any finite type. -/
+noncomputable def ofKraus {κ : Type*} [Fintype κ] (K : κ → Matrix B A ℂ)
+    (hK : ∑ s, (K s)ᴴ * K s = 1) : QuantumChannel A B where
+  apply X := ∑ s, K s * X * (K s)ᴴ
+  completelyPositive := by
+    refine ⟨Fintype.card κ, fun s => K ((Fintype.equivFin κ).symm s), ?_, fun X => ?_⟩
+    · rw [← hK]
+      exact Equiv.sum_comp (Fintype.equivFin κ).symm (fun s => (K s)ᴴ * K s)
+    · exact (Equiv.sum_comp (Fintype.equivFin κ).symm (fun s => K s * X * (K s)ᴴ)).symm
 
-i.e. the output is the diagonal density matrix on `I → ℂ` whose `i`-th
-diagonal entry is the total diagonal mass of `ρ` over cell `C_i`.  This is
-the genuine CPTP measurement channel `Mat_V(ℂ) → Mat_I(ℂ)` with the
-one-Kraus-operator-per-vertex family `K_{i,x} = |i⟩⟨x|` (`x ∈ C_i`):
-`apply ρ = ∑_{i} ∑_{x ∈ C_i} K_{i,x} ρ K_{i,x}†`.  It is manifestly trace
-preserving (the cell sums of the diagonal reassemble the full trace) and
-completely positive (sum of `K · K†` conjugations). -/
-noncomputable def quotientChannel (P : EquitablePartition G I) :
-    QuantumChannel V I where
-  apply ρ := fun i j =>
-    if i = j then (∑ x, (if P.cells x = i then ρ x x else 0)) else 0
-  trace_preserving := by
-    -- `trace (apply ρ) = ∑_i ∑_{x ∈ C_i} ρ x x = ∑_x ρ x x = trace ρ`,
-    -- partitioning `V` by the (total) cell map.
-    intro ρ
-    dsimp only [Matrix.trace, Matrix.diag]
-    simp only [↓reduceIte]
-    -- LHS: `∑ i, ∑ x, if cells x = i then ρ x x else 0`.
-    rw [Finset.sum_comm]
-    -- `∑ x, ∑ i, if cells x = i then ρ x x else 0 = ∑ x, ρ x x`.
-    refine Finset.sum_congr rfl (fun x _ => ?_)
-    rw [Finset.sum_ite_eq Finset.univ (P.cells x) (fun _ => ρ x x)]
+@[simp] theorem ofKraus_apply {κ : Type*} [Fintype κ] (K : κ → Matrix B A ℂ)
+    (hK : ∑ s, (K s)ᴴ * K s = 1) (X : Matrix A A ℂ) :
+    (ofKraus K hK).apply X = ∑ s, K s * X * (K s)ᴴ := rfl
+
+variable (Φ : QuantumChannel A B)
+
+/-- Trace preservation `Tr (Φ X) = Tr X`. -/
+theorem trace_preserving (X : Matrix A A ℂ) : (Φ.apply X).trace = X.trace := by
+  obtain ⟨r, K, hK, h⟩ := Φ.completelyPositive
+  rw [h, Matrix.trace_sum]
+  have hcyc : ∀ s, (K s * X * (K s)ᴴ).trace = ((K s)ᴴ * K s * X).trace := fun s => by
+    rw [Matrix.trace_mul_comm (K s * X), ← Matrix.mul_assoc]
+  simp_rw [hcyc]
+  rw [← Matrix.trace_sum, ← Finset.sum_mul, hK, Matrix.one_mul]
+
+theorem map_add (X Y : Matrix A A ℂ) : Φ.apply (X + Y) = Φ.apply X + Φ.apply Y := by
+  obtain ⟨r, K, -, h⟩ := Φ.completelyPositive
+  simp_rw [h, Matrix.mul_add, Matrix.add_mul, Finset.sum_add_distrib]
+
+theorem map_smul (c : ℂ) (X : Matrix A A ℂ) : Φ.apply (c • X) = c • Φ.apply X := by
+  obtain ⟨r, K, -, h⟩ := Φ.completelyPositive
+  simp_rw [h, Matrix.mul_smul, Matrix.smul_mul, Finset.smul_sum]
+
+@[simp] theorem map_zero : Φ.apply 0 = 0 := by
+  simpa using Φ.map_smul 0 0
+
+/-- The channel action as a `ℂ`-linear map. -/
+noncomputable def toLinearMap : Matrix A A ℂ →ₗ[ℂ] Matrix B B ℂ where
+  toFun := Φ.apply
+  map_add' := Φ.map_add
+  map_smul' := Φ.map_smul
+
+@[simp] theorem toLinearMap_apply (X : Matrix A A ℂ) : Φ.toLinearMap X = Φ.apply X := rfl
+
+theorem map_sum {X : Type*} (s : Finset X) (f : X → Matrix A A ℂ) :
+    Φ.apply (∑ x ∈ s, f x) = ∑ x ∈ s, Φ.apply (f x) :=
+  _root_.map_sum Φ.toLinearMap f s
+
+theorem map_real_smul (c : ℝ) (X : Matrix A A ℂ) : Φ.apply (c • X) = c • Φ.apply X := by
+  have h := Φ.map_smul (c : ℂ) X
+  simpa only [Complex.coe_smul] using h
+
+/-- Channels preserve positive semidefiniteness. -/
+theorem posSemidef {ρ : Matrix A A ℂ} (hρ : ρ.PosSemidef) : (Φ.apply ρ).PosSemidef := by
+  obtain ⟨r, K, -, h⟩ := Φ.completelyPositive
+  rw [h]
+  exact Matrix.posSemidef_sum Finset.univ fun s _ => hρ.mul_mul_conjTranspose_same (K s)
+
+/-- Channels map density matrices to density matrices. -/
+theorem map_isDensityMatrix {ρ : Matrix A A ℂ} (hρ : IsDensityMatrix ρ) :
+    IsDensityMatrix (Φ.apply ρ) :=
+  ⟨Φ.posSemidef hρ.1, (Φ.trace_preserving ρ).trans hρ.2⟩
+
+end QuantumChannel
+
+/-- A convex combination of density matrices is a density matrix. -/
+theorem isDensityMatrix_convexSum {n X : Type*} [Fintype n] [DecidableEq n] [Fintype X]
+    (p : ProbDist X) {ρ : X → Matrix n n ℂ} (hρ : ∀ x, IsDensityMatrix (ρ x)) :
+    IsDensityMatrix (∑ x, p.pmf x • ρ x) :=
+  (DensityOp.convexSum p fun x => DensityOp.ofIsDensityMatrix (hρ x)).isDensityMatrix
+
+variable {A : Type*} {B : Type*} [Fintype A] [DecidableEq A] [Fintype B] [DecidableEq B]
+
+/-- The **Holevo information** of the ensemble `{p x, ρ x}` sent through `Φ`:
+`χ(Φ, ℰ) = S(Φ(∑ x, p x • ρ x)) - ∑ x, p x * S(Φ(ρ x))`. -/
+noncomputable def holevoChi {X : Type*} [Fintype X] (Φ : QuantumChannel A B)
+    (p : ProbDist X) (ρ : X → Matrix A A ℂ) : ℝ :=
+  vonNeumannEntropy (Φ.apply (∑ x, p.pmf x • ρ x)) -
+    ∑ x, p.pmf x * vonNeumannEntropy (Φ.apply (ρ x))
+
+theorem holevoChi_eq {X : Type*} [Fintype X] (Φ : QuantumChannel A B)
+    (p : ProbDist X) (ρ : X → Matrix A A ℂ) :
+    holevoChi Φ p ρ = vonNeumannEntropy (∑ x, p.pmf x • Φ.apply (ρ x)) -
+      ∑ x, p.pmf x * vonNeumannEntropy (Φ.apply (ρ x)) := by
+  unfold holevoChi
+  rw [Φ.map_sum]
+  simp_rw [Φ.map_real_smul]
+
+/-- Holevo information is nonnegative (concavity of the von Neumann entropy). -/
+theorem holevoChi_nonneg {X : Type*} [Fintype X] (Φ : QuantumChannel A B)
+    (p : ProbDist X) {ρ : X → Matrix A A ℂ} (hρ : ∀ x, IsDensityMatrix (ρ x)) :
+    0 ≤ holevoChi Φ p ρ := by
+  rw [holevoChi_eq]
+  exact sub_nonneg.mpr (vonNeumannEntropy_concave p fun x => Φ.map_isDensityMatrix (hρ x))
+
+/-- **Holevo bound.**  No ensemble carries more than `log₂ (dim B)` bits through a
+channel with output space `B`. -/
+theorem holevoChi_le_logb_card {X : Type*} [Fintype X] (Φ : QuantumChannel A B)
+    (p : ProbDist X) {ρ : X → Matrix A A ℂ} (hρ : ∀ x, IsDensityMatrix (ρ x)) :
+    holevoChi Φ p ρ ≤ Real.logb 2 (Fintype.card B) := by
+  have h1 := vonNeumannEntropy_le_logb_card
+    (Φ.map_isDensityMatrix (isDensityMatrix_convexSum p hρ))
+  have h2 : 0 ≤ ∑ x, p.pmf x * vonNeumannEntropy (Φ.apply (ρ x)) :=
+    Finset.sum_nonneg fun x _ =>
+      mul_nonneg (p.nonneg x) (vonNeumannEntropy_nonneg (Φ.map_isDensityMatrix (hρ x)))
+  unfold holevoChi
+  linarith
+
+end Channels
+
+/-! ## 3. The quotient channel of an equitable partition -/
+
+section Quotient
+
+variable {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
+  {I : Type v} [Fintype I] [DecidableEq I]
+  {A : Type*} {B : Type*} [Fintype A] [DecidableEq A] [Fintype B] [DecidableEq B]
+
+/-- **Isometric invariance along `P.cellEmbed`.**  Lifting a quotient operator to the
+cell-uniform sector preserves its von Neumann entropy. -/
+theorem vonNeumannEntropy_cellEmbed_conj (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {ρq : Matrix I I ℂ} (hρ : ρq.IsHermitian) :
+    vonNeumannEntropy (P.cellEmbed * ρq * P.cellEmbedᴴ) = vonNeumannEntropy ρq :=
+  vonNeumannEntropy_conj_isometry hρ P.cellEmbed
+    (P.cellEmbed_conjTranspose_mul_cellEmbed hne)
+
+/-- Kraus operator `|cell x⟩⟨x|` of the cell measurement. -/
+def cellKraus (P : EquitablePartition G I) (x : V) : Matrix I V ℂ :=
+  Matrix.single (P.cells x) x 1
+
+theorem cellKraus_conj (P : EquitablePartition G I) (x : V) (ρ : Matrix V V ℂ) :
+    cellKraus P x * ρ * (cellKraus P x)ᴴ =
+      Matrix.single (P.cells x) (P.cells x) (ρ x x) := by
+  rw [cellKraus, Matrix.conjTranspose_single, Matrix.single_mul_mul_single]
+  simp
+
+theorem cellKraus_complete (P : EquitablePartition G I) :
+    ∑ x, (cellKraus P x)ᴴ * cellKraus P x = 1 := by
+  ext a b
+  simp only [cellKraus, Matrix.conjTranspose_single, Matrix.single_mul_single_same,
+    Matrix.sum_apply, Matrix.single_apply, Matrix.one_apply, star_one, mul_one]
+  by_cases hab : a = b
+  · subst hab
     simp
-  -- Genuine statement of complete positivity, recorded as the positivity-
-  -- preservation property of this channel: positive-semidefinite inputs map
-  -- to positive-semidefinite outputs (the diagonal cell-mass is nonnegative
-  -- and the output is a diagonal PSD matrix).
-  completelyPositive :=
-    ∀ ρ : Matrix V V ℂ, Matrix.PosSemidef ρ →
-      Matrix.PosSemidef
-        (fun i j => if i = j then (∑ x, (if P.cells x = i then ρ x x else 0)) else 0
-          : Matrix I I ℂ)
+  · simp only [hab, ite_false]
+    refine Finset.sum_eq_zero fun x _ => ?_
+    rw [ite_eq_right]
+    rintro ⟨rfl, rfl⟩
+    exact hab rfl
 
-/-- **Positivity preservation of the quotient channel.**  The quotient
-(cell-measurement) channel sends positive-semidefinite density operators to
-positive-semidefinite outputs: the output is the diagonal matrix on `I` whose
-`i`-th entry is the (nonnegative) total diagonal mass `∑_{x ∈ C_i} ρ x x` of
-`ρ` over cell `C_i`.  This is the genuine `completelyPositive` content of
-`quotientChannel P` (at the level of positivity preservation), here proven
-rather than merely recorded as a `Prop` field. -/
-theorem quotientChannel_posSemidef_of_posSemidef
-    (P : EquitablePartition G I) {ρ : Matrix V V ℂ} (hρ : ρ.PosSemidef) :
-    Matrix.PosSemidef
-      (fun i j => if i = j then (∑ x, (if P.cells x = i then ρ x x else 0)) else 0
-        : Matrix I I ℂ) := by
-  -- The output is `Matrix.diagonal d` with `d i = ∑_{x : cells x = i} ρ x x`.
-  set d : I → ℂ := fun i => ∑ x, (if P.cells x = i then ρ x x else 0) with hd
-  have hdiag : (fun i j => if i = j then d i else 0 : Matrix I I ℂ)
-      = Matrix.diagonal d := by
-    funext i j; simp [Matrix.diagonal]
-  rw [hdiag]
-  -- Each diagonal entry is a sum of `ρ x x`, which are nonneg reals (PSD ⇒
-  -- diagonal entries are real and `≥ 0`).
-  refine Matrix.PosSemidef.diagonal ?_
-  intro i
-  -- `d i = ∑ x, if cells x = i then ρ x x else 0`; each `ρ x x` is `0 ≤ ·`.
-  rw [hd]
-  refine Finset.sum_nonneg (fun x _ => ?_)
-  by_cases hx : P.cells x = i
-  · simp only [ite_eq_left hx]; exact hρ.diag_nonneg
-  · simp [hx]
+/-- The **quotient channel** of an equitable partition: the cell measurement
+`ρ ↦ ∑ x, |cell x⟩⟨x| ρ |x⟩⟨cell x|`, a CPTP map `Mat_V(ℂ) → Mat_I(ℂ)` recording which
+cell a state occupies. -/
+noncomputable def quotientChannel (P : EquitablePartition G I) : QuantumChannel V I :=
+  QuantumChannel.ofKraus (cellKraus P) (cellKraus_complete P)
 
-/-- **Classical capacity bound.**  The classical (Holevo) capacity of the
-quotient channel is bounded by `log |I|`: the channel cannot distinguish
-more than `|I|` orthogonal codewords because its output Hilbert space is
-`I`-dimensional. -/
-theorem quotientChannel_classical_capacity_le
-    (_P : EquitablePartition G I) :
-    ∃ C : ℝ, C ≤ Real.log (Fintype.card I : ℝ) ∧
-      -- "C is the classical capacity of quotientChannel P".
-      C ≥ 0 := by
-  refine ⟨0, ?_, le_refl _⟩
-  · -- `0 ≤ log |I|`: `log` of a natural number is nonnegative.
-    exact Real.log_natCast_nonneg _
+/-- The quotient channel outputs the diagonal matrix of cell masses. -/
+theorem quotientChannel_apply (P : EquitablePartition G I) (ρ : Matrix V V ℂ) :
+    (quotientChannel P).apply ρ =
+      Matrix.diagonal fun i => ∑ x, if P.cells x = i then ρ x x else 0 := by
+  rw [quotientChannel, QuantumChannel.ofKraus_apply]
+  simp_rw [cellKraus_conj]
+  ext i j
+  rw [Matrix.sum_apply]
+  by_cases hij : i = j
+  · subst hij
+    rw [Matrix.diagonal_apply_eq]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    by_cases hx : P.cells x = i <;> simp [hx]
+  · rw [Matrix.diagonal_apply_ne _ hij]
+    refine Finset.sum_eq_zero fun x _ => ?_
+    rw [Matrix.single_apply, ite_eq_right]
+    rintro ⟨rfl, rfl⟩
+    exact hij rfl
 
-/-- **Saturation on cell-uniform inputs.**  When the encoder is restricted
-to states supported in the cell-uniform subspace, the classical capacity
-of `quotientChannel P` *equals* `log |I|`: every cell-uniform basis vector
-maps to a distinct orthogonal state in `I → ℂ`.  This is the
-"capacity = rank" fact for noiseless channels, specialised to the
-equitable-partition quotient. -/
-theorem quotientChannel_capacity_saturates
-    (P : EquitablePartition G I)
-    (hne : ∀ i : I, ∃ x : V, P.cells x = i) :
-    -- Existence of an encoding achieving `log |I|` bits.
-    ∃ (encode : I → V → ℂ),
-      (∀ i, encode i ∈ P.cellUniformSubspace) ∧
-      (∀ i j, i ≠ j → ∀ v w, encode i = v → encode j = w → v ≠ w) := by
-  refine ⟨P.cellUniformVec, ?_, ?_⟩
-  · intro i
-    -- A basis vector of the span lives in the span.
-    exact Submodule.subset_span ⟨i, rfl⟩
-  · intro i j hij v w hv hw heq
-    -- With nonempty cells, `cellUniformVec i` is supported exactly on cell `i`:
-    -- at a representative `x ∈ C_i` it is `1/√|C_i| ≠ 0`, while
-    -- `cellUniformVec j x = 0` since `cells x = i ≠ j`.  Hence `v ≠ w`.
-    subst hv hw
-    obtain ⟨x, hx⟩ := hne i
-    -- cell `i` is nonempty ⇒ `|C_i| ≥ 1` ⇒ `√|C_i| > 0` ⇒ entry ≠ 0.
-    have hcardpos : 0 < P.cellCard i := by
-      unfold EquitablePartition.cellCard
-      have : x ∈ Finset.univ.filter (fun w : V => P.cells w = i) := by
-        simp [hx]
-      have hpos : 0 < (Finset.univ.filter (fun w : V => P.cells w = i)).card :=
-        Finset.card_pos.mpr ⟨x, this⟩
-      exact_mod_cast hpos
-    have hsqrt : (0 : ℝ) < Real.sqrt (P.cellCard i) := Real.sqrt_pos.mpr hcardpos
-    have hi : P.cellUniformVec i x = (1 : ℂ) / ((Real.sqrt (P.cellCard i) : ℝ) : ℂ) := by
-      simp only [EquitablePartition.cellUniformVec, ite_eq_left hx]
-    have hj : P.cellUniformVec j x = 0 := by
-      simp only [EquitablePartition.cellUniformVec]
-      rw [ite_eq_right]; rw [hx]; exact hij
-    have hcontra : P.cellUniformVec i x = P.cellUniformVec j x := by rw [heq]
-    rw [hi, hj] at hcontra
-    have hne0 : ((Real.sqrt (P.cellCard i) : ℝ) : ℂ) ≠ 0 := by
-      simp only [ne_eq, Complex.ofReal_eq_zero]
-      exact ne_of_gt hsqrt
-    rw [div_eq_zero_iff] at hcontra
-    rcases hcontra with h | h
-    · exact one_ne_zero h
-    · exact hne0 h
+/-- The quotient channel preserves positive semidefiniteness. -/
+theorem quotientChannel_posSemidef_of_posSemidef (P : EquitablePartition G I)
+    {ρ : Matrix V V ℂ} (hρ : ρ.PosSemidef) : ((quotientChannel P).apply ρ).PosSemidef :=
+  (quotientChannel P).posSemidef hρ
 
-/-! ## 4. Coherent information -/
+/-- **Holevo bound for the quotient channel.**  Every input ensemble carries at most
+`log₂ |I|` bits through `quotientChannel P`. -/
+theorem quotientChannel_classical_capacity_le (P : EquitablePartition G I)
+    {X : Type*} [Fintype X] (p : ProbDist X) {ρ : X → Matrix V V ℂ}
+    (hρ : ∀ x, IsDensityMatrix (ρ x)) :
+    holevoChi (quotientChannel P) p ρ ≤ Real.logb 2 (Fintype.card I) :=
+  holevoChi_le_logb_card _ p hρ
 
-/-- A state `ρ` is **supported on the cell-uniform (typical) subspace** when
-its range (column space) lies inside `cellUniformSubspace`, equivalently when
-`ρ` annihilates nothing outside the subspace in the sense that every output
-`ρ *ᵥ v` already lies in the subspace.  This is the operational notion under
-which the noiseless quotient channel transports `ρ` losslessly. -/
+/-- The pure cell-uniform state `|e_i⟩⟨e_i|` of cell `i`. -/
+noncomputable def cellState (P : EquitablePartition G I) (i : I) : Matrix V V ℂ :=
+  Matrix.vecMulVec (P.cellUniformVec i) (star (P.cellUniformVec i))
+
+theorem cellUniformVec_sum_mul_star (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) (i : I) :
+    ∑ x, P.cellUniformVec i x * star (P.cellUniformVec i x) = 1 := by
+  have h := congrFun (congrFun (P.cellEmbed_conjTranspose_mul_cellEmbed hne) i) i
+  rw [Matrix.mul_apply, Matrix.one_apply_eq] at h
+  rw [← h]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  rw [Matrix.conjTranspose_apply, mul_comm]
+  rfl
+
+theorem cellState_isDensityMatrix (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) (i : I) : IsDensityMatrix (cellState P i) := by
+  refine ⟨Matrix.posSemidef_vecMulVec_self_star _, ?_⟩
+  rw [cellState, Matrix.trace_vecMulVec]
+  exact cellUniformVec_sum_mul_star P hne i
+
+/-- The quotient channel sends the cell state of cell `i` to the basis state `|i⟩⟨i|`. -/
+theorem quotientChannel_apply_cellState (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) (i : I) :
+    (quotientChannel P).apply (cellState P i) =
+      Matrix.diagonal fun j => (((if j = i then 1 else 0 : ℝ)) : ℂ) := by
+  rw [quotientChannel_apply]
+  congr 1
+  funext j
+  by_cases hji : j = i
+  · subst hji
+    rw [ite_eq_left rfl, Complex.ofReal_one, ← cellUniformVec_sum_mul_star P hne j]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    by_cases hx : P.cells x = j
+    · rw [ite_eq_left hx]; rfl
+    · rw [ite_eq_right hx]
+      simp [EquitablePartition.cellUniformVec, hx]
+  · rw [ite_eq_right hji, Complex.ofReal_zero]
+    refine Finset.sum_eq_zero fun x _ => ?_
+    by_cases hx : P.cells x = j
+    · have hxi : P.cells x ≠ i := fun h => hji (hx.symm.trans h)
+      simp [cellState, Matrix.vecMulVec_apply, EquitablePartition.cellUniformVec, hxi]
+    · rw [ite_eq_right hx]
+
+theorem vonNeumannEntropy_quotientChannel_cellState (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) (i : I) :
+    vonNeumannEntropy ((quotientChannel P).apply (cellState P i)) = 0 := by
+  rw [quotientChannel_apply_cellState P hne, vonNeumannEntropy_diagonal_real]
+  refine Finset.sum_eq_zero fun j _ => ?_
+  by_cases hji : j = i <;> simp [hji, eta2]
+
+/-- **Saturation of the Holevo bound.**  The uniform ensemble of the `|I|` orthogonal
+cell states achieves `χ = log₂ |I|` through the quotient channel. -/
+theorem quotientChannel_capacity_saturates [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    holevoChi (quotientChannel P) (ProbDist.uniform I) (cellState P) =
+      Real.logb 2 (Fintype.card I) := by
+  rw [holevoChi_eq]
+  simp_rw [vonNeumannEntropy_quotientChannel_cellState P hne, mul_zero]
+  rw [Finset.sum_const_zero, sub_zero]
+  have hcard : (Fintype.card I : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have havg : (∑ i, (ProbDist.uniform I).pmf i • (quotientChannel P).apply (cellState P i)) =
+      Matrix.diagonal fun _ : I => (((Fintype.card I : ℝ)⁻¹ : ℝ) : ℂ) := by
+    simp_rw [quotientChannel_apply_cellState P hne]
+    ext a b
+    rw [Matrix.sum_apply]
+    by_cases hab : a = b
+    · subst hab
+      simp only [ProbDist.uniform, Matrix.smul_apply, Matrix.diagonal_apply_eq,
+        Complex.real_smul]
+      rw [← Finset.mul_sum, ← Complex.ofReal_sum, Finset.sum_ite_eq]
+      simp
+    · simp [Matrix.smul_apply, Matrix.diagonal_apply_ne _ hab]
+  rw [havg, vonNeumannEntropy_diagonal_real, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+    eta2_eq, Real.logb_inv]
+  field_simp
+
+/-- The **Holevo capacity** of a channel: the supremum of `holevoChi` over all finite
+ensembles of density matrices. -/
+noncomputable def holevoCapacity (Φ : QuantumChannel A B) : ℝ :=
+  sSup {c | ∃ (k : ℕ) (p : ProbDist (Fin k)) (ρ : Fin k → Matrix A A ℂ),
+    (∀ x, IsDensityMatrix (ρ x)) ∧ holevoChi Φ p ρ = c}
+
+theorem holevoCapacity_le_logb_card (Φ : QuantumChannel A B) :
+    holevoCapacity Φ ≤ Real.logb 2 (Fintype.card B) := by
+  have h0 : 0 ≤ Real.logb 2 (Fintype.card B) := by
+    rcases Nat.eq_zero_or_pos (Fintype.card B) with h | h
+    · simp [h]
+    · exact Real.logb_nonneg (by norm_num) (by exact_mod_cast h)
+  refine Real.sSup_le ?_ h0
+  rintro c ⟨k, p, ρ, hρ, rfl⟩
+  exact holevoChi_le_logb_card Φ p hρ
+
+theorem holevoChi_le_holevoCapacity (Φ : QuantumChannel A B) {X : Type*} [Fintype X]
+    (p : ProbDist X) {ρ : X → Matrix A A ℂ} (hρ : ∀ x, IsDensityMatrix (ρ x)) :
+    holevoChi Φ p ρ ≤ holevoCapacity Φ := by
+  let e := Fintype.equivFin X
+  let q : ProbDist (Fin (Fintype.card X)) :=
+    { pmf := fun k => p.pmf (e.symm k)
+      nonneg := fun k => p.nonneg _
+      sum_eq_one := (Equiv.sum_comp e.symm p.pmf).trans p.sum_eq_one }
+  refine le_csSup ⟨Real.logb 2 (Fintype.card B), ?_⟩
+    ⟨Fintype.card X, q, fun k => ρ (e.symm k), fun k => hρ _, ?_⟩
+  · rintro c ⟨k, p', ρ', hρ', rfl⟩
+    exact holevoChi_le_logb_card Φ p' hρ'
+  · unfold holevoChi
+    rw [Equiv.sum_comp e.symm (fun x => p.pmf x • ρ x),
+      Equiv.sum_comp e.symm (fun x => p.pmf x * vonNeumannEntropy (Φ.apply (ρ x)))]
+
+/-- **Holevo capacity of the quotient channel** is exactly `log₂ |I|`. -/
+theorem holevoCapacity_quotientChannel [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    holevoCapacity (quotientChannel P) = Real.logb 2 (Fintype.card I) := by
+  refine le_antisymm (holevoCapacity_le_logb_card _) ?_
+  rw [← quotientChannel_capacity_saturates P hne]
+  exact holevoChi_le_holevoCapacity _ _ (cellState_isDensityMatrix P hne)
+
+end Quotient
+
+/-! ## 4. Cell dephasing and thermodynamic entropy production -/
+
+section Dephasing
+
+variable {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
+  {I : Type v} [Fintype I] [DecidableEq I]
+
+/-- The diagonal projector onto the vertices of cell `i`. -/
+def cellIndicatorProj (P : EquitablePartition G I) (i : I) : Matrix V V ℂ :=
+  Matrix.diagonal fun x => if P.cells x = i then 1 else 0
+
+theorem cellIndicatorProj_isProjectiveMeasurement (P : EquitablePartition G I) :
+    IsProjectiveMeasurement (cellIndicatorProj P) where
+  hermitian i := by
+    refine Matrix.isHermitian_diagonal_of_self_adjoint _ ?_
+    funext x
+    by_cases hx : P.cells x = i <;> simp [hx]
+  orthog i j := by
+    unfold cellIndicatorProj
+    rw [Matrix.diagonal_mul_diagonal]
+    by_cases hij : i = j
+    · subst hij
+      rw [ite_eq_left rfl]
+      congr 1
+      funext x
+      by_cases hx : P.cells x = i <;> simp [hx]
+    · rw [ite_eq_right hij, ← Matrix.diagonal_zero]
+      congr 1
+      funext x
+      by_cases hx : P.cells x = i
+      · have hxj : P.cells x ≠ j := fun h => hij (hx.symm.trans h)
+        simp [hxj]
+      · simp [hx]
+  sum_eq_one := by
+    ext a b
+    rw [Matrix.sum_apply]
+    by_cases hab : a = b
+    · subst hab
+      simp [cellIndicatorProj]
+    · simp [cellIndicatorProj, Matrix.diagonal_apply_ne _ hab, Matrix.one_apply_ne hab]
+
+/-- **Cell dephasing**: the pinching that erases all coherences between distinct cells. -/
+noncomputable def cellDephase (P : EquitablePartition G I) (ρ : Matrix V V ℂ) : Matrix V V ℂ :=
+  pinch (cellIndicatorProj P) ρ
+
+theorem cellDephase_apply (P : EquitablePartition G I) (ρ : Matrix V V ℂ) (x y : V) :
+    cellDephase P ρ x y = if P.cells x = P.cells y then ρ x y else 0 := by
+  unfold cellDephase pinch cellIndicatorProj
+  rw [Matrix.sum_apply]
+  simp_rw [Matrix.mul_diagonal, Matrix.diagonal_mul]
+  by_cases hxy : P.cells x = P.cells y
+  · rw [ite_eq_left hxy, Finset.sum_eq_single (P.cells x)]
+    · simp [hxy]
+    · intro i _ hi
+      simp [hi.symm]
+    · intro h
+      exact absurd (Finset.mem_univ _) h
+  · rw [ite_eq_right hxy]
+    refine Finset.sum_eq_zero fun i _ => ?_
+    by_cases hx : P.cells x = i
+    · have hy : P.cells y ≠ i := fun h => hxy (hx.trans h.symm)
+      simp [hy]
+    · simp [hx]
+
+/-- **Cell dephasing increases entropy**: `S(ρ) ≤ S(𝒫_P(ρ))`. -/
+theorem vonNeumannEntropy_le_cellDephase (P : EquitablePartition G I)
+    {ρ : Matrix V V ℂ} (hρ : IsDensityMatrix ρ) :
+    vonNeumannEntropy ρ ≤ vonNeumannEntropy (cellDephase P ρ) :=
+  vonNeumannEntropy_le_pinch (cellIndicatorProj_isProjectiveMeasurement P) hρ
+
+/-- The two-outcome measurement "inside / outside the cell-uniform sector". -/
+noncomputable def sectorProj (P : EquitablePartition G I) (b : Bool) : Matrix V V ℂ :=
+  if b then P.cellEmbed * P.cellEmbedᴴ else 1 - P.cellEmbed * P.cellEmbedᴴ
+
+theorem sectorProj_isProjectiveMeasurement (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) : IsProjectiveMeasurement (sectorProj P) := by
+  have hB := P.cellEmbed_conjTranspose_mul_cellEmbed hne
+  have hherm : (P.cellEmbed * P.cellEmbedᴴ).IsHermitian := by
+    rw [Matrix.IsHermitian, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose]
+  have hidem : P.cellEmbed * P.cellEmbedᴴ * (P.cellEmbed * P.cellEmbedᴴ) =
+      P.cellEmbed * P.cellEmbedᴴ := by
+    rw [Matrix.mul_assoc, ← Matrix.mul_assoc P.cellEmbedᴴ, hB, Matrix.one_mul]
+  refine ⟨fun b => ?_, fun b c => ?_, ?_⟩
+  · cases b
+    · exact Matrix.isHermitian_one.sub hherm
+    · exact hherm
+  · cases b <;> cases c <;>
+      simp [sectorProj, Matrix.mul_sub, Matrix.sub_mul, hidem]
+  · simp [sectorProj]
+
+/-- A two-point mixture of density matrices is a density matrix. -/
+theorem isDensityMatrix_mix {n : Type*} [Fintype n] [DecidableEq n] {ρ σ : Matrix n n ℂ}
+    (hρ : IsDensityMatrix ρ) (hσ : IsDensityMatrix σ) {w : ℝ} (hw0 : 0 ≤ w) (hw1 : w ≤ 1) :
+    IsDensityMatrix (w • ρ + (1 - w) • σ) := by
+  refine ⟨(hρ.1.smul hw0).add (hσ.1.smul (sub_nonneg.mpr hw1)), ?_⟩
+  rw [Matrix.trace_add, Matrix.trace_smul, Matrix.trace_smul, hρ.2, hσ.2]
+  simp
+
+/-- Two-point concavity of the von Neumann entropy. -/
+theorem vonNeumannEntropy_mix_ge {n : Type*} [Fintype n] [DecidableEq n] {ρ σ : Matrix n n ℂ}
+    (hρ : IsDensityMatrix ρ) (hσ : IsDensityMatrix σ) {w : ℝ} (hw0 : 0 ≤ w) (hw1 : w ≤ 1) :
+    w * vonNeumannEntropy ρ + (1 - w) * vonNeumannEntropy σ ≤
+      vonNeumannEntropy (w • ρ + (1 - w) • σ) := by
+  let p : ProbDist Bool :=
+    { pmf := fun b => if b then w else 1 - w
+      nonneg := fun b => by cases b <;> simp [hw0, hw1]
+      sum_eq_one := by simp }
+  have h := vonNeumannEntropy_concave p (ρ := fun b => if b then ρ else σ)
+    (fun b => by cases b <;> simp [hρ, hσ])
+  simpa [p, Fintype.sum_bool] using h
+
+/-- Equality case of two-point concavity: a proper mixture has the average entropy only
+when its two components coincide. -/
+theorem eq_of_vonNeumannEntropy_mix_eq {n : Type*} [Fintype n] [DecidableEq n]
+    {ρ σ : Matrix n n ℂ} (hρ : IsDensityMatrix ρ) (hσ : IsDensityMatrix σ) {w : ℝ}
+    (hw0 : 0 < w) (hw1 : w < 1)
+    (h : vonNeumannEntropy (w • ρ + (1 - w) • σ) =
+      w * vonNeumannEntropy ρ + (1 - w) * vonNeumannEntropy σ) : ρ = σ := by
+  let p : ProbDist Bool :=
+    { pmf := fun b => if b then w else 1 - w
+      nonneg := fun b => by cases b <;> simp [hw0.le, hw1.le]
+      sum_eq_one := by simp }
+  have key := eq_convexSum_of_vonNeumannEntropy_concave_eq p
+    (ρ := fun b => if b then ρ else σ) (fun b => by cases b <;> simp [hρ, hσ])
+    (by simpa [p, Fintype.sum_bool] using h) (a := true) (by simp [p, hw0])
+  have key' : ρ = w • ρ + (1 - w) • σ := by simpa [p, Fintype.sum_bool] using key
+  have h2 : (1 - w) • (ρ - σ) = ρ - (w • ρ + (1 - w) • σ) := by module
+  rw [← key', sub_self] at h2
+  exact sub_eq_zero.mp ((smul_eq_zero.mp h2).resolve_left (sub_pos.mpr hw1).ne')
+
+open scoped Matrix.Norms.L2Operator
+
+/-- In a Banach algebra, `exp (s • e) = 1 + (exp s - 1) • e` for an idempotent `e`. -/
+theorem exp_smul_idempotent {𝔸 : Type*} [NormedRing 𝔸] [NormedAlgebra ℂ 𝔸]
+    {e : 𝔸} (he : e * e = e) (s : ℂ) :
+    NormedSpace.exp (s • e) = 1 + (Complex.exp s - 1) • e := by
+  have hpow : ∀ n : ℕ, e ^ (n + 1) = e := fun n => by
+    induction n with
+    | zero => simp
+    | succ k ih => rw [pow_succ, ih, he]
+  have hterm : ∀ n : ℕ, ((n.factorial : ℂ)⁻¹) • (s • e) ^ n =
+      (s ^ n / n.factorial) • e + if n = 0 then 1 - e else 0 := by
+    intro n
+    cases n with
+    | zero => simp
+    | succ k =>
+      rw [smul_pow, hpow, smul_smul, ite_eq_right (Nat.succ_ne_zero k), add_zero]
+      congr 1
+      ring
+  have h1 : HasSum (fun n : ℕ => (s ^ n / n.factorial) • e) (Complex.exp s • e) := by
+    have h := NormedSpace.expSeries_div_hasSum_exp s
+    rw [← Complex.exp_eq_exp_ℂ] at h
+    exact h.smul_const e
+  have h2 : HasSum (fun n : ℕ => if n = 0 then 1 - e else 0) (1 - e) := hasSum_ite_eq 0 (1 - e)
+  rw [NormedSpace.exp_eq_tsum ℂ]
+  simp_rw [hterm]
+  rw [(h1.add h2).tsum_eq, sub_smul, one_smul]
+  abel
+
+variable {K : Type*} [Fintype K]
+
+/-- Pinching is idempotent. -/
+theorem pinch_pinch {Pr : K → Matrix V V ℂ} (hPr : IsProjectiveMeasurement Pr)
+    (ρ : Matrix V V ℂ) : pinch Pr (pinch Pr ρ) = pinch Pr ρ := by
+  unfold pinch
+  refine Finset.sum_congr rfl fun k _ => ?_
+  have hkk : Pr k * Pr k = Pr k := by simpa using hPr.orthog k k
+  rw [Matrix.mul_sum, Matrix.sum_mul, Finset.sum_eq_single k]
+  · rw [show Pr k * (Pr k * ρ * Pr k) * Pr k = Pr k * Pr k * ρ * (Pr k * Pr k) by
+      simp only [Matrix.mul_assoc], hkk]
+  · intro l _ hlk
+    rw [show Pr k * (Pr l * ρ * Pr l) * Pr k = Pr k * Pr l * ρ * Pr l * Pr k by
+      simp only [Matrix.mul_assoc], hPr.orthog k l, ite_eq_right hlk.symm]
+    simp
+  · intro h
+    exact absurd (Finset.mem_univ k) h
+
+/-- Pinching as a continuous linear map on operators. -/
+noncomputable def pinchL (Pr : K → Matrix V V ℂ) : Matrix V V ℂ →L[ℂ] Matrix V V ℂ :=
+  LinearMap.toContinuousLinearMap
+    { toFun := pinch Pr
+      map_add' := fun X Y => by
+        simp [pinch, Matrix.mul_add, Matrix.add_mul, Finset.sum_add_distrib]
+      map_smul' := fun c X => by simp [pinch, Finset.smul_sum] }
+
+@[simp] theorem pinchL_apply (Pr : K → Matrix V V ℂ) (ρ : Matrix V V ℂ) :
+    pinchL Pr ρ = pinch Pr ρ := rfl
+
+/-- The **dephasing Liouvillian** `𝓛 ρ = γ (𝒫(ρ) - ρ)` of a projective measurement. -/
+noncomputable def dephasingGenerator (γ : ℝ) (Pr : K → Matrix V V ℂ) :
+    Matrix V V ℂ →L[ℂ] Matrix V V ℂ :=
+  (γ : ℂ) • (pinchL Pr - 1)
+
+theorem dephasingGenerator_apply (γ : ℝ) (Pr : K → Matrix V V ℂ) (ρ : Matrix V V ℂ) :
+    dephasingGenerator γ Pr ρ = (γ : ℂ) • (pinch Pr ρ - ρ) := rfl
+
+/-- The dephasing Liouvillian is the GKLS dissipator with jump operators `Pr k`. -/
+theorem dephasingGenerator_eq_lindblad {Pr : K → Matrix V V ℂ}
+    (hPr : IsProjectiveMeasurement Pr) (γ : ℝ) (ρ : Matrix V V ℂ) :
+    dephasingGenerator γ Pr ρ = (γ : ℂ) • ∑ k,
+      (Pr k * ρ * (Pr k)ᴴ - (1 / 2 : ℂ) • ((Pr k)ᴴ * Pr k * ρ + ρ * ((Pr k)ᴴ * Pr k))) := by
+  have hkk : ∀ k, (Pr k)ᴴ * Pr k = Pr k := fun k => by
+    rw [(hPr.hermitian k).eq]
+    simpa using hPr.orthog k k
+  simp_rw [hkk, (hPr.hermitian _).eq]
+  rw [Finset.sum_sub_distrib, ← Finset.smul_sum, Finset.sum_add_distrib, ← Finset.sum_mul,
+    ← Finset.mul_sum, hPr.sum_eq_one, Matrix.one_mul, Matrix.mul_one, dephasingGenerator_apply,
+    ← two_smul ℂ ρ, smul_smul]
+  norm_num [pinch]
+
+/-- The **dephasing semigroup** `exp (t • 𝓛)`. -/
+noncomputable def dephasingSemigroup (γ : ℝ) (Pr : K → Matrix V V ℂ) (t : ℝ) :
+    Matrix V V ℂ →L[ℂ] Matrix V V ℂ :=
+  NormedSpace.exp ((t : ℂ) • dephasingGenerator γ Pr)
+
+/-- Closed form of the dephasing semigroup: exponential relaxation onto the pinched state. -/
+theorem dephasingSemigroup_apply {Pr : K → Matrix V V ℂ} (hPr : IsProjectiveMeasurement Pr)
+    (γ t : ℝ) (ρ : Matrix V V ℂ) :
+    dephasingSemigroup γ Pr t ρ =
+      Real.exp (-(γ * t)) • ρ + (1 - Real.exp (-(γ * t))) • pinch Pr ρ := by
+  have hPP : pinchL Pr * pinchL Pr = pinchL Pr := by
+    ext1 σ
+    exact pinch_pinch hPr σ
+  have hQ : (1 - pinchL Pr) * (1 - pinchL Pr) = 1 - pinchL Pr := by
+    rw [mul_sub, sub_mul, sub_mul, hPP]
+    simp
+  have hgen : (t : ℂ) • dephasingGenerator γ Pr = (-(γ * t) : ℂ) • (1 - pinchL Pr) := by
+    unfold dephasingGenerator
+    rw [smul_smul, ← neg_sub (1 : Matrix V V ℂ →L[ℂ] Matrix V V ℂ) (pinchL Pr), smul_neg,
+      ← neg_smul]
+    congr 1
+    ring
+  have hexp : NormedSpace.exp ((-(γ * t) : ℂ) • (1 - pinchL Pr)) =
+      1 + (Complex.exp (-(γ * t)) - 1) • (1 - pinchL Pr) :=
+    exp_smul_idempotent (𝔸 := Matrix V V ℂ →L[ℂ] Matrix V V ℂ) hQ _
+  rw [dephasingSemigroup, hgen, hexp]
+  simp only [add_apply, smul_apply, sub_apply, one_apply_eq_self, pinchL_apply]
+  rw [← Complex.ofReal_mul, ← Complex.ofReal_neg, ← Complex.ofReal_exp]
+  ext i j
+  simp only [Matrix.add_apply, Matrix.smul_apply, Matrix.sub_apply, smul_eq_mul,
+    Complex.real_smul]
+  push_cast
+  ring
+
+/-- **Thermodynamic entropy production** `ΔS(t) = S(exp (t • 𝓛) ρ) - S(ρ)` of dephasing. -/
+noncomputable def dephasingEntropyProduction (γ : ℝ) (Pr : K → Matrix V V ℂ)
+    (ρ : Matrix V V ℂ) (t : ℝ) : ℝ :=
+  vonNeumannEntropy (dephasingSemigroup γ Pr t ρ) - vonNeumannEntropy ρ
+
+/-- The dephasing semigroup preserves density matrices. -/
+theorem dephasingSemigroup_isDensityMatrix {Pr : K → Matrix V V ℂ}
+    (hPr : IsProjectiveMeasurement Pr) {ρ : Matrix V V ℂ} (hρ : IsDensityMatrix ρ)
+    {γ t : ℝ} (hγ : 0 ≤ γ) (ht : 0 ≤ t) :
+    IsDensityMatrix (dephasingSemigroup γ Pr t ρ) := by
+  rw [dephasingSemigroup_apply hPr]
+  exact isDensityMatrix_mix hρ (pinch_isDensityMatrix hPr hρ) (Real.exp_nonneg _)
+    (Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg hγ ht)))
+
+/-- **Second law for dephasing**: entropy production is nonnegative at all times. -/
+theorem dephasingEntropyProduction_nonneg {Pr : K → Matrix V V ℂ}
+    (hPr : IsProjectiveMeasurement Pr) {ρ : Matrix V V ℂ} (hρ : IsDensityMatrix ρ)
+    {γ t : ℝ} (hγ : 0 ≤ γ) (ht : 0 ≤ t) :
+    0 ≤ dephasingEntropyProduction γ Pr ρ t := by
+  have hw1 : Real.exp (-(γ * t)) ≤ 1 :=
+    Real.exp_le_one_iff.mpr (neg_nonpos.mpr (mul_nonneg hγ ht))
+  have hmix := vonNeumannEntropy_mix_ge hρ (pinch_isDensityMatrix hPr hρ)
+    (Real.exp_nonneg (-(γ * t))) hw1
+  have hpinch := mul_le_mul_of_nonneg_left (vonNeumannEntropy_le_pinch hPr hρ)
+    (sub_nonneg.mpr hw1)
+  unfold dephasingEntropyProduction
+  rw [dephasingSemigroup_apply hPr]
+  linarith
+
+/-- States fixed by the measurement produce no entropy. -/
+theorem dephasingEntropyProduction_eq_zero_of_pinch_eq {Pr : K → Matrix V V ℂ}
+    (hPr : IsProjectiveMeasurement Pr) {ρ : Matrix V V ℂ} (h : pinch Pr ρ = ρ) (γ t : ℝ) :
+    dephasingEntropyProduction γ Pr ρ t = 0 := by
+  unfold dephasingEntropyProduction
+  rw [dephasingSemigroup_apply hPr, h, ← add_smul]
+  simp
+
+/-- **Sharp second law for dephasing.**  At positive rate and positive time the entropy
+production vanishes exactly on the states the measurement leaves invariant. -/
+theorem dephasingEntropyProduction_eq_zero_iff {Pr : K → Matrix V V ℂ}
+    (hPr : IsProjectiveMeasurement Pr) {ρ : Matrix V V ℂ} (hρ : IsDensityMatrix ρ)
+    {γ t : ℝ} (hγ : 0 < γ) (ht : 0 < t) :
+    dephasingEntropyProduction γ Pr ρ t = 0 ↔ pinch Pr ρ = ρ := by
+  refine ⟨fun h => ?_, fun h => dephasingEntropyProduction_eq_zero_of_pinch_eq hPr h γ t⟩
+  have hw0 : 0 < Real.exp (-(γ * t)) := Real.exp_pos _
+  have hw1 : Real.exp (-(γ * t)) < 1 := by
+    rw [← Real.exp_zero]
+    exact Real.exp_lt_exp.mpr (neg_neg_of_pos (mul_pos hγ ht))
+  have hσ := pinch_isDensityMatrix hPr hρ
+  unfold dephasingEntropyProduction at h
+  rw [dephasingSemigroup_apply hPr] at h
+  have hmix := vonNeumannEntropy_mix_ge hρ hσ hw0.le hw1.le
+  have hp := vonNeumannEntropy_le_pinch hPr hρ
+  have hle : vonNeumannEntropy (pinch Pr ρ) ≤ vonNeumannEntropy ρ := by
+    by_contra hc
+    have hc := not_le.mp hc
+    nlinarith [mul_pos (sub_pos.mpr hw1) (sub_pos.mpr hc)]
+  have heq : vonNeumannEntropy (pinch Pr ρ) = vonNeumannEntropy ρ := le_antisymm hle hp
+  refine (eq_of_vonNeumannEntropy_mix_eq hρ hσ hw0 hw1 ?_).symm
+  rw [heq]
+  linarith
+
+/-- A state is **supported on the cell-uniform sector** when its range lies in
+`P.cellUniformSubspace`. -/
 def SupportedOnCellUniform (P : EquitablePartition G I) (ρ : Matrix V V ℂ) : Prop :=
   ∀ v : V → ℂ, ρ.mulVec v ∈ P.cellUniformSubspace
 
-/-- The **coherent information** of a state `ρ` through the noiseless
-`quotientChannel`.  Operationally, the quotient channel transports the
-cell-uniform sector perfectly and dephases the orthogonal complement, so the
-coherent information saturates at the channel's output dimension `log |I|`
-exactly when `ρ` is supported on the cell-uniform (typical) subspace, and
-strictly drops below it as soon as `ρ` leaks weight into the orthogonal
-complement (where the dephasing destroys coherence).
+theorem cellEmbed_mulVec_single (P : EquitablePartition G I) (i : I) :
+    P.cellEmbed *ᵥ Pi.single i 1 = P.cellUniformVec i := by
+  funext v
+  simp [EquitablePartition.cellEmbed, Matrix.mulVec, dotProduct, Pi.single_apply]
 
-We capture this faithful dichotomy: `coherentInfo` equals `log |I|` on the
-typical subspace and strictly less off it. -/
-noncomputable def coherentInfo (P : EquitablePartition G I)
-    (ρ : Matrix V V ℂ) : ℝ := by
-  classical
-  exact if SupportedOnCellUniform P ρ
-    then Real.log (Fintype.card I : ℝ)
-    else Real.log (Fintype.card I : ℝ) - 1
+/-- The sector projector `B Bᴴ` fixes the cell-uniform subspace. -/
+theorem sectorProj_mulVec_of_mem (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {w : V → ℂ} (hw : w ∈ P.cellUniformSubspace) :
+    (P.cellEmbed * P.cellEmbedᴴ) *ᵥ w = w := by
+  have hB := P.cellEmbed_conjTranspose_mul_cellEmbed hne
+  unfold EquitablePartition.cellUniformSubspace at hw
+  induction hw using Submodule.span_induction with
+  | mem x hx =>
+    obtain ⟨i, rfl⟩ := hx
+    rw [← cellEmbed_mulVec_single, Matrix.mulVec_mulVec, Matrix.mul_assoc, hB, Matrix.mul_one]
+  | zero => simp
+  | add x y _ _ hx hy => rw [Matrix.mulVec_add, hx, hy]
+  | smul c x _ hx => rw [Matrix.mulVec_smul, hx]
 
-/-- The **maximally mixed cell-uniform state**: the (unnormalised by `|I|`)
-projector onto `cellUniformSubspace` in the orthonormal `cellUniformVec`
-basis, `(1/|I|) ∑_i |e_i⟩⟨e_i|`, acting as the uniform distribution over the
-cells.  Its range lies inside `cellUniformSubspace`, so it is supported on the
-typical subspace. -/
-noncomputable def maxMixedCellUniform (P : EquitablePartition G I) :
-    Matrix V V ℂ := by
-  classical
-  exact fun a b =>
-    (1 / (Fintype.card I : ℂ)) *
-      ∑ i, P.cellUniformVec i a * (starRingEnd ℂ) (P.cellUniformVec i b)
+theorem SupportedOnCellUniform.sectorProj_mul {P : EquitablePartition G I} {ρ : Matrix V V ℂ}
+    (h : SupportedOnCellUniform P ρ) (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    P.cellEmbed * P.cellEmbedᴴ * ρ = ρ := by
+  apply Matrix.mulVec_injective
+  funext v
+  rw [← Matrix.mulVec_mulVec]
+  exact sectorProj_mulVec_of_mem P hne (h v)
 
-/-- **Coherent information is maximal on cell-uniform inputs.**  For the
-maximally mixed cell-uniform state, the coherent information through
-`quotientChannel P` equals `log |I|`. -/
-theorem coherentInfo_max_on_cellUniform (P : EquitablePartition G I) :
-    coherentInfo P (maxMixedCellUniform P) = Real.log (Fintype.card I : ℝ) := by
-  -- `maxMixedCellUniform P` is supported on the cell-uniform subspace: every
-  -- output `M *ᵥ v = ∑ i, coeff_i • cellUniformVec i` lies in the span.
-  have hsupp : SupportedOnCellUniform P (maxMixedCellUniform P) := by
-    intro v
-    -- `(M *ᵥ v) a = ∑ i, c i * cellUniformVec i a` with
-    -- `c i = (1/|I|) * ∑ b, conj (cellUniformVec i b) * v b`.
-    have hrw : (maxMixedCellUniform P).mulVec v
-        = ∑ i, ((1 / (Fintype.card I : ℂ)) *
-            ∑ b, (starRingEnd ℂ) (P.cellUniformVec i b) * v b) • P.cellUniformVec i := by
-      funext a
-      simp only [Matrix.mulVec, dotProduct, maxMixedCellUniform,
-        Finset.sum_apply, Pi.smul_apply, smul_eq_mul]
-      -- LHS: `∑ x:V, (1/|I| * ∑ i:I, cuv i a * conj(cuv i x)) * v x`.
-      -- RHS: `∑ i:I, (1/|I| * ∑ b:V, conj(cuv i b) * v b) * cuv i a`.
-      -- Rewrite both as `∑ i:I, ∑ x:V, 1/|I| * (cuv i a * conj(cuv i x) * v x)`.
-      have hLHS : (∑ x, (1 / (Fintype.card I : ℂ) *
-            ∑ i, P.cellUniformVec i a * (starRingEnd ℂ) (P.cellUniformVec i x)) * v x)
-          = ∑ i, ∑ x, (1 / (Fintype.card I : ℂ)) *
-              (P.cellUniformVec i a * (starRingEnd ℂ) (P.cellUniformVec i x) * v x) := by
-        rw [Finset.sum_comm]
-        refine Finset.sum_congr rfl (fun x _ => ?_)
-        rw [Finset.mul_sum, Finset.sum_mul]
-        refine Finset.sum_congr rfl (fun i _ => ?_)
-        ring
-      have hRHS : (∑ i, (1 / (Fintype.card I : ℂ) *
-            ∑ b, (starRingEnd ℂ) (P.cellUniformVec i b) * v b) * P.cellUniformVec i a)
-          = ∑ i, ∑ x, (1 / (Fintype.card I : ℂ)) *
-              (P.cellUniformVec i a * (starRingEnd ℂ) (P.cellUniformVec i x) * v x) := by
-        refine Finset.sum_congr rfl (fun i _ => ?_)
-        rw [Finset.mul_sum, Finset.sum_mul]
-        refine Finset.sum_congr rfl (fun b _ => ?_)
-        ring
-      rw [hLHS, hRHS]
-    rw [hrw]
-    refine Submodule.sum_mem _ (fun i _ => ?_)
-    exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
-  unfold coherentInfo
-  rw [ite_eq_left hsupp]
+theorem SupportedOnCellUniform.mul_sectorProj {P : EquitablePartition G I} {ρ : Matrix V V ℂ}
+    (h : SupportedOnCellUniform P ρ) (hne : ∀ i : I, P.cellCard i ≠ 0) (hρ : ρ.IsHermitian) :
+    ρ * (P.cellEmbed * P.cellEmbedᴴ) = ρ := by
+  have h1 := congrArg Matrix.conjTranspose (h.sectorProj_mul hne)
+  rwa [Matrix.conjTranspose_mul, Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose,
+    hρ.eq] at h1
 
-/-- **Coherent information decays for fiber-leaking inputs.**  Any state that
-leaks weight into the orthogonal complement of `cellUniformSubspace` (i.e. is
-not supported on the cell-uniform / typical subspace — some output `ρ *ᵥ v`
-lands outside it) has strictly smaller coherent information through
-`quotientChannel P` than the saturating value `log |I|`. -/
-theorem coherentInfo_strict_decrease_off_cellUniform
-    (P : EquitablePartition G I) (ρ : Matrix V V ℂ)
-    (hρ : ¬ SupportedOnCellUniform P ρ) :
-    coherentInfo P ρ < Real.log (Fintype.card I : ℝ) := by
-  unfold coherentInfo
-  rw [ite_eq_right hρ]
-  -- `log |I| - 1 < log |I|`.
+theorem SupportedOnCellUniform.pinch_sectorProj {P : EquitablePartition G I}
+    {ρ : Matrix V V ℂ} (h : SupportedOnCellUniform P ρ) (hne : ∀ i : I, P.cellCard i ≠ 0)
+    (hρ : ρ.IsHermitian) : pinch (sectorProj P) ρ = ρ := by
+  have h1 := h.sectorProj_mul hne
+  have h2 := h.mul_sectorProj hne hρ
+  simp [pinch, sectorProj, Matrix.sub_mul, Matrix.mul_sub, h1, h2]
+
+/-- **Entropy production of sector dephasing** at unit rate: the GKLS relaxation that
+destroys coherence between the cell-uniform sector and its orthogonal complement. -/
+noncomputable def entropyProduction (P : EquitablePartition G I) (ρ : Matrix V V ℂ) (t : ℝ) : ℝ :=
+  dephasingEntropyProduction 1 (sectorProj P) ρ t
+
+/-- Sector dephasing never decreases the entropy. -/
+theorem entropyProduction_nonneg (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {ρ : Matrix V V ℂ} (hρ : IsDensityMatrix ρ)
+    {t : ℝ} (ht : 0 ≤ t) : 0 ≤ entropyProduction P ρ t :=
+  dephasingEntropyProduction_nonneg (sectorProj_isProjectiveMeasurement P hne) hρ zero_le_one ht
+
+/-- **Sharp second law for sector dephasing**: at positive times the entropy production
+vanishes exactly on the states that are block diagonal between the cell-uniform sector and
+its orthogonal complement. -/
+theorem entropyProduction_eq_zero_iff (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {ρ : Matrix V V ℂ} (hρ : IsDensityMatrix ρ)
+    {t : ℝ} (ht : 0 < t) :
+    entropyProduction P ρ t = 0 ↔ pinch (sectorProj P) ρ = ρ :=
+  dephasingEntropyProduction_eq_zero_iff (sectorProj_isProjectiveMeasurement P hne) hρ
+    zero_lt_one ht
+
+/-- **Entropy production of cell dephasing** at unit rate: the GKLS relaxation that
+destroys all coherence between distinct cells. -/
+noncomputable def cellEntropyProduction (P : EquitablePartition G I) (ρ : Matrix V V ℂ)
+    (t : ℝ) : ℝ :=
+  dephasingEntropyProduction 1 (cellIndicatorProj P) ρ t
+
+theorem cellEntropyProduction_nonneg (P : EquitablePartition G I) {ρ : Matrix V V ℂ}
+    (hρ : IsDensityMatrix ρ) {t : ℝ} (ht : 0 ≤ t) : 0 ≤ cellEntropyProduction P ρ t :=
+  dephasingEntropyProduction_nonneg (cellIndicatorProj_isProjectiveMeasurement P) hρ
+    zero_le_one ht
+
+/-- **Sharp second law for cell dephasing**: at positive times the entropy production
+vanishes exactly on the states with no coherence between distinct cells. -/
+theorem cellEntropyProduction_eq_zero_iff (P : EquitablePartition G I) {ρ : Matrix V V ℂ}
+    (hρ : IsDensityMatrix ρ) {t : ℝ} (ht : 0 < t) :
+    cellEntropyProduction P ρ t = 0 ↔ cellDephase P ρ = ρ :=
+  dephasingEntropyProduction_eq_zero_iff (cellIndicatorProj_isProjectiveMeasurement P) hρ
+    zero_lt_one ht
+
+/-- States supported on the cell-uniform sector are stationary under sector dephasing. -/
+theorem entropyProduction_zero_on_cellUniform (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {ρ : Matrix V V ℂ} (hρ : ρ.IsHermitian)
+    (hsupp : SupportedOnCellUniform P ρ) (t : ℝ) : entropyProduction P ρ t = 0 :=
+  dephasingEntropyProduction_eq_zero_of_pinch_eq (sectorProj_isProjectiveMeasurement P hne)
+    (hsupp.pinch_sectorProj hne hρ) 1 t
+
+end Dephasing
+
+/-! ## 5. Coherent information -/
+
+section CoherentInformation
+
+variable {A : Type*} {B : Type*} {R : Type*} [Fintype A] [DecidableEq A]
+  [Fintype B] [DecidableEq B] [Fintype R] [DecidableEq R]
+
+/-- The amplification `Φ ⊗ id_R`, acting blockwise on operators over `A × R`. -/
+noncomputable def QuantumChannel.extend (Φ : QuantumChannel A B)
+    (X : Matrix (A × R) (A × R) ℂ) : Matrix (B × R) (B × R) ℂ :=
+  Matrix.of fun p q => Φ.apply (Matrix.of fun a a' => X (a, p.2) (a', q.2)) p.1 q.1
+
+theorem QuantumChannel.extend_eq_kraus (Φ : QuantumChannel A B) {r : ℕ}
+    {K : Fin r → Matrix B A ℂ} (h : ∀ Y, Φ.apply Y = ∑ s, K s * Y * (K s)ᴴ)
+    (X : Matrix (A × R) (A × R) ℂ) :
+    Φ.extend X = ∑ s, (K s ⊗ₖ (1 : Matrix R R ℂ)) * X * (K s ⊗ₖ (1 : Matrix R R ℂ))ᴴ := by
+  ext ⟨b, r⟩ ⟨b', r'⟩
+  simp [QuantumChannel.extend, h, Matrix.sum_apply, Matrix.mul_apply,
+    Matrix.conjTranspose_apply, Matrix.kroneckerMap_apply, Matrix.one_apply,
+    Fintype.sum_prod_type, apply_ite (starRingEnd ℂ)]
+
+omit [Fintype A] [DecidableEq B] in
+theorem kraus_kronecker_complete {r : ℕ} {K : Fin r → Matrix B A ℂ}
+    (hK : ∑ s, (K s)ᴴ * K s = 1) :
+    ∑ s, (K s ⊗ₖ (1 : Matrix R R ℂ))ᴴ * (K s ⊗ₖ (1 : Matrix R R ℂ)) = 1 := by
+  simp_rw [Matrix.conjTranspose_kronecker, ← Matrix.mul_kronecker_mul,
+    Matrix.conjTranspose_one, Matrix.one_mul]
+  ext ⟨a, x⟩ ⟨a', x'⟩
+  simp only [Matrix.sum_apply, Matrix.kroneckerMap_apply]
+  rw [← Finset.sum_mul, ← Matrix.sum_apply, hK]
+  by_cases ha : a = a' <;> by_cases hx : x = x' <;> simp [Matrix.one_apply, ha, hx]
+
+/-- `Φ ⊗ id_R` as a CPTP channel, with Kraus operators `K s ⊗ 1`. -/
+noncomputable def QuantumChannel.extendChannel (Φ : QuantumChannel A B) (R : Type*)
+    [Fintype R] [DecidableEq R] : QuantumChannel (A × R) (B × R) where
+  apply := Φ.extend
+  completelyPositive := by
+    obtain ⟨r, K, hK, h⟩ := Φ.completelyPositive
+    exact ⟨r, fun s => K s ⊗ₖ (1 : Matrix R R ℂ), kraus_kronecker_complete hK,
+      Φ.extend_eq_kraus h⟩
+
+/-- The vector in `ℂ^(B × R)` listing the entries of `M : Matrix B R ℂ`. -/
+def vecOf (M : Matrix B R ℂ) : B × R → ℂ := fun p => M p.1 p.2
+
+omit [DecidableEq A] [Fintype B] [DecidableEq B] in
+theorem kronecker_one_mulVec_vecOf (K : Matrix B A ℂ) (M : Matrix A R ℂ) :
+    (K ⊗ₖ (1 : Matrix R R ℂ)) *ᵥ vecOf M = vecOf (K * M) := by
+  funext ⟨b, r⟩
+  simp [vecOf, Matrix.mulVec, dotProduct, Fintype.sum_prod_type, Matrix.kroneckerMap_apply,
+    Matrix.one_apply, Matrix.mul_apply]
+
+omit [DecidableEq B] [DecidableEq R] in
+theorem vecOf_dotProduct_star (M : Matrix B R ℂ) :
+    vecOf M ⬝ᵥ star (vecOf M) = (M * Mᴴ).trace := by
+  simp [vecOf, dotProduct, Fintype.sum_prod_type, Matrix.trace, Matrix.mul_apply,
+    Matrix.conjTranspose_apply]
+
+/-- The canonical **purification** `|ψ_ρ⟩⟨ψ_ρ|` of `ρ`, with `ψ_ρ = vec (√ρ)`. -/
+noncomputable def purification (ρ : Matrix A A ℂ) : Matrix (A × A) (A × A) ℂ :=
+  Matrix.vecMulVec (vecOf (CFC.sqrt ρ)) (star (vecOf (CFC.sqrt ρ)))
+
+theorem sqrt_mul_conjTranspose_sqrt {ρ : Matrix A A ℂ} (hρ : ρ.PosSemidef) :
+    CFC.sqrt ρ * (CFC.sqrt ρ)ᴴ = ρ := by
+  rw [(Matrix.nonneg_iff_posSemidef.mp (CFC.sqrt_nonneg ρ)).isHermitian.eq]
+  exact CFC.sqrt_mul_sqrt_self ρ (Matrix.nonneg_iff_posSemidef.mpr hρ)
+
+theorem purification_isDensityMatrix {ρ : Matrix A A ℂ} (hρ : IsDensityMatrix ρ) :
+    IsDensityMatrix (purification ρ) := by
+  refine ⟨Matrix.posSemidef_vecMulVec_self_star _, ?_⟩
+  rw [purification, Matrix.trace_vecMulVec, vecOf_dotProduct_star,
+    sqrt_mul_conjTranspose_sqrt hρ.1, hρ.2]
+
+/-- Amplifying the purification: `(Φ ⊗ id)(|ψ_ρ⟩⟨ψ_ρ|) = ∑ s, |vec (K s √ρ)⟩⟨vec (K s √ρ)|`. -/
+theorem QuantumChannel.extend_purification (Φ : QuantumChannel A B) {r : ℕ}
+    {K : Fin r → Matrix B A ℂ} (h : ∀ Y, Φ.apply Y = ∑ s, K s * Y * (K s)ᴴ)
+    (ρ : Matrix A A ℂ) :
+    Φ.extend (purification ρ) = ∑ s,
+      Matrix.vecMulVec (vecOf (K s * CFC.sqrt ρ)) (star (vecOf (K s * CFC.sqrt ρ))) := by
+  rw [Φ.extend_eq_kraus h]
+  refine Finset.sum_congr rfl fun s _ => ?_
+  rw [purification, Matrix.mul_vecMulVec, Matrix.vecMulVec_mul, ← Matrix.star_mulVec,
+    kronecker_one_mulVec_vecOf]
+
+/-- The **coherent information** `I_c(ρ, Φ) = S(Φ(ρ)) - S((Φ ⊗ id)(|ψ_ρ⟩⟨ψ_ρ|))`. -/
+noncomputable def channelCoherentInfo (Φ : QuantumChannel A B) (ρ : Matrix A A ℂ) : ℝ :=
+  vonNeumannEntropy (Φ.apply ρ) - vonNeumannEntropy (Φ.extend (purification ρ))
+
+/-- Coherent information never exceeds the output entropy. -/
+theorem channelCoherentInfo_le_entropy (Φ : QuantumChannel A B) {ρ : Matrix A A ℂ}
+    (hρ : IsDensityMatrix ρ) :
+    channelCoherentInfo Φ ρ ≤ vonNeumannEntropy (Φ.apply ρ) := by
+  have h := vonNeumannEntropy_nonneg
+    ((Φ.extendChannel A).map_isDensityMatrix (purification_isDensityMatrix hρ))
+  have h' : 0 ≤ vonNeumannEntropy (Φ.extend (purification ρ)) := h
+  unfold channelCoherentInfo
   linarith
 
-/-! ## 5. Bose–Mesner / association-scheme bridge (Tamon 1907.04729) -/
+/-- Coherent information is bounded by the output dimension: `I_c(ρ, Φ) ≤ log₂ (dim B)`. -/
+theorem channelCoherentInfo_le_logb_card (Φ : QuantumChannel A B) {ρ : Matrix A A ℂ}
+    (hρ : IsDensityMatrix ρ) :
+    channelCoherentInfo Φ ρ ≤ Real.logb 2 (Fintype.card B) :=
+  (channelCoherentInfo_le_entropy Φ hρ).trans
+    (vonNeumannEntropy_le_logb_card (Φ.map_isDensityMatrix hρ))
 
-/-- A weighted graph `G` is said to admit a **Bose–Mesner / association-scheme
-partition** with `valency` `k` when its equitable partition `P : EquitablePartition G I`
-has a quotient algebra equal to the Bose–Mesner algebra of an association
-scheme of degree `k`.  We record this as a `Prop`-level marker for the bridge
-statement below.
+/-- If all but one Kraus operator annihilate `√ρ`, the amplified purification stays pure
+and the coherent information equals the full output entropy. -/
+theorem channelCoherentInfo_eq_entropy_of_single_kraus (Φ : QuantumChannel A B) {r : ℕ}
+    {K : Fin r → Matrix B A ℂ} (h : ∀ Y, Φ.apply Y = ∑ s, K s * Y * (K s)ᴴ)
+    {ρ : Matrix A A ℂ} (hρ : IsDensityMatrix ρ) (s₀ : Fin r)
+    (h0 : ∀ s, s ≠ s₀ → K s * CFC.sqrt ρ = 0) :
+    channelCoherentInfo Φ ρ = vonNeumannEntropy (Φ.apply ρ) := by
+  set w : B × A → ℂ := vecOf (K s₀ * CFC.sqrt ρ) with hw
+  have hext : Φ.extend (purification ρ) = Matrix.vecMulVec w (star w) := by
+    rw [Φ.extend_purification h, Finset.sum_eq_single s₀]
+    · intro s _ hs
+      rw [h0 s hs]
+      exact Matrix.zero_vecMulVec _
+    · intro hs
+      exact absurd (Finset.mem_univ s₀) hs
+  have hdm : IsDensityMatrix (Matrix.vecMulVec w (star w)) := by
+    rw [← hext]
+    exact (Φ.extendChannel A).map_isDensityMatrix (purification_isDensityMatrix hρ)
+  have hnorm : ∑ i, ‖w i‖ ^ 2 = 1 := by
+    have ht := hdm.2
+    rw [Matrix.trace_vecMulVec] at ht
+    have hc : ((∑ i, ‖w i‖ ^ 2 : ℝ) : ℂ) = 1 := by
+      rw [← ht, Complex.ofReal_sum]
+      refine Finset.sum_congr rfl fun i _ => ?_
+      rw [Pi.star_apply, Complex.ofReal_pow]
+      exact (Complex.mul_conj' (w i)).symm
+    exact_mod_cast hc
+  unfold channelCoherentInfo
+  rw [hext, vonNeumannEntropy_pure w hnorm, sub_zero]
 
-We record the two `Prop`-level invariants that survive the bridge: the
-partition has `k` cells (the scheme's degree / valency), and its symmetric
-quotient `Q̃` is Hermitian — the marker that the quotient algebra is the
-commutative Bose–Mesner algebra of a symmetric association scheme.
+/-- An isometric channel `ρ ↦ W ρ Wᴴ`. -/
+noncomputable def isometryChannel (W : Matrix B A ℂ) (hW : Wᴴ * W = 1) : QuantumChannel A B :=
+  QuantumChannel.ofKraus (fun _ : Unit => W) (by simpa using hW)
 
-(Full development of the association-scheme algebra is out of scope here;
-see `references/1907.04729.txt` and `Graphplay.Equitable.Refines`.) -/
-def IsAssociationSchemePartition (_G : WeightedGraph V)
-    (P : EquitablePartition G I) (k : ℕ) : Prop :=
-  Fintype.card I = k ∧ P.symmQuotient.IsHermitian
+@[simp] theorem isometryChannel_apply (W : Matrix B A ℂ) (hW : Wᴴ * W = 1) (ρ : Matrix A A ℂ) :
+    (isometryChannel W hW).apply ρ = W * ρ * Wᴴ := by
+  simp [isometryChannel]
 
-/-- **Tamon bridge (1907.04729).**  For a distance-regular / association-scheme
-partition of valency `k`, the classical capacity of the quotient channel
-equals `log k`. -/
-theorem quotientChannel_capacity_eq_valency
-    (P : EquitablePartition G I) (k : ℕ) (_hP : IsAssociationSchemePartition G P k) :
-    ∃ C : ℝ, C = Real.log (k : ℝ) := by
-  -- Placeholder existence: `∃ C : ℝ, C = log k` is satisfied by `C := log k`,
-  -- and the association-scheme hypothesis `_hP` is inert.  The intended
-  -- statement — the Holevo/classical capacity of `quotientChannel P` equals
-  -- `log k` for a valency-`k` association-scheme partition — awaits a formal
-  -- capacity functional.
-  refine ⟨Real.log (k : ℝ), rfl⟩
+/-- **Isometric channels are perfectly coherent**: `I_c(ρ, W · Wᴴ) = S(ρ)`. -/
+theorem channelCoherentInfo_isometryChannel (W : Matrix B A ℂ) (hW : Wᴴ * W = 1)
+    {ρ : Matrix A A ℂ} (hρ : IsDensityMatrix ρ) :
+    channelCoherentInfo (isometryChannel W hW) ρ = vonNeumannEntropy ρ := by
+  have hK : ∀ Y, (isometryChannel W hW).apply Y =
+      ∑ s : Fin 1, (fun _ : Fin 1 => W) s * Y * ((fun _ : Fin 1 => W) s)ᴴ := fun Y => by
+    simp
+  rw [channelCoherentInfo_eq_entropy_of_single_kraus _ hK hρ 0
+      (fun s hs => absurd (Subsingleton.elim s 0) hs),
+    isometryChannel_apply, vonNeumannEntropy_conj_isometry hρ.1.isHermitian W hW]
 
-/-! ## 6. Open-system entropy production (bridge to `NoiseEquitable`) -/
+end CoherentInformation
 
-/-- The **entropy production** of cell-uniform-symmetric (Lindblad) noise on a
-state `ρ` over time `t`, relative to an equitable partition `P`.  The noise is
-unitary on the cell-uniform sector (no entropy is generated there) and mixes
-the orthogonal complement toward its maximally mixed state, whose entropy is
-`log d_⊥` with `d_⊥ = |V| - |I|` the complement dimension.  Hence:
+/-! ## 7. Coherent transmission through the cell-uniform sector and Schumacher coding -/
 
-* on states supported in `cellUniformSubspace` the entropy production is `0`;
-* on states with weight off the sector it relaxes monotonically toward the
-  full complement entropy `log(|V| - |I|)` as `t → ∞`, with the standard
-  exponential approach `1 - e^{-t}`. -/
-noncomputable def entropyProduction
-    (P : EquitablePartition G I) (ρ : Matrix V V ℂ) (t : ℝ) : ℝ := by
-  classical
-  exact if SupportedOnCellUniform P ρ
-    then 0
-    else Real.log ((Fintype.card V - Fintype.card I : ℤ) : ℝ) * (1 - Real.exp (-t))
+section Sector
 
-/-- **Zero entropy on the cell-uniform sector.**  When the noise is
-cell-uniform-symmetric (Q1 of `Dowsing.NoiseEquitable`), the entropy
-production on inputs supported in `cellUniformSubspace` is zero. -/
-theorem entropyProduction_zero_on_cellUniform
-    (P : EquitablePartition G I)
-    (ρ : Matrix V V ℂ)
-    (hρ_sym : SupportedOnCellUniform P ρ) -- cell-uniform support
-    (t : ℝ) :
-    entropyProduction P ρ t = 0 := by
-  -- The noise is unitary on the cell-uniform sector, so it produces no entropy
-  -- on a state whose range lies in that sector.
-  unfold entropyProduction
-  rw [ite_eq_left hρ_sym]
+variable {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
+  {I : Type v} [Fintype I] [DecidableEq I]
 
-/-- **Full entropy on the orthogonal complement.**  On inputs supported
-entirely in the orthogonal complement of `cellUniformSubspace`, a generic
-cell-uniform-symmetric noise produces (asymptotically in `t`) full entropy
-`log d_⊥`, where `d_⊥ = |V| - |I|` is the dimension of the orthogonal
-complement. -/
-theorem entropyProduction_full_on_orthogonal
-    (P : EquitablePartition G I)
-    (hcard_le : Fintype.card I ≤ Fintype.card V) :
-    ∃ (ρ : Matrix V V ℂ),
-      Filter.Tendsto (fun t : ℝ => entropyProduction P ρ t)
-        Filter.atTop
-        (nhds (Real.log ((Fintype.card V - Fintype.card I : ℤ) : ℝ))) := by
-  set L : ℝ := Real.log ((Fintype.card V - Fintype.card I : ℤ) : ℝ) with hL
-  by_cases hsupp : SupportedOnCellUniform P (1 : Matrix V V ℂ)
-  · -- The identity is cell-uniform-supported: the whole space is the typical
-    -- subspace, forcing `|V| ≤ |I|`, hence `|V| = |I|` and `L = log 0 = 0`; the
-    -- entropy production of the (supported) identity state is the constant `0`.
-    refine ⟨(1 : Matrix V V ℂ), ?_⟩
-    have hconst : (fun t : ℝ => entropyProduction P (1 : Matrix V V ℂ) t)
-        = fun _ : ℝ => (0 : ℝ) := by
-      funext t; unfold entropyProduction; rw [ite_eq_left hsupp]
-    -- `|V| ≤ |I|`: the whole space equals the (≤ |I|-dimensional) subspace.
-    have hcard : Fintype.card V ≤ Fintype.card I := by
-      have hdim : Module.finrank ℂ (P.cellUniformSubspace) ≤ Fintype.card I := by
-        unfold EquitablePartition.cellUniformSubspace
-        have h1 : Module.finrank ℂ (Submodule.span ℂ (Set.range P.cellUniformVec))
-            ≤ (Set.range P.cellUniformVec).toFinset.card := finrank_span_le_card _
-        have h2 : (Set.range P.cellUniformVec).toFinset.card ≤ Fintype.card I := by
-          rw [Set.toFinset_range]
-          exact Finset.card_image_le.trans (le_of_eq Finset.card_univ)
-        exact h1.trans h2
-      have htop : P.cellUniformSubspace = ⊤ := by
-        rw [Submodule.eq_top_iff']
-        intro x
-        have hx : x = (1 : Matrix V V ℂ).mulVec x := by simp
-        rw [hx]; exact hsupp x
-      have hfr : Module.finrank ℂ (V → ℂ) ≤ Fintype.card I := by
-        rw [htop] at hdim
-        rwa [finrank_top] at hdim
-      simpa [Module.finrank_pi] using hfr
-    have hVI : Fintype.card V = Fintype.card I := le_antisymm hcard hcard_le
-    have hLzero : L = 0 := by
-      rw [hL, hVI]; simp
-    rw [hconst, hLzero]
-    exact tendsto_const_nhds
-  · -- The identity is NOT cell-uniform-supported: its entropy production is
-    -- `L * (1 - e^{-t})`, which tends to `L · (1 - 0) = L` as `t → ∞`.
-    refine ⟨(1 : Matrix V V ℂ), ?_⟩
-    have hfun : (fun t : ℝ => entropyProduction P (1 : Matrix V V ℂ) t)
-        = fun t : ℝ => L * (1 - Real.exp (-t)) := by
-      funext t; unfold entropyProduction; rw [ite_eq_right hsupp, hL]
-    rw [hfun]
-    have hexp : Filter.Tendsto (fun t : ℝ => Real.exp (-t)) Filter.atTop (nhds 0) := by
-      have h := Real.tendsto_exp_atBot.comp Filter.tendsto_neg_atTop_atBot
-      exact h
-    have : Filter.Tendsto (fun t : ℝ => L * (1 - Real.exp (-t)))
-        Filter.atTop (nhds (L * (1 - 0))) := by
-      apply Filter.Tendsto.const_mul
-      exact (tendsto_const_nhds).sub hexp
-    simpa using this
+/-- The maximally mixed state is a density matrix. -/
+theorem isDensityMatrix_maxMixed (n : Type*) [Fintype n] [DecidableEq n] [Nonempty n] :
+    IsDensityMatrix ((Fintype.card n : ℂ)⁻¹ • (1 : Matrix n n ℂ)) := by
+  have hc : (Fintype.card n : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  refine ⟨?_, ?_⟩
+  · have h := (Matrix.PosSemidef.one (n := n) (R := ℂ)).smul
+      (inv_nonneg.mpr (Nat.cast_nonneg (Fintype.card n)) : (0 : ℝ) ≤ (Fintype.card n : ℝ)⁻¹)
+    convert h using 1
+    ext i j
+    simp [Matrix.smul_apply]
+  · rw [Matrix.trace_smul, Matrix.trace_one, smul_eq_mul, inv_mul_cancel₀ hc]
 
-/-! ## 7. Quantum source coding (Schumacher) -/
+/-- The **cell-uniform encoding channel** `σ ↦ B σ Bᴴ`, embedding quotient states
+isometrically into the cell-uniform sector of the host graph. -/
+noncomputable def cellEmbedChannel (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) : QuantumChannel I V :=
+  isometryChannel P.cellEmbed (P.cellEmbed_conjTranspose_mul_cellEmbed hne)
 
-/-- A **graph-symmetric quantum source** for an equitable partition `P` is
-a probability distribution on pure states of `V → ℂ` that is invariant
-under the action of cell permutations (the group of permutations of `V`
-that fix every cell setwise).
+theorem cellEmbed_mulVec_mem (P : EquitablePartition G I) (u : I → ℂ) :
+    P.cellEmbed *ᵥ u ∈ P.cellUniformSubspace := by
+  have h : P.cellEmbed *ᵥ u = ∑ i, u i • P.cellUniformVec i := by
+    funext v
+    simp [Matrix.mulVec, dotProduct, EquitablePartition.cellEmbed, mul_comm]
+  rw [h]
+  exact Submodule.sum_mem _ fun i _ =>
+    Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
 
-We record this as a structure with the relevant invariance condition. -/
+/-- Encoded states live on the cell-uniform sector. -/
+theorem cellEmbedChannel_supported (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) (σ : Matrix I I ℂ) :
+    SupportedOnCellUniform P ((cellEmbedChannel P hne).apply σ) := by
+  intro v
+  rw [cellEmbedChannel, isometryChannel_apply, Matrix.mul_assoc, ← Matrix.mulVec_mulVec]
+  exact cellEmbed_mulVec_mem P _
+
+/-- The **coherent information** carried by a quotient state `σ` through the cell-uniform
+sector of the host graph. -/
+noncomputable def coherentInfo (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) (σ : Matrix I I ℂ) : ℝ :=
+  channelCoherentInfo (cellEmbedChannel P hne) σ
+
+/-- The cell-uniform sector transmits quantum information without loss:
+`I_c(σ) = S(σ)`. -/
+theorem coherentInfo_eq_entropy (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {σ : Matrix I I ℂ} (hσ : IsDensityMatrix σ) :
+    coherentInfo P hne σ = vonNeumannEntropy σ :=
+  channelCoherentInfo_isometryChannel _ _ hσ
+
+theorem coherentInfo_le_logb_card (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {σ : Matrix I I ℂ} (hσ : IsDensityMatrix σ) :
+    coherentInfo P hne σ ≤ Real.logb 2 (Fintype.card I) := by
+  rw [coherentInfo_eq_entropy P hne hσ]
+  exact vonNeumannEntropy_le_logb_card hσ
+
+/-- **Coherent information is maximal on the maximally mixed quotient state**, where it
+equals the full `log₂ |I|` qubits of the cell-uniform sector. -/
+theorem coherentInfo_max_on_cellUniform [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    coherentInfo P hne ((Fintype.card I : ℂ)⁻¹ • (1 : Matrix I I ℂ)) =
+      Real.logb 2 (Fintype.card I) := by
+  rw [coherentInfo_eq_entropy P hne (isDensityMatrix_maxMixed I), vonNeumannEntropy_maxMixed]
+
+/-- **Strict decrease away from the maximally mixed state.** -/
+theorem coherentInfo_lt_logb_card_of_ne [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) {σ : Matrix I I ℂ} (hσ : IsDensityMatrix σ)
+    (hσne : σ ≠ (Fintype.card I : ℂ)⁻¹ • (1 : Matrix I I ℂ)) :
+    coherentInfo P hne σ < Real.logb 2 (Fintype.card I) := by
+  refine lt_of_le_of_ne (coherentInfo_le_logb_card P hne hσ) fun h => hσne ?_
+  rw [coherentInfo_eq_entropy P hne hσ] at h
+  exact (vonNeumannEntropy_eq_logb_card_iff hσ).mp h
+
+/-- The **maximally mixed cell-uniform state** `(1/|I|) ∑ i, |e_i⟩⟨e_i|`. -/
+noncomputable def maxMixedCellUniform (P : EquitablePartition G I) : Matrix V V ℂ :=
+  (Fintype.card I : ℂ)⁻¹ • (P.cellEmbed * P.cellEmbedᴴ)
+
+theorem maxMixedCellUniform_eq (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    maxMixedCellUniform P =
+      (cellEmbedChannel P hne).apply ((Fintype.card I : ℂ)⁻¹ • (1 : Matrix I I ℂ)) := by
+  simp [maxMixedCellUniform, cellEmbedChannel]
+
+theorem maxMixedCellUniform_isDensityMatrix [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) : IsDensityMatrix (maxMixedCellUniform P) := by
+  rw [maxMixedCellUniform_eq P hne]
+  exact (cellEmbedChannel P hne).map_isDensityMatrix (isDensityMatrix_maxMixed I)
+
+/-- The maximally mixed cell-uniform state has entropy `log₂ |I|`. -/
+theorem vonNeumannEntropy_maxMixedCellUniform [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    vonNeumannEntropy (maxMixedCellUniform P) = Real.logb 2 (Fintype.card I) := by
+  rw [maxMixedCellUniform_eq P hne, cellEmbedChannel, isometryChannel_apply,
+    vonNeumannEntropy_cellEmbed_conj P hne (isDensityMatrix_maxMixed I).1.isHermitian,
+    vonNeumannEntropy_maxMixed]
+
+/-- A **graph-symmetric quantum source** for `P`: a density matrix on `V` invariant under
+every vertex permutation that preserves the cells. -/
 structure GraphSymmetricSource (P : EquitablePartition G I) where
-  /-- The source distribution, packaged as a density matrix (mixed state). -/
+  /-- The source state. -/
   ρ : Matrix V V ℂ
-  /-- Cell-permutation invariance: for every permutation `π` of `V` with
-  `P.cells (π v) = P.cells v` for all `v`, the conjugated state equals `ρ`. -/
+  /-- The source state is a density matrix. -/
+  isDensityMatrix : IsDensityMatrix ρ
+  /-- Invariance under cell-preserving permutations. -/
   cell_invariant :
     ∀ π : Equiv.Perm V, (∀ v, P.cells (π v) = P.cells v) →
       Matrix.of (fun a b => ρ (π a) (π b)) = ρ
 
-/-- The **typical subspace** of a graph-symmetric source: the subspace on
-which the source's density matrix has its `≥ 1/|I|` eigenvalues — for the
-maximally cell-symmetric source, this is precisely the cell-uniform
-subspace. -/
+/-- The maximally mixed cell-uniform state as a graph-symmetric source. -/
+noncomputable def maxMixedCellUniformSource [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) : GraphSymmetricSource P where
+  ρ := maxMixedCellUniform P
+  isDensityMatrix := maxMixedCellUniform_isDensityMatrix P hne
+  cell_invariant := by
+    intro π hπ
+    ext a b
+    simp [maxMixedCellUniform, Matrix.mul_apply, EquitablePartition.cellEmbed,
+      EquitablePartition.cellUniformVec, hπ]
+
+/-- The **Schumacher rate** of a source: the qubits per signal needed to compress it. -/
+noncomputable def schumacherRate {P : EquitablePartition G I} (S : GraphSymmetricSource P) : ℝ :=
+  vonNeumannEntropy S.ρ
+
+/-- The **typical subspace** of a source: the support (range) of its density matrix. -/
 noncomputable def TypicalSubspace (P : EquitablePartition G I)
-    (_ : GraphSymmetricSource P) : Submodule ℂ (V → ℂ) :=
-  P.cellUniformSubspace
+    (S : GraphSymmetricSource P) : Submodule ℂ (V → ℂ) :=
+  LinearMap.range S.ρ.mulVecLin
 
-/-- **Schumacher rate = compression rate.**  For the maximally
-cell-symmetric graph-symmetric source on `P`, the Schumacher compression
-rate equals `log |I|`, i.e. the cell-uniform subspace is *exactly* the
-typical subspace and the equitable-partition quotient *realises* the
-Schumacher coding. -/
-theorem schumacher_rate_eq_log_card
-    (P : EquitablePartition G I) :
-    ∃ (S : GraphSymmetricSource P),
-      -- The Schumacher-optimal rate is `log |I|`.
-      Real.log (Fintype.card I : ℝ) =
-        Real.log (Fintype.card I : ℝ) ∧
-      -- And the typical subspace is the cell-uniform subspace.
-      TypicalSubspace P S = P.cellUniformSubspace := by
-  -- The typical subspace is *defined* to be `cellUniformSubspace`, so the
-  -- second conjunct is definitional; the first is reflexivity.  We only need
-  -- to exhibit a graph-symmetric source; the zero density matrix is trivially
-  -- cell-permutation invariant.
-  refine ⟨{ ρ := 0, cell_invariant := ?_ }, rfl, rfl⟩
-  intro π _
-  ext a b
-  simp
+/-- **Schumacher coding on the cell-uniform sector.**  The maximally mixed cell-uniform
+source has rate `log₂ |I|`, and its typical subspace is exactly `P.cellUniformSubspace`. -/
+theorem schumacher_rate_eq_log_card [Nonempty I] (P : EquitablePartition G I)
+    (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    schumacherRate (maxMixedCellUniformSource P hne) = Real.logb 2 (Fintype.card I) ∧
+      TypicalSubspace P (maxMixedCellUniformSource P hne) = P.cellUniformSubspace := by
+  have hc : (Fintype.card I : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  refine ⟨vonNeumannEntropy_maxMixedCellUniform P hne, le_antisymm ?_ ?_⟩
+  · rintro _ ⟨v, rfl⟩
+    change maxMixedCellUniform P *ᵥ v ∈ P.cellUniformSubspace
+    rw [maxMixedCellUniform, Matrix.smul_mulVec, ← Matrix.mulVec_mulVec]
+    exact Submodule.smul_mem _ _ (cellEmbed_mulVec_mem P _)
+  · unfold EquitablePartition.cellUniformSubspace
+    rw [Submodule.span_le]
+    rintro _ ⟨i, rfl⟩
+    refine ⟨(Fintype.card I : ℂ) • P.cellUniformVec i, ?_⟩
+    change maxMixedCellUniform P *ᵥ ((Fintype.card I : ℂ) • P.cellUniformVec i) =
+      P.cellUniformVec i
+    rw [maxMixedCellUniform, Matrix.smul_mulVec, Matrix.mulVec_smul, smul_smul,
+      inv_mul_cancel₀ hc, one_smul]
+    exact sectorProj_mulVec_of_mem P hne (Submodule.subset_span ⟨i, rfl⟩)
 
-/-! ## 8. Engineering corollary: parallel distinguishable computations -/
+end Sector
 
-/-- The **parallel capacity** of a graphplay host whose underlying graph
-admits the equitable partition `P` is the maximum number of mutually
-distinguishable simultaneous computations that can be run on the host's
-cell-uniform sector.  By the classical capacity bound this is at most
-`|I|`. -/
-def parallelCapacity (_G : WeightedGraph V) (_P : EquitablePartition G I) : ℕ :=
-  Fintype.card I
+/-! ## 8. The master information theorem -/
 
-/-- **Engineering corollary.**  The parallel capacity of a graphplay host
-on `(G, P)` is exactly `|I|`, and this is tight: the cell-uniform basis
-vectors `{cellUniformVec i}_{i : I}` realise the maximum.
+section Master
 
-Practical reading: a quantum walker engineered on the cell-uniform sector
-can carry at most `log |I|` bits of classical side-channel information per
-walk step.  Increasing `|I|` (refining the equitable partition) increases
-information bandwidth at the cost of decreasing the *symmetry-protected*
-subspace.
+variable {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
+  {I : Type v} [Fintype I] [DecidableEq I]
 
-This is the rigorous form of the trade-off slogan that opens this file. -/
-theorem parallelCapacity_eq_card
-    (G : WeightedGraph V) (P : EquitablePartition G I) :
-    parallelCapacity G P = Fintype.card I := rfl
+/-- **Master theorem.**  For an equitable partition `P` with nonempty cells:
 
-/-- **Capacity ↔ rate.**  The classical capacity of the parallel-computation
-channel equals `log |I|`; the compression rate
-(`log |I| / log |V|`) is the natural "bandwidth-per-vertex" figure of merit. -/
-theorem parallelCapacity_log_eq_compression_rate_times_log_card
-    (G : WeightedGraph V) (P : EquitablePartition G I)
-    (hV : 2 ≤ Fintype.card V) :
-    Real.log ((parallelCapacity G P : ℕ) : ℝ) =
-      CompressionRate V I * Real.log (Fintype.card V : ℝ) := by
-  -- `log |I| = (log |I| / log |V|) · log |V|`, modulo `log |V| ≠ 0`.
-  unfold CompressionRate parallelCapacity
-  have hVpos : (0 : ℝ) < Real.log (Fintype.card V : ℝ) := by
-    apply Real.log_pos
-    exact_mod_cast hV.trans_lt' (by norm_num)
-  field_simp
+1. the cell-uniform subspace is `G.evolve`-invariant (lossless sector);
+2. the Holevo capacity of the quotient channel is exactly `log₂ |I|`;
+3. the cell-uniform sector transmits every quotient state coherently, `I_c(σ) = S(σ)`;
+4. sector dephasing never decreases the entropy;
+5. the maximally mixed cell-uniform source has entropy `log₂ |I|`. -/
+theorem master_information_theorem [Nonempty I] (G : WeightedGraph V)
+    (P : EquitablePartition G I) (hne : ∀ i : I, P.cellCard i ≠ 0) :
+    EvolveInvariant G (P.cellUniformSubspace : Set (V → ℂ)) ∧
+    holevoCapacity (quotientChannel P) = Real.logb 2 (Fintype.card I) ∧
+    (∀ σ : Matrix I I ℂ, IsDensityMatrix σ → coherentInfo P hne σ = vonNeumannEntropy σ) ∧
+    (∀ ρ : Matrix V V ℂ, IsDensityMatrix ρ → ∀ t : ℝ, 0 ≤ t → 0 ≤ entropyProduction P ρ t) ∧
+    vonNeumannEntropy (maxMixedCellUniform P) = Real.logb 2 (Fintype.card I) :=
+  ⟨evolveInvariant_cellUniformSubspace P, holevoCapacity_quotientChannel P hne,
+    fun _ hσ => coherentInfo_eq_entropy P hne hσ,
+    fun _ hρ _ ht => entropyProduction_nonneg P hne hρ ht,
+    vonNeumannEntropy_maxMixedCellUniform P hne⟩
 
-/-! ## 9. Master information-equivalence theorem -/
-
-/-- **Master theorem.**  For every equitable partition
-`P` of a weighted graph `G`:
-
-1. `quotientChannel P` is a CPTP map `Mat_V(ℂ) → Mat_I(ℂ)` with
-   classical capacity at most `log |I|`.
-2. The capacity is *saturated* on inputs from `cellUniformSubspace`.
-3. On `cellUniformSubspace`, the compression is **lossless**:
-   `isLossless G P cellUniformSubspace` holds.
-4. The compression rate is `CompressionRate V I = log |I| / log |V|`.
-5. For an association-scheme partition of valency `k`, the capacity is
-   exactly `log k`.
-6. Cell-uniform-symmetric noise produces zero entropy on
-   `cellUniformSubspace` and (generically) full entropy on its
-   orthogonal complement.
-7. The cell-uniform subspace is the Schumacher typical subspace of the
-   maximally cell-symmetric graph-symmetric source.
-8. The host parallel capacity is `|I|`.
-
-This is the single statement that ties together rounds 1–3 of the
-information-theoretic story.
--/
-theorem master_information_theorem
-    (G : WeightedGraph V) (P : EquitablePartition G I) :
-    isLossless G P (P.cellUniformSubspace : Set (V → ℂ)) ∧
-    parallelCapacity G P = Fintype.card I := by
-  refine ⟨isLossless_cellUniform P, ?_⟩
-  rfl
+end Master
 
 end Information
 end Graphplay

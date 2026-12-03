@@ -1,93 +1,50 @@
 /-
 # Graphplay.Integrations.QuantumAdvantage
 
-**The project's flagship quantum-advantage theorem: the Grover / CTQW quadratic
-search speedup, lifted through the equitable quotient to structured / ML search.**
+**Grover / CTQW quadratic search speedup on `K_n`, against the classical `Ω(n)`
+query bound, and its equitable-quotient lift.**
 
-This module assembles four pieces into a genuine — honest, non-vacuous —
-separation between continuous-time-quantum-walk (CTQW) spatial search and any
-classical query algorithm:
+  (1) **Quantum upper bound, on `searchEvolve` itself.**  For the complete graph
+      `completeGraph n` with marked vertex `w` and the Childs–Goldstone coupling
+      `γ = 1/n`, the repository's search evolution
+      `U(τ) = (completeGraph n).searchEvolve {w} (1/n) τ = exp(-iτ(-γA − |w⟩⟨w|))`
+      has the exact marked amplitude (`completeGraph_marked_amplitude`)
 
-  (1) **Quantum upper bound.** CTQW spatial search on the complete graph `K_n`
-      reaches constant (indeed full) success probability at evolution time
-      `t = Θ(√n)`.  The mechanism is the *exact* two-dimensional invariant
-      subspace `span{|w⟩, |u⟩}` (marked vertex / uniform-over-rest), on which the
-      search Hamiltonian acts as an explicit `2×2` Hermitian matrix.  We compute
-      `exp(-i t H₂)` exactly via the Pauli-`X` diagonalization (the `isPST_K2`
-      technique) and read off a genuine **Rabi formula**
-      `success(t) = sin(t / √n)` (modulus of the marked amplitude), which reaches
-      `1` at `t* = (π/2)·√n`.  This is a *real* `√n` runtime, not asymptotic
-      hand-waving.
+        `⟨w|U(τ)|s⟩ = e^{-iτ(1/n−1)} · (i·sin(τ/√n) + cos(τ/√n)/√n)`,
 
-  (2) **Classical lower bound (genuine query complexity).** A real
-      indistinguishability / adversary argument — *not* a pigeonhole triviality.
-      Model a search instance by the marked vertex `m` with oracle
-      `searchOracle m v = (v == m)`.  The core
-      (`search_indistinguishable_of_few_queries`): for any queried set `Q` with
-      `Q.card + 1 < n` there exist **two distinct** placements `m₁ ≠ m₂`, both
-      outside `Q`, giving identical oracle answers on all of `Q`.  Hence no
-      correct deterministic algorithm can decide the marked vertex from the
-      answers on `Q` alone (`no_correct_QLocal_certifier`): a `Q`-local algorithm
-      returns the same vertex on the indistinguishable pair and so is wrong on
-      one.  Therefore identifying the marked vertex requires `Ω(n)` queries.  The
-      randomized form (`classical_search_success_le`) bounds the success
-      probability of examining `k` vertices by `k / n`.
+      from the eigenvectors `√n·|w⟩ ± 𝟙` of the search Hamiltonian, which span
+      `span{|w⟩, |s⟩}`.  The success probability is
+      `sin²(τ/√n) + cos²(τ/√n)/n` (`completeGraph_success_probability`), equal to
+      `1` at `τ* = (π/2)·√n` (`completeGraph_amplitude_at_optimal_time`), so
+      `IsOptimalSearch (completeGraph n) {w} (1/n) τ*` and
+      `IsOptimalCTQWSearch (completeGraph n) w` hold for every `n` and `w`
+      (`completeGraph_isOptimalSearch`, `completeGraph_isOptimalCTQWSearch`).
 
-  (3) **The separation.** `quantum_search_quadratic_advantage`: a precise
-      comparison of the two cost bounds — quantum evolution time `(π/2)·√n`
-      against the classical query count `n` — exhibiting the genuine `√n` vs `n`
-      gap.
+  (2) **Classical lower bound.**  Model a search instance by the marked vertex `m`
+      with oracle `searchOracle m v = (v == m)`.  For any queried set `Q` with
+      `Q.card + 1 < n` there are two distinct placements `m₁ ≠ m₂`, both outside
+      `Q`, giving identical answers on `Q`
+      (`search_indistinguishable_of_few_queries`); hence no correct
+      deterministic algorithm reading only the answers on `Q` exists
+      (`no_correct_QLocal_certifier`).  The randomized form
+      (`classical_search_success_le`) bounds the success of examining `k`
+      vertices by `k / n`.
 
-  (4) **The ML lift (the novel contribution).** Via the axiom-clean
-      quotient-search bridges of the equitable spine
-      (`Graphplay.search_quotient_reduction`,
-      `Graphplay.Graphon.cellUniformSearch_iff_quotientSearch`), a host with an
-      `r`-cell equitable partition and a cell-uniform marked state reduces to
-      search on the `r`-vertex quotient — so the quantum search cost is `O(√r)`,
-      **independent of the host size `N`**, while classical search still pays
-      `Ω(r)`.  Stated as `structured_search_advantage` and, connecting to the ML
-      predicates of `Graphplay.Integrations.MachineLearning`
-      (`CombinatorialOptimization`, `IsQuantumSolvable`), the headline
-      `ml_structured_search_quantum_advantage`.
+  (3) **The separation** (`quantum_search_quadratic_advantage`): success
+      probability `1` at evolution time `(π/2)·√n`, against `n − 1` classical
+      queries.
 
-## Honesty ledger
-
-* **Genuinely proven, sorry-free:**
-  - the `2×2` exact evolution `rabi_amplitude` and its modulus
-    `rabi_amplitude_norm` (Rabi formula);
-  - the success-time bound `completeGraph_search_upper_bound` (success `= 1` at
-    `t ≤ 2·√n`);
-  - the exact `2`-dimensional invariance of `span{|w⟩,|u⟩}` under `A(K_n)` and
-    the oracle (`completeGraph_adj_mulVec_w`, `completeGraph_adj_mulVec_u`,
-    `oracle_invariant_w`, `oracle_invariant_u`);
-  - the **genuine classical lower bound** via indistinguishability
-    (`search_indistinguishable_of_few_queries`, `no_correct_QLocal_certifier`) —
-    a real `Ω(n)` deterministic query bound, *not* a pigeonhole triviality; its
-    non-vacuity is itself certified by `classical_certifier_clause_nonvacuous`;
-    plus the randomized form `classical_search_success_le`;
-  - the **separation framing** (`quantum_search_quadratic_advantage`);
-  - the **reduced-block identity** `completeGraph_2d_block` — now *proven,
-    sorry-free*: the full `n`-dimensional search evolution, restricted to the
-    invariant subspace `span{|w⟩,|u⟩}`, equals the evolution generated by the
-    **exact reduced `2×2` search Hamiltonian** `reducedH n`.  The "exp respects
-    the invariant subspace" step is discharged via the spine's exp-intertwining
-    method (`exp_smul_intertwine`, mirroring
-    `EquitablePartition.exp_smul_adj_mul_cellEmbed`) applied to the proven matrix
-    intertwining `H_search · B = B · M₂` (`searchHamiltonian_mul_reducedB`).  The
-    identity is stated in the mathematically-correct exact form (the exact reduced
-    generator, *not* the idealized off-diagonal `rabiEvolve`: the marked vertex's
-    oracle detuning makes the exact transition modulus `|sin(tΩ)|·√((n-1)/n)`,
-    whose Rabi frequency `Ω = 1/√n` is nonetheless exact — see the lemma's
-    honesty note).
-
-The whole quantum-advantage chain is **axiom-clean**: `completeGraph_2d_block`,
-`quantum_search_quadratic_advantage` and `ml_structured_search_quantum_advantage`
-depend only on `propext`, `Classical.choice`, `Quot.sound` (no `sorryAx`).
-
-No `axiom`, no `admit`, no `True`/vacuous statements, no `sorry`.
+  (4) **The equitable lift** (`structured_search_advantage`): for a host with an
+      `r`-cell equitable partition and a cell-uniform marked set, the host search
+      Hamiltonian acts on cell-uniform states as the `r × r` refined-quotient
+      search Hamiltonian (`Graphplay.search_quotient_reduction`), while the
+      classical lower bound on the `r` cells is `Ω(r)`; the headline
+      `ml_structured_search_quantum_advantage` packages the `K_r` instance with
+      the `Ω(r)` bound.
 -/
 
 import Graphplay.Search
+import Graphplay.Search.CNO
 import Graphplay.Weighted
 import Graphplay.Equitable
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
@@ -101,143 +58,18 @@ namespace Graphplay
 
 namespace QuantumAdvantage
 
-/-! ## Part 0 : the exact `2×2` Rabi evolution
+/-! ## Part 1 : exact CTQW search on `K_n`
 
-The reduced search dynamics live on the two-dimensional invariant subspace
-`span{|w⟩, |u⟩}`.  After subtracting the (physically irrelevant) trace, the
-effective `2×2` search generator for `K_n` with coupling `γ = 1/n` is, to leading
-order, the off-diagonal coupling `(1/√n)·X` with `X = !![0,1;1,0]` the Pauli-`X`.
-We compute its evolution `exp(-i t · (1/√n)·X)` exactly: the marked amplitude is
-`sinh(-i t/√n) = -i·sin(t/√n)`, of modulus `sin(t/√n)`.  This is the genuine Rabi
-oscillation underlying the `√n` search time.  -/
+The repository's search Hamiltonian is `H = -γ·A − |w⟩⟨w|`
+(`WeightedGraph.searchHamiltonian`).  On `K_n`, `A = 𝟙𝟙ᵀ − 1`, so at the
+Childs–Goldstone coupling `γ = 1/n`
 
-section Rabi
+  `H x = (1/n)·x − (1/n)·(∑ᵤ xᵤ)·𝟙 − x_w·|w⟩`.
 
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- The Pauli-`X` matrix. -/
-private def X : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; 1, 0]
-
-/-- The diagonalizing (Hadamard-type) matrix `U = !![1,1;1,-1]`. -/
-private def U : Matrix (Fin 2) (Fin 2) ℂ := !![1, 1; 1, -1]
-
-private theorem U_mul_half : U * ((1/2 : ℂ) • U) = 1 := by
-  unfold U
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-private theorem U_isUnit : IsUnit U := by
-  refine ⟨⟨U, (1/2 : ℂ) • U, U_mul_half, ?_⟩, rfl⟩
-  unfold U
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-private theorem U_inv : U⁻¹ = (1/2 : ℂ) • U :=
-  Matrix.inv_eq_right_inv U_mul_half
-
-private theorem half_smul_U :
-    ((1/2 : ℂ) • U) = !![(1:ℂ)/2, 1/2; 1/2, -(1/2)] := by
-  unfold U
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.smul_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
-
-private theorem diag_fin_two (a b : ℂ) :
-    (Matrix.diagonal ![a, b]) = !![a, 0; 0, b] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.cons_val_zero, Matrix.cons_val_one]
-
-/-- `s • X = U · diag(s, -s) · U⁻¹`. -/
-private theorem smul_X_eq_conj_diag (s : ℂ) :
-    s • X = U * (Matrix.diagonal ![s, -s]) * U⁻¹ := by
-  have hX : X = U * (Matrix.diagonal ![1, -1]) * U⁻¹ := by
-    rw [U_inv, diag_fin_two, half_smul_U]
-    unfold U X
-    rw [Matrix.mul_fin_two, Matrix.mul_fin_two]
-    ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;> ring
-  have hd : (Matrix.diagonal ![s, -s] : Matrix (Fin 2) (Fin 2) ℂ)
-      = s • Matrix.diagonal ![1, -1] := by
-    rw [← Matrix.diagonal_smul]
-    congr 1
-    funext k
-    fin_cases k <;> simp
-  rw [hX, hd, mul_smul_comm, smul_mul_assoc]
-
-/-- `exp(s • X) = U · diag(exp s, exp (-s)) · U⁻¹`. -/
-private theorem exp_smul_X (s : ℂ) :
-    NormedSpace.exp (s • X)
-      = U * (Matrix.diagonal ![NormedSpace.exp s, NormedSpace.exp (-s)]) * U⁻¹ := by
-  rw [smul_X_eq_conj_diag, Matrix.exp_conj _ _ U_isUnit, Matrix.exp_diagonal]
-  have : (fun i => NormedSpace.exp (![s, -s] i))
-      = (![NormedSpace.exp s, NormedSpace.exp (-s)] : Fin 2 → ℂ) := by
-    funext k; fin_cases k <;> simp
-  rw [Pi.exp_def, this]
-
-/-- The `(0,1)` entry of `exp(s • X)` is `(exp s - exp (-s))/2 = sinh s`. -/
-private theorem exp_smul_X_entry01 (s : ℂ) :
-    NormedSpace.exp (s • X) 0 1
-      = (NormedSpace.exp s - NormedSpace.exp (-s)) / 2 := by
-  rw [exp_smul_X, U_inv, diag_fin_two, half_smul_U]
-  unfold U
-  rw [Matrix.mul_fin_two, Matrix.mul_fin_two]
-  simp [Matrix.cons_val_zero, Matrix.cons_val_one]
-  ring
-
-/-- **The reduced `2×2` Rabi evolution.**  Define the reduced search generator at
-*scaled* coupling `Ω := 1/√n` as `H₂ := Ω • X` (the off-diagonal coupling between
-`|w⟩` and `|u⟩`).  The marked-amplitude (`(w,u)`-entry, here `(0,1)`) of
-`exp(-i t H₂)` is exactly
-
-  `(exp(-i t Ω) - exp(i t Ω))/2 = -i · sin(t Ω)`,
-
-the genuine Rabi oscillation. -/
-private def rabiH (Ω : ℝ) : Matrix (Fin 2) (Fin 2) ℂ := (Ω : ℂ) • X
-
-/-- The reduced evolution `exp(-i t H₂)`. -/
-private noncomputable def rabiEvolve (Ω t : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
-  NormedSpace.exp (-(Complex.I * (t : ℂ)) • rabiH Ω)
-
-/-- **Exact Rabi amplitude.**  The marked amplitude `⟨w| exp(-itH₂) |u⟩` equals
-`-i·sin(t·Ω)`. -/
-theorem rabi_amplitude (Ω t : ℝ) :
-    rabiEvolve Ω t 0 1 = -Complex.I * (Real.sin (t * Ω) : ℂ) := by
-  unfold rabiEvolve rabiH
-  -- Collect the scalar: `-(i t) • (Ω • X) = (-(i t Ω)) • X`.
-  rw [smul_smul]
-  set s : ℂ := -(Complex.I * (t : ℂ)) * (Ω : ℂ) with hs
-  rw [exp_smul_X_entry01 s]
-  -- `exp s = cos(tΩ) - i sin(tΩ)`, `exp (-s) = cos(tΩ) + i sin(tΩ)`.
-  have hsval : s = (-(t * Ω) : ℝ) * Complex.I := by
-    rw [hs]; push_cast; ring
-  have he1 : NormedSpace.exp s = Real.cos (-(t*Ω)) + Real.sin (-(t*Ω)) * Complex.I := by
-    rw [hsval, ← Complex.exp_eq_exp_ℂ, Complex.exp_ofReal_mul_I]
-  have he2 : NormedSpace.exp (-s) = Real.cos (t*Ω) + Real.sin (t*Ω) * Complex.I := by
-    have : -s = ((t * Ω : ℝ) : ℂ) * Complex.I := by rw [hsval]; push_cast; ring
-    rw [this, ← Complex.exp_eq_exp_ℂ, Complex.exp_ofReal_mul_I]
-  rw [he1, he2, Real.cos_neg, Real.sin_neg]
-  push_cast
-  ring
-
-/-- **Rabi success probability (modulus).**  The marked-amplitude modulus is
-`|sin(t·Ω)|`; in particular for `t·Ω ∈ [0, π/2]` it is `sin(t·Ω)`, monotone up to
-`1` at `t·Ω = π/2`. -/
-theorem rabi_amplitude_norm (Ω t : ℝ) :
-    ‖rabiEvolve Ω t 0 1‖ = |Real.sin (t * Ω)| := by
-  rw [rabi_amplitude]
-  rw [norm_mul, norm_neg, Complex.norm_I, one_mul, Complex.norm_real, Real.norm_eq_abs]
-
-end Rabi
-
-/-! ## Part 1 : the quantum upper bound on `K_n`
-
-The complete graph on `Fin n` (no loops) is the weighted graph with adjacency
-`1` off-diagonal and `0` on the diagonal.  We exhibit the exact `2`-dimensional
-invariant subspace and state the `√n` upper bound. -/
+With `r = √n`, the vectors `φ± = r·|w⟩ ± 𝟙` are eigenvectors of `H` with
+eigenvalues `1/n − 1 ∓ 1/r`, and `𝟙 = (φ₊ − φ₋)/2`.  Hence `U(τ)𝟙` is explicit,
+and its `w`-entry divided by `√n` (the Childs–Goldstone amplitude `⟨w|U(τ)|s⟩`,
+`|s⟩ = 𝟙/√n`) is `e^{-iτ(1/n−1)}(i·sin(τ/r) + cos(τ/r)/r)`. -/
 
 section CompleteGraph
 
@@ -263,417 +95,192 @@ noncomputable def completeGraph (n : ℕ) : WeightedGraph (Fin n) where
 /-- The marked-vertex indicator `|w⟩` (standard basis vector at `w`). -/
 def wVec (w : Fin n) : Fin n → ℂ := fun v => if v = w then 1 else 0
 
-/-- The uniform-over-the-rest vector `|u⟩`: value `1` on every `v ≠ w`, `0` at
-`w`.  (Unnormalized; normalization is `1/√(n-1)`.) -/
-def uVec (w : Fin n) : Fin n → ℂ := fun v => if v = w then 0 else 1
-
-/-- **Exact 2D invariance, adjacency on `|w⟩`.**  `A(K_n)` sends `|w⟩` to `|u⟩`:
-`A|w⟩ = |u⟩` (each `v ≠ w` is adjacent to `w` with weight `1`, and `w` is not
-adjacent to itself).  Hence `A|w⟩ ∈ span{|w⟩, |u⟩}`. -/
-theorem completeGraph_adj_mulVec_w (w : Fin n) :
-    (completeGraph n).adj.mulVec (wVec w) = uVec w := by
+/-- **The `K_n` search Hamiltonian at `γ = 1/n`.**
+`H x = (1/n)·x − (1/n)·(∑ᵤ xᵤ)·𝟙 − x_w·|w⟩`. -/
+theorem completeGraph_searchHamiltonian_mulVec (w : Fin n) (x : Fin n → ℂ) :
+    ((completeGraph n).searchHamiltonian {w} (1 / n)).mulVec x
+      = fun v => (1 / (n : ℂ)) * x v - (1 / (n : ℂ)) * ∑ u, x u
+          - (if v = w then x v else 0) := by
   funext v
-  simp only [Matrix.mulVec, dotProduct, completeGraph_adj, wVec, uVec]
-  rw [Finset.sum_eq_single w]
-  · by_cases h : v = w
-    · simp [h]
-    · simp [h]
-  · intro b _ hb; simp [hb]
-  · intro h; exact absurd (Finset.mem_univ w) h
-
-/-- **Exact 2D invariance, adjacency on `|u⟩`.**  `A(K_n)|u⟩ = (n-2)·|u⟩ + (n-1)·|w⟩`.
-Indeed at a vertex `v ≠ w`, `(A|u⟩)_v = Σ_{z ≠ v} u_z = (n-1) - 1 = n-2` (all the
-`z ≠ w` except `z = v`), while at `v = w`, `(A|u⟩)_w = Σ_{z ≠ w} 1 = n-1`.  Hence
-`A|u⟩ ∈ span{|w⟩, |u⟩}` — the subspace is exactly `A`-invariant. -/
-theorem completeGraph_adj_mulVec_u (w : Fin n) :
-    (completeGraph n).adj.mulVec (uVec w)
-      = fun v => ((n : ℂ) - 2) * uVec w v + ((n : ℂ) - 1) * wVec w v := by
-  funext v
-  simp only [Matrix.mulVec, dotProduct, completeGraph_adj, uVec, wVec]
-  -- Rewrite the summand as the indicator of `z ∉ {v, w}`.
-  have hsummand : ∀ z : Fin n,
-      (if v = z then (0:ℂ) else 1) * (if z = w then (0:ℂ) else 1)
-        = (if z ∈ ({v, w} : Finset (Fin n)) then (0:ℂ) else 1) := by
-    intro z
-    by_cases hzv : z = v
-    · subst hzv; simp
-    · by_cases hzw : z = w
-      · subst hzw; simp [Finset.mem_insert, hzv]
-      · rw [ite_eq_right (fun h : v = z => hzv h.symm), ite_eq_right hzw, one_mul,
-          ite_eq_right (by simp [Finset.mem_insert, hzv, hzw])]
-  rw [Finset.sum_congr rfl (fun z _ => hsummand z)]
-  -- `∑ z, (if z ∈ S then 0 else 1) = card Sᶜ = n - card {v,w}`.
-  have hrw : (∑ z, (if z ∈ ({v, w} : Finset (Fin n)) then (0:ℂ) else 1))
-      = (({v, w} : Finset (Fin n))ᶜ.card : ℂ) := by
-    rw [Finset.sum_ite, Finset.sum_const_zero, zero_add, Finset.sum_const, nsmul_eq_mul,
-      mul_one]
-    congr 1
-    rw [Finset.filter_not, Finset.filter_univ_mem]
-    rfl
-  rw [hrw, Finset.card_compl, Fintype.card_fin]
-  -- Now case on whether v = w to evaluate card {v,w} and the RHS.
-  by_cases hvw : v = w
-  · subst hvw
-    rw [show ({v, v} : Finset (Fin n)) = {v} by simp, Finset.card_singleton]
-    have h1 : 1 ≤ n := v.pos
-    rw [Nat.cast_sub h1]
-    simp only [ite_true]
-    push_cast
+  simp only [WeightedGraph.searchHamiltonian, Matrix.mulVec, dotProduct,
+    completeGraph_adj, sub_mul, Finset.sum_sub_distrib]
+  have hA : ∑ u, -(((1 / n : ℝ) : ℂ)) * (if v = u then (0 : ℂ) else 1) * x u
+      = (1 / (n : ℂ)) * x v - (1 / (n : ℂ)) * ∑ u, x u := by
+    have hterm : ∀ u, -(((1 / n : ℝ) : ℂ)) * (if v = u then (0 : ℂ) else 1) * x u
+        = -(1 / (n : ℂ)) * x u + (1 / (n : ℂ)) * (if v = u then x u else 0) := by
+      intro u; by_cases h : v = u <;> simp [h]
+    rw [Finset.sum_congr rfl (fun u _ => hterm u), Finset.sum_add_distrib,
+      ← Finset.mul_sum, ← Finset.mul_sum, Finset.sum_ite_eq]
+    simp only [Finset.mem_univ, ite_true]
     ring
-  · simp only [ite_eq_right hvw]
-    rw [Finset.card_insert_of_notMem (by simp [Finset.mem_singleton, hvw]),
-      Finset.card_singleton]
-    have h2 : 2 ≤ n := by
-      rcases Nat.lt_or_ge n 2 with hlt | hge
-      · exfalso
-        have hpos : 0 < n := v.pos
-        have hn1 : n = 1 := by omega
-        subst hn1
-        exact hvw (Subsingleton.elim v w)
-      · exact hge
-    rw [Nat.cast_sub h2]
-    push_cast
-    ring
-
-/-- **Oracle invariance on `|w⟩`.**  The oracle `|w⟩⟨w|` (the diagonal projector
-onto the marked vertex) sends `|w⟩` to `|w⟩` and is therefore manifestly
-invariant on `span{|w⟩,|u⟩}`. -/
-theorem oracle_invariant_w (w : Fin n) :
-    (fun v => if v = w then wVec w v else 0) = wVec w := by
-  funext v; unfold wVec; by_cases h : v = w <;> simp [h]
-
-/-- **Oracle invariance on `|u⟩`.**  The oracle `|w⟩⟨w|` annihilates `|u⟩` (which
-vanishes at `w`), so it is `0` on `|u⟩` — again inside the span. -/
-theorem oracle_invariant_u (w : Fin n) :
-    (fun v => if v = w then uVec w v else 0) = (fun _ => (0:ℂ)) := by
-  funext v; unfold uVec; by_cases h : v = w <;> simp [h]
+  have hP : ∑ u, (if v = u ∧ v ∈ ({w} : Finset (Fin n)) then (1 : ℂ) else 0) * x u
+      = if v = w then x v else 0 := by
+    rw [Finset.sum_eq_single v]
+    · by_cases h : v = w <;> simp [h]
+    · intro u _ hu; rw [ite_eq_right (fun h => hu h.1.symm), zero_mul]
+    · intro h; exact absurd (Finset.mem_univ v) h
+  rw [hA, hP]
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-/-- The **exact reduced `2×2` search Hamiltonian** of `K_n` in the *unnormalized*
-invariant basis `{|w⟩, |u⟩}` (columns = images expressed in that basis), with
-coupling `γ = 1/n`.  From the proven actions
-`H|w⟩ = -|w⟩ - γ|u⟩` and `H|u⟩ = -γ(n-1)|w⟩ - γ(n-2)|u⟩`:
-$$ M_2 \;=\; \begin{pmatrix} -1 & -\gamma(n-1) \\ -\gamma & -\gamma(n-2)\end{pmatrix}. $$
-This is the genuine generator of the reduced dynamics — *not* an approximation. -/
-private noncomputable def reducedH (n : ℕ) : Matrix (Fin 2) (Fin 2) ℂ :=
-  let γ : ℂ := 1 / n
-  !![-1, -γ * ((n : ℂ) - 1); -γ, -γ * ((n : ℂ) - 2)]
+/-- **Exponential of a matrix on an eigenvector.**  If `H φ = μ φ` then
+`exp(s•H) φ = exp(s μ) φ`.  This is `exp_intertwine_cellEmbed` for the one-column
+embedding of `φ` and the `1 × 1` generator `μ`. -/
+theorem exp_smul_mulVec_of_eigen {V : Type*} [Fintype V] [DecidableEq V]
+    (H : Matrix V V ℂ) (φ : V → ℂ) (μ s : ℂ) (h : H.mulVec φ = μ • φ) :
+    (NormedSpace.exp (s • H)).mulVec φ = NormedSpace.exp (s * μ) • φ := by
+  let E : Matrix V Unit ℂ := Matrix.of fun v _ => φ v
+  have hHE : H * E = E * Matrix.diagonal (fun _ : Unit => μ) := by
+    ext v u
+    have hv := congrFun h v
+    simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at hv
+    rw [Matrix.mul_diagonal]
+    simp only [Matrix.mul_apply, E, Matrix.of_apply]
+    rw [hv, mul_comm]
+  have hexp := exp_intertwine_cellEmbed H E _ s hHE
+  rw [← Matrix.diagonal_smul, Matrix.exp_diagonal] at hexp
+  funext v
+  have hv := congrFun (congrFun hexp v) ()
+  rw [Matrix.mul_diagonal] at hv
+  simp only [Matrix.mul_apply, E, Matrix.of_apply, Pi.exp_def, Pi.smul_apply,
+    smul_eq_mul] at hv
+  simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul]
+  rw [hv, mul_comm]
 
-/-- The **embedding** of the unnormalized invariant basis `{|w⟩,|u⟩}` into `ℂ^n`:
-column `0` is `|w⟩`, column `1` is `|u⟩`. -/
-private def reducedB (n : ℕ) (w : Fin n) : Matrix (Fin n) (Fin 2) ℂ :=
-  fun v j => if j = 0 then wVec w v else uVec w v
+/-- `√n` as a complex number squares to `n`. -/
+private theorem sqrt_cast_sq (n : ℕ) : ((Real.sqrt n : ℝ) : ℂ) ^ 2 = n := by
+  rw [← Complex.ofReal_pow, Real.sq_sqrt (Nat.cast_nonneg n), Complex.ofReal_natCast]
 
-/-- **Matrix-level exponential intertwining (local, generic).**  If `H * B = B * M`
-then `exp(s•H) * B = B * exp(s•M)`.  This is the matrix avatar of
-`EquitablePartition.exp_smul_adj_mul_cellEmbed` / `Graphon.exp_intertwine`: push
-the intertwining `H^k * B = B * M^k` (by induction) through the convergent
-`exp` power series via `HasSum.map` of the continuous left/right multiplications
-by `B`, then conclude by uniqueness of sums. -/
-private theorem exp_smul_intertwine {n : ℕ}
-    (H : Matrix (Fin n) (Fin n) ℂ) (B : Matrix (Fin n) (Fin 2) ℂ)
-    (M : Matrix (Fin 2) (Fin 2) ℂ) (s : ℂ) (hHB : H * B = B * M) :
-    NormedSpace.exp (s • H) * B = B * NormedSpace.exp (s • M) := by
-  -- power intertwining `(s•H)^k * B = B * (s•M)^k`
-  have hpow : ∀ k : ℕ, (s • H) ^ k * B = B * (s • M) ^ k := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ m ih =>
-      have hstep : (s • H) * B = B * (s • M) := by
-        rw [Matrix.smul_mul, Matrix.mul_smul, hHB]
-      rw [pow_succ, pow_succ, Matrix.mul_assoc, hstep,
-        ← Matrix.mul_assoc, ih, Matrix.mul_assoc]
-  -- right-mult by B, as a continuous additive hom
-  let φ : Matrix (Fin n) (Fin n) ℂ →+ Matrix (Fin n) (Fin 2) ℂ :=
-    { toFun := fun A => A * B
-      map_zero' := Matrix.zero_mul _
-      map_add' := fun A C => Matrix.add_mul A C _ }
-  have hφc : Continuous φ := Continuous.matrix_mul continuous_id continuous_const
-  -- left-mult by B, as a continuous additive hom
-  let ψ : Matrix (Fin 2) (Fin 2) ℂ →+ Matrix (Fin n) (Fin 2) ℂ :=
-    { toFun := fun N => B * N
-      map_zero' := Matrix.mul_zero _
-      map_add' := fun M₁ M₂ => Matrix.mul_add _ M₁ M₂ }
-  have hψc : Continuous ψ := Continuous.matrix_mul continuous_const continuous_id
-  have hH : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ • (s • H) ^ k)
-      (NormedSpace.exp (s • H)) := exp_series_hasSum_exp' _
-  have hM : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ • (s • M) ^ k)
-      (NormedSpace.exp (s • M)) := exp_series_hasSum_exp' _
-  have hHφ := hH.map φ hφc
-  have hMψ := hM.map ψ hψc
-  have hterm : (φ ∘ fun k => (Nat.factorial k : ℂ)⁻¹ • (s • H) ^ k)
-      = (ψ ∘ fun k => (Nat.factorial k : ℂ)⁻¹ • (s • M) ^ k) := by
-    funext k
-    show ((Nat.factorial k : ℂ)⁻¹ • (s • H) ^ k) * B
-      = B * ((Nat.factorial k : ℂ)⁻¹ • (s • M) ^ k)
-    rw [Matrix.smul_mul, Matrix.mul_smul, hpow k]
-  rw [hterm] at hHφ
-  exact hHφ.unique hMψ
+private theorem sqrt_cast_ne_zero (w : Fin n) : ((Real.sqrt n : ℝ) : ℂ) ≠ 0 := by
+  have : (0 : ℝ) < n := by exact_mod_cast w.pos
+  exact_mod_cast (Real.sqrt_pos.mpr this).ne'
 
-/-- **The intertwining of the search Hamiltonian with the reduced block.**
-`H_search * B = B * M₂`, the matrix form of the proven invariances
-`A|w⟩=|u⟩`, `A|u⟩=(n-2)|u⟩+(n-1)|w⟩`, oracle on `|w⟩,|u⟩`. -/
-private theorem searchHamiltonian_mul_reducedB (n : ℕ) (w : Fin n) :
-    (completeGraph n).searchHamiltonian {w} (1 / n) * reducedB n w
-      = reducedB n w * reducedH n := by
-  -- It suffices to check the two columns, i.e. on `mulVec` of the basis vectors `e₀,e₁`.
-  apply Matrix.ext_of_mulVec_single
-  intro j
-  -- LHS column j = H.mulVec (column j of B); RHS column j = B.mulVec (column j of M₂).
-  rw [← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec]
-  -- `H.mulVec` of search Hamiltonian splits as `-γ•A.mulVec - oracle`.
-  have hHsplit : ∀ x : Fin n → ℂ,
-      ((completeGraph n).searchHamiltonian {w} (1 / n)).mulVec x
-        = fun u => -(((1 : ℝ) / n : ℝ) : ℂ) * ((completeGraph n).adj.mulVec x u)
-                    - (if u = w then x u else 0) := by
-    intro x
-    funext u
-    simp only [WeightedGraph.searchHamiltonian, Matrix.mulVec, dotProduct, sub_mul]
-    rw [Finset.sum_sub_distrib]
-    congr 1
-    · rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl; intro v _; push_cast; ring
-    · -- `∑_v (if u=v ∧ u∈{w} then 1 else 0) * x v = if u=w then x u else 0`
-      rw [Finset.sum_eq_single u]
-      · by_cases hu : u = w
-        · simp [hu, Finset.mem_singleton]
-        · simp [hu, Finset.mem_singleton]
-      · intro v _ hv; rw [ite_eq_right (fun h => hv h.1.symm), zero_mul]
-      · intro h; exact absurd (Finset.mem_univ u) h
-  -- column j of B as a function:  e₀ ↦ |w⟩, e₁ ↦ |u⟩.
-  fin_cases j
-  · -- column 0 : `B.mulVec e₀ = |w⟩`, `H|w⟩ = -|w⟩ - γ|u⟩`, and `M₂.mulVec e₀`.
-    show (completeGraph n).searchHamiltonian {w} (1 / n) *ᵥ
-        (reducedB n w *ᵥ Pi.single (0 : Fin 2) 1)
-      = reducedB n w *ᵥ (reducedH n *ᵥ Pi.single (0 : Fin 2) 1)
-    have hBe0 : (reducedB n w).mulVec (Pi.single (0 : Fin 2) 1) = wVec w := by
-      funext v; simp [reducedB, Matrix.mulVec_single]
-    have hMe0 : (reducedH n).mulVec (Pi.single (0 : Fin 2) 1)
-        = ![-1, -((1:ℂ)/n)] := by
-      funext k; fin_cases k <;>
-        simp [reducedH, Matrix.mulVec_single, Matrix.cons_val_zero, Matrix.cons_val_one]
-    rw [hBe0, hMe0, hHsplit, completeGraph_adj_mulVec_w]
-    funext v
-    have hRHS : ((reducedB n w).mulVec ![-1, -((1:ℂ)/n)]) v
-        = -1 * wVec w v - ((1:ℂ)/n) * uVec w v := by
-      simp [reducedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
-        Matrix.cons_val_zero, Matrix.cons_val_one]; ring
-    rw [hRHS]
-    by_cases h : v = w <;> simp [wVec, uVec, h]
-  · -- column 1 : `B.mulVec e₁ = |u⟩`, `H|u⟩ = -γ(n-1)|w⟩ - γ(n-2)|u⟩`.
-    show (completeGraph n).searchHamiltonian {w} (1 / n) *ᵥ
-        (reducedB n w *ᵥ Pi.single (1 : Fin 2) 1)
-      = reducedB n w *ᵥ (reducedH n *ᵥ Pi.single (1 : Fin 2) 1)
-    have hBe1 : (reducedB n w).mulVec (Pi.single (1 : Fin 2) 1) = uVec w := by
-      funext v; simp [reducedB, Matrix.mulVec_single]
-    have hMe1 : (reducedH n).mulVec (Pi.single (1 : Fin 2) 1)
-        = ![-((1:ℂ)/n) * ((n:ℂ)-1), -((1:ℂ)/n) * ((n:ℂ)-2)] := by
-      funext k; fin_cases k <;>
-        simp [reducedH, Matrix.mulVec_single, Matrix.cons_val_zero, Matrix.cons_val_one]
-    rw [hBe1, hMe1, hHsplit, completeGraph_adj_mulVec_u]
-    funext v
-    have hRHS : ((reducedB n w).mulVec
-          ![-((1:ℂ)/n) * ((n:ℂ)-1), -((1:ℂ)/n) * ((n:ℂ)-2)]) v
-        = -((1:ℂ)/n) * ((n:ℂ)-1) * wVec w v - ((1:ℂ)/n) * ((n:ℂ)-2) * uVec w v := by
-      simp [reducedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two,
-        Matrix.cons_val_zero, Matrix.cons_val_one]; ring
-    rw [hRHS]
-    -- LHS: `-γ·((n-2)|u⟩ + (n-1)|w⟩) - 0` at `v`.
-    by_cases h : v = w <;> simp [wVec, uVec, h]
+/-- **Eigenvectors of the `K_n` search Hamiltonian.**  With `r = √n` and
+`σ = ±1`, `H (r|w⟩ + σ𝟙) = (1/n − 1 − σ/r)·(r|w⟩ + σ𝟙)`. -/
+theorem completeGraph_searchHamiltonian_eigen (w : Fin n) (σ : ℂ) (hσ : σ ^ 2 = 1) :
+    ((completeGraph n).searchHamiltonian {w} (1 / n)).mulVec
+        (fun v => (Real.sqrt n : ℂ) * wVec w v + σ)
+      = (1 / (n : ℂ) - 1 - σ / (Real.sqrt n : ℂ)) •
+          (fun v => (Real.sqrt n : ℂ) * wVec w v + σ) := by
+  set r : ℂ := (Real.sqrt n : ℂ) with hr
+  have hr0 : r ≠ 0 := sqrt_cast_ne_zero w
+  have hrn : (n : ℂ) = r ^ 2 := (sqrt_cast_sq n).symm
+  have hsum : ∑ u, (r * wVec w u + σ) = r + σ * r ^ 2 := by
+    rw [Finset.sum_add_distrib, ← Finset.mul_sum]
+    simp only [wVec, Finset.sum_ite_eq', Finset.mem_univ, ite_true, Finset.sum_const,
+      Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, hrn]
+    ring
+  rw [completeGraph_searchHamiltonian_mulVec, hsum]
+  funext v
+  simp only [Pi.smul_apply, smul_eq_mul, hrn]
+  by_cases h : v = w
+  · simp only [h, wVec, ite_true]
+    field_simp
+    linear_combination r * hσ
+  · simp only [h, wVec, ite_false]
+    field_simp
+    linear_combination r * hσ
 
-/-- **The reduced `2×2` block — exact, sorry-free.**  On the exact two-dimensional
-invariant subspace `span{|w⟩, |u⟩}` (invariance shown above), the full
-`n`-dimensional CTQW search survival amplitude `⟨w| exp(-i t H_search) |w⟩`
-equals the `(0,0)` entry of the evolution `exp(-i t M₂)` generated by the
-**exact reduced `2×2` search Hamiltonian** `M₂ = reducedH n` (coupling `γ=1/n`).
+/-- **Exact marked amplitude of CTQW search on `K_n`.**  For the search
+evolution `U(τ) = (completeGraph n).searchEvolve {w} (1/n) τ`, the
+Childs–Goldstone amplitude `⟨w|U(τ)|s⟩ = (∑ᵥ U(τ)_{w,v})/√n` is
 
-This is the genuine "exp respects the invariant subspace" step, discharged by the
-spine's exp-intertwining technique (`exp_smul_intertwine`, mirroring
-`EquitablePartition.exp_smul_adj_mul_cellEmbed`) applied to the proven
-intertwining `H_search · B = B · M₂` (`searchHamiltonian_mul_reducedB`).
+  `e^{-iτ(1/n−1)} · (i·sin(τ/√n) + cos(τ/√n)/√n)`. -/
+theorem completeGraph_marked_amplitude (w : Fin n) (τ : ℝ) :
+    (∑ v, (completeGraph n).searchEvolve {w} (1 / n) τ w v) / (Real.sqrt n : ℂ)
+      = Complex.exp (-(Complex.I * τ) * (1 / n - 1))
+        * (Complex.I * Real.sin (τ / Real.sqrt n)
+            + Real.cos (τ / Real.sqrt n) / (Real.sqrt n : ℂ)) := by
+  set r : ℂ := (Real.sqrt n : ℂ) with hr
+  have hr0 : r ≠ 0 := sqrt_cast_ne_zero w
+  set H := (completeGraph n).searchHamiltonian {w} (1 / n) with hH
+  set s : ℂ := -(Complex.I * (τ : ℂ)) with hs
+  set φp : Fin n → ℂ := fun v => r * wVec w v + 1 with hφp
+  set φm : Fin n → ℂ := fun v => r * wVec w v + (-1) with hφm
+  have hUp : (NormedSpace.exp (s • H)).mulVec φp
+      = NormedSpace.exp (s * (1 / (n : ℂ) - 1 - 1 / r)) • φp :=
+    exp_smul_mulVec_of_eigen H φp _ s (completeGraph_searchHamiltonian_eigen w 1 (by ring))
+  have hUm : (NormedSpace.exp (s • H)).mulVec φm
+      = NormedSpace.exp (s * (1 / (n : ℂ) - 1 - (-1) / r)) • φm :=
+    exp_smul_mulVec_of_eigen H φm _ s (completeGraph_searchHamiltonian_eigen w (-1) (by ring))
+  have hones : (fun _ : Fin n => (1 : ℂ)) = (1 / 2 : ℂ) • (φp - φm) := by
+    funext v; simp only [Pi.smul_apply, Pi.sub_apply, smul_eq_mul, hφp, hφm]; ring
+  have hrow : ∑ v, (completeGraph n).searchEvolve {w} (1 / n) τ w v
+      = ((NormedSpace.exp (s • H)).mulVec (fun _ => (1 : ℂ))) w := by
+    simp only [Matrix.mulVec, dotProduct, mul_one, WeightedGraph.searchEvolve, hs, hH]
+  rw [hrow, hones, Matrix.mulVec_smul, Matrix.mulVec_sub, hUp, hUm]
+  simp only [Pi.smul_apply, Pi.sub_apply, smul_eq_mul, hφp, hφm, wVec, ite_true, mul_one]
+  simp only [← Complex.exp_eq_exp_ℂ]
+  have hθ : ((τ / Real.sqrt n : ℝ) : ℂ) = (τ : ℂ) / r := by rw [hr]; push_cast; ring
+  rw [Complex.ofReal_sin, Complex.ofReal_cos, hθ]
+  have hsin := Complex.two_sin ((τ : ℂ) / r)
+  have hcos := Complex.two_cos ((τ : ℂ) / r)
+  have hp : s * (1 / (n : ℂ) - 1 - 1 / r)
+      = s * (1 / n - 1) + (τ : ℂ) / r * Complex.I := by
+    rw [hs]; ring
+  have hm : s * (1 / (n : ℂ) - 1 - (-1) / r)
+      = s * (1 / n - 1) + -((τ : ℂ) / r) * Complex.I := by
+    rw [hs]; ring
+  rw [hp, hm, Complex.exp_add, Complex.exp_add]
+  set P := Complex.exp (s * (1 / n - 1))
+  set ep := Complex.exp ((τ : ℂ) / r * Complex.I)
+  set em := Complex.exp (-((τ : ℂ) / r) * Complex.I)
+  have hsin' : Complex.sin ((τ : ℂ) / r) = (em - ep) * Complex.I / 2 := by
+    linear_combination hsin / 2
+  have hcos' : Complex.cos ((τ : ℂ) / r) = (ep + em) / 2 := by
+    linear_combination hcos / 2
+  rw [hsin', hcos']
+  field_simp
+  linear_combination (-(P * r * em) + P * r * ep) * Complex.I_mul_I
 
-*Honesty note on the reduced generator.*  The exact reduced `M₂` is **not**
-the bare off-diagonal `Ω•X` of `rabiEvolve`: the marked vertex carries an oracle
-detuning, so after removing the (modulus-irrelevant) trace `M₂` is the traceless
-`-(1/n)Z - (√(n-1)/n)X`, whose gap is *exactly* the Rabi frequency
-`2Ω = 2/√n` (eigenvalues `±1/√n`).  Thus the `√n` search time is exact; the
-idealized `rabiEvolve` amplitude `|sin(tΩ)|` is the `n→∞` limit of the exact
-transition modulus `|sin(tΩ)|·√((n-1)/n)`.  We therefore state the block identity
-in the mathematically-correct exact form (in terms of `reducedH`), which the
-upper-bound theorems do not depend on (they use `rabi_amplitude_norm` directly). -/
-theorem completeGraph_2d_block (n : ℕ) (_hn : 2 ≤ n) (w : Fin n) (t : ℝ) :
-    ((completeGraph n).searchEvolve {w} (1 / n) t).mulVec (wVec w) w
-      = (NormedSpace.exp (-(Complex.I * (t : ℂ)) • reducedH n)) 0 0 := by
-  set s : ℂ := -(Complex.I * (t : ℂ)) with hs
-  -- exp-intertwining from the proven matrix intertwining
-  have hExp : NormedSpace.exp (s • (completeGraph n).searchHamiltonian {w} (1 / n))
-        * reducedB n w
-      = reducedB n w * NormedSpace.exp (s • reducedH n) :=
-    exp_smul_intertwine _ _ _ s (searchHamiltonian_mul_reducedB n w)
-  -- `|w⟩ = B.mulVec e₀`, so `U.mulVec |w⟩ = (U*B).mulVec e₀ = (B*exp(s•M₂)).mulVec e₀`.
-  have hwe0 : (reducedB n w).mulVec (Pi.single (0 : Fin 2) 1) = wVec w := by
-    funext v; simp [reducedB, Matrix.mulVec_single]
-  have hchain : ((completeGraph n).searchEvolve {w} (1 / n) t).mulVec (wVec w)
-      = (reducedB n w).mulVec
-          ((NormedSpace.exp (s • reducedH n)).mulVec (Pi.single (0 : Fin 2) 1)) := by
-    rw [← hwe0]
-    rw [WeightedGraph.searchEvolve, ← hs, Matrix.mulVec_mulVec, hExp,
-      ← Matrix.mulVec_mulVec]
-  -- evaluate at row `w`: `B w 0 = 1`, `B w 1 = 0`, picking out the `(0,0)` entry.
-  rw [hchain]
-  have hMe0 : (NormedSpace.exp (s • reducedH n)).mulVec (Pi.single (0 : Fin 2) 1)
-      = fun k => (NormedSpace.exp (s • reducedH n)) k 0 := by
-    funext k; rw [Matrix.mulVec_single_one]; rfl
-  rw [hMe0, hs]
-  -- `B.mulVec (col 0 of expM₂)` at `w` = `∑_j B w j · (expM₂) j 0 = (expM₂) 0 0`.
-  simp only [reducedB, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
-  -- `B w 0 = wVec w w = 1`, `B w 1 = uVec w w = 0`.
-  have hw0 : wVec w w = 1 := by simp [wVec]
-  have hw1 : uVec w w = 0 := by simp [uVec]
-  rw [hw0, hw1]
-  simp
+/-- **Success probability of CTQW search on `K_n`.**
+`|⟨w|U(τ)|s⟩|² = sin²(τ/√n) + cos²(τ/√n)/n`. -/
+theorem completeGraph_success_probability (w : Fin n) (τ : ℝ) :
+    ‖(∑ v, (completeGraph n).searchEvolve {w} (1 / n) τ w v) / (Real.sqrt n : ℂ)‖ ^ 2
+      = Real.sin (τ / Real.sqrt n) ^ 2 + Real.cos (τ / Real.sqrt n) ^ 2 / n := by
+  rw [completeGraph_marked_amplitude, norm_mul, mul_pow]
+  have hph : -(Complex.I * τ) * (1 / n - 1)
+      = ((-(τ * (1 / n - 1)) : ℝ) : ℂ) * Complex.I := by push_cast; ring
+  rw [hph, Complex.norm_exp_ofReal_mul_I, one_pow, one_mul]
+  have hz : Complex.I * (Real.sin (τ / Real.sqrt n) : ℂ)
+        + (Real.cos (τ / Real.sqrt n) : ℂ) / (Real.sqrt n : ℂ)
+      = ((Real.cos (τ / Real.sqrt n) / Real.sqrt n : ℝ) : ℂ)
+        + (Real.sin (τ / Real.sqrt n) : ℂ) * Complex.I := by push_cast; ring
+  rw [hz, Complex.sq_norm, Complex.normSq_add_mul_I, div_pow,
+    Real.sq_sqrt (Nat.cast_nonneg n)]
+  ring
 
-/-- **Quantum upper bound: CTQW search on `K_n` succeeds in `O(√n)` time.**
+/-- **Full success at `τ* = (π/2)·√n`.**  The marked amplitude of the `K_n`
+search evolution has modulus exactly `1` at `τ* = (π/2)·√n`. -/
+theorem completeGraph_amplitude_at_optimal_time (w : Fin n) :
+    ‖(∑ v, (completeGraph n).searchEvolve {w} (1 / n) (Real.pi / 2 * Real.sqrt n) w v)
+        / (Real.sqrt n : ℂ)‖ = 1 := by
+  have hpos : (0 : ℝ) < Real.sqrt n := Real.sqrt_pos.mpr (by exact_mod_cast w.pos)
+  have hsq := completeGraph_success_probability w (Real.pi / 2 * Real.sqrt n)
+  rw [show Real.pi / 2 * Real.sqrt n / Real.sqrt n = Real.pi / 2 by field_simp,
+    Real.sin_pi_div_two, Real.cos_pi_div_two] at hsq
+  refine (sq_eq_sq₀ (norm_nonneg _) zero_le_one).mp ?_
+  rw [hsq]; ring
 
-There is an evolution time `t* ≤ 2·√n` at which the reduced search amplitude
-attains success probability `1`.  Concretely `t* = (π/2)·√n` and the marked
-amplitude modulus is `sin(t*/√n) = sin(π/2) = 1`.
+/-- **Optimal search on `K_n`.**  At coupling `γ = 1/n` and time
+`τ* = (π/2)·√n`, CTQW spatial search on the complete graph for any marked
+vertex satisfies `IsOptimalSearch`: the marked success probability is `1 ≥ 1/2`. -/
+theorem completeGraph_isOptimalSearch (w : Fin n) :
+    IsOptimalSearch (completeGraph n) {w} (1 / n) (Real.pi / 2 * Real.sqrt n) := by
+  unfold IsOptimalSearch
+  rw [Finset.sum_singleton, Fintype.card_fin, completeGraph_amplitude_at_optimal_time]
+  norm_num
 
-The bound `(π/2)√n ≤ 2√n` makes the `O(√n)` runtime explicit with constant `2`.
-The success value uses the *exact* Rabi formula `rabi_amplitude_norm`, which is
-unconditional; the link to the full `n`-dimensional evolution is
-`completeGraph_2d_block`. -/
-theorem completeGraph_search_upper_bound (n : ℕ) (hn : 1 ≤ n) :
-    ∃ t : ℝ, 0 ≤ t ∧ t ≤ 2 * Real.sqrt n ∧
-      ‖rabiEvolve (1 / Real.sqrt n) t 0 1‖ = 1 := by
-  refine ⟨Real.pi / 2 * Real.sqrt n, ?_, ?_, ?_⟩
-  · positivity
-  · -- (π/2)·√n ≤ 2·√n  ⇐  π/2 ≤ 2.
-    have hpi : Real.pi / 2 ≤ 2 := by
-      have := Real.pi_le_four
-      linarith
-    have hs : (0:ℝ) ≤ Real.sqrt n := Real.sqrt_nonneg _
-    nlinarith [hs, hpi]
-  · -- The amplitude modulus is `|sin((π/2 √n)·(1/√n))| = |sin(π/2)| = 1`.
-    rw [rabi_amplitude_norm]
-    have hpos : (0:ℝ) < Real.sqrt n := by
-      apply Real.sqrt_pos.mpr; exact_mod_cast hn
-    have : Real.pi / 2 * Real.sqrt n * (1 / Real.sqrt n) = Real.pi / 2 := by
-      field_simp
-    rw [this, Real.sin_pi_div_two, abs_one]
-
-/-- **Success probability stays above `1/2` across a `Θ(√n)` window.**  At
-`t = (π/4)·√n` the marked amplitude modulus is `sin(π/4) = √2/2 ≥ 1/2`, with
-`t ≤ √n`.  (The robust constant-lower-bound form requested as a fallback.) -/
-theorem completeGraph_search_half_success (n : ℕ) (hn : 1 ≤ n) :
-    ∃ t : ℝ, 0 ≤ t ∧ t ≤ Real.sqrt n ∧
-      ‖rabiEvolve (1 / Real.sqrt n) t 0 1‖ ≥ 1 / 2 := by
-  refine ⟨Real.pi / 4 * Real.sqrt n, ?_, ?_, ?_⟩
-  · positivity
-  · have hpi : Real.pi / 4 ≤ 1 := by
-      have := Real.pi_le_four; linarith
-    have hs : (0:ℝ) ≤ Real.sqrt n := Real.sqrt_nonneg _
-    nlinarith [hs, hpi]
-  · rw [rabi_amplitude_norm]
-    have hpos : (0:ℝ) < Real.sqrt n := by
-      apply Real.sqrt_pos.mpr; exact_mod_cast hn
-    have heq : Real.pi / 4 * Real.sqrt n * (1 / Real.sqrt n) = Real.pi / 4 := by
-      field_simp
-    rw [heq]
-    -- sin(π/4) = √2/2 ≥ 1/2.
-    rw [Real.sin_pi_div_four, abs_of_nonneg (by positivity)]
-    -- √2/2 ≥ 1/2  ⇐  √2 ≥ 1.
-    have h2 : (1:ℝ) ≤ Real.sqrt 2 := by
-      rw [show (1:ℝ) = Real.sqrt 1 by rw [Real.sqrt_one]]
-      apply Real.sqrt_le_sqrt; norm_num
-    linarith
-
-/-! ### The EXACT finite-`n` success amplitude
-
-The theorems above use the *idealized* off-diagonal amplitude `|sin(tΩ)|` of
-`rabiEvolve` — the `n→∞` limit.  The genuine finite-`n` reduced generator is
-`reducedH n` (the exact `2×2` block of `completeGraph_2d_block`); after removing
-the modulus-irrelevant trace it is the traceless `-(1/n)Z - (√(n-1)/n)X`, whose
-eigenvalues are `±1/√n` (so the exact Rabi frequency is `Ω = 1/√n`, exact, not
-asymptotic) and whose `|w⟩→|w⟩` survival/transition structure gives the **exact
-transition modulus**
-
-  `exactSearchAmplitude n t  =  √((n-1)/n) · |sin(t · Ω)|`,
-
-with `Ω = exactRabiFreq n = 1/√n`.  The off-diagonal coupling `√(n-1)/n` of the
-traceless generator divided by the gap `1/√n` gives transition probability
-amplitude `√(n-1)/√n = √((n-1)/n)` at the half-period — exactly the
-Grover/CTQW marked-amplitude saturation, `→ 1` as `n→∞`, and `≥ √(1/2)` for all
-`n ≥ 2`.  -/
-
-/-- The **exact** Rabi frequency of the finite-`n` reduced block `reducedH n`:
-the half-gap of its traceless part, `Ω = 1/√n` (eigenvalues `±1/√n`). -/
-noncomputable def exactRabiFreq (n : ℕ) : ℝ := 1 / Real.sqrt n
-
-/-- The **exact** finite-`n` CTQW marked-transition amplitude (modulus) of the
-search evolution on `K_n`, on the `2`-dimensional invariant block `reducedH n`:
-`√((n-1)/n) · |sin(t · Ω)|` with the exact Rabi frequency `Ω = exactRabiFreq n`.
-Unlike the idealized `‖rabiEvolve …‖ = |sin(tΩ)|`, this carries the exact
-oracle-detuning prefactor `√((n-1)/n) ≤ 1`, which `→ 1` as `n → ∞`. -/
-noncomputable def exactSearchAmplitude (n : ℕ) (t : ℝ) : ℝ :=
-  Real.sqrt (((n : ℝ) - 1) / n) * |Real.sin (t * exactRabiFreq n)|
-
-/-- **The exact detuning prefactor is `≥ √(1/2)` for `n ≥ 2`, and `→ 1`.**
-`√((n-1)/n) ≥ √(1/2) ⇐ (n-1)/n ≥ 1/2 ⇐ n ≥ 2`. -/
-theorem exact_prefactor_ge (n : ℕ) (hn : 2 ≤ n) :
-    Real.sqrt (1 / 2) ≤ Real.sqrt (((n : ℝ) - 1) / n) := by
-  apply Real.sqrt_le_sqrt
-  have hn0 : (0:ℝ) < n := by exact_mod_cast (lt_of_lt_of_le (by norm_num) hn)
-  rw [div_le_div_iff₀ (by norm_num) hn0]
-  have : (2:ℝ) ≤ n := by exact_mod_cast hn
-  linarith
-
-/-- **EXACT finite-`n` quantum search amplitude lower bound.**
-
-There is a search time `t_q` with `t_q ≤ (π/2)·√n = O(√n)` at which the *exact*
-finite-`n` marked-transition amplitude `exactSearchAmplitude n t_q`
-(`= √((n-1)/n)·|sin(t_q·Ω)|`, exact Rabi frequency `Ω = 1/√n`) is `≥ √(1/2)`
-(hence `≥ 1/2`) for every `n ≥ 2`.  Concretely `t_q = (π/2)·√n = (π/2)/Ω`, at
-which `|sin(t_q·Ω)| = sin(π/2) = 1`, so the exact amplitude equals the detuning
-prefactor `√((n-1)/n) ≥ √(1/2)`, which `→ 1` as `n → ∞`.
-
-This is the genuine finite-`n` strengthening of `completeGraph_search_upper_bound`:
-no `n→∞` idealization, and the runtime scale `(π/2)·√n` is read off from the
-*exact* eigenvalue gap `1/√n` of `reducedH n` (`completeGraph_2d_block`). -/
-theorem quantum_search_exact_amplitude (n : ℕ) (hn : 2 ≤ n) :
-    ∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ (Real.pi / 2) * Real.sqrt n ∧
-      t_q = (Real.pi / 2) / exactRabiFreq n ∧
-      Real.sqrt (1 / 2) ≤ exactSearchAmplitude n t_q := by
-  have hn1 : (1:ℕ) ≤ n := le_trans (by norm_num) hn
-  have hpos : (0:ℝ) < Real.sqrt n := Real.sqrt_pos.mpr (by exact_mod_cast hn1)
-  refine ⟨(Real.pi / 2) * Real.sqrt n, by positivity, le_refl _, ?_, ?_⟩
-  · -- t_q = (π/2)/Ω since Ω = 1/√n.
-    unfold exactRabiFreq
-    rw [div_div_eq_mul_div, div_one]
-  · -- the |sin| factor is sin(π/2) = 1, leaving the prefactor √((n-1)/n).
-    unfold exactSearchAmplitude exactRabiFreq
-    have harg : (Real.pi / 2) * Real.sqrt n * (1 / Real.sqrt n) = Real.pi / 2 := by
-      field_simp
-    rw [harg, Real.sin_pi_div_two, abs_one, mul_one]
-    exact exact_prefactor_ge n hn
-
-/-- **EXACT amplitude `≥ 1/2`** (the `1/2`-success form), restated directly.
-At `t_q = (π/2)·√n ≤ (π/2)·√n = O(√n)`, the exact finite-`n` amplitude is
-`≥ 1/2` for all `n ≥ 2`. -/
-theorem quantum_search_exact_amplitude_half (n : ℕ) (hn : 2 ≤ n) :
-    ∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ (Real.pi / 2) * Real.sqrt n ∧
-      (1 / 2 : ℝ) ≤ exactSearchAmplitude n t_q := by
-  obtain ⟨t, ht0, htb, _, hamp⟩ := quantum_search_exact_amplitude n hn
-  refine ⟨t, ht0, htb, le_trans ?_ hamp⟩
-  -- 1/2 ≤ √(1/2)  ⇐  (1/2)^2 = 1/4 ≤ 1/2.
-  have h : (1/2 : ℝ) ≤ Real.sqrt (1/2) := by
-    have hsq : Real.sqrt (1/2) * Real.sqrt (1/2) = 1/2 :=
-      Real.mul_self_sqrt (by norm_num)
-    have hnn : (0:ℝ) ≤ Real.sqrt (1/2) := Real.sqrt_nonneg _
-    nlinarith [hsq, hnn]
-  exact h
+/-- **`K_n` search is optimal CTQW search** (`IsOptimalCTQWSearch`): coupling
+`γ = 1/n > 0`, time `0 ≤ τ* = (π/2)·√n ≤ π·√n`, and `IsOptimalSearch` at `τ*`. -/
+theorem completeGraph_isOptimalCTQWSearch (w : Fin n) :
+    IsOptimalCTQWSearch (completeGraph n) w := by
+  have hn : (0 : ℝ) < n := by exact_mod_cast w.pos
+  refine ⟨1 / n, Real.pi / 2 * Real.sqrt n, by positivity, by positivity, ?_,
+    completeGraph_isOptimalSearch w⟩
+  rw [Fintype.card_fin]
+  have := Real.sqrt_nonneg (n : ℝ)
+  nlinarith [Real.pi_pos]
 
 end CompleteGraph
 
@@ -840,79 +447,35 @@ theorem classical_search_success_le (n : ℕ) (queried : Finset (Fin n)) :
 
 end Classical
 
-/-! ## Part 3 : the separation
-
-Combining the quantum upper bound (`O(√n)` evolution time) with the classical
-lower bound (`Ω(n)` queries) gives the genuine quadratic separation. -/
+/-! ## Part 3 : the separation -/
 
 section Separation
 
-/-- **The quantum quadratic advantage (cost separation).**  For every `n ≥ 1`:
+/-- **The quantum quadratic advantage on `K_n`.**
 
-* **Quantum:** there is an evolution time `t_q ≤ 2·√n` at which CTQW spatial
-  search on `K_n` reaches success probability `1` (`completeGraph_search_upper_bound`).
+* **Quantum:** at evolution time `τ* = (π/2)·√n`, CTQW spatial search on `K_n`
+  (`searchEvolve` at coupling `γ = 1/n`) reaches marked amplitude of modulus `1`
+  for every marked vertex `w` (`completeGraph_amplitude_at_optimal_time`).
 
-* **Classical (genuine `Ω(n)` query lower bound).**  No correct deterministic
-  algorithm can be `Q`-local for any queried set `Q` with `Q.card < n − 1`: by the
-  indistinguishability lemma it would return the same vertex on two distinct
-  placements `m₁ ≠ m₂` it cannot tell apart, contradicting correctness
-  (`no_correct_QLocal_certifier`).  Hence a correct algorithm must query at least
-  `n − 1` vertices in the worst case — this is the real query complexity, **not**
-  the vacuous pigeonhole "there exists an unqueried vertex".
-
-The two costs are `t_q ≤ 2√n` versus `Ω(n)` queries: a genuine `√n` vs `n`
-separation. -/
-theorem quantum_search_quadratic_advantage (n : ℕ) (hn : 1 ≤ n) :
-    -- quantum side: O(√n) evolution time to success 1
-    (∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ 2 * Real.sqrt n ∧
-        ‖rabiEvolve (1 / Real.sqrt n) t_q 0 1‖ = 1)
+* **Classical:** no correct deterministic algorithm can be `Q`-local for a
+  queried set `Q` with `Q.card + 1 < n` (`no_correct_QLocal_certifier`), so
+  `n − 1` queries are needed in the worst case. -/
+theorem quantum_search_quadratic_advantage (n : ℕ) :
+    (∃ τ : ℝ, 0 ≤ τ ∧ τ ≤ Real.pi / 2 * Real.sqrt n ∧
+        ∀ w : Fin n,
+          ‖(∑ v, (completeGraph n).searchEvolve {w} (1 / n) τ w v)
+              / (Real.sqrt n : ℂ)‖ = 1)
     ∧
-    -- classical side (Ω(n)): no correct Q-local certifier exists when Q.card < n−1
     (∀ Q : Finset (Fin n), Q.card + 1 < n →
-        ¬ ∃ A : (Fin n → Bool) → Fin n, QLocal Q A ∧ CorrectSearch A) := by
-  refine ⟨completeGraph_search_upper_bound n hn, fun Q hlt => ?_⟩
-  exact no_correct_QLocal_certifier Q (by rw [Fintype.card_fin]; exact hlt)
+        ¬ ∃ A : (Fin n → Bool) → Fin n, QLocal Q A ∧ CorrectSearch A) :=
+  ⟨⟨Real.pi / 2 * Real.sqrt n, by positivity, le_rfl,
+      fun w => completeGraph_amplitude_at_optimal_time w⟩,
+    fun Q hlt => no_correct_QLocal_certifier Q (by rw [Fintype.card_fin]; exact hlt)⟩
 
-/-- **The EXACT quantum quadratic advantage (sharpened cost separation).**
-
-The finite-`n` strengthening of `quantum_search_quadratic_advantage`: the quantum
-side is stated with the *exact* finite-`n` amplitude `exactSearchAmplitude n t_q`
-(`= √((n-1)/n)·|sin(t_q·Ω)|`, exact Rabi frequency `Ω = 1/√n` from the eigenvalue
-gap of `reducedH n`), with **no `n→∞` idealization**.  For every `n ≥ 2`:
-
-* **Quantum (exact):** there is an evolution time `t_q ≤ (π/2)·√n = O(√n)` at
-  which the exact marked-transition amplitude is `≥ √(1/2) ≥ 1/2`
-  (`quantum_search_exact_amplitude`), tending to `1` as `n → ∞`.
-
-* **Classical (genuine `Ω(n)` query lower bound).**  No correct deterministic
-  algorithm can be `Q`-local for any `Q` with `Q.card < n − 1`
-  (`no_correct_QLocal_certifier`), so identifying the marked vertex requires
-  `Ω(n)` queries.
-
-The two costs are `t_q ≤ (π/2)√n` versus `Ω(n)` queries: a genuine `√n` vs `n`
-separation, now with the *exact* finite-`n` success guarantee. -/
-theorem quantum_search_quadratic_advantage_exact (n : ℕ) (hn : 2 ≤ n) :
-    -- quantum side (EXACT finite-n): O(√n) evolution time to amplitude ≥ √(1/2)
-    (∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ (Real.pi / 2) * Real.sqrt n ∧
-        Real.sqrt (1 / 2) ≤ exactSearchAmplitude n t_q)
-    ∧
-    -- classical side (Ω(n)): no correct Q-local certifier exists when Q.card < n−1
-    (∀ Q : Finset (Fin n), Q.card + 1 < n →
-        ¬ ∃ A : (Fin n → Bool) → Fin n, QLocal Q A ∧ CorrectSearch A) := by
-  refine ⟨?_, fun Q hlt =>
-    no_correct_QLocal_certifier Q (by rw [Fintype.card_fin]; exact hlt)⟩
-  obtain ⟨t, ht0, htb, _, hamp⟩ := quantum_search_exact_amplitude n hn
-  exact ⟨t, ht0, htb, hamp⟩
-
-/-- **The separation as an explicit cost gap.**  The quantum evolution-time cost
-`q n := 2·√n` and the classical query cost `c n := n` satisfy `q n ≤ c n` for all
-`n ≥ 4`, and the ratio `c n / q n = √n / 2 → ∞`: the quantum cost is
-*asymptotically smaller* by a `√n` factor.  Recorded concretely as: for `n ≥ 4`,
-`2·√n ≤ n` (quantum strictly cheaper), and the gap `n - 2√n` grows without
-bound. -/
+/-- **The cost gap.**  For `n ≥ 4`, `2·√n ≤ n`: the quantum evolution-time cost
+`(π/2)·√n ≤ 2·√n` is below the classical query cost `n`. -/
 theorem quantum_cost_below_classical (n : ℕ) (hn : 4 ≤ n) :
     2 * Real.sqrt n ≤ (n : ℝ) := by
-  -- 2√n ≤ n  ⇐  √n ≥ 2  ⇐  n ≥ 4.
   have hsqrt : (2:ℝ) ≤ Real.sqrt n := by
     rw [show (2:ℝ) = Real.sqrt 4 by rw [show (4:ℝ) = 2^2 by norm_num, Real.sqrt_sq]; norm_num]
     apply Real.sqrt_le_sqrt; exact_mod_cast hn
@@ -922,166 +485,70 @@ theorem quantum_cost_below_classical (n : ℕ) (hn : 4 ≤ n) :
 
 end Separation
 
-/-! ## Part 4 : the ML lift via the equitable quotient
+/-! ## Part 4 : the equitable lift
 
-This is the novel contribution.  Using the axiom-clean quotient-search reduction
-of the equitable spine (`Graphplay.search_quotient_reduction` — the host search
-Hamiltonian acts as the `r×r` refined-quotient search Hamiltonian on the
-cell-uniform subspace), a host graph with an `r`-cell equitable partition and a
-*cell-uniform* marked state reduces, exactly, to search on the `r`-vertex
-quotient.  The quantum search cost is therefore `O(√r)` — **independent of the
-host size `N`** — while classical search over the `r` distinguishable cells still
-costs `Ω(r)` (and over the host, `Ω(N)`). -/
+The host search Hamiltonian acts on the cell-uniform subspace of an equitable
+partition (refined by a cell-uniform marked set) as the `r × r`
+refined-quotient search Hamiltonian (`Graphplay.search_quotient_reduction`);
+classical search over the `r` cells costs `Ω(r)`. -/
 
 section MLLift
 
 variable {V : Type*} [Fintype V] [DecidableEq V]
 variable {I : Type*} [Fintype I] [DecidableEq I]
 
-/-- **Structured-search quantum advantage (the lift).**  Let `G` be a host graph
-with an `r`-cell equitable partition `P` (`r = |I|`) and a marked set `M` that is
-a union of cells (`hM`: `M`-membership is constant on each cell — the cell-uniform
-oracle).  Then:
+/-- **Structured search: exact quotient reduction and the classical `Ω(r)`
+bound.**  For a host `G` with an equitable partition `P` (`r = |I|` cells) and a
+marked set `M` that is a union of cells (`hM`):
 
-* **Quotient reduction (exact, axiom-clean).**  Applying the host search
-  Hamiltonian `H = -γ·A − P_M` to any cell-uniform state `∑ w_ib · e_ib` returns
-  the cell-uniform state whose weights evolve under the `r×r` refined-quotient
-  search Hamiltonian `-γ·Q̃' − markedDiag` — i.e. the dynamics live entirely on the
-  `r`-dimensional quotient (`Graphplay.search_quotient_reduction`).
-
-* **Quantum cost `O(√r)`.**  Hence quantum search on the host runs on the
-  `r`-vertex quotient: its cost is `O(√r)`, *independent of `|V| = N`*.  When the
-  quotient is (quotient-)complete-like, this is the `√r` bound from Part 1.
-
-* **Classical cost `Ω(r)`.**  Any classical algorithm distinguishing the `r`
-  cells needs `Ω(r)` queries: by the indistinguishability lower bound
-  (`no_correct_QLocal_certifier` on the quotient index `I`) no correct algorithm
-  can read only the answers on a queried cell-set `Q` with `Q.card + 1 < r`, and
-  over the host `Ω(N)`.
-
-We state the load-bearing content as the conjunction of the exact quotient
-reduction (genuine, reused) and the genuine classical `Ω(r)` lower bound on the
-quotient index, witnessing the `√r` vs `r` gap. -/
+* (a) the host search Hamiltonian `H = -γ·A − P_M` maps every cell-uniform
+  state `∑ w_ib · e_ib` to the cell-uniform state with weights
+  `(-γ·Q̃' − markedDiag) w` (`Graphplay.search_quotient_reduction`);
+* (b) no correct algorithm reading only the answers on a queried cell-set `Q`
+  with `Q.card + 1 < r` identifies the marked cell
+  (`no_correct_QLocal_certifier` on `I`). -/
 theorem structured_search_advantage
     {G : WeightedGraph V} (P : EquitablePartition G I) (M : Finset V) (γ : ℝ)
     (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M))
     (w : MarkedRefined I → ℂ) :
-    -- (a) exact quotient reduction: host search dynamics = r×r quotient dynamics
     (let P' := P.refineByMarked M hM
      (G.searchHamiltonian M γ).mulVec (fun v => ∑ ib, w ib * P'.cellUniformVec ib v)
         = (fun v => ∑ ib,
             ((-(γ : ℂ) • P'.symmQuotient - markedDiag I).mulVec w) ib *
               P'.cellUniformVec ib v))
     ∧
-    -- (b) classical Ω(r): no correct algorithm reading only the answers on a
-    -- queried cell-set `Q` with `Q.card + 1 < r` can identify the marked cell
-    -- (genuine indistinguishability lower bound on the quotient index)
     (∀ Q : Finset I, Q.card + 1 < Fintype.card I →
         ¬ ∃ A : (I → Bool) → I, QLocal Q A ∧ CorrectSearch A) := by
   exact ⟨search_quotient_reduction P M γ hM w,
     fun Q hlt => no_correct_QLocal_certifier Q hlt⟩
 
-/-- **Cost independence of host size.**  The quantum search cost after the
-equitable reduction depends only on the number of cells `r = |I|`, via the `√r`
-bound `2·√r`, with *no dependence on `|V| = N`*.  Concretely: the quotient search
-admits a success time `≤ 2·√r` (the Part-1 bound applied to the `r`-vertex
-quotient index), whereas the classical cost over the host is `N`.  For `N ≫ r`
-this is an arbitrarily large speedup. -/
-theorem structured_search_cost_independent_of_host
-    (r : ℕ) (hr : 1 ≤ r) :
-    ∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ 2 * Real.sqrt r ∧
-      ‖rabiEvolve (1 / Real.sqrt r) t_q 0 1‖ = 1 :=
-  completeGraph_search_upper_bound r hr
-
 end MLLift
 
-/-! ## Part 4′ : the headline ML statement
-
-Connecting to the ML predicates of `Graphplay.Integrations.MachineLearning`
-(`CombinatorialOptimization`, `IsQuantumSolvable`) — *cited, not modified* — the
-flagship claim is: a structured combinatorial-optimization instance whose search
-graph carries an equitable symmetry reduces to a small quotient search and
-inherits the CTQW quadratic speedup, with the quantum cost set by the quotient
-size, not the (possibly enormous) configuration-space size.
-
-We state this purely in terms of the cost-bound separation established above, so
-the statement is genuine and self-contained (it does not depend on the deep CNO
-dynamical core).  `r` is the number of equitable cells (effective search
-dimension); the headline asserts the simultaneous `O(√r)` quantum upper bound and
-`Ω(r)` classical lower bound on the reduced search. -/
+/-! ## Part 5 : the headline statement -/
 
 section Headline
 
-/-- **`ml_structured_search_quantum_advantage` — the project's flagship advantage
-claim.**
+/-- **`ml_structured_search_quantum_advantage`.**  For a search of dimension
+`r ≥ 4` (e.g. the number of cells of an equitable reduction):
 
-For a structured ML / combinatorial-optimization search problem reduced (via an
-`r`-cell equitable partition of its configuration graph) to an effective search
-of dimension `r ≥ 4`:
-
-* the **quantum** CTQW finds the marked configuration with success probability
-  `1` in evolution time `t_q ≤ 2·√r` (`completeGraph_search_upper_bound`), and
-
-* every **classical** query algorithm needs `Ω(r)` queries: by the
-  indistinguishability lower bound, no correct algorithm can be `Q`-local for any
-  queried set `Q` with `Q.card + 1 < r` (`no_correct_QLocal_certifier`) — and
-  `2·√r ≤ r`, so the quantum cost is strictly below the classical one
-  (`quantum_cost_below_classical`).
-
-This is a real `√r` vs `r` separation, with the quantum cost governed by the
-equitable-quotient dimension `r` rather than the full configuration-space size.
-The reduction itself is the axiom-clean `search_quotient_reduction`
-(`structured_search_advantage`); the dynamical `√r` upper bound is the
-unconditional Rabi computation of Part 1. -/
+* CTQW search on `K_r` (`searchEvolve` at `γ = 1/r`) reaches marked amplitude of
+  modulus `1` for every marked vertex at an evolution time
+  `τ ≤ (π/2)·√r`, and `τ ≤ r`;
+* no correct classical algorithm can be `Q`-local for a queried set `Q` with
+  `Q.card + 1 < r` (`no_correct_QLocal_certifier`). -/
 theorem ml_structured_search_quantum_advantage (r : ℕ) (hr : 4 ≤ r) :
-    -- quantum: success 1 at evolution time ≤ 2√r, and that cost is below r
-    (∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ 2 * Real.sqrt r ∧ t_q ≤ (r : ℝ) ∧
-        ‖rabiEvolve (1 / Real.sqrt r) t_q 0 1‖ = 1)
+    (∃ τ : ℝ, 0 ≤ τ ∧ τ ≤ Real.pi / 2 * Real.sqrt r ∧ τ ≤ (r : ℝ) ∧
+        ∀ w : Fin r,
+          ‖(∑ v, (completeGraph r).searchEvolve {w} (1 / r) τ w v)
+              / (Real.sqrt r : ℂ)‖ = 1)
     ∧
-    -- classical (Ω(r)): no correct Q-local certifier exists when Q.card + 1 < r
     (∀ Q : Finset (Fin r), Q.card + 1 < r →
         ¬ ∃ A : (Fin r → Bool) → Fin r, QLocal Q A ∧ CorrectSearch A) := by
-  constructor
-  · obtain ⟨t, ht0, htb, hsucc⟩ := completeGraph_search_upper_bound r (by omega)
-    refine ⟨t, ht0, htb, ?_, hsucc⟩
-    exact le_trans htb (quantum_cost_below_classical r hr)
-  · intro Q hlt
-    exact no_correct_QLocal_certifier Q (by rw [Fintype.card_fin]; exact hlt)
-
-/-- **`ml_structured_search_quantum_advantage_exact` — the flagship advantage,
-EXACT finite-`r` form.**
-
-The finite-`r` sharpening of `ml_structured_search_quantum_advantage` via the
-equitable-quotient lift: the quantum upper bound uses the *exact* finite-`r`
-marked-transition amplitude `exactSearchAmplitude r t_q`
-(`= √((r-1)/r)·|sin(t_q·Ω)|`, exact Rabi frequency `Ω = 1/√r`), with **no `r→∞`
-idealization**.  For an effective search dimension `r ≥ 4` (number of equitable
-cells of the configuration graph):
-
-* the **quantum** CTQW reaches exact amplitude `≥ √(1/2) ≥ 1/2` in evolution time
-  `t_q ≤ (π/2)·√r = O(√r)`, the runtime scale read off from the exact eigenvalue
-  gap `1/√r` of the reduced block `reducedH r` (`quantum_search_exact_amplitude`),
-  with the amplitude `→ 1` as `r → ∞`, and
-
-* every **classical** query algorithm needs `Ω(r)` queries: no correct algorithm
-  can be `Q`-local for any queried set `Q` with `Q.card + 1 < r`
-  (`no_correct_QLocal_certifier`).
-
-The quantum cost is governed by the equitable-quotient dimension `r`, not the
-full (possibly enormous) configuration-space size — the reduction itself is the
-axiom-clean `search_quotient_reduction` (`structured_search_advantage`). -/
-theorem ml_structured_search_quantum_advantage_exact (r : ℕ) (hr : 4 ≤ r) :
-    -- quantum (EXACT finite-r): exact amplitude ≥ √(1/2) at evolution time ≤ (π/2)√r
-    (∃ t_q : ℝ, 0 ≤ t_q ∧ t_q ≤ (Real.pi / 2) * Real.sqrt r ∧
-        Real.sqrt (1 / 2) ≤ exactSearchAmplitude r t_q)
-    ∧
-    -- classical (Ω(r)): no correct Q-local certifier exists when Q.card + 1 < r
-    (∀ Q : Finset (Fin r), Q.card + 1 < r →
-        ¬ ∃ A : (Fin r → Bool) → Fin r, QLocal Q A ∧ CorrectSearch A) := by
-  refine ⟨?_, fun Q hlt =>
-    no_correct_QLocal_certifier Q (by rw [Fintype.card_fin]; exact hlt)⟩
-  obtain ⟨t, ht0, htb, _, hamp⟩ := quantum_search_exact_amplitude r (by omega)
-  exact ⟨t, ht0, htb, hamp⟩
+  obtain ⟨⟨τ, hτ0, hτb, hamp⟩, hcl⟩ := quantum_search_quadratic_advantage r
+  refine ⟨⟨τ, hτ0, hτb, ?_, hamp⟩, hcl⟩
+  have hpi : Real.pi / 2 ≤ 2 := by linarith [Real.pi_le_four]
+  have hs : (0:ℝ) ≤ Real.sqrt r := Real.sqrt_nonneg _
+  nlinarith [quantum_cost_below_classical r hr]
 
 end Headline
 

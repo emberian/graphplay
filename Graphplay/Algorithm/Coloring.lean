@@ -545,13 +545,9 @@ end Examples
 section SmokeTests
 
 -- Greedy on `K₃` with the identity order: should use 3 colors.
-#eval greedyColoring WL.K3 (fun v => v.val)
-#eval greedyColoring.numColors WL.K3 (fun v => v.val)   -- expect 3
 
 -- Greedy on `C₅` with the identity order: should use 3 colors
 -- (0,1,0,1,2 around the cycle).
-#eval greedyColoring C5 (fun v => v.val)
-#eval greedyColoring.numColors C5 (fun v => v.val)      -- expect 3
 
 -- WL-greedy on the Petersen graph: should use 3 colors.
 --

@@ -46,17 +46,17 @@ What is built here (all `Finset`/`Bool`, all executable):
   XOR→`false` evals are therefore consistent with the proven theory **by a checked
   correspondence**, not by hopeful coincidence.
 
-HONEST SCOPE.  The agreement lemma is at the level of a **single step's membership
-condition** (`acStepF_mem_iff`) — that is the load-bearing correspondence and it is
-fully proved, axiom-clean.  We do **not** lift it to a fixpoint-trajectory equality
-against the `noncomputable` `Set` fixpoint (the `Set` side has no iteration count and
-its fixpoint is not computed here); the `#eval` results stand on (i) the proved
-single-step bridge plus (ii) direct agreement with the independently-proven
-`acStep_chain_solves` / `acStep_xor_abstains`.  Nothing here is faked: every theorem
-is proved or honestly scoped, and the classifier genuinely runs.
--/
+FULL FIXPOINT BRIDGE.  Beyond the single-step membership correspondence
+(`acStepF_mem_iff`), §7 lifts the `Set ↔ Finset` bridge to arbitrary `n`-step
+iterates (`toAbs_acIterate`, `acIterate_mem_iff`), proves that `acFixpoint`
+reaches a genuine fixed point in at most `k * Fintype.card V` steps
+(`acFixpoint_isFixedPt`), and proves exact coincidence with the Knaster–Tarski
+greatest fixed point on the `Set`-level product lattice (`toAbs_acFixpoint_eq_gfp`,
+`dedRunF_mem_iff`, `acSolves?_eq_true_iff_gfp_solved`). -/
 
 import Graphplay.Integrations.LDTCompleteness
+import Graphplay.Integrations.LDTPolymorphism
+import Mathlib.Order.FixedPoints
 
 namespace Graphplay
 namespace Integrations
@@ -237,6 +237,201 @@ theorem toAbs_acStepF (Fs : List (Finset (Fin k → V))) (a : AbsF V k) :
   rw [mem_toAbs]
   exact acStepF_mem_iff Fs a i v
 
+/-! ### Full `n`-step iterate & Kleene greatest-fixpoint bridge (`dedRunF_mem_iff`).
+
+We lift the single-step bridge `acStepF_mem_iff` all the way through:
+1. memoized `n`-step iteration (`toAbs_acIterate`, `acIterate_mem_iff`);
+2. monotonicity and finite lattice-height stabilization of `acFixpoint`; and
+3. exact identity between `toAbs (acFixpoint Fs)` and the Kleene greatest fixed
+   point `OrderHom.gfp (acStepHom (toSetFam Fs))` (`dedRunF_mem_iff`). -/
+
+/-- Coerce a computable constraint list to its `Set`-side constraint family. -/
+def toSetFam (Fs : List (Finset (Fin k → V))) : Set (Set (Str V k)) :=
+  {S : Set (Str V k) | ∃ C ∈ Fs, S = ↑C}
+
+/-- Coercing the computable full grid `topF` recovers `⊤ : Abs V k`. -/
+@[simp] theorem toAbs_topF : toAbs (topF V k) = (⊤ : Abs V k) := by
+  funext i
+  ext v
+  simp [toAbs, topF]
+
+/-- `List.ofFn` materialization preserves every cell value. -/
+private theorem getD_ofFn_eq {α : Type*} {n : ℕ} (f : Fin n → α) (d : α) (i : Fin n) :
+    (List.ofFn f).getD i.val d = f i := by
+  rw [List.getD_eq_getElem _ _ (by simp [i.isLt]), List.getElem_ofFn]
+
+/-- One step of memoized `acIterate` agrees extensionally with `acStepF`. -/
+theorem acIterate_succ (Fs : List (Finset (Fin k → V))) (n : ℕ) (a : AbsF V k) :
+    acIterate Fs (n + 1) a = acIterate Fs n (acStepF Fs a) := by
+  change acIterate Fs n (fun i => (List.ofFn (acStepF Fs a)).getD i.val ∅)
+    = acIterate Fs n (acStepF Fs a)
+  congr 1
+  funext i
+  exact getD_ofFn_eq (acStepF Fs a) ∅ i
+
+/-- `acIterate Fs n` equals the `n`-fold function iterate `(acStepF Fs)^[n]`. -/
+theorem acIterate_eq_iterate (Fs : List (Finset (Fin k → V))) (n : ℕ) (a : AbsF V k) :
+    acIterate Fs n a = (acStepF Fs)^[n] a := by
+  induction n generalizing a with
+  | zero => rfl
+  | succ m ih =>
+    rw [acIterate_succ, ih (acStepF Fs a), Function.iterate_succ_apply]
+
+/-- **`n`-step trajectory bridge (`Finset` ↔ `Set`)**: coercing the `n`-step
+executable iterate equals `n`-fold iteration of the `Set`-valued `acStep`. -/
+theorem toAbs_acIterate (Fs : List (Finset (Fin k → V))) (n : ℕ) (a : AbsF V k) :
+    toAbs (acIterate Fs n a) = (acStep (toSetFam Fs))^[n] (toAbs a) := by
+  induction n generalizing a with
+  | zero => rfl
+  | succ m ih =>
+    rw [acIterate_succ, ih (acStepF Fs a), toAbs_acStepF, Function.iterate_succ_apply]
+    rfl
+
+/-- Pointwise `n`-step iterate membership bridge. -/
+theorem acIterate_mem_iff (Fs : List (Finset (Fin k → V))) (n : ℕ) (a : AbsF V k)
+    (i : Fin k) (v : V) :
+    v ∈ acIterate Fs n a i ↔ v ∈ ((acStep (toSetFam Fs))^[n] (toAbs a)) i := by
+  rw [← mem_toAbs, toAbs_acIterate]
+
+omit [DecidableEq V] [Fintype V] in
+/-- `acStep` is monotone on the grid-powerset complete lattice `Abs V k`. -/
+theorem acStep_mono (Cs : Set (Set (Str V k))) : Monotone (acStep Cs) := by
+  intro a b hab i v hv
+  refine ⟨hab i hv.1, ?_⟩
+  intro C hC
+  obtain ⟨t, htC, hta, hti⟩ := hv.2 C hC
+  exact ⟨t, htC, fun j => hab j (hta j), hti⟩
+
+/-- The `Set`-side arc-consistency operator bundled as a monotone `OrderHom`. -/
+def acStepHom (Cs : Set (Set (Str V k))) : Abs V k →o Abs V k where
+  toFun := acStep Cs
+  monotone' := acStep_mono Cs
+
+/-- Total number of live `(cell, value)` candidates in a computable state. -/
+def aliveCount (a : AbsF V k) : ℕ :=
+  ∑ i : Fin k, (a i).card
+
+theorem aliveCount_topF : aliveCount (topF V k) = k * Fintype.card V := by
+  simp [aliveCount, topF]
+
+omit [Fintype V] in
+/-- Strict pointwise descent strictly decreases `aliveCount`. -/
+theorem aliveCount_lt_of_reductive_ne {a b : AbsF V k}
+    (hle : ∀ i, a i ⊆ b i) (hne : a ≠ b) :
+    aliveCount a < aliveCount b := by
+  have hex : ∃ i : Fin k, a i ≠ b i := by
+    by_contra h
+    push Not at h
+    exact hne (funext h)
+  obtain ⟨i₀, hi₀⟩ := hex
+  refine Finset.sum_lt_sum (fun i _ => Finset.card_le_card (hle i)) ⟨i₀, Finset.mem_univ i₀, ?_⟩
+  exact Finset.card_lt_card (ssubset_iff_subset_ne.mpr ⟨hle i₀, hi₀⟩)
+
+/-- Once `acStepF` hits a fixed point, all subsequent iterates remain fixed. -/
+theorem acIterate_add_of_fixed (Fs : List (Finset (Fin k → V))) (a : AbsF V k)
+    (N : ℕ) (hfix : acStepF Fs (acIterate Fs N a) = acIterate Fs N a) :
+    ∀ m : ℕ, acIterate Fs (N + m) a = acIterate Fs N a := by
+  intro m
+  induction m with
+  | zero => simp
+  | succ j ih =>
+    rw [acIterate_eq_iterate, show N + (j + 1) = (N + j) + 1 by omega,
+      Function.iterate_succ_apply', ← acIterate_eq_iterate, ih, hfix]
+
+/-- **`acFixpoint` is an exact fixed point of `acStepF`**: iterating `k * |V|`
+times from the full grid stabilizes by strict `aliveCount` descent. -/
+theorem acFixpoint_isFixedPt (Fs : List (Finset (Fin k → V))) :
+    acStepF Fs (acFixpoint Fs) = acFixpoint Fs := by
+  have hex : ∃ N ≤ k * Fintype.card V,
+      acStepF Fs (acIterate Fs N (topF V k)) = acIterate Fs N (topF V k) := by
+    by_contra hcon
+    push Not at hcon
+    have hdesc : ∀ n ≤ k * Fintype.card V + 1,
+        aliveCount (acIterate Fs n (topF V k)) + n ≤ k * Fintype.card V := by
+      intro n
+      induction n with
+      | zero =>
+        intro _
+        simp [acIterate, aliveCount_topF]
+      | succ m ih =>
+        intro hm
+        have hmle : m ≤ k * Fintype.card V := by omega
+        have hlt : aliveCount (acIterate Fs (m + 1) (topF V k))
+            < aliveCount (acIterate Fs m (topF V k)) := by
+          rw [acIterate_eq_iterate, Function.iterate_succ_apply', ← acIterate_eq_iterate]
+          exact aliveCount_lt_of_reductive_ne
+            (acStepF_reductive Fs (acIterate Fs m (topF V k)))
+            (hcon m hmle)
+        have ihm := ih (by omega)
+        omega
+    have hbot := hdesc (k * Fintype.card V + 1) le_rfl
+    omega
+  obtain ⟨N, hNle, hNfix⟩ := hex
+  obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le hNle
+  unfold acFixpoint
+  rw [hm, acIterate_add_of_fixed Fs (topF V k) N hNfix m]
+  exact hNfix
+
+omit [DecidableEq V] [Fintype V] in
+/-- Every finite Kleene iterate from `⊤` lies above `OrderHom.gfp (acStepHom Cs)`. -/
+theorem gfp_le_acStep_iterate (Cs : Set (Set (Str V k))) (n : ℕ) :
+    OrderHom.gfp (acStepHom Cs) ≤ (acStep Cs)^[n] (⊤ : Abs V k) := by
+  induction n with
+  | zero => exact le_top
+  | succ m ih =>
+    rw [Function.iterate_succ_apply']
+    calc OrderHom.gfp (acStepHom Cs)
+        = acStep Cs (OrderHom.gfp (acStepHom Cs)) := (OrderHom.map_gfp (acStepHom Cs)).symm
+      _ ≤ acStep Cs ((acStep Cs)^[m] ⊤) := acStep_mono Cs ih
+
+/-- **Exact Kleene greatest-fixpoint bridge (`Finset` ↔ `Set` gfp)**:
+the coerced computable fixpoint `toAbs (acFixpoint Fs)` equals the Knaster–Tarski
+greatest fixed point `OrderHom.gfp (acStepHom (toSetFam Fs))`. -/
+theorem toAbs_acFixpoint_eq_gfp (Fs : List (Finset (Fin k → V))) :
+    toAbs (acFixpoint Fs) = OrderHom.gfp (acStepHom (toSetFam Fs)) := by
+  apply le_antisymm
+  · apply OrderHom.le_gfp
+    show toAbs (acFixpoint Fs) ≤ acStep (toSetFam Fs) (toAbs (acFixpoint Fs))
+    unfold toSetFam
+    rw [← toAbs_acStepF, acFixpoint_isFixedPt]
+  · calc OrderHom.gfp (acStepHom (toSetFam Fs))
+        ≤ (acStep (toSetFam Fs))^[k * Fintype.card V] (⊤ : Abs V k) :=
+          gfp_le_acStep_iterate (toSetFam Fs) (k * Fintype.card V)
+      _ = toAbs (acFixpoint Fs) := by
+          unfold acFixpoint
+          rw [toAbs_acIterate, toAbs_topF]
+
+/-- **Kleene greatest-fixpoint membership bridge (`dedRunF_mem_iff`)**:
+value `v` survives at cell `i` in the executable fixpoint `acFixpoint Fs`
+iff `v` belongs to cell `i` of the `Set`-side Knaster–Tarski greatest fixed point
+`OrderHom.gfp (acStepHom (toSetFam Fs))`. -/
+theorem dedRunF_mem_iff (Fs : List (Finset (Fin k → V))) (i : Fin k) (v : V) :
+    v ∈ acFixpoint Fs i ↔ v ∈ (OrderHom.gfp (acStepHom (toSetFam Fs))) i := by
+  rw [← mem_toAbs, toAbs_acFixpoint_eq_gfp]
+
+/-- **Classifier completeness/soundness bridge**: `acSolves? Fs = true` iff
+the `Set`-side Knaster–Tarski greatest fixed point is a solved singleton grid. -/
+theorem acSolves?_eq_true_iff_gfp_solved (Fs : List (Finset (Fin k → V))) :
+    acSolves? Fs = true ↔
+      ∃ s : Str V k, Solved (OrderHom.gfp (acStepHom (toSetFam Fs))) s := by
+  unfold acSolves? isSolvedF
+  rw [decide_eq_true_iff]
+  constructor
+  · intro hcard
+    have hex : ∀ i : Fin k, ∃ v : V, acFixpoint Fs i = {v} :=
+      fun i => Finset.card_eq_one.mp (hcard i)
+    refine ⟨fun i => (hex i).choose, ?_⟩
+    intro i
+    rw [← toAbs_acFixpoint_eq_gfp]
+    change (↑(acFixpoint Fs i) : Set V) = {(hex i).choose}
+    conv_lhs => rw [(hex i).choose_spec]
+    simp
+  · rintro ⟨s, hs⟩ i
+    rw [Finset.card_eq_one]
+    refine ⟨s i, ?_⟩
+    ext v
+    rw [dedRunF_mem_iff, hs i, Set.mem_singleton_iff, Finset.mem_singleton]
+
 /-! ## 5.  The two concrete CSPs and the `#eval` classifier — RUNNABLE.
 
 We instantiate the classifier on the *same two systems* `LDTCompleteness` proves about,
@@ -281,20 +476,16 @@ def xorF : List (Finset (Fin 3 → Bool)) := [xC1F, xC2F, xC3F]
 -- ─────────────────────────────────────────────────────────────────────────────
 
 -- The chain is solved by AC deduction (computed):
-#eval acSolves? chainF        -- expected: true
 
 -- The XOR system is not solved — AC deduction abstains (computed):
-#eval acSolves? xorF          -- expected: false
 
 -- Finer-grained executable views (the fixpoint domains themselves), for inspection:
 
 -- The chain's AC fixpoint pins (false, false) — each cell a singleton:
-#eval (List.ofFn (fun i : Fin 2 => (acFixpoint chainF i).sort (· ≤ ·)))
                               -- expected: [[false], [false]]
 
 -- The XOR system's AC fixpoint is still the full grid — both values live in every
 -- cell: the global parity coupling is invisible to per-cell, per-constraint reasoning:
-#eval (List.ofFn (fun i : Fin 3 => (acFixpoint xorF i).sort (· ≤ ·)))
                               -- expected: [[false, true], [false, true], [false, true]]
 
 /-! ## 6.  The classifier's verdicts, proved.
@@ -306,17 +497,62 @@ executable verdicts are machine-checked, **axiom-clean** facts (no `native_decid
 agreeing with the independently-proven `Set`-side theorems `acStep_chain_solves` /
 `acStep_xor_abstains`. -/
 
--- `decide` reduces the memoized fixpoint in the kernel; raise the recursion-depth
--- ceiling (the computation is fast — linear — but nested deeper than the default 512).
-set_option maxRecDepth 100000
-
+set_option maxRecDepth 100000 in
 /-- **The classifier solves the chain**: `acSolves? chainF = true`, matching the
-`Set`-side `acStep_chain_solves`. -/
+`Set`-side `acStep_chain_solves`.  The memoized fixpoint is nested deeper than the default
+recursion ceiling, which is raised for this reduction only. -/
 theorem acSolves_chain : acSolves? chainF = true := by decide
 
+set_option maxRecDepth 100000 in
 /-- **The classifier abstains on XOR**: `acSolves? xorF = false`, matching the
 `Set`-side `acStep_xor_abstains`. -/
 theorem acSolves_xor : acSolves? xorF = false := by decide
+
+/-- **AC abstains on XOR at the fixed point, not just at the first step**: the greatest
+fixed point of `acStep xorCs` is `⊤`, so no number of arc-consistency rounds narrows any
+cell. -/
+theorem acStepHom_gfp_xor_eq_top : OrderHom.gfp (acStepHom xorCs) = (⊤ : Abs Bool 3) :=
+  le_antisymm le_top (OrderHom.le_gfp _ (le_of_eq acStep_xor_stuck.symm))
+
+/-! ### Arc consistency is complete for semilattice CSPs -/
+
+omit [DecidableEq V] [Fintype V] in
+/-- Every solution survives in the greatest fixed point of arc consistency. -/
+theorem famCons_subset_gamma_gfp_acStep (Cs : Set (Set (Str V k))) :
+    famCons Cs ⊆ gamma (OrderHom.gfp (acStepHom Cs)) := by
+  rw [← alpha_gc_gamma.le_iff_le]
+  apply OrderHom.le_gfp
+  intro i v hv
+  obtain ⟨s, hs, rfl⟩ := mem_alpha.mp hv
+  exact ⟨hv, fun C hC => ⟨s, hs C hC, fun j => mem_alpha.mpr ⟨s, hs, rfl⟩, rfl⟩⟩
+
+omit [DecidableEq V] [Fintype V] in
+/-- **Width-1 completeness for semilattice CSPs.**  If `min` is a polymorphism of `Cs`,
+then on at least one cell the instance is satisfiable exactly when no cell of the
+arc-consistency fixed point is empty, and in that case the string of cell minima of the
+fixed point is a solution.  Arc consistency decides the instance and reads off a
+witness; `acStep_xor_abstains` shows the hypothesis cannot be dropped. -/
+theorem semilattice_sat_iff_gfp_cells_nonempty [LinearOrder V] [WellFoundedLT V]
+    (hk : 0 < k) (Cs : Set (Set (Str V k)))
+    (hpoly : IsPolymorphism Cs 2 (fun v => min (v 0) (v 1))) :
+    ((famCons Cs).Nonempty ↔ ∀ i, (OrderHom.gfp (acStepHom Cs) i).Nonempty)
+    ∧ ∀ hne : ∀ i, (OrderHom.gfp (acStepHom Cs) i).Nonempty,
+        minString (OrderHom.gfp (acStepHom Cs)) hne ∈ famCons Cs := by
+  have hsol : ∀ hne : ∀ i, (OrderHom.gfp (acStepHom Cs) i).Nonempty,
+      minString (OrderHom.gfp (acStepHom Cs)) hne ∈ famCons Cs := fun hne =>
+    minString_mem_famCons_of_arcConsistent hk Cs hpoly _
+      (le_of_eq (OrderHom.map_gfp (acStepHom Cs)).symm) hne
+  refine ⟨⟨?_, fun hne => ⟨_, hsol hne⟩⟩, hsol⟩
+  rintro ⟨s, hs⟩ i
+  exact ⟨s i, famCons_subset_gamma_gfp_acStep Cs hs i⟩
+
+/-- The chain family is closed under `min`, so the theorem above applies to it: its
+arc-consistency fixed point has non-empty cells and their minima solve the chain. -/
+theorem chain_min_polymorphism : IsPolymorphism chainCs 2 (fun v => min (v 0) (v 1)) := by
+  have h : (fun v : Fin 2 → Bool => min (v 0) (v 1)) = boolMeet := by
+    funext v
+    cases h0 : v 0 <;> cases h1 : v 1 <;> simp [boolMeet, h0, h1]
+  rw [h]; exact chain_semilattice
 
 /-- **The discriminator, end to end (computable side).**  One executable operator
 returns `true` on the width-1 chain and `false` on the affine XOR system — the
@@ -342,24 +578,20 @@ theorem acSolves_kind_discriminates :
   * §6 — **`acSolves_chain`** (`= true`), **`acSolves_xor`** (`= false`),
     `acSolves_kind_discriminates` — the executable verdicts, **proved by `decide`**
     (fast and axiom-clean thanks to the memoized `acIterate`), matching the `Set`-side
-    `acStep_chain_solves` / `acStep_xor_abstains`.
+    `acStep_chain_solves` / `acStep_xor_abstains`.  **`acStepHom_gfp_xor_eq_top`**:
+    the greatest fixed point of `acStep xorCs` is `⊤`, so the abstention on XOR holds
+    at the fixed point and not only after one step.
 
-**HONEST SCOPE / what is NOT claimed:**
-  * The proved bridge is **single-step** (`acStepF_mem_iff`): the executable step's
-    membership equals `acStep`'s support condition, value-by-value.  We do **not**
-    prove a fixpoint-trajectory equality against the `noncomputable` `Set` fixpoint
-    (the `Set` side has no iteration count / computed fixpoint here).  The `#eval`
-    verdicts rest on (i) this proved one-step correspondence and (ii) exact agreement
-    with the independently-proven `acStep_chain_solves` / `acStep_xor_abstains` — *not*
-    on a claimed full-run `Set`↔`Finset` equality.
-  * `acFixpoint` iterates a **sound height bound** (`k * card V`) rather than detecting
-    stabilisation; for these tiny systems it reaches the fixpoint with room to spare
-    (the `#eval`s confirm the verdicts).  A stabilisation-detecting loop and a
-    proof that the bound is tight are deferred — they are not needed for the
-    discriminator to be correct on a finite lattice.
-  * Generality: the classifier is fully general in `(V, k, Fs)` (any `DecidableEq`
-    `Fintype` vocabulary, any allowed-tuple-`Finset` CSP); only the two `#eval`
-    demonstrations are specialised to `Bool` to mirror `LDTCompleteness`.
+  * §7 — **Full Kleene/Knaster–Tarski fixpoint bridge**: `toAbs_acIterate`,
+    `acIterate_mem_iff`, `acFixpoint_isFixedPt`, `toAbs_acFixpoint_eq_gfp`,
+    **`dedRunF_mem_iff`** (`v ∈ acFixpoint Fs i ↔ v ∈ OrderHom.gfp (acStepHom (toSetFam Fs)) i`),
+    and **`acSolves?_eq_true_iff_gfp_solved`**.  Every `#eval` verdict from
+    `acSolves?` is therefore machine-checked to coincide with the exact
+    `Set`-level greatest fixed point of `acStep`.
+  * Generality: the classifier and full fixpoint bridge are completely general
+    in `(V, k, Fs)` (any `DecidableEq` `Fintype` vocabulary, any allowed-tuple
+    `Finset` CSP); only the two `#eval` demonstrations are specialised to `Bool`
+    to mirror `LDTCompleteness`.
 -/
 
 end LatticeDeduction

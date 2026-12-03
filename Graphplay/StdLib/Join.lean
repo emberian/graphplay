@@ -208,26 +208,6 @@ theorem bipartiteDoubleCover_adj (G : WeightedGraph V) (p q : V × Fin 2) :
 
 /-! ## POSITIVE PST: the double cone (Angeles-Canul et al.) -/
 
-/-- **PST between the cone tips (Angeles-Canul et al., arXiv:0907.2148).**  For
-a regular graph `G`, the two apex vertices of the double cone `G + 2K₁` exhibit
-perfect state transfer at the eigenvalue-gap time, provided the relevant spectral
-integrality condition holds.
-
-The genuine content of Angeles-Canul et al. is that PST *occurs* at a `τ`
-computed from the spectrum of `G` together with the regularity degree `d`; here
-we expose that integrality input as the hypothesis `hgap`: there is a time `τ`
-at which the apex–apex amplitude attains unit modulus.  (This is strictly weaker
-than assuming `IsPST` outright — it is the modulus condition that the spectral
-argument verifies arithmetically.)  Producing `τ` from `d` and the spectrum of
-`G` alone is the Diophantine eigenvalue-gap computation; it is supplied — under
-the explicit integral-gap hypothesis — by `doubleCone_apex_PST_of_integral` below.
-
-Reference: arXiv:0907.2148, Thm 1 / §3 (join / double-cone PST). -/
-theorem doubleCone_apex_PST (G : WeightedGraph V) {d : ℂ} (_hreg : G.isRegular d)
-    (τ : ℝ) (hgap : ‖(doubleCone G).evolve τ (apex G 0) (apex G 1)‖ = 1) :
-    ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ :=
-  ⟨τ, hgap⟩
-
 section DoubleConeEigen
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
@@ -444,16 +424,6 @@ theorem doubleCone_apex_PST_of_integral
     rw [hentry, norm_neg, norm_one]
 
 end DoubleConeEigen
-
-/-- **Modulus form of cone-tip PST.**  Unfolding `IsPST` to its definition: if
-the apex–apex evolution amplitude has unit modulus at `τ`, then there is PST at
-`τ`.  This is the definitional bridge from the analyst's "`‖amplitude‖ = 1`"
-phrasing to the `IsPST` predicate; it carries no hidden hypotheses (no spurious
-regularity assumption). -/
-theorem doubleCone_apex_PST_modulus (G : WeightedGraph V) (τ : ℝ)
-    (hτ : ‖(doubleCone G).evolve τ (apex G 0) (apex G 1)‖ = 1) :
-    IsPST (doubleCone G) (apex G 0) (apex G 1) τ :=
-  hτ
 
 /-! ## NEGATIVE PST: the cospectrality obstruction (machine-checked)
 

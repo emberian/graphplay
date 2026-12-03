@@ -508,196 +508,161 @@ theorem EquitablePartition.fr_system_lift
 
 /-! ## 2.  Tower 3: non-commutative fractional revival
 
-In the non-commutative setting we replace "vertex states" by
-**distinguished projectors** in a `QuantumGraph` (operator system) or in
-the `coherentAlgebra` of a `WeightedGraph`.  A FR between two such
-projectors `Π_u, Π_v` at time `τ` with coefficients `(α, β)` is
+In the non-commutative setting the two vertex states are replaced by a pair of
+orthonormal vectors `|u⟩, |v⟩` whose rank-one projectors `Π_u, Π_v` lie in a
+`QuantumGraph` (operator system).  FR between them at time `τ` with
+coefficients `(α, β)`, `|α|² + |β|² = 1`, is the projector identity
 
-  `U(τ) Π_u U(τ)*  =  α² Π_u + β² Π_v + (αβ̄ off-diagonal terms)`
+  `U(τ) Π_u U(τ)*  =  |ψ⟩⟨ψ|`,   `ψ = α |u⟩ + β |v⟩`,
 
-with the off-diagonal block determined by Hermiticity.
+i.e. `U(τ) Π_u U(τ)* = |α|² Π_u + |β|² Π_v + α β̄ |u⟩⟨v| + ᾱ β |v⟩⟨u|`: the
+coherent cross terms are part of the definition.  Being a projector identity it
+is insensitive to a global phase of `U(τ) |u⟩`. -/
 
-When the coherent algebra is commutative this reduces, via simultaneous
-diagonalisation, to the classical association-scheme FR theorem above.  The
-non-commutative case is new and motivates this file. -/
-
-/-- A **distinguished projector pair** in a quantum graph `S`: two
-orthogonal projectors `Πᵤ, Πᵥ` lying in `S` together with their
-orthogonality. -/
+/-- A **distinguished pair** in a quantum graph `S`: two orthonormal vectors
+whose rank-one projectors `|u⟩⟨u|`, `|v⟩⟨v|` lie in `S`. -/
 structure DistinguishedPair {n : ℕ} (S : QuantumGraph n) where
-  /-- The two projectors. -/
-  projU : Matrix (Fin n) (Fin n) ℂ
-  projV : Matrix (Fin n) (Fin n) ℂ
-  /-- Both lie in the operator system. -/
-  projU_mem : projU ∈ S
-  projV_mem : projV ∈ S
-  /-- Hermitian. -/
-  projU_herm : projU.IsHermitian
-  projV_herm : projV.IsHermitian
-  /-- Idempotent. -/
-  projU_idem : projU * projU = projU
-  projV_idem : projV * projV = projV
-  /-- Orthogonal. -/
-  ortho : projU * projV = 0
+  /-- The two state vectors. -/
+  vecU : Fin n → ℂ
+  vecV : Fin n → ℂ
+  /-- Unit norm. -/
+  vecU_norm : star vecU ⬝ᵥ vecU = 1
+  vecV_norm : star vecV ⬝ᵥ vecV = 1
+  /-- Orthogonality `⟨u|v⟩ = 0`. -/
+  ortho : star vecU ⬝ᵥ vecV = 0
+  /-- Both projectors lie in the operator system. -/
+  projU_mem : Matrix.vecMulVec vecU (star vecU) ∈ S
+  projV_mem : Matrix.vecMulVec vecV (star vecV) ∈ S
+
+namespace DistinguishedPair
+
+variable {n : ℕ} {S : QuantumGraph n}
+
+/-- The projector `Π_u = |u⟩⟨u|`. -/
+def projU (D : DistinguishedPair S) : Matrix (Fin n) (Fin n) ℂ :=
+  Matrix.vecMulVec D.vecU (star D.vecU)
+
+/-- The projector `Π_v = |v⟩⟨v|`. -/
+def projV (D : DistinguishedPair S) : Matrix (Fin n) (Fin n) ℂ :=
+  Matrix.vecMulVec D.vecV (star D.vecV)
+
+/-- Orthogonality in the other order, `⟨v|u⟩ = 0`. -/
+theorem ortho' (D : DistinguishedPair S) : star D.vecV ⬝ᵥ D.vecU = 0 := by
+  have h := congrArg star D.ortho
+  rw [star_zero] at h
+  rw [← h]
+  simp [dotProduct, star_sum, mul_comm]
+
+end DistinguishedPair
 
 /-- The continuous-time evolution of an operator-system / coherent-algebra
-**Hamiltonian** `H` lying in `S`: `U(τ) = exp(-i τ H)`.
-
-For a `QuantumGraph` we don't have a distinguished Hamiltonian, so we take
-it as data; in practice it is some element of `S.carrier` (e.g. a
-non-commutative adjacency operator). -/
+**Hamiltonian** `H`: `U(τ) = exp(-i τ H)`.  The Hamiltonian is data; in
+practice it is an element of `S` (e.g. a non-commutative adjacency operator). -/
 noncomputable def QuantumGraph.evolveOp {n : ℕ} (_S : QuantumGraph n)
     (H : Matrix (Fin n) (Fin n) ℂ) (τ : ℝ) : Matrix (Fin n) (Fin n) ℂ :=
   NormedSpace.exp (-(Complex.I * (τ : ℂ)) • H)
 
-/-- **Non-commutative fractional revival** between two projectors in a
-quantum graph.  Says: conjugating `Π_u` by the evolution lands inside the
-2-dimensional subspace spanned by `{Π_u, Π_v}` with normalised coefficients
-`(α, β)`.
+/-- For a Hermitian Hamiltonian, `U(τ)ᴴ = U(-τ)`. -/
+theorem QuantumGraph.evolveOp_conjTranspose {n : ℕ} (S : QuantumGraph n)
+    {H : Matrix (Fin n) (Fin n) ℂ} (hH : H.IsHermitian) (τ : ℝ) :
+    (S.evolveOp H τ)ᴴ = S.evolveOp H (-τ) := by
+  unfold QuantumGraph.evolveOp
+  rw [← Matrix.exp_conjTranspose]
+  congr 1
+  rw [Matrix.conjTranspose_smul, hH.eq]
+  congr 1
+  have : (starRingEnd ℂ) (-(Complex.I * (τ : ℂ))) = -(Complex.I * ((-τ : ℝ) : ℂ)) := by
+    push_cast
+    rw [map_neg, map_mul, Complex.conj_I, Complex.conj_ofReal]
+    ring
+  simp only [starRingEnd_apply] at this ⊢
+  rw [this]
 
-The defining equation (in operator language) is
-
-  `U(τ) Π_u U(τ)⁻¹ = α |U⟩⟨U| + β |V⟩⟨U| + β̄ |U⟩⟨V| + (1-α) |V⟩⟨V|`
-
-formulated as the projection of `U(τ) Π_u U(τ)⁻¹` onto the span being equal
-to itself (i.e. `U(τ) Π_u U(τ)⁻¹ - α Π_u - (1-α) Π_v` lies in the
-off-diagonal coherent block). -/
+/-- **Non-commutative fractional revival** from `|u⟩` to `|v⟩` at time `τ`:
+`|α|² + |β|² = 1` and the evolved projector `U(τ) Π_u U(-τ)` is the pure-state
+projector `|ψ⟩⟨ψ|` onto `ψ = α |u⟩ + β |v⟩`, coherent cross terms included. -/
 def IsNCFR {n : ℕ} (S : QuantumGraph n) (H : Matrix (Fin n) (Fin n) ℂ)
     (D : DistinguishedPair S) (τ : ℝ) (α β : ℂ) : Prop :=
   Complex.normSq α + Complex.normSq β = 1 ∧
-  -- `U(τ) Π_u U(τ)⁻¹` has the prescribed block structure on `{Π_u, Π_v}`
-  let U := S.evolveOp H τ
-  let Uinv := S.evolveOp H (-τ)
-  -- The block structure: `U Π_u U⁻¹` is **diagonal** in the `{Π_u, Π_v}`
-  -- frame, i.e. equal to `‖α‖² Π_u + ‖β‖² Π_v` with **no** off-diagonal
-  -- coherent block.  (Note: this is the genuine FR diagonal-block relation; an
-  -- earlier draft added a spurious `+ 0`, which made the def collapse to this
-  -- trivially — but it *is* this exact equation that distinguishes commutative
-  -- FR from the general non-commutative case, where the off-diagonal block is
-  -- nonzero and this equality FAILS.)
-  U * D.projU * Uinv = (Complex.normSq α : ℂ) • D.projU
-                      + (Complex.normSq β : ℂ) • D.projV
+  S.evolveOp H τ * D.projU * S.evolveOp H (-τ)
+    = Matrix.vecMulVec (α • D.vecU + β • D.vecV) (star (α • D.vecU + β • D.vecV))
 
-/-- **Non-commutative FR theorem (statement).**  Let `S` be the
-`coherentAlgebra` of a weighted graph `G` and `H = G.adj`.  Then NCFR
-between a distinguished projector pair `(Π_u, Π_v)` reduces, in the
-commutative case (i.e. when `coherentAlgebra G = BoseMesner` of an
-association scheme), to the Bose-Mesner FR closed form
-(`bose_mesner_fr_of_closed_form`).
+/-- **State-level FR implies NCFR.**  For Hermitian `H`, if
+`U(τ) |u⟩ = α |u⟩ + β |v⟩` with `|α|² + |β|² = 1`, then NCFR holds. -/
+theorem isNCFR_of_evolveOp_mulVec {n : ℕ} (S : QuantumGraph n)
+    {H : Matrix (Fin n) (Fin n) ℂ} (hH : H.IsHermitian) (D : DistinguishedPair S)
+    {τ : ℝ} {α β : ℂ} (hnorm : Complex.normSq α + Complex.normSq β = 1)
+    (hev : S.evolveOp H τ *ᵥ D.vecU = α • D.vecU + β • D.vecV) :
+    IsNCFR S H D τ α β := by
+  refine ⟨hnorm, ?_⟩
+  rw [← S.evolveOp_conjTranspose hH, DistinguishedPair.projU, Matrix.mul_vecMulVec,
+    Matrix.vecMulVec_mul, ← Matrix.star_mulVec, hev]
 
-Without commutativity the obstruction is precisely the non-vanishing
-commutator `[Π_u, Π_v]` in `coherentAlgebra G`.
-
-Under commutativity (`hcomm`), NCFR forces the conjugated projector
-`U Π_u U⁻¹` to **commute with `Π_v`** — the hallmark of the diagonal,
-off-diagonal-free block form, and the algebraic shadow of "landing in the
-commutative span of `{Π_u, Π_v}`". -/
-theorem ncfr_commutative_reduction
-    {n : ℕ} (S : QuantumGraph n) (H : Matrix (Fin n) (Fin n) ℂ)
-    (D : DistinguishedPair S) (τ : ℝ) (α β : ℂ)
-    -- Commutative case: the two distinguished projectors commute (the
-    -- obstruction `[Π_u, Π_v]` vanishes).
-    (hcomm : Commute D.projU D.projV) :
-    IsNCFR S H D τ α β →
-      Commute (S.evolveOp H τ * D.projU * S.evolveOp H (-τ)) D.projV := by
-  rintro ⟨_, hblock⟩
-  -- `U Π_u U⁻¹ = ‖α‖² Π_u + ‖β‖² Π_v`; this commutes with `Π_v` because
-  -- `Π_u Π_v = Π_v Π_u` (`hcomm`) and `Π_v Π_v = Π_v` (idempotent).
-  show (S.evolveOp H τ * D.projU * S.evolveOp H (-τ)) * D.projV
-      = D.projV * (S.evolveOp H τ * D.projU * S.evolveOp H (-τ))
-  rw [hblock, add_mul, mul_add, smul_mul_assoc, smul_mul_assoc,
-    mul_smul_comm, mul_smul_comm, hcomm.eq, D.projV_idem]
+/-- **Revival probabilities.**  Under NCFR the evolved projector has overlap
+`|β|²` with `Π_v` and `|α|²` with `Π_u`:
+`tr(U Π_u U⁻¹ Π_v) = |β|²` and `tr(U Π_u U⁻¹ Π_u) = |α|²`. -/
+theorem IsNCFR.trace_mul_proj {n : ℕ} {S : QuantumGraph n}
+    {H : Matrix (Fin n) (Fin n) ℂ} {D : DistinguishedPair S} {τ : ℝ} {α β : ℂ}
+    (h : IsNCFR S H D τ α β) :
+    (S.evolveOp H τ * D.projU * S.evolveOp H (-τ) * D.projV).trace
+        = (Complex.normSq β : ℂ) ∧
+      (S.evolveOp H τ * D.projU * S.evolveOp H (-τ) * D.projU).trace
+        = (Complex.normSq α : ℂ) := by
+  have h1 := D.ortho
+  have h2 := D.ortho'
+  have hu := D.vecU_norm
+  have hv := D.vecV_norm
+  have hu' : D.vecU ⬝ᵥ star D.vecU = 1 := by rw [dotProduct_comm]; exact hu
+  have hv' : D.vecV ⬝ᵥ star D.vecV = 1 := by rw [dotProduct_comm]; exact hv
+  have h1' : D.vecV ⬝ᵥ star D.vecU = 0 := by rw [dotProduct_comm]; exact h1
+  have h2' : D.vecU ⬝ᵥ star D.vecV = 0 := by rw [dotProduct_comm]; exact h2
+  rw [h.2, DistinguishedPair.projV, DistinguishedPair.projU,
+    Matrix.vecMulVec_mul_vecMulVec, Matrix.vecMulVec_mul_vecMulVec,
+    Matrix.trace_vecMulVec, Matrix.trace_vecMulVec]
+  simp only [star_add, star_smul, dotProduct_smul, smul_dotProduct,
+    add_dotProduct, h1, h2, hu, hv, hu', hv', h1', h2', smul_eq_mul, mul_zero, mul_one,
+    add_zero, zero_add, Complex.star_def]
+  exact ⟨by rw [Complex.normSq_eq_conj_mul_self], by rw [Complex.normSq_eq_conj_mul_self]⟩
 
 /-! ## 3.  Tower 4: fractional revival on graphons
 
-For a graphon `W : Ω → Ω → ℂ` on a measure space `(Ω, μ)`, "vertex states"
-are replaced by **bump states** `|A⟩ := μ(A)^{-1/2} · 1_A` for measurable
-`A ⊆ Ω` with positive finite measure.  Graphon FR is the obvious
-generalisation of the finite definition.
-
-The limit theorem we state is the graphon analogue of the classical fact
-that finite-FR families in the same scheme have a graphon-FR limit:
-sequences `(Gₙ, uₙ, vₙ, τₙ, αₙ, βₙ)` of finite FR systems converging in cut
-norm to `(W, A, B, τ, α, β)` produce a graphon-FR at the limit. -/
+For a graphon `W` on a finite measure space `(Ω, μ)`, "vertex states" are
+replaced by **bump states** `|A⟩ := μ(A)^{-1/2} · 1_A ∈ L²(μ)` for measurable
+`A ⊆ Ω` of positive finite measure, and the walk is the unitary
+`W.evolve τ = exp(-i τ W.op)` on `L²(μ)`.  Graphon FR is the finite definition
+verbatim: `W.evolve τ |A⟩ = α |A⟩ + β |B⟩`. -/
 
 /-- A **bump state** on a measure space `(Ω, μ)`: the normalised indicator
-`μ(A)^{-1/2} · 1_A` of a positive finite-measure set `A`.  Concretely it takes
-the value `1 / √(μ A)` (with `μ A` converted to a real number) on `A` and `0`
-off `A`; the normalisation makes it a unit vector in `L²(μ)`. -/
+`μ(A)^{-1/2} · 1_A ∈ L²(μ)` of a positive finite-measure set `A`. -/
 noncomputable def Graphon.bumpState {Ω : Type u} [MeasurableSpace Ω]
-    (μ : Measure Ω) (A : Set Ω) (_hA : MeasurableSet A) (_hμA : μ A ≠ 0)
-    (_hμAfin : μ A ≠ ∞) : Ω → ℂ :=
-  Set.indicator A (fun _ => ((1 : ℂ) / (Real.sqrt (μ A).toReal : ℂ)))
+    (μ : Measure Ω) (A : Set Ω) (hA : MeasurableSet A) (_hμA : μ A ≠ 0)
+    (hμAfin : μ A ≠ ∞) : Lp ℂ 2 μ :=
+  indicatorConstLp 2 hA hμAfin ((1 : ℂ) / (Real.sqrt (μ A).toReal : ℂ))
 
-/-- **Graphon fractional revival**: graphon `W` admits `(α, β)`-FR between
-bump states on `A` and `B` (disjoint, positive finite measure) at time `τ`
-if `W.evolve τ` maps `|A⟩` to `α |A⟩ + β |B⟩` in `L²(μ)`.
-
-Encoded as the requirement that the L²-inner products match the
-corresponding amplitudes. -/
-def Graphon.IsFR {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
+/-- **Graphon fractional revival**: the graphon walk `W.evolve τ` maps the bump
+state `|A⟩` to `α |A⟩ + β |B⟩` in `L²(μ)`, with `|α|² + |β|² = 1` (`A, B`
+disjoint, of positive finite measure). -/
+def Graphon.IsFR {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
     (W : Graphon Ω μ) (A B : Set Ω)
     (hA : MeasurableSet A) (hB : MeasurableSet B)
     (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞)
     (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
     (_disjoint : Disjoint A B)
-    (_τ : ℝ) (α β : ℂ) : Prop :=
-  -- Normalisation.
+    (τ : ℝ) (α β : ℂ) : Prop :=
   Complex.normSq α + Complex.normSq β = 1 ∧
-  -- The image of the bump state `|A⟩` under the graphon adjacency operator
-  -- `opFun W` resolves, in `L²(μ)`, onto the two-dimensional span of the bump
-  -- states `|A⟩, |B⟩` with amplitudes `(α, β)` — the (generator-level)
-  -- fractional-revival relation `W |A⟩ = α |A⟩ + β |B⟩`.  The amplitudes are
-  -- the genuine `L²`-inner products `⟨X | W | A⟩ = ∫ conj(|X⟩) · (W|A⟩) ∂μ`.
-  --
-  -- Interior amplitude `⟨A | W | A⟩ = α`:
-  (∫ x, (starRingEnd ℂ) (Graphon.bumpState μ A hA hAμ hAfin x)
-        * W.opFun (Graphon.bumpState μ A hA hAμ hAfin) x ∂μ) = α ∧
-  -- Off-diagonal amplitude `⟨B | W | A⟩ = β`:
-  (∫ x, (starRingEnd ℂ) (Graphon.bumpState μ B hB hBμ hBfin x)
-        * W.opFun (Graphon.bumpState μ A hA hAμ hAfin) x ∂μ) = β ∧
-  -- Annihilation: for any third bump-state `|C⟩` (positive finite measure)
-  -- with `C` disjoint from `A ∪ B`, the amplitude `⟨C | W | A⟩` vanishes.
-  ∀ (C : Set Ω) (hC : MeasurableSet C) (hCμ : μ C ≠ 0) (hCfin : μ C ≠ ∞),
-    Disjoint C (A ∪ B) →
-    (∫ x, (starRingEnd ℂ) (Graphon.bumpState μ C hC hCμ hCfin x)
-          * W.opFun (Graphon.bumpState μ A hA hAμ hAfin) x ∂μ) = 0
+  W.evolve τ (Graphon.bumpState μ A hA hAμ hAfin)
+    = α • Graphon.bumpState μ A hA hAμ hAfin + β • Graphon.bumpState μ B hB hBμ hBfin
 
-/-- **Graphon FR limit theorem (assembly from the limit-produced FR data).**
-
-Following the pattern of the sibling limit theorems
-(`ConsistentPartitionSequence.quotient_cauchy`), we take the
-**cut-norm-limit-produced FR data as hypotheses** — the normalisation `hnorm`
-and the three limiting `L²` amplitude identities (`hαamp` interior, `hβamp`
-off-diagonal, `hannih` third-bump annihilation) that a convergent finite FR
-sequence delivers in the limit — and assemble them into the graphon FR
-predicate.  The only content deferred to the cut-norm machinery (Lovász,
-*Large Networks*, Ch. 11) is the *production* of these limiting amplitudes
-from a convergent finite FR sequence. -/
-theorem Graphon.fr_limit
-    {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    (W : Graphon Ω μ)
-    (A B : Set Ω) (hA : MeasurableSet A) (hB : MeasurableSet B)
-    (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞)
-    (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
-    (hdisj : Disjoint A B)
-    (τ : ℝ) (α β : ℂ)
-    -- normalisation (limit of `‖αₙ‖² + ‖βₙ‖² = 1`):
-    (hnorm : Complex.normSq α + Complex.normSq β = 1)
-    -- interior amplitude `⟨A | W | A⟩ = α` (limit of the finite interior amplitudes):
-    (hαamp : (∫ x, (starRingEnd ℂ) (Graphon.bumpState μ A hA hAμ hAfin x)
-        * W.opFun (Graphon.bumpState μ A hA hAμ hAfin) x ∂μ) = α)
-    -- off-diagonal amplitude `⟨B | W | A⟩ = β`:
-    (hβamp : (∫ x, (starRingEnd ℂ) (Graphon.bumpState μ B hB hBμ hBfin x)
-        * W.opFun (Graphon.bumpState μ A hA hAμ hAfin) x ∂μ) = β)
-    -- annihilation onto any third disjoint bump state `|C⟩`:
-    (hannih : ∀ (C : Set Ω) (hC : MeasurableSet C) (hCμ : μ C ≠ 0) (hCfin : μ C ≠ ∞),
-        Disjoint C (A ∪ B) →
-        (∫ x, (starRingEnd ℂ) (Graphon.bumpState μ C hC hCμ hCfin x)
-            * W.opFun (Graphon.bumpState μ A hA hAμ hAfin) x ∂μ) = 0) :
-    Graphon.IsFR W A B hA hB hAμ hAfin hBμ hBfin hdisj τ α β :=
-  -- The limit-produced FR data assembles directly into the FR predicate.
-  ⟨hnorm, hαamp, hβamp, hannih⟩
+/-- At `τ = 0` every graphon has the trivial `(1, 0)`-revival. -/
+theorem Graphon.isFR_zero {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
+    [IsFiniteMeasure μ] (W : Graphon Ω μ) (A B : Set Ω)
+    (hA : MeasurableSet A) (hB : MeasurableSet B)
+    (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞) (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
+    (hdisj : Disjoint A B) :
+    Graphon.IsFR W A B hA hB hAμ hAfin hBμ hBfin hdisj 0 1 0 := by
+  refine ⟨by simp, ?_⟩
+  rw [W.evolve_zero]
+  simp
 
 /-! ## 4.  Explicit families
 
@@ -1122,6 +1087,45 @@ theorem hammingGraph_two_evolve_apply :
         ring
 
 end HammingTwoPropagator
+
+/-! #### A nontrivial NCFR witness: the single edge at `τ = π/4`
+
+`K₂.evolve (π/4) |0⟩ = (|0⟩ − i|1⟩)/√2`, so the basis pair `|0⟩, |1⟩` of the
+complete operator system on `ℂ²` exhibits balanced non-commutative FR with both
+coefficients nonzero. -/
+
+/-- The basis pair `|0⟩, |1⟩` in the complete quantum graph on `ℂ²`. -/
+noncomputable def basisPairTwo : DistinguishedPair (QuantumGraph.complete 2) where
+  vecU := ![1, 0]
+  vecV := ![0, 1]
+  vecU_norm := by simp [dotProduct, Fin.sum_univ_two]
+  vecV_norm := by simp [dotProduct, Fin.sum_univ_two]
+  ortho := by simp [dotProduct, Fin.sum_univ_two]
+  projU_mem := Submodule.mem_top
+  projV_mem := Submodule.mem_top
+
+/-- **Balanced NCFR on `K₂`.**  At `τ = π/4` the single edge realises
+non-commutative FR from `|0⟩` to `|1⟩` with `α = √2/2`, `β = −i·√2/2`. -/
+theorem K2_isNCFR_pi_div_four :
+    IsNCFR (QuantumGraph.complete 2) StdLib.HypercubeProduct.K2.adj basisPairTwo
+      (Real.pi / 4) ((Real.sqrt 2 / 2 : ℝ) : ℂ)
+      (-Complex.I * ((Real.sqrt 2 / 2 : ℝ) : ℂ)) ∧
+    ((Real.sqrt 2 / 2 : ℝ) : ℂ) ≠ 0 ∧ -Complex.I * ((Real.sqrt 2 / 2 : ℝ) : ℂ) ≠ 0 := by
+  have hs : (Real.sqrt 2 / 2 : ℝ) ≠ 0 := by positivity
+  refine ⟨?_, by exact_mod_cast hs, mul_ne_zero (neg_ne_zero.mpr Complex.I_ne_zero)
+    (by exact_mod_cast hs)⟩
+  apply isNCFR_of_evolveOp_mulVec _ StdLib.HypercubeProduct.K2.herm
+  · have h2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
+    simp only [Complex.normSq_ofReal, Complex.normSq_mul, Complex.normSq_neg,
+      Complex.normSq_I]
+    nlinarith [h2]
+  · have hU : (QuantumGraph.complete 2).evolveOp StdLib.HypercubeProduct.K2.adj (Real.pi / 4)
+        = StdLib.HypercubeProduct.K2.evolve (Real.pi / 4) := rfl
+    rw [hU]
+    funext i
+    fin_cases i <;>
+      simp [basisPairTwo, Matrix.mulVec, dotProduct, Fin.sum_univ_two, K2_evolve_apply,
+        Real.cos_pi_div_four, Real.sin_pi_div_four]
 
 /-- The diagonal of the `H(n, 2)` propagator: `U(τ)_{xx} = (cos τ)ⁿ`. -/
 theorem hammingGraph_two_evolve_diag (n : ℕ) (τ : ℝ) (x : Fin n → Fin 2) :
@@ -1569,19 +1573,18 @@ def openDirection_FRRateMax : Prop :=
 
 /-- **Open Direction 3 — FR in graphon limits of association-scheme
 families.**  The Hamming and Johnson schemes admit natural graphon limits
-(the "Hamming-cube graphon" and "Johnson graphon").  By
-`Graphon.fr_limit`, sequences of finite FR examples have graphon-FR
-limits; conversely, does graphon-FR imply that *every* sufficiently large
-finite sampling of the graphon admits FR?  This would be the FR avatar of
+(the "Hamming-cube graphon" and "Johnson graphon").  Do sequences of
+finite FR examples have graphon-FR limits, and conversely, does graphon-FR
+imply that sufficiently large finite samplings of the graphon admit FR?  This would be the FR avatar of
 the standard sample-vs-limit equivalence for graphon properties (cf.
 1003.5588). -/
 def openDirection_graphonFR : Prop :=
-  -- The converse to `Graphon.fr_limit`: whenever a graphon `W` admits
+  -- The sampling direction: whenever a graphon `W` admits
   -- graphon fractional revival between two bump-state classes at time `τ` with
   -- coefficients `(α, β)`, *some* finite weighted graph admits ordinary FR with
   -- the same coefficients at the same time (the "finite sampling realises FR"
   -- direction of the sample-vs-limit equivalence).
-  ∀ (Ω : Type) [MeasurableSpace Ω] (μ : MeasureTheory.Measure Ω)
+  ∀ (Ω : Type) [MeasurableSpace Ω] (μ : MeasureTheory.Measure Ω) [IsFiniteMeasure μ]
     (W : Graphon Ω μ) (A B : Set Ω)
     (hA : MeasurableSet A) (hB : MeasurableSet B)
     (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞) (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)

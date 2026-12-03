@@ -53,7 +53,7 @@ are **the same theorem applied to two functionals**.  The decoherence-free
   *exact* equitable quotient, not an approximation — `stationaryFC_reduction`.
 * `ouDrift` / `stationaryFC`     — the linearised Hopf drift `J = a·I − L` and
   the Lyapunov/OU stationary covariance `K = (σ²/2)(L − a·I)⁻¹`, proven to solve
-  the Lyapunov equation `JK + KJᵀ + Q = 0` (`stationaryFC_solves_lyapunov`).
+  the Lyapunov equation `JK + KJᴴ + Q = 0` (`stationaryFC_solves_lyapunov`).
 * `prune` + `algConn_prune_le`   — Fig. 4A ("long-range connections amplify the
   spectral gap") as a **theorem**: removing edges can only *decrease* the
   algebraic connectivity (Fiedler value), the rigorous, monotone form of the
@@ -483,8 +483,7 @@ Laplacian interlacing applies.  (Real degrees from `RealNonnegWeights`.) -/
 theorem regionalPartition_laplacianDegreeAligned
     (H : WeightedGraph R) (Reg : WeightedGraph W) (d : ℂ) (hreg : Reg.isRegular d)
     (hH : RealNonnegWeights H) (hReg : RealNonnegWeights Reg) :
-    LaplacianDegreeAligned (regionalPartition H Reg d hreg) where
-  degree_eq_rowSum := by
+    IsLaplacianDegreeAligned (regionalPartition H Reg d hreg) := by
     intro x
     have : Nonempty W := ⟨x.2⟩
     show (((regionalNetwork H Reg).degree x).re : ℂ)
@@ -574,30 +573,39 @@ noncomputable def ouDrift (G : WeightedGraph V) (a : ℝ) : Matrix V V ℂ :=
   (a : ℂ) • (1 : Matrix V V ℂ) - G.laplacian.adj
 
 /-- The **stationary functional connectivity**: the Lyapunov solution
-`K = (σ²/2)(L − a·I)⁻¹` of `J K + K Jᵀ + Q = 0` with isotropic noise `Q = σ²·I`
+`K = (σ²/2)(L − a·I)⁻¹` of `J K + K Jᴴ + Q = 0` with isotropic noise `Q = σ²·I`
 (Deco et al. Eqs. 9–10). -/
 noncomputable def stationaryFC (G : WeightedGraph V) (a σ2 : ℝ) : Matrix V V ℂ :=
   ((σ2 / 2 : ℝ) : ℂ) • (G.laplacian.adj - (a : ℂ) • 1)⁻¹
 
-/-- **The FC solves the Lyapunov equation** `JK + KJᵀ + Q = 0`.  Pure resolvent
-algebra: with `S = L − a·I`, `J = −S` and `K = (σ²/2)S⁻¹`, so `JK = KJ = −(σ²/2)I`
-and the sum with `Q = σ²·I` vanishes.  Needs `S` invertible and `Lᵀ = L`
-(real-symmetric weights). -/
+/-- The shifted Laplacian `L − a·I` is Hermitian (`L` is Hermitian and `a` real). -/
+theorem shiftedLaplacian_conjTranspose (G : WeightedGraph V) (a : ℝ) :
+    (G.laplacian.adj - (a : ℂ) • 1)ᴴ = G.laplacian.adj - (a : ℂ) • 1 := by
+  rw [Matrix.conjTranspose_sub, G.laplacian.herm.eq, Matrix.conjTranspose_smul,
+    Matrix.conjTranspose_one, Complex.star_def, Complex.conj_ofReal]
+
+/-- The symmetric drift is Hermitian: `(a·I − L)ᴴ = a·I − L`. -/
+theorem ouDrift_conjTranspose (G : WeightedGraph V) (a : ℝ) :
+    (ouDrift G a)ᴴ = ouDrift G a := by
+  have h : ouDrift G a = -(G.laplacian.adj - (a : ℂ) • 1) := by rw [ouDrift, neg_sub]
+  rw [h, Matrix.conjTranspose_neg, shiftedLaplacian_conjTranspose]
+
+/-- **The FC solves the Lyapunov equation** `JK + KJᴴ + Q = 0`.  Pure resolvent
+algebra: with `S = L − a·I` (Hermitian), `J = −S` and `K = (σ²/2)S⁻¹`, so
+`JK = KJᴴ = −(σ²/2)I` and the sum with `Q = σ²·I` vanishes. -/
 theorem stationaryFC_solves_lyapunov (G : WeightedGraph V) (a σ2 : ℝ)
-    (hunit : IsUnit (G.laplacian.adj - (a : ℂ) • 1).det)
-    (hsymm : (G.laplacian.adj)ᵀ = G.laplacian.adj) :
+    (hunit : IsUnit (G.laplacian.adj - (a : ℂ) • 1).det) :
     ouDrift G a * stationaryFC G a σ2
-        + stationaryFC G a σ2 * (ouDrift G a)ᵀ
+        + stationaryFC G a σ2 * (ouDrift G a)ᴴ
         + ((σ2 : ℝ) : ℂ) • (1 : Matrix V V ℂ) = 0 := by
-  have hStransp : (G.laplacian.adj - (a : ℂ) • 1)ᵀ = G.laplacian.adj - (a : ℂ) • 1 := by
-    rw [Matrix.transpose_sub, hsymm, Matrix.transpose_smul, Matrix.transpose_one]
+  have hStransp := shiftedLaplacian_conjTranspose G a
   have hSinv1 : (G.laplacian.adj - (a : ℂ) • 1) * (G.laplacian.adj - (a : ℂ) • 1)⁻¹ = 1 :=
     Matrix.mul_nonsing_inv _ hunit
   have hSinv2 : (G.laplacian.adj - (a : ℂ) • 1)⁻¹ * (G.laplacian.adj - (a : ℂ) • 1) = 1 :=
     Matrix.nonsing_inv_mul _ hunit
   have hdrift : ouDrift G a = -(G.laplacian.adj - (a : ℂ) • 1) := by rw [ouDrift, neg_sub]
   unfold stationaryFC
-  rw [hdrift, Matrix.transpose_neg, hStransp, neg_mul, mul_smul_comm, hSinv1, smul_mul_assoc,
+  rw [hdrift, Matrix.conjTranspose_neg, hStransp, neg_mul, mul_smul_comm, hSinv1, smul_mul_assoc,
     mul_neg, hSinv2, smul_neg]
   have hc : (((σ2 / 2 : ℝ) : ℂ)) + (((σ2 / 2 : ℝ) : ℂ)) = ((σ2 : ℝ) : ℂ) := by push_cast; ring
   rw [← neg_add, ← add_smul, hc, neg_add_cancel]
@@ -629,13 +637,13 @@ quantum walk (`intertwines_evolve`) and this classical FC are instances of the o
 `Intertwines` backbone; here the resolvent (rational) functional calculus is fully
 proved. -/
 theorem stationaryFC_reduces_along_quotient {G : WeightedGraph V}
-    (P : EquitablePartition G I) [LaplacianDegreeAligned P] (a σ2 : ℝ)
+    (P : EquitablePartition G I) (hal : IsLaplacianDegreeAligned P) (a σ2 : ℝ)
     (hunit  : IsUnit (G.laplacian.adj - (a : ℂ) • 1).det)
     (hunitQ : IsUnit (quotientLaplacian P - (a : ℂ) • 1).det) :
     Intertwines P (stationaryFC G a σ2)
       (((σ2 / 2 : ℝ) : ℂ) • (quotientLaplacian P - (a : ℂ) • 1)⁻¹) := by
   have hL : Intertwines P G.laplacian.adj (quotientLaplacian P) := fun v =>
-    laplacian_mulVec_cellInflate_eq P v
+    laplacian_mulVec_cellInflate_eq P hal v
   exact ((hL.sub (Intertwines.scalar P (a : ℂ))).inv hunit hunitQ).smul _
 
 /-! ### The full rotating Jacobian (`ω ≠ 0`)
@@ -657,12 +665,12 @@ noncomputable def ouDriftC (G : WeightedGraph V) (a : ℝ) (ω : V → ℂ) : Ma
 cells (per-region, as in Deco et al.), the full `ω ≠ 0` Jacobian intertwines the
 quotient Jacobian built from the connectome Laplacian and the per-region frequency. -/
 theorem ouDriftC_intertwines {G : WeightedGraph V} (P : EquitablePartition G I)
-    [LaplacianDegreeAligned P] (a : ℝ) (ω : V → ℂ) (ωQ : I → ℂ)
+    (hal : IsLaplacianDegreeAligned P) (a : ℝ) (ω : V → ℂ) (ωQ : I → ℂ)
     (hω : ∀ x, ω x = ωQ (P.cells x)) :
     Intertwines P (ouDriftC G a ω)
       (((a : ℂ) • 1 - quotientLaplacian P) - Complex.I • Matrix.diagonal ωQ) := by
   have hL : Intertwines P G.laplacian.adj (quotientLaplacian P) := fun v =>
-    laplacian_mulVec_cellInflate_eq P v
+    laplacian_mulVec_cellInflate_eq P hal v
   exact ((Intertwines.scalar P (a : ℂ)).sub hL).sub
     ((Intertwines.diagonal_of_cellConst ω ωQ hω).smul Complex.I)
 
@@ -670,19 +678,48 @@ theorem ouDriftC_intertwines {G : WeightedGraph V} (P : EquitablePartition G I)
 the cell-inflate to the inflate of the quotient propagator — the `ω ≠ 0`
 generalisation of `intertwines_evolve`, via `Intertwines.exp`. -/
 theorem ouPropagatorC_reduces {G : WeightedGraph V} (P : EquitablePartition G I)
-    [LaplacianDegreeAligned P] (a : ℝ) (ω : V → ℂ) (ωQ : I → ℂ)
+    (hal : IsLaplacianDegreeAligned P) (a : ℝ) (ω : V → ℂ) (ωQ : I → ℂ)
     (hω : ∀ x, ω x = ωQ (P.cells x)) (t : ℝ) :
     Intertwines P (NormedSpace.exp ((t : ℂ) • ouDriftC G a ω))
       (NormedSpace.exp ((t : ℂ) •
         (((a : ℂ) • 1 - quotientLaplacian P) - Complex.I • Matrix.diagonal ωQ))) :=
-  ((ouDriftC_intertwines P a ω ωQ hω).smul (t : ℂ)).exp
+  ((ouDriftC_intertwines P hal a ω ωQ hω).smul (t : ℂ)).exp
+
+/-- The adjoint of the rotating drift is the drift with reversed rotation:
+`((a·I − L) − i·diag ω)ᴴ = (a·I − L) − i·diag(−ω̄)`. -/
+theorem ouDriftC_conjTranspose (G : WeightedGraph V) (a : ℝ) (ω : V → ℂ) :
+    (ouDriftC G a ω)ᴴ = ouDriftC G a (fun x => -star (ω x)) := by
+  have hS : ((a : ℂ) • (1 : Matrix V V ℂ) - G.laplacian.adj)ᴴ
+      = (a : ℂ) • 1 - G.laplacian.adj := by
+    have h := shiftedLaplacian_conjTranspose G a
+    rw [show (a : ℂ) • (1 : Matrix V V ℂ) - G.laplacian.adj
+        = -(G.laplacian.adj - (a : ℂ) • 1) by abel, Matrix.conjTranspose_neg, h]
+  unfold ouDriftC
+  rw [Matrix.conjTranspose_sub, hS, Matrix.conjTranspose_smul, Matrix.diagonal_conjTranspose]
+  ext i j
+  by_cases hij : i = j
+  · subst hij
+    simp [Matrix.sub_apply, Matrix.smul_apply, Matrix.diagonal_apply_eq, Complex.conj_I]
+  · simp [Matrix.sub_apply, Matrix.smul_apply, Matrix.diagonal_apply_ne _ hij]
+
+/-- **The adjoint rotating drift reduces too.**  With `ω` constant on cells, `Jᴴ`
+intertwines the quotient drift with the reversed per-region rotation — the second
+intertwining hypothesis of `stationaryCov_reduces` for the rotating drift. -/
+theorem ouDriftC_conjTranspose_intertwines {G : WeightedGraph V}
+    (P : EquitablePartition G I) (hal : IsLaplacianDegreeAligned P) (a : ℝ)
+    (ω : V → ℂ) (ωQ : I → ℂ) (hω : ∀ x, ω x = ωQ (P.cells x)) :
+    Intertwines P (ouDriftC G a ω)ᴴ
+      (((a : ℂ) • 1 - quotientLaplacian P)
+        - Complex.I • Matrix.diagonal (fun i => -star (ωQ i))) := by
+  rw [ouDriftC_conjTranspose]
+  exact ouDriftC_intertwines P hal a _ _ (fun x => by rw [hω x])
 
 /-- **The full (two-sided, `ω ≠ 0`) stationary covariance reduces.**  For any drift
-`J` intertwining `JQ` (with `Jᵀ` intertwining `JQᵀ`) and isotropic-or-intertwining
+`J` intertwining `JQ` (with `Jᴴ` intertwining `JQᴴ`) and isotropic-or-intertwining
 noise `Q`, the Lyapunov solutions `K`, `KQ` satisfy `Intertwines P K KQ` — i.e. the
 whole-brain stationary covariance reduces to the connectome covariance, *with the
 rotation kept*.  The error `D = K·B − B·KQ` solves the **homogeneous** Sylvester
-equation `J·D + D·JQᵀ = 0`, so it vanishes by Sylvester uniqueness (`hsylv`).
+equation `J·D + D·JQᴴ = 0`, so it vanishes by Sylvester uniqueness (`hsylv`).
 
 `hsylv` is the one analytic input — uniqueness of the Lyapunov/Sylvester solution,
 equivalent to `J` being Hurwitz (stable), which holds at Deco et al.'s stable fixed
@@ -691,28 +728,28 @@ isolate it as a single clean hypothesis rather than fake it. -/
 theorem stationaryCov_reduces {G : WeightedGraph V} (P : EquitablePartition G I)
     (J : Matrix V V ℂ) (JQ : Matrix I I ℂ) (K : Matrix V V ℂ) (KQ : Matrix I I ℂ)
     (Q : Matrix V V ℂ) (QQ : Matrix I I ℂ)
-    (hJ : Intertwines P J JQ) (hJt : Intertwines P Jᵀ JQᵀ) (hQ : Intertwines P Q QQ)
-    (hlyap : J * K + K * Jᵀ + Q = 0) (hlyapQ : JQ * KQ + KQ * JQᵀ + QQ = 0)
-    (hsylv : ∀ D : Matrix V I ℂ, J * D + D * JQᵀ = 0 → D = 0) :
+    (hJ : Intertwines P J JQ) (hJt : Intertwines P Jᴴ JQᴴ) (hQ : Intertwines P Q QQ)
+    (hlyap : J * K + K * Jᴴ + Q = 0) (hlyapQ : JQ * KQ + KQ * JQᴴ + QQ = 0)
+    (hsylv : ∀ D : Matrix V I ℂ, J * D + D * JQᴴ = 0 → D = 0) :
     Intertwines P K KQ := by
   rw [intertwines_iff_mat]
   have hJm : J * cellInflateMat P = cellInflateMat P * JQ := (intertwines_iff_mat P J JQ).mp hJ
-  have hJtm : Jᵀ * cellInflateMat P = cellInflateMat P * JQᵀ :=
-    (intertwines_iff_mat P Jᵀ JQᵀ).mp hJt
+  have hJtm : Jᴴ * cellInflateMat P = cellInflateMat P * JQᴴ :=
+    (intertwines_iff_mat P Jᴴ JQᴴ).mp hJt
   have hQm : Q * cellInflateMat P = cellInflateMat P * QQ := (intertwines_iff_mat P Q QQ).mp hQ
   set B := cellInflateMat P with hB
-  have hJKt : J * K + K * Jᵀ = -Q := eq_neg_of_add_eq_zero_left hlyap
-  have hJKtQ : JQ * KQ + KQ * JQᵀ = -QQ := eq_neg_of_add_eq_zero_left hlyapQ
-  have h1 : J * (K * B) + (K * B) * JQᵀ = (-Q) * B := by
-    rw [← Matrix.mul_assoc J K B, Matrix.mul_assoc K B JQᵀ, ← hJtm, ← Matrix.mul_assoc K Jᵀ B,
+  have hJKt : J * K + K * Jᴴ = -Q := eq_neg_of_add_eq_zero_left hlyap
+  have hJKtQ : JQ * KQ + KQ * JQᴴ = -QQ := eq_neg_of_add_eq_zero_left hlyapQ
+  have h1 : J * (K * B) + (K * B) * JQᴴ = (-Q) * B := by
+    rw [← Matrix.mul_assoc J K B, Matrix.mul_assoc K B JQᴴ, ← hJtm, ← Matrix.mul_assoc K Jᴴ B,
       ← Matrix.add_mul, hJKt]
-  have h2 : J * (B * KQ) + (B * KQ) * JQᵀ = B * (-QQ) := by
-    rw [← Matrix.mul_assoc J B KQ, hJm, Matrix.mul_assoc B JQ KQ, Matrix.mul_assoc B KQ JQᵀ,
+  have h2 : J * (B * KQ) + (B * KQ) * JQᴴ = B * (-QQ) := by
+    rw [← Matrix.mul_assoc J B KQ, hJm, Matrix.mul_assoc B JQ KQ, Matrix.mul_assoc B KQ JQᴴ,
       ← Matrix.mul_add, hJKtQ]
-  have hsol : J * (K * B - B * KQ) + (K * B - B * KQ) * JQᵀ = 0 := by
+  have hsol : J * (K * B - B * KQ) + (K * B - B * KQ) * JQᴴ = 0 := by
     rw [Matrix.mul_sub, Matrix.sub_mul,
-      show J * (K * B) - J * (B * KQ) + ((K * B) * JQᵀ - (B * KQ) * JQᵀ)
-        = (J * (K * B) + (K * B) * JQᵀ) - (J * (B * KQ) + (B * KQ) * JQᵀ) from by abel,
+      show J * (K * B) - J * (B * KQ) + ((K * B) * JQᴴ - (B * KQ) * JQᴴ)
+        = (J * (K * B) + (K * B) * JQᴴ) - (J * (B * KQ) + (B * KQ) * JQᴴ) from by abel,
       h1, h2, Matrix.neg_mul, Matrix.mul_neg, hQm]
     abel
   exact sub_eq_zero.mp (hsylv (K * B - B * KQ) hsol)
@@ -722,9 +759,9 @@ theorem stationaryCov_reduces {G : WeightedGraph V} (P : EquitablePartition G I)
 Deco et al.'s energy result (their Fig. 3E) uses the COCO framework: at the
 non-equilibrium steady state, **energy consumption = entropy-production rate**
 
-  `Φ = tr(Jᵀ Q⁻¹ (J K − K Jᵀ))`,
+  `Φ = tr(Jᴴ Q⁻¹ (J K − K Jᴴ))`,
 
-built from the stationary probability **current** `J K − K Jᵀ` (Nartallo-Kaluarachchi
+built from the stationary probability **current** `J K − K Jᴴ` (Nartallo-Kaluarachchi
 et al., *Phys. Rev. E* 107 024121 (2023); Deco et al., COCO, bioRxiv
 2025.06.18.660368).  The current vanishes when the drift is symmetric (detailed
 balance), so the cost is a genuinely `ω ≠ 0`, non-equilibrium phenomenon — which is
@@ -732,15 +769,15 @@ exactly why our exact `ω = 0` reduction has **zero** energy, and the brain's en
 lives in the rotation. -/
 
 /-- The **entropy-production / energy-consumption rate** (COCO; PRE 107 024121):
-`tr(Jᵀ Q⁻¹ (J K − K Jᵀ))`, the trace against the stationary current `J K − K Jᵀ`. -/
+`tr(Jᴴ Q⁻¹ (J K − K Jᴴ))`, the trace against the stationary current `J K − K Jᴴ`. -/
 noncomputable def entropyProduction (J K Q : Matrix V V ℂ) : ℂ :=
-  (Jᵀ * Q⁻¹ * (J * K - K * Jᵀ)).trace
+  (Jᴴ * Q⁻¹ * (J * K - K * Jᴴ)).trace
 
 /-- **No energy without rotation.**  A symmetric drift that commutes with the
 covariance has zero current, hence zero entropy production / energy — matching
 COCO's "symmetric `J` + isotropic noise ⇒ equilibrium." -/
 theorem entropyProduction_eq_zero_of_commute (J K Q : Matrix V V ℂ)
-    (hsymm : Jᵀ = J) (hcomm : J * K = K * J) :
+    (hsymm : Jᴴ = J) (hcomm : J * K = K * J) :
     entropyProduction J K Q = 0 := by
   unfold entropyProduction
   rw [hsymm, hcomm, sub_self, Matrix.mul_zero, Matrix.trace_zero]
@@ -751,13 +788,10 @@ theorem entropyProduction_eq_zero_of_commute (J K Q : Matrix V V ℂ)
 (Fig. 3E) is therefore not captured by — and does not contradict — the symmetric
 reduction; it requires the `ω ≠ 0` rotation. -/
 theorem stationaryFC_entropyProduction_eq_zero (G : WeightedGraph V) (a σ2 : ℝ)
-    (hunit : IsUnit (G.laplacian.adj - (a : ℂ) • 1).det)
-    (hsymm : (G.laplacian.adj)ᵀ = G.laplacian.adj) :
+    (hunit : IsUnit (G.laplacian.adj - (a : ℂ) • 1).det) :
     entropyProduction (ouDrift G a) (stationaryFC G a σ2) (((σ2 : ℝ) : ℂ) • 1) = 0 := by
   refine entropyProduction_eq_zero_of_commute _ _ _ ?_ ?_
-  · show (ouDrift G a)ᵀ = ouDrift G a
-    unfold ouDrift
-    rw [Matrix.transpose_sub, Matrix.transpose_smul, Matrix.transpose_one, hsymm]
+  · exact ouDrift_conjTranspose G a
   · have hSinv1 : (G.laplacian.adj - (a : ℂ) • 1) * (G.laplacian.adj - (a : ℂ) • 1)⁻¹ = 1 :=
       Matrix.mul_nonsing_inv _ hunit
     have hSinv2 : (G.laplacian.adj - (a : ℂ) • 1)⁻¹ * (G.laplacian.adj - (a : ℂ) • 1) = 1 :=
@@ -772,13 +806,13 @@ theorem stationaryFC_entropyProduction_eq_zero (G : WeightedGraph V) (a σ2 : �
     rw [e1, e2]
 
 /-- **The stationary probability current reduces along the quotient.**  The
-irreversible current `J K − K Jᵀ` — the source of the energy cost — intertwines the
-connectome current `JQ KQ − KQ JQᵀ`.  So even though the total energy is an extensive
+irreversible current `J K − K Jᴴ` — the source of the energy cost — intertwines the
+connectome current `JQ KQ − KQ JQᴴ`.  So even though the total energy is an extensive
 full-network trace, its physical generator descends to the connectome. -/
 theorem current_reduces {G : WeightedGraph V} (P : EquitablePartition G I)
     {J : Matrix V V ℂ} {JQ : Matrix I I ℂ} {K : Matrix V V ℂ} {KQ : Matrix I I ℂ}
-    (hJ : Intertwines P J JQ) (hJt : Intertwines P Jᵀ JQᵀ) (hK : Intertwines P K KQ) :
-    Intertwines P (J * K - K * Jᵀ) (JQ * KQ - KQ * JQᵀ) :=
+    (hJ : Intertwines P J JQ) (hJt : Intertwines P Jᴴ JQᴴ) (hK : Intertwines P K KQ) :
+    Intertwines P (J * K - K * Jᴴ) (JQ * KQ - KQ * JQᴴ) :=
   (hJ.mul hK).sub (hK.mul hJt)
 
 end GeneralReduction
@@ -798,10 +832,10 @@ theorem intertwines_laplacian [Nonempty W]
     (hH : RealNonnegWeights H) (hReg : RealNonnegWeights Reg) :
     Intertwines (regionalPartition H Reg d hreg)
       (regionalNetwork H Reg).laplacian.adj H.laplacian.adj := by
-  have hal : LaplacianDegreeAligned (regionalPartition H Reg d hreg) :=
+  have hal : IsLaplacianDegreeAligned (regionalPartition H Reg d hreg) :=
     regionalPartition_laplacianDegreeAligned H Reg d hreg hH hReg
   intro v
-  rw [laplacian_mulVec_cellInflate_eq (regionalPartition H Reg d hreg) v,
+  rw [laplacian_mulVec_cellInflate_eq (regionalPartition H Reg d hreg) hal v,
     regionalNetwork_quotientLaplacian_eq_host H Reg d hreg hH]
 
 /-- **Deco's "average across the `n` nodes in each region", made exact.**  The
@@ -818,11 +852,11 @@ theorem stationaryFC_reduction [Nonempty W]
       (stationaryFC (regionalNetwork H Reg) a σ2) (stationaryFC H a σ2) := by
   -- Special case of `stationaryFC_reduces_along_quotient`, with the quotient
   -- Laplacian identified as the connectome Laplacian.
-  have : LaplacianDegreeAligned (regionalPartition H Reg d hreg) :=
+  have hal : IsLaplacianDegreeAligned (regionalPartition H Reg d hreg) :=
     regionalPartition_laplacianDegreeAligned H Reg d hreg hH hReg
   have hQ : quotientLaplacian (regionalPartition H Reg d hreg) = H.laplacian.adj :=
     regionalNetwork_quotientLaplacian_eq_host H Reg d hreg hH
-  have key := stationaryFC_reduces_along_quotient (regionalPartition H Reg d hreg) a σ2 hunit
+  have key := stationaryFC_reduces_along_quotient (regionalPartition H Reg d hreg) hal a σ2 hunit
     (by rw [hQ]; exact hunitQ)
   rw [hQ] at key
   exact key

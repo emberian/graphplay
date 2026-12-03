@@ -80,7 +80,6 @@ import Mathlib.LinearAlgebra.FiniteDimensional.Lemmas
 import Graphplay.Equitable
 import Graphplay.Spectral
 import Graphplay.Algorithm.WLOrbit
-import Graphplay.Integrations.MachineLearning
 import Graphplay.Integrations.AttentionComplexity
 
 open scoped BigOperators Matrix

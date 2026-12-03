@@ -349,10 +349,7 @@ example : (Star.adjMatrixℚ 3) ⟨1, by decide⟩ ⟨2, by decide⟩ = 0 := by 
 example : (Star.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨0, by decide⟩ = 0 := by decide
 example : (Star.adjMatrixℚ 3) ⟨1, by decide⟩ ⟨1, by decide⟩ = 0 := by decide
 
-#eval (Star.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨1, by decide⟩
-#eval Matrix.trace (Star.adjMatrixℚ 3)
 -- hub row sum of the rational companion = 3 (degree of the hub in K_{1,3})
-#eval ∑ j, (Star.adjMatrixℚ 3) ⟨0, by decide⟩ j
 
 end StdLib
 end Graphplay

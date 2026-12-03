@@ -737,7 +737,7 @@ full-space `IsOptimalSearch` requires the **perturbative reduction** of the full
 the `(d+1)`-dimensional collapsed-Hamming chain) onto the 2D effective subspace:
 the remaining `d−1` chain eigenstates contribute at order `O(1/Δ)` with `Δ = O(1)`
 the constant CNO spectral gap (arXiv:2004.12686, Thm 1–2).  Unlike `K_n` — where
-`span{|w⟩,|u⟩}` is *exactly* 2D-invariant (`completeGraph_2d_block`) — for `Q_d`
+`span{|w⟩,|s⟩}` is *exactly* 2D-invariant (`QuantumAdvantage.completeGraph_marked_amplitude`) — for `Q_d`
 this reduction is genuinely perturbative and is the honest remaining frontier.
 
 ### The exact finite-chain reduction of the hypercube timing — axiom-clean.
@@ -779,7 +779,7 @@ theorem hammingCell_singleton (d : ℕ) (w : Fin (2^d)) (x : Fin (2^d))
 /-- **`hypercube_optimal_of_chain_amplitude` — the finite-chain reduction
 (axiom-clean).**  Hypercube CTQW search for `w` is optimal **provided** the
 finite `(d+1)`-cell collapsed-Hamming chain reaches the success amplitude:
-there is a coupling `γ > 0` and a time `τ ≤ C·√N` (`C ≥ 0`) at which the
+there is a coupling `γ > 0` and a time `0 ≤ τ ≤ C·√N` (`C ≥ 0`) at which the
 `2(d+1)`-dimensional refined-quotient chain amplitude
 `‖chainSearchAmplitude (hammingPartition d w) w γ τ _‖ ≥ 1/√2`.
 
@@ -791,7 +791,7 @@ close `hypercube_search_optimal_timing` is the finite chain amplitude inequality
 — concrete spectral data of an explicit `2(d+1)×2(d+1)` matrix, replacing the
 `2^d`-dimensional perturbation theory. -/
 theorem hypercube_optimal_of_chain_amplitude (d : ℕ) (w : Fin (2^d))
-    (γ τ C : ℝ) (hγ : 0 < γ) (hC : 0 ≤ C) (hCπ : C ≤ Real.pi)
+    (γ τ C : ℝ) (hγ : 0 < γ) (hC : 0 ≤ C) (hCπ : C ≤ Real.pi) (hτ0 : 0 ≤ τ)
     (hτ : τ ≤ C * Real.sqrt (Fintype.card (Fin (2^d))))
     (hampl : ‖Graphplay.chainSearchAmplitude (hammingPartition d w) w γ τ
               (markedSet_cellUniform d w)‖ ≥ 1 / Real.sqrt 2) :
@@ -804,7 +804,7 @@ theorem hypercube_optimal_of_chain_amplitude (d : ℕ) (w : Fin (2^d))
       show (if hammingDist d u v = 1 then (1 : ℂ) else 0)
           = (if hammingDist d v u = 1 then (1 : ℂ) else 0)
       rw [hammingDist_comm d u v])
-    γ τ C hγ hC hCπ hτ hampl
+    γ τ C hγ hC hCπ hτ0 hτ hampl
 
 /-! ### The chain amplitude as an explicit cell-mass overlap.
 
@@ -829,7 +829,7 @@ success threshold `1/√2`, stated directly on the explicit cell-mass contractio
 restatement of the single remaining frontier input (a Hermitian
 `2(d+1)`-dimensional matrix-exponential inequality with binomial cell masses). -/
 def HypercubeChainMassBound (d : ℕ) (w : Fin (2^d)) : Prop :=
-  ∃ (γ τ C : ℝ), 0 < γ ∧ 0 ≤ C ∧ C ≤ Real.pi ∧
+  ∃ (γ τ C : ℝ), 0 < γ ∧ 0 ≤ C ∧ C ≤ Real.pi ∧ 0 ≤ τ ∧
     τ ≤ C * Real.sqrt (Fintype.card (Fin (2^d))) ∧
     ‖(∑ ib : Graphplay.MarkedRefined (Fin (d + 1)),
         (Real.sqrt (((hammingPartition d w).refineByMarked
@@ -856,7 +856,7 @@ the deep Childs–Goldstone spectral content.  It is discharged *only* for the
 which bypasses this hypothesis entirely).  Any theorem taking this as a hypothesis
 is therefore **CONDITIONAL on an unproven assumption** for general `d`. -/
 def HypercubeChainAmplitudeBound (d : ℕ) (w : Fin (2^d)) : Prop :=
-  ∃ (γ τ C : ℝ), 0 < γ ∧ 0 ≤ C ∧ C ≤ Real.pi ∧
+  ∃ (γ τ C : ℝ), 0 < γ ∧ 0 ≤ C ∧ C ≤ Real.pi ∧ 0 ≤ τ ∧
     τ ≤ C * Real.sqrt (Fintype.card (Fin (2^d))) ∧
     ‖Graphplay.chainSearchAmplitude (hammingPartition d w) w γ τ
         (markedSet_cellUniform d w)‖ ≥ 1 / Real.sqrt 2
@@ -873,12 +873,12 @@ theorem hypercube_chain_massForm_iff (d : ℕ) (w : Fin (2^d)) :
     HypercubeChainMassBound d w ↔ HypercubeChainAmplitudeBound d w := by
   unfold HypercubeChainMassBound HypercubeChainAmplitudeBound
   constructor
-  · rintro ⟨γ, τ, C, hγ, hC, hCπ, hτ, hampl⟩
-    refine ⟨γ, τ, C, hγ, hC, hCπ, hτ, ?_⟩
+  · rintro ⟨γ, τ, C, hγ, hC, hCπ, hτ0, hτ, hampl⟩
+    refine ⟨γ, τ, C, hγ, hC, hCπ, hτ0, hτ, ?_⟩
     rw [Graphplay.chainSearchAmplitude_eq_massForm]
     exact hampl
-  · rintro ⟨γ, τ, C, hγ, hC, hCπ, hτ, hampl⟩
-    refine ⟨γ, τ, C, hγ, hC, hCπ, hτ, ?_⟩
+  · rintro ⟨γ, τ, C, hγ, hC, hCπ, hτ0, hτ, hampl⟩
+    refine ⟨γ, τ, C, hγ, hC, hCπ, hτ0, hτ, ?_⟩
     rw [Graphplay.chainSearchAmplitude_eq_massForm] at hampl
     exact hampl
 
@@ -981,8 +981,8 @@ with no chain hypothesis). -/
 theorem hypercube_search_optimal_timing (d : ℕ) (_hd : 1 ≤ d) (w : Fin (2^d))
     (hchain : HypercubeChainAmplitudeBound d w) :
     IsOptimalCTQWSearch (Hypercube d) w := by
-  obtain ⟨γ, τ, C, hγ, hC, hCπ, hτ, hampl⟩ := hchain
-  exact hypercube_optimal_of_chain_amplitude d w γ τ C hγ hC hCπ hτ hampl
+  obtain ⟨γ, τ, C, hγ, hC, hCπ, hτ0, hτ, hampl⟩ := hchain
+  exact hypercube_optimal_of_chain_amplitude d w γ τ C hγ hC hCπ hτ0 hτ hampl
 
 /-- **`hypercube_search_optimal_timing` from the explicit cell-mass inequality.**
 The same full-space `O(√N)` optimal search, now taking the *fully explicit*
@@ -1300,14 +1300,11 @@ two (`+1` and `−1` reach both), so `Z_3^1` is *exactly* the complete graph `K_
 CTQW search on it is therefore optimal `O(√N)` (`N = 3`) by the axiom-clean
 `Graphplay.complete_graph_optimal_search`, **with no spectral hypothesis**.
 
-This is the key honesty fact for the lattice section: a *per-instance* claim
+A *per-instance* claim
 "`IsOptimalCTQWSearch (latticeGraph d L) w ↔ 4 < d`" is **FALSE** — `Z_3^1` is
 optimal yet `4 < 1` is false (and any `d ≤ 3` "non-advantage" claim is likewise
 refuted here).  The genuine Childs–Goldstone threshold is *asymptotic* (`N → ∞`),
-not a property of one finite graph; small complete tori win regardless of `d`.
-We therefore (i) record this discharged regime, (ii) state the threshold only in
-its honest schematic / family form, and (iii) make the downstream high-dim and
-contrast theorems take their dynamical clauses as explicit (open) hypotheses. -/
+not a property of one finite graph; small complete tori win regardless of `d`. -/
 
 /-- The concrete side length `3 > 2`, so `Z_3^1` is a valid (loopless,
 distinct-neighbour) periodic lattice. -/
@@ -1351,7 +1348,7 @@ theorem lattice_d1_L3_optimal (w : LatticeVertex 1 3) :
     (by rw [latticeGraph_card]; norm_num)
     lattice_d1_L3_complete
 
-/-! ### The HONEST headline: the dimension threshold (schematic / asymptotic).
+/-! ### The dimension threshold (asymptotic).
 
 The Childs–Goldstone (`quant-ph/0306054`) threshold — optimal `Θ(√N)` spatial
 search on `Z_L^d` iff `d > 4` — is an **asymptotic** (`N → ∞`) statement and is
@@ -1364,38 +1361,9 @@ Hamiltonian has a constant spectral gap (the CNO ratio condition) and CG search 
 optimal; at and below it the gap closes and the amplitude saturates below `O(1)`.
 
 The positive direction for `d > 4` is the deep Green's-function analysis of
-Childs–Goldstone; it enters below as the explicit hypothesis
-`LatticeOptimalAboveCritical`. -/
+Childs–Goldstone and is not formalized here. -/
 
-/-- The **above-critical lattice search conjecture** (`d > 4`): the named, *open*
-positive-direction Childs–Goldstone claim that for `d > 4` (above the critical
-dimension, where the lattice Green's function converges and the CNO spectral-ratio
-condition holds) the marked-vertex CTQW search on `Z_L^d` is optimal.  This is
-left as an explicit hypothesis predicate — it is the deep, asymptotic
-Green's-function content and is **not discharged** here. -/
-def LatticeOptimalAboveCritical (d L : ℕ) [Fact (2 < L)] (w : LatticeVertex d L) :
-    Prop :=
-  4 < d → IsOptimalCTQWSearch (latticeGraph d L) w
-
-/-- **High-dimensional lattices DO get the speedup (`d > 4`) — CONDITIONAL on the
-open above-critical conjecture.**  The `d > 4` half of the Childs–Goldstone
-threshold: above the critical dimension the lattice Green's function converges, the
-CNO spectral-ratio condition holds, and CTQW search is optimal.
-
-⚠ **CONDITIONAL, not unconditional.**  This is now an axiom-clean *reduction*: it
-takes the named open conjecture `LatticeOptimalAboveCritical d L w` (the positive
-Childs–Goldstone direction, the deep Green's-function content) as an explicit
-hypothesis and applies it at `4 < d`.  Unlike the previous form it does NOT rest on
-an unproved per-instance biconditional; the open analytic content is
-isolated in the hypothesis `hconj`.  `#print axioms` reports only
-`propext, Classical.choice, Quot.sound`. -/
-theorem lattice_search_optimal_high_dim (d L : ℕ) [Fact (2 < L)]
-    (w : LatticeVertex d L) (hd : 4 < d)
-    (hconj : LatticeOptimalAboveCritical d L w) :
-    IsOptimalCTQWSearch (latticeGraph d L) w :=
-  hconj hd
-
-/-! ### The honest CONTRAST: buildable vs advantageous are in tension.
+/-! ### Contrast: buildable vs advantageous are in tension.
 
 This is the conceptual payoff.  A literal 2D/3D lattice is the *most buildable*
 quantum search host (constant-degree nearest-neighbour coupling), yet by the
@@ -1403,16 +1371,16 @@ dimension threshold it does **not** get the quadratic search advantage.  The
 hypercube `Q_d`, by contrast, has degree `log₂N` (still sub-`N`, still buildable in
 the PST/search-chip sense) **and** sits spectrally in the high-dimensional regime,
 so it *does* win.  The logarithmic dimensionality of `Q_d` threads the needle
-between buildability and advantage that the literal spatial lattice cannot. -/
+between buildability and advantage that the literal spatial lattice cannot.
+The dynamical half of this contrast is the Childs–Goldstone literature; the
+structural (sparsity) half is formalized below. -/
 
-/-- **`buildable_lattice_structural_contrast` — the axiom-clean structural
-contrast.**  The genuinely-proven (axiom-clean) half of the buildability-vs-
-advantage tension: the spatial lattice `Z_L^d` is `2d`-regular with `N = L^d`
+/-- **Structural contrast.**  The sparsity half of the buildability-vs-advantage
+tension: the spatial lattice `Z_L^d` is `2d`-regular with `N = L^d`
 vertices (constant-degree, maximally buildable), while the Boolean hypercube
 `Q_e` is `e`-regular with `e = log₂N` (log-degree, also buildable).  Both
 sparsity facts are axiom-clean; this theorem makes **no** dynamical (timing /
-advantage) claim — that is `buildable_lattice_dynamical_contrast` (an axiom-clean
-reduction taking both dynamical clauses as explicit open hypotheses). -/
+advantage) claim. -/
 theorem buildable_lattice_structural_contrast
     (d L : ℕ) [Fact (2 < L)] (e : ℕ) :
     -- the lattice is `2d`-regular with `L^d` vertices (proven, axiom-clean):
@@ -1424,47 +1392,6 @@ theorem buildable_lattice_structural_contrast
       ∧ e = Nat.log 2 (Fintype.card (Fin (2 ^ e)))) := by
   exact ⟨⟨latticeGraph_isRegular d L, latticeGraph_card d L⟩,
     ⟨hypercube_isRegular e, hypercube_sparse e⟩⟩
-
-/-- **`buildable_lattice_dynamical_contrast` — the honest dynamical contrast
-(axiom-clean reduction, both dynamical clauses externalized).**  A *physically
-spatial* sub-critical lattice (the conjectured `d ≤ 4` regime, every realizable
-2D/3D chip) does **NOT** achieve the optimal `Θ(√N)` quadratic speedup — *even
-though it is the most buildable host* (constant degree `2d`, nearest-neighbour) —
-while the Boolean hypercube `Q_e` (degree `e = log₂N`, also buildable) **does**.
-Buildability and advantage are therefore in genuine tension: the literal spatial
-lattice is maximally buildable but search-suboptimal, whereas the hypercube's
-*logarithmic* dimensionality threads the needle.
-
-⚠ **Both dynamical clauses are EXPLICIT (open) hypotheses, not proven here.**
-
-* The lattice non-advantage is supplied as the hypothesis `hsub :
-  ¬ IsOptimalCTQWSearch (latticeGraph d L) w`.  This is the genuine, *asymptotic*
-  Childs–Goldstone sub-criticality (`quant-ph/0306054`, `d ≤ 4`).  It is crucially
-  **NOT** a per-instance consequence of `d ≤ 3`: the `d = 1, L = 3` torus is the
-  complete graph `K_3` and IS optimal (`lattice_d1_L3_optimal`), so the naive
-  per-instance claim "`d ≤ 3 ⇒ ¬ optimal`" is FALSE.  The hypothesis is the honest
-  carrier of the open analytic content (the IR-divergence of the lattice Green's
-  function in the genuine `N → ∞` limit).
-* The hypercube advantage is the (axiom-clean) reduction
-  `hypercube_search_optimal_timing` applied to the named finite chain-amplitude
-  bound `hchain`.
-
-The theorem itself is therefore an **axiom-clean reduction** assembling the two
-clauses (`#print axioms` reports only `propext, Classical.choice, Quot.sound`); the
-deep content lives in `hsub` and `hchain`.  The unconditional axiom-clean
-structural facts are split off into `buildable_lattice_structural_contrast`. -/
-theorem buildable_lattice_dynamical_contrast
-    (d L : ℕ) [Fact (2 < L)] (w : LatticeVertex d L)
-    (hsub : ¬ IsOptimalCTQWSearch (latticeGraph d L) w)
-    (e : ℕ) (he : 1 ≤ e) (wQ : Fin (2 ^ e))
-    (hchain : HypercubeChainAmplitudeBound e wQ) :
-    -- the buildable spatial lattice does NOT get the advantage (sub-critical regime):
-    ¬ IsOptimalCTQWSearch (latticeGraph d L) w
-    ∧
-    -- WHILE the (also buildable, log-degree) hypercube DOES (given its finite
-    -- collapsed-Hamming-chain amplitude bound, the now-explicit frontier input):
-    IsOptimalCTQWSearch (Hypercube e) wQ :=
-  ⟨hsub, hypercube_search_optimal_timing e he wQ hchain⟩
 
 end SparseSearch
 end Graphplay

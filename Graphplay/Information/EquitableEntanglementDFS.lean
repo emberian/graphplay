@@ -24,8 +24,16 @@ Main results:
    independent of `|V|` and fiber sizes.  Under `(α, β)`-fractional revival
    across the cut (`i ∈ J`, `j ∉ J`), cut purity at `τ` is
    `‖α‖ ^ 4 + ‖β‖ ^ 4 ≥ 1 / 2`, attaining minimal purity `1 / 2`
-   (`renyi2Entropy = Real.log 2`, Wootters concurrence `1`) iff
+   (`renyi2Entropy = 1` bit, Wootters concurrence `1`) iff
    `‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2`.
+   The same reduced state has von Neumann entropy
+   `vonNeumannEntropy (singleExcitationCutState P ψ J) = binaryEntropy (cutProb P ψ J)`
+   (`vonNeumannEntropy_singleExcitationCutState`, on the native `cfc` entropy of
+   `Graphplay.Information.Entropy`), the bipartite single-excitation state of a unit
+   vector is pure with quantum mutual information `2 * binaryEntropy p_S`
+   (`quantumMutualInfo_singleExcitationBipartite`), and under fractional revival
+   the cut entropy is `binaryEntropy (‖α‖ ^ 2) ≤ 1`, equal to one ebit exactly at
+   balanced revival (`vonNeumannEntropy_cut_of_isQuotientFR`).
 
 3. **Regular-fiber partial trace cross-term cancellation (`V = I × F`)**:
    Orthogonal decomposition `ψ = symPart P ψ + darkPart P ψ` into cell-uniform
@@ -39,6 +47,12 @@ Main results:
    collective cell-bath Lindblad decoupling (`lindbladDissipator_eq_zero_of_cellProj_zero`),
    and module-cell Lidar–Chuang–Whaley DFS decoupling under arbitrary
    cell-diagonal dephasing (`arXiv:2504.11585`).
+
+The cell projector `cellProjMatrix P` is `Graphplay.cellProjector P` of
+`Graphplay.Toolkit.Noise`.  The GKLS semigroup `exp (t • 𝓛)` built on these
+dissipators, its exact reduction to the unitary walk on the dark sectors for all
+`t : ℝ`, and a three-site dephasing-assisted transport witness are developed in
+`Graphplay.Information.GKLSSemigroup`.
 -/
 
 import Mathlib.Analysis.SpecialFunctions.Log.Basic
@@ -54,6 +68,8 @@ import Graphplay.Equitable
 import Graphplay.PST
 import Graphplay.Spectral
 import Graphplay.Frontier.FractionalRevivalNC
+import Graphplay.Toolkit.Noise
+import Graphplay.Information.Entropy
 
 open scoped Matrix ComplexOrder
 open NormedSpace
@@ -85,9 +101,9 @@ def purity {V : Type u} [Fintype V] (ρ : Matrix V V ℂ) : ℝ :=
 def linearEntropy {V : Type u} [Fintype V] (ρ : Matrix V V ℂ) : ℝ :=
   1 - purity ρ
 
-/-- Rényi-2 entropy `S_2(ρ) = -log Tr(ρ²)`. -/
+/-- Rényi-2 entropy `S_2(ρ) = -log₂ Tr(ρ²)`, in bits. -/
 noncomputable def renyi2Entropy {V : Type u} [Fintype V] (ρ : Matrix V V ℂ) : ℝ :=
-  -Real.log (purity ρ)
+  -Real.logb 2 (purity ρ)
 
 /-- Single-excitation Wootters concurrence `C = 2 √(p (1 - p))` associated with
 cut occupation probability `p`. -/
@@ -674,7 +690,7 @@ with `ψ_τ = G.evolve τ *ᵥ ψ₀` and `ρ_τ = singleExcitationCutState P ψ
 1. `cutProb P ψ_τ J = ‖α‖ ^ 2`,
 2. `purity ρ_τ = ‖α‖ ^ 4 + ‖β‖ ^ 4 ≥ 1 / 2`,
 3. `purity ρ_τ = 1 / 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2`,
-4. `renyi2Entropy ρ_τ = Real.log 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2`,
+4. `renyi2Entropy ρ_τ = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2`,
 5. `concurrenceOfProb (cutProb P ψ_τ J) = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2`. -/
 theorem bell_cut_one_ebit_of_isQuotientFR {G : WeightedGraph V}
     (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0)
@@ -686,7 +702,7 @@ theorem bell_cut_one_ebit_of_isQuotientFR {G : WeightedGraph V}
       purity ρ_τ = ‖α‖ ^ 4 + ‖β‖ ^ 4 ∧
       1 / 2 ≤ purity ρ_τ ∧
       (purity ρ_τ = 1 / 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) ∧
-      (renyi2Entropy ρ_τ = Real.log 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) ∧
+      (renyi2Entropy ρ_τ = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) ∧
       (concurrenceOfProb (cutProb P ψ_τ J) = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) := by
   intro ψ_τ ρ_τ
   obtain ⟨hnorm, hα, hβ, hrest⟩ := hfr
@@ -726,19 +742,21 @@ theorem bell_cut_one_ebit_of_isQuotientFR {G : WeightedGraph V}
       exact ⟨by linarith, by linarith⟩
     · rintro ⟨ha, hb⟩
       nlinarith
-  have hrenyi_iff : renyi2Entropy ρ_τ = Real.log 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2 := by
+  have hrenyi_iff : renyi2Entropy ρ_τ = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2 := by
     rw [← hpur_eq_iff]
     unfold renyi2Entropy
     have hpur_pos : 0 < purity ρ_τ := by linarith
+    have hhalf : Real.logb 2 (1 / 2 : ℝ) = -1 := by
+      rw [one_div, Real.logb_inv, Real.logb_self_eq_one (by norm_num)]
     constructor
     · intro hlog
-      have hlog2 : Real.log (purity ρ_τ) = Real.log (1 / 2 : ℝ) := by
-        rw [one_div, Real.log_inv]
+      have hlog2 : Real.logb 2 (purity ρ_τ) = Real.logb 2 (1 / 2 : ℝ) := by
+        rw [hhalf]
         linarith
-      have hexp := congrArg Real.exp hlog2
-      rwa [Real.exp_log hpur_pos, Real.exp_log (by norm_num : (0 : ℝ) < 1 / 2)] at hexp
+      exact Real.logb_injOn_pos (by norm_num) (Set.mem_Ioi.mpr hpur_pos)
+        (Set.mem_Ioi.mpr (by norm_num)) hlog2
     · intro heq
-      rw [heq, one_div, Real.log_inv, neg_neg]
+      rw [heq, hhalf, neg_neg]
   have hconc_iff : concurrenceOfProb (cutProb P ψ_τ J) = 1 ↔
       ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2 := by
     rw [hp]
@@ -776,12 +794,234 @@ theorem bell_cut_one_ebit_of_isCellUniformFR {G : WeightedGraph V}
       purity ρ_τ = ‖α‖ ^ 4 + ‖β‖ ^ 4 ∧
       1 / 2 ≤ purity ρ_τ ∧
       (purity ρ_τ = 1 / 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) ∧
-      (renyi2Entropy ρ_τ = Real.log 2 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) ∧
+      (renyi2Entropy ρ_τ = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) ∧
       (concurrenceOfProb (cutProb P ψ_τ J) = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) :=
   bell_cut_one_ebit_of_isQuotientFR P hne hi hj
     ((isCellUniformFR_iff_isQuotientFR P hne i j τ α β).mp hfr)
 
 end EquitableIntertwiningAndCut
+
+/-! ## 2b. Von Neumann Entropy and Quantum Mutual Information Across the Cut -/
+
+section VonNeumannCutEntropy
+
+attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
+
+/-- The block state `c |vac⟩⟨vac| ⊕ |φ⟩⟨φ|` on `Option T`: weight `c` on the vacuum
+`none` and the rank-one operator `|φ⟩⟨φ|` on the single-excitation sector. -/
+def vacuumExcitationState {T : Type*} (c : ℝ) (φ : T → ℂ) :
+    Matrix (Option T) (Option T) ℂ :=
+  Matrix.of fun a b =>
+    match a, b with
+    | none, none => (c : ℂ)
+    | some x, some y => φ x * star (φ y)
+    | none, some _ => 0
+    | some _, none => 0
+
+/-- The spectrum of `c |vac⟩⟨vac| ⊕ |φ⟩⟨φ|` is `{‖φ‖², c, 0, …, 0}`, so its von Neumann
+entropy is `η(‖φ‖²) + η(c)`. -/
+theorem vonNeumannEntropy_vacuumExcitationState {T : Type*} [Fintype T] [DecidableEq T]
+    (c : ℝ) (φ : T → ℂ) :
+    vonNeumannEntropy (vacuumExcitationState c φ) = eta2 (∑ x, ‖φ x‖ ^ 2) + eta2 c := by
+  set q : ℝ := ∑ x, ‖φ x‖ ^ 2 with hq
+  have hq0 : 0 ≤ q := Finset.sum_nonneg (fun x _ => by positivity)
+  rcases hq0.eq_or_lt with hzero | hpos
+  · have hφ : ∀ x, φ x = 0 := by
+      intro x
+      have h := (Finset.sum_eq_zero_iff_of_nonneg (fun x _ => by positivity)).mp hzero.symm x
+        (Finset.mem_univ x)
+      simpa using h
+    have hdiag : vacuumExcitationState c φ =
+        Matrix.diagonal (fun a : Option T => ((Option.elim a c (fun _ => 0) : ℝ) : ℂ)) := by
+      ext a b
+      cases a <;> cases b <;> simp [vacuumExcitationState, hφ, Matrix.diagonal_apply]
+    rw [hdiag, vonNeumannEntropy_diagonal_real, Fintype.sum_option, ← hzero]
+    simp [eta2]
+  · set s : ℂ := ((Real.sqrt q : ℝ) : ℂ) with hs
+    have hss : s * s = (q : ℂ) := by
+      rw [hs, ← Complex.ofReal_mul, Real.mul_self_sqrt hq0]
+    have hs0 : s ≠ 0 := by
+      rw [hs, Ne, Complex.ofReal_eq_zero]
+      exact (Real.sqrt_pos.mpr hpos).ne'
+    have hstar : star s = s := by
+      rw [hs, Complex.star_def, Complex.conj_ofReal]
+    have hqc : (q : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr hpos.ne'
+    let W : Matrix (Option T) (Fin 2) ℂ := Matrix.of fun a k =>
+      match a with
+      | none => if k = 1 then 1 else 0
+      | some x => if k = 0 then φ x / s else 0
+    have hsum : ∑ x, star (φ x / s) * (φ x / s) = 1 := by
+      have hterm : ∀ x, star (φ x / s) * (φ x / s) = ((‖φ x‖ ^ 2 : ℝ) : ℂ) / (q : ℂ) := by
+        intro x
+        rw [star_div₀, hstar, div_mul_div_comm, star_mul_self_eq_norm_sq, hss]
+      rw [Finset.sum_congr rfl (fun x _ => hterm x), ← Finset.sum_div, ← Complex.ofReal_sum,
+        ← hq, div_self hqc]
+    have hW : Wᴴ * W = 1 := by
+      ext k l
+      rw [Matrix.mul_apply, Fintype.sum_option]
+      fin_cases k <;> fin_cases l
+      · simpa [W, Matrix.conjTranspose_apply] using hsum
+      · simp [W, Matrix.conjTranspose_apply]
+      · simp [W, Matrix.conjTranspose_apply]
+      · simp [W, Matrix.conjTranspose_apply]
+    have hrec : vacuumExcitationState c φ =
+        W * Matrix.diagonal (fun i => ((![q, c] i : ℝ) : ℂ)) * Wᴴ := by
+      ext a b
+      rw [Matrix.mul_apply, Fin.sum_univ_two, Matrix.mul_apply, Fin.sum_univ_two,
+        Matrix.mul_apply, Fin.sum_univ_two]
+      rcases a with _ | x <;> rcases b with _ | y
+      · simp [W, vacuumExcitationState, Matrix.conjTranspose_apply]
+      · simp [W, vacuumExcitationState, Matrix.conjTranspose_apply]
+      · simp [W, vacuumExcitationState, Matrix.conjTranspose_apply]
+      · simp only [W, vacuumExcitationState, Matrix.of_apply, Matrix.conjTranspose_apply,
+          Matrix.diagonal_apply]
+        simp only [Fin.isValue, ↓reduceIte, Matrix.cons_val_zero, zero_ne_one, one_ne_zero,
+          mul_zero, zero_mul, add_zero, star_div₀, hstar, Complex.star_def]
+        rw [← hss]
+        field_simp
+    rw [hrec, vonNeumannEntropy_of_isometry_diagonal _ W hW, Fin.sum_univ_two]
+    simp
+
+variable {V : Type u} [Fintype V] [DecidableEq V]
+  {I : Type v} [Fintype I] [DecidableEq I]
+
+theorem singleExcitationCutState_eq_vacuumExcitationState {G : WeightedGraph V}
+    (P : EquitablePartition G I) (ψ : V → ℂ) (J : Finset I) :
+    singleExcitationCutState P ψ J =
+      vacuumExcitationState (1 - cutProb P ψ J)
+        (fun x : {x : V // P.cells x ∈ J} => ψ x.1) := by
+  ext a b
+  cases a <;> cases b <;> rfl
+
+/-- **Von Neumann entropy across an equitable cut.**  The single-excitation reduced
+state on the cell union `S` has spectrum `{p_S, 1 - p_S, 0, …}`, so its von Neumann
+entropy is the binary entropy of the cut occupation probability. -/
+theorem vonNeumannEntropy_singleExcitationCutState {G : WeightedGraph V}
+    (P : EquitablePartition G I) (ψ : V → ℂ) (J : Finset I) :
+    vonNeumannEntropy (singleExcitationCutState P ψ J) = binaryEntropy (cutProb P ψ J) := by
+  rw [singleExcitationCutState_eq_vacuumExcitationState,
+    vonNeumannEntropy_vacuumExcitationState,
+    sum_subtype_cells_mem P J (fun x => ‖ψ x‖ ^ 2)]
+  rfl
+
+/-- The reduced state on the complement of the cut carries the vacuum weight `p_S`. -/
+theorem traceLeft_ketBra_singleExcitationBipartite {G : WeightedGraph V}
+    (P : EquitablePartition G I) (ψ : V → ℂ) (J : Finset I) :
+    traceLeft (ketBra (singleExcitationBipartite P ψ J)) =
+      vacuumExcitationState (cutProb P ψ J)
+        (fun y : {y : V // P.cells y ∉ J} => ψ y.1) := by
+  ext a b
+  rw [traceLeft, Fintype.sum_option]
+  cases a with
+  | none =>
+    cases b with
+    | none =>
+      simp only [ketBra_apply, singleExcitationBipartite, vacuumExcitationState,
+        Matrix.of_apply, star_zero, mul_zero, zero_add]
+      rw [Finset.sum_congr rfl (fun x _ => mul_star_self_eq_norm_sq (ψ x.1)),
+        ← Complex.ofReal_sum, sum_subtype_cells_mem P J (fun x => ‖ψ x‖ ^ 2)]
+      rfl
+    | some y =>
+      simp [ketBra_apply, singleExcitationBipartite, vacuumExcitationState]
+  | some x =>
+    cases b with
+    | none =>
+      simp [ketBra_apply, singleExcitationBipartite, vacuumExcitationState]
+    | some y =>
+      simp [ketBra_apply, singleExcitationBipartite, vacuumExcitationState]
+
+/-- **Quantum mutual information** `I(A : B) = S(ρ_A) + S(ρ_B) - S(ρ_AB)` of a
+bipartite operator on `A × B`. -/
+noncomputable def quantumMutualInfo {A : Type*} {B : Type*} [Fintype A] [DecidableEq A]
+    [Fintype B] [DecidableEq B] (ρ : Matrix (A × B) (A × B) ℂ) : ℝ :=
+  vonNeumannEntropy (traceRight ρ) + vonNeumannEntropy (traceLeft ρ) - vonNeumannEntropy ρ
+
+/-- The bipartite single-excitation state of a unit vector is pure: `S(ρ_AB) = 0`. -/
+theorem vonNeumannEntropy_ketBra_singleExcitationBipartite {G : WeightedGraph V}
+    (P : EquitablePartition G I) {ψ : V → ℂ} (hψ : ∑ x : V, ‖ψ x‖ ^ 2 = 1) (J : Finset I) :
+    vonNeumannEntropy (ketBra (singleExcitationBipartite P ψ J)) = 0 := by
+  have hnorm : ∑ ab, ‖singleExcitationBipartite P ψ J ab‖ ^ 2 = 1 := by
+    have htr := (singleExcitationCutState_posSemidef_and_trace P hψ J).2
+    rw [← traceRight_ketBra_singleExcitationBipartite P hψ J, traceRight_trace, ketBra_trace,
+      ← Complex.ofReal_sum] at htr
+    exact_mod_cast htr
+  exact vonNeumannEntropy_pure _ hnorm
+
+/-- **Mutual information across an equitable cut.**  For a unit state `ψ` the two
+reduced states of the bipartite single-excitation state share the spectrum
+`{p_S, 1 - p_S}` and the global state is pure, so
+`I(S : Sᶜ) = 2 * binaryEntropy p_S`. -/
+theorem quantumMutualInfo_singleExcitationBipartite {G : WeightedGraph V}
+    (P : EquitablePartition G I) {ψ : V → ℂ} (hψ : ∑ x : V, ‖ψ x‖ ^ 2 = 1) (J : Finset I) :
+    quantumMutualInfo (ketBra (singleExcitationBipartite P ψ J)) =
+      2 * binaryEntropy (cutProb P ψ J) := by
+  have hcompl : ∑ y : {y : V // P.cells y ∉ J}, ‖ψ y.1‖ ^ 2 = 1 - cutProb P ψ J := by
+    rw [sum_subtype_cells_not_mem P J (fun y => ‖ψ y‖ ^ 2)]
+    have hpart := Finset.sum_filter_add_sum_filter_not Finset.univ
+      (fun x : V => P.cells x ∈ J) (fun x : V => ‖ψ x‖ ^ 2)
+    unfold cutProb
+    linarith
+  rw [quantumMutualInfo, traceRight_ketBra_singleExcitationBipartite P hψ J,
+    vonNeumannEntropy_singleExcitationCutState, traceLeft_ketBra_singleExcitationBipartite,
+    vonNeumannEntropy_vacuumExcitationState, hcompl,
+    vonNeumannEntropy_ketBra_singleExcitationBipartite P hψ J, binaryEntropy]
+  ring
+
+/-- **Entanglement entropy at fractional revival.**  Under `(α, β)`-fractional revival
+on the quotient across the cut (`i ∈ J`, `j ∉ J`), the von Neumann entropy of the
+reduced state at time `τ` is `binaryEntropy (‖α‖²) ≤ 1`, the mutual information is
+twice that, and exactly one ebit is shared iff the revival is balanced. -/
+theorem vonNeumannEntropy_cut_of_isQuotientFR {G : WeightedGraph V}
+    (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0)
+    {J : Finset I} {i j : I} {τ : ℝ} {α β : ℂ}
+    (hi : i ∈ J) (hj : j ∉ J) (hfr : IsQuotientFR P i j τ α β) :
+    let ψ_τ := G.evolve τ *ᵥ (P.cellEmbed *ᵥ Pi.single i 1)
+    let ρ_τ := singleExcitationCutState P ψ_τ J
+    vonNeumannEntropy ρ_τ = binaryEntropy (‖α‖ ^ 2) ∧
+      vonNeumannEntropy ρ_τ ≤ 1 ∧
+      (vonNeumannEntropy ρ_τ = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) := by
+  intro ψ_τ ρ_τ
+  have hp : cutProb P ψ_τ J = ‖α‖ ^ 2 := (bell_cut_one_ebit_of_isQuotientFR P hne hi hj hfr).1
+  have hsum : ‖α‖ ^ 2 + ‖β‖ ^ 2 = 1 := by
+    simpa [Complex.normSq_eq_norm_sq] using hfr.1
+  have hα0 : 0 ≤ ‖α‖ ^ 2 := by positivity
+  have hα1 : ‖α‖ ^ 2 ≤ 1 := by nlinarith [sq_nonneg ‖β‖]
+  have hS : vonNeumannEntropy ρ_τ = binaryEntropy (‖α‖ ^ 2) := by
+    rw [← hp]
+    exact vonNeumannEntropy_singleExcitationCutState P ψ_τ J
+  refine ⟨hS, hS ▸ binaryEntropy_le_one hα0 hα1, ?_⟩
+  rw [hS, binaryEntropy_eq_one_iff hα0 hα1]
+  constructor
+  · intro h
+    exact ⟨h, by linarith⟩
+  · exact fun h => h.1
+
+/-- **One ebit at balanced fractional revival.**  If `‖α‖² = 1/2`, the cut carries
+exactly one ebit of entanglement entropy. -/
+theorem vonNeumannEntropy_cut_eq_one_of_balanced_isQuotientFR {G : WeightedGraph V}
+    (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0)
+    {J : Finset I} {i j : I} {τ : ℝ} {α β : ℂ}
+    (hi : i ∈ J) (hj : j ∉ J) (hfr : IsQuotientFR P i j τ α β) (hα : ‖α‖ ^ 2 = 1 / 2) :
+    vonNeumannEntropy
+      (singleExcitationCutState P (G.evolve τ *ᵥ (P.cellEmbed *ᵥ Pi.single i 1)) J) = 1 := by
+  have h := (vonNeumannEntropy_cut_of_isQuotientFR P hne hi hj hfr).1
+  rw [h, hα]
+  exact binaryEntropy_half
+
+/-- Host `IsCellUniformFR` version of the cut entanglement entropy theorem. -/
+theorem vonNeumannEntropy_cut_of_isCellUniformFR {G : WeightedGraph V}
+    (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0)
+    {J : Finset I} {i j : I} {τ : ℝ} {α β : ℂ}
+    (hi : i ∈ J) (hj : j ∉ J) (hfr : IsCellUniformFR G P i j τ α β) :
+    let ψ_τ := G.evolve τ *ᵥ (P.cellEmbed *ᵥ Pi.single i 1)
+    let ρ_τ := singleExcitationCutState P ψ_τ J
+    vonNeumannEntropy ρ_τ = binaryEntropy (‖α‖ ^ 2) ∧
+      vonNeumannEntropy ρ_τ ≤ 1 ∧
+      (vonNeumannEntropy ρ_τ = 1 ↔ ‖α‖ ^ 2 = 1 / 2 ∧ ‖β‖ ^ 2 = 1 / 2) :=
+  vonNeumannEntropy_cut_of_isQuotientFR P hne hi hj
+    ((isCellUniformFR_iff_isQuotientFR P hne i j τ α β).mp hfr)
+
+end VonNeumannCutEntropy
 
 /-! ## 3. Cell Projector Decomposition and Regular-Fiber Partial Trace (`V = I × F`) -/
 
@@ -789,11 +1029,42 @@ section CellProjectorAndRegularFiber
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-/-- Orthogonal projector matrix `P_sym = B * Bᴴ` onto the cell-uniform subspace. -/
-noncomputable def cellProjMatrix {V : Type u} [Fintype V] [DecidableEq V]
+/-- Orthogonal projector `P_sym` onto the cell-uniform subspace: the cell-averaging
+matrix `Graphplay.cellProjector P`, equal to `B * Bᴴ` for `B = P.cellEmbed`
+(`cellProjMatrix_eq_cellEmbed_mul_conjTranspose`). -/
+noncomputable abbrev cellProjMatrix {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) : Matrix V V ℂ :=
-  P.cellEmbed * P.cellEmbedᴴ
+  cellProjector P
+
+/-- The cell-averaging projector factors through the cell embedding:
+`cellProjector P = B * Bᴴ`. -/
+theorem cellProjMatrix_eq_cellEmbed_mul_conjTranspose {V : Type u} [Fintype V] [DecidableEq V]
+    {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
+    (P : EquitablePartition G I) :
+    cellProjMatrix P = P.cellEmbed * P.cellEmbedᴴ := by
+  ext x y
+  rw [Matrix.mul_apply, Finset.sum_eq_single (P.cells x)]
+  · have hpos : 0 < P.cellCard (P.cells x) := P.cellCard_cells_pos x
+    have hsq : ((Real.sqrt (P.cellCard (P.cells x)) : ℝ) : ℂ) *
+        ((Real.sqrt (P.cellCard (P.cells x)) : ℝ) : ℂ) =
+        ((Finset.univ.filter (fun w : V => P.cells w = P.cells x)).card : ℂ) := by
+      rw [← Complex.ofReal_mul, Real.mul_self_sqrt hpos.le, EquitablePartition.cellCard,
+        Complex.ofReal_natCast]
+    by_cases hxy : P.cells x = P.cells y
+    · simp only [cellProjector, hxy, ↓reduceIte, Matrix.conjTranspose_apply,
+        EquitablePartition.cellEmbed, EquitablePartition.cellUniformVec, star_div₀, star_one,
+        Complex.star_def, Complex.conj_ofReal]
+      rw [hxy] at hsq
+      rw [div_mul_div_comm, one_mul, hsq]
+    · have hyx : ¬ P.cells y = P.cells x := fun h => hxy h.symm
+      simp [cellProjector, hxy, hyx, Matrix.conjTranspose_apply,
+        EquitablePartition.cellEmbed, EquitablePartition.cellUniformVec]
+  · intro i _ hi
+    have hxi : ¬ P.cells x = i := fun h => hi h.symm
+    simp [EquitablePartition.cellEmbed, EquitablePartition.cellUniformVec, hxi]
+  · intro h
+    exact absurd (Finset.mem_univ _) h
 
 /-- Cell-uniform component `ψ_sym = B *ᵥ (Bᴴ *ᵥ ψ)` of a state `ψ : V → ℂ`. -/
 noncomputable def symPart {V : Type u} [Fintype V] [DecidableEq V]
@@ -817,14 +1088,14 @@ theorem cellProjMatrix_isHermitian {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) :
     (cellProjMatrix P).IsHermitian := by
-  unfold cellProjMatrix Matrix.IsHermitian
-  rw [Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose]
+  rw [cellProjMatrix_eq_cellEmbed_mul_conjTranspose, Matrix.IsHermitian,
+    Matrix.conjTranspose_mul, Matrix.conjTranspose_conjTranspose]
 
 theorem cellProjMatrix_idem {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0) :
     cellProjMatrix P * cellProjMatrix P = cellProjMatrix P := by
-  unfold cellProjMatrix
+  rw [cellProjMatrix_eq_cellEmbed_mul_conjTranspose]
   calc (P.cellEmbed * P.cellEmbedᴴ) * (P.cellEmbed * P.cellEmbedᴴ)
       = P.cellEmbed * (P.cellEmbedᴴ * P.cellEmbed) * P.cellEmbedᴴ := by
           simp only [Matrix.mul_assoc]
@@ -836,7 +1107,7 @@ theorem adj_comm_cellProjMatrix {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) :
     G.adj * cellProjMatrix P = cellProjMatrix P * G.adj := by
-  unfold cellProjMatrix
+  rw [cellProjMatrix_eq_cellEmbed_mul_conjTranspose]
   calc G.adj * (P.cellEmbed * P.cellEmbedᴴ)
       = (G.adj * P.cellEmbed) * P.cellEmbedᴴ := (Matrix.mul_assoc _ _ _).symm
     _ = (P.cellEmbed * P.symmQuotient) * P.cellEmbedᴴ := by rw [P.adj_mul_cellEmbed]
@@ -849,7 +1120,7 @@ theorem evolve_comm_cellProjMatrix {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) (t : ℝ) :
     G.evolve t * cellProjMatrix P = cellProjMatrix P * G.evolve t := by
-  unfold cellProjMatrix
+  rw [cellProjMatrix_eq_cellEmbed_mul_conjTranspose]
   calc G.evolve t * (P.cellEmbed * P.cellEmbedᴴ)
       = (G.evolve t * P.cellEmbed) * P.cellEmbedᴴ := (Matrix.mul_assoc _ _ _).symm
     _ = (P.cellEmbed * quotientEvolve P t) * P.cellEmbedᴴ := by
@@ -866,7 +1137,7 @@ theorem evolve_symPart_comm {V : Type u} [Fintype V] [DecidableEq V]
     G.evolve t *ᵥ symPart P ψ = symPart P (G.evolve t *ᵥ ψ) := by
   have hsym : ∀ φ : V → ℂ, symPart P φ = cellProjMatrix P *ᵥ φ := by
     intro φ
-    rw [symPart, cellProjMatrix, Matrix.mulVec_mulVec]
+    rw [symPart, cellProjMatrix_eq_cellEmbed_mul_conjTranspose, Matrix.mulVec_mulVec]
   rw [hsym, hsym, Matrix.mulVec_mulVec, evolve_comm_cellProjMatrix, ← Matrix.mulVec_mulVec]
 
 /-- Explicit quotient evolution of `symPart P ψ`. -/
@@ -1245,7 +1516,7 @@ theorem lindbladDissipator_ketBra_eq_zero_of_mem_darkSubspace {G : WeightedGraph
   have hleft : cellProjMatrix P * ketBra ψ₀ = 0 := by
     ext x y
     have hpx : (cellProjMatrix P *ᵥ ψ₀) x = 0 := by
-      rw [cellProjMatrix, ← Matrix.mulVec_mulVec, hψ₀, Matrix.mulVec_zero, Pi.zero_apply]
+      rw [cellProjMatrix_eq_cellEmbed_mul_conjTranspose, ← Matrix.mulVec_mulVec, hψ₀, Matrix.mulVec_zero, Pi.zero_apply]
     have hexp : (cellProjMatrix P * ketBra ψ₀) x y =
         (cellProjMatrix P *ᵥ ψ₀) x * star (ψ₀ y) := by
       simp only [Matrix.mul_apply, ketBra_apply, Matrix.mulVec, dotProduct, Finset.sum_mul]

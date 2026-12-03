@@ -270,6 +270,49 @@ theorem dedP_mono (cons : Set (Str V k)) : Monotone (dedP cons) := by
   refine alpha_mono ?_
   exact inter_subset_inter_left cons (gamma_mono hab)
 
+/-- **`dedₚ` fixes the constrained concretisation**: `γ (dedₚ a) ∩ cons = γ a ∩ cons`.
+One step discards exactly non-solutions. -/
+theorem gamma_dedP_inter (cons : Set (Str V k)) (a : Abs V k) :
+    gamma (dedP cons a) ∩ cons = gamma a ∩ cons :=
+  Subset.antisymm
+    (fun _ hs => ⟨gamma_mono (dedP_reductive cons a) hs.1, hs.2⟩)
+    (fun _ hs => ⟨dedP_sound cons a ⟨hs.2, hs.1⟩, hs.2⟩)
+
+/-- **Idempotent**: `dedₚ (dedₚ a) = dedₚ a`.  Together with `dedP_reductive` and
+`dedP_mono` this makes `dedₚ` an interior (lower closure) operator on the grid lattice:
+the best abstract transformer reaches its fixed point in one step. -/
+theorem dedP_idempotent (cons : Set (Str V k)) (a : Abs V k) :
+    dedP cons (dedP cons a) = dedP cons a := by
+  unfold dedP
+  rw [show gamma (alpha (gamma a ∩ cons)) ∩ cons = gamma a ∩ cons from gamma_dedP_inter cons a]
+
+/-! ### The exactness locus of `α ⊣ γ`: product sets -/
+
+/-- A set of strings is a **product set** (rectangular) when it contains every string
+whose cells are each realised by some member: `S = ∏ᵢ πᵢ S`. -/
+def IsProductSet (S : Set (Str V k)) : Prop :=
+  ∀ s : Str V k, (∀ i, ∃ t ∈ S, t i = s i) → s ∈ S
+
+/-- **Exactness locus.**  The round trip `γ ∘ α` returns `S` exactly when `S` is a
+product set.  The grid abstraction is lossless on rectangular sets and on nothing else. -/
+theorem gamma_alpha_eq_iff_isProductSet (S : Set (Str V k)) :
+    gamma (alpha S) = S ↔ IsProductSet S := by
+  constructor
+  · intro h s hs
+    rw [← h]
+    exact fun i => mem_alpha.mpr (hs i)
+  · intro h
+    exact Subset.antisymm (fun s hs => h s fun i => mem_alpha.mp (hs i)) (subset_gamma_alpha S)
+
+/-- The product sets are exactly the concretisations of grids. -/
+theorem isProductSet_iff_exists_gamma (S : Set (Str V k)) :
+    IsProductSet S ↔ ∃ a : Abs V k, S = gamma a := by
+  constructor
+  · intro h
+    exact ⟨alpha S, ((gamma_alpha_eq_iff_isProductSet S).mpr h).symm⟩
+  · rintro ⟨a, rfl⟩
+    exact (gamma_alpha_eq_iff_isProductSet _).mp (alpha_gc_gamma.u_l_u_eq_u a)
+
 /-! ## 5.  Run-level soundness via Tower-8's `stepInv_preserved`.
 
 We now lift *step* soundness to the *run* — LDT's empirical claim
@@ -426,16 +469,16 @@ theorem solved_answer_mem (cons : Set (Str V k)) {a : Abs V k}
     `TransitionCoalg`; `SoundStep`/`dedStep` (inhabitation ⟹ non-vacuity);
     `good_top`, `good_preserved_step`, and the keystone
     **`dedRun_preserves_solutions`** (run-level soundness via the imported
-    `Bisimulation…stepInv_preserved`), with corollaries `gamma_solved`,
+    `Tower8…stepInv_preserved`), with corollaries `gamma_solved`,
     **`solved_state_is_correct`** and `solved_answer_mem` (the solver's output is
     correct) — LDT's empirical-soundness claim, machine-checked.
 
 **HONEST RESIDUAL / scope:**
   * `α ⊣ γ` is a Galois *connection*, not an *insertion*: `α ∘ γ ≠ id` in general
     (inter-cell correlation is lost — the paper's Fig. 5).  We deliberately do
-    **not** claim insertion, and `dedP`'s *idempotence* (the third lower-closure
-    law beyond reductive + monotone) is therefore **not** claimed here; it holds
-    for the exact best transformer but is not among the soundness obligations.
+    **not** claim insertion: `gamma_alpha_eq_iff_isProductSet` identifies the sets on
+    which the round trip is exact.  `dedP` is idempotent (`dedP_idempotent`), hence an
+    interior operator.
   * `solved_state_is_correct` covers the "returns a correct answer" half of LDT's
     "correct-or-abstains"; the "abstains" half is the completeness/branching layer
     (CLS-head conflict detection + search), which is *outside* the soundness

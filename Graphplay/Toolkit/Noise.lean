@@ -128,6 +128,55 @@ def cellUniform
     (P : EquitablePartition G I) : Set (V → ℂ) :=
   { ψ | ∀ x y : V, P.cells x = P.cells y → ψ x = ψ y }
 
+/-- The cell-uniform set is the carrier of `P.cellUniformSubspace`: a vector is
+constant on every cell exactly when it lies in the span of the normalized
+cell indicators. -/
+theorem mem_cellUniform_iff_mem_cellUniformSubspace
+    {V : Type u} [Fintype V] [DecidableEq V]
+    {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) (ψ : V → ℂ) :
+    ψ ∈ cellUniform P ↔ ψ ∈ P.cellUniformSubspace := by
+  classical
+  constructor
+  · intro hψ
+    let c : I → ℂ := fun i =>
+      if h : ∃ x : V, P.cells x = i then
+        ψ h.choose * ((Real.sqrt (P.cellCard i) : ℝ) : ℂ) else 0
+    have hsum : ψ = ∑ i, c i • P.cellUniformVec i := by
+      funext v
+      rw [Finset.sum_apply, Finset.sum_eq_single (P.cells v)]
+      · have hex : ∃ x : V, P.cells x = P.cells v := ⟨v, rfl⟩
+        have hpos : 0 < P.cellCard (P.cells v) := by
+          unfold EquitablePartition.cellCard
+          exact_mod_cast Finset.card_pos.mpr ⟨v, by simp⟩
+        have hne : ((Real.sqrt (P.cellCard (P.cells v)) : ℝ) : ℂ) ≠ 0 :=
+          Complex.ofReal_ne_zero.mpr (Real.sqrt_pos.mpr hpos).ne'
+        simp only [c, dite_eq_left hex, Pi.smul_apply, EquitablePartition.cellUniformVec,
+          ite_true, smul_eq_mul]
+        rw [mul_one_div, mul_div_assoc, div_self hne, mul_one]
+        exact hψ v _ hex.choose_spec.symm
+      · intro i _ hi
+        simp [EquitablePartition.cellUniformVec, Ne.symm hi]
+      · intro h
+        exact absurd (Finset.mem_univ _) h
+    rw [hsum]
+    exact Submodule.sum_mem _ fun i _ =>
+      Submodule.smul_mem _ _ (Submodule.subset_span ⟨i, rfl⟩)
+  · intro hψ
+    unfold EquitablePartition.cellUniformSubspace at hψ
+    induction hψ using Submodule.span_induction with
+    | mem x hx =>
+      obtain ⟨i, rfl⟩ := hx
+      intro a b hab
+      simp [EquitablePartition.cellUniformVec, hab]
+    | zero => intro a b _; rfl
+    | add x y _ _ hx hy =>
+      intro a b hab
+      simp [hx a b hab, hy a b hab]
+    | smul r x _ hx =>
+      intro a b hab
+      simp [hx a b hab]
+
 /-- The cell-projector: orthogonal projector onto `cellUniform P`.  Concretely,
 its matrix sends `|v⟩` to the cell-average over `P.cells v`:
 
@@ -355,61 +404,39 @@ theorem cellUniform_preserved
     Matrix.mul_smul, Matrix.smul_mul,
     cellProjector_comm_diagonal P (fun v => M v v) hpop]
 
-/-! ## Optimal noise resilience
+/-! ## Symmetry score
 
-A natural design question: among all noise models with a fixed *total* rate
-`γ_total`, which one is least destructive to the equitable-partition
-structure?  We conjecture it is the one whose Lindblad operators are
-*maximally* cell-uniform-symmetric. -/
+The number of jump operators of a noise model that preserve the cell-uniform
+subspace measures how much of the model respects the partition: the score is
+at most the number of jump operators, with equality exactly for the
+cell-uniform-symmetric models. -/
 
-/-- The **symmetry score** of a noise model with respect to a partition `P`
-is the (finite) number of jump operators that are cell-uniform-preserving.
-A model with score `= N.lindblad_operators.card` is fully cell-uniform-
-symmetric; a model with score `0` is maximally disruptive. -/
+open Classical in
+/-- The **symmetry score** of a noise model with respect to a partition `P`:
+the number of jump operators that are cell-uniform-preserving. -/
 noncomputable def NoiseModel.symmetryScore
     {V : Type u} [Fintype V] [DecidableEq V]
     {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
     (N : NoiseModel V) (P : EquitablePartition G I) : ℕ :=
-  -- count of jump operators preserving the cell-uniform subspace
-  N.lindblad_operators.filter
-    (fun L =>
-      -- `L.preservesCellUniform P` is a `Prop`; we erase to a placeholder.
-      -- a real implementation would package this as a `Decidable` instance.
-      Classical.propDecidable (Matrix.preservesCellUniform L P) |>.decide)
-    |>.card
+  (N.lindblad_operators.filter fun L => Matrix.preservesCellUniform L P).card
 
-/-- **Optimal-resilience design statement (deferred).**
-
-For a fixed Hamiltonian and a fixed Lindblad rate budget, the open-system
-walk that maximally preserves the equitable-partition structure has, among
-all admissible noise models, the largest possible `symmetryScore` with
-respect to the partition.
-
-Informally: if a hardware platform forces a fixed amount of decoherence,
-preferring decoherence channels that respect the partition's symmetry gives
-the *quotient walk that survives noise best.* -/
-theorem optimal_noise_resilient_bundle
+open Classical in
+theorem NoiseModel.symmetryScore_le_card
     {V : Type u} [Fintype V] [DecidableEq V]
     {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
-    (P : EquitablePartition G I) :
-    -- placeholder existence statement: there exists a maximally-symmetric model
-    ∃ N : NoiseModel V, ∀ M : NoiseModel V,
-      M.lindblad_operators.card = N.lindblad_operators.card →
-      M.symmetryScore P ≤ N.symmetryScore P := by
-  -- The closed-system (`trivial`) model has *no* jump operators, so the only
-  -- competitor `M` with the same operator count (zero) is itself empty, hence has
-  -- symmetry score `0 = trivial.symmetryScore`.  This witnesses the existential
-  -- (a maximally-symmetric model among the zero-operator class).
-  refine ⟨NoiseModel.trivial V, fun M hM => ?_⟩
-  -- `trivial` has an empty Lindblad set, so `hM` forces `M`'s set empty too.
-  have hMcard : M.lindblad_operators.card = 0 := by
-    rwa [show (NoiseModel.trivial V).lindblad_operators = (∅ : Finset (Matrix V V ℂ)) from rfl,
-      Finset.card_empty] at hM
-  rw [Finset.card_eq_zero] at hMcard
-  -- both symmetry scores are the cardinality of a filter over the empty set, i.e. 0.
-  unfold NoiseModel.symmetryScore
-  rw [hMcard]
-  simp
+    (N : NoiseModel V) (P : EquitablePartition G I) :
+    N.symmetryScore P ≤ N.lindblad_operators.card :=
+  Finset.card_filter_le _ _
+
+open Classical in
+/-- The symmetry score is maximal exactly for cell-uniform-symmetric models. -/
+theorem NoiseModel.symmetryScore_eq_card_iff
+    {V : Type u} [Fintype V] [DecidableEq V]
+    {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
+    (N : NoiseModel V) (P : EquitablePartition G I) :
+    N.symmetryScore P = N.lindblad_operators.card ↔ N.cellUniformSymmetric P := by
+  unfold NoiseModel.symmetryScore NoiseModel.cellUniformSymmetric
+  rw [Finset.card_filter_eq_iff]
 
 /-! ## Connections and future work
 
@@ -419,12 +446,11 @@ theorem optimal_noise_resilient_bundle
   state space.  An immediate next file would relate `NoiseModel` and
   `noisyEvolve` to that paper's quantum stochastic walk semigroup.
 * **Noise-assisted transport.**  Caruso et al. showed that *some* dephasing
-  can improve search times by suppressing destructive interference. The
-  `symmetryScore` here is a coarse proxy for that effect: high-score noise
-  preserves the partition's coherent quotient structure, while low-score
-  noise can paradoxically improve search by breaking traps in the
-  cell-uniform subspace.  A precise statement is an obvious next research
-  question.
+  can improve search times by suppressing destructive interference.  Jump
+  operators counted by `symmetryScore` preserve the partition's coherent
+  quotient structure, while the others can break traps in the complement of
+  the cell-uniform subspace; `Graphplay.Information.GKLSSemigroup` proves a
+  three-site instance for the GKLS semigroup.
 * **Hardware-induced noise from `Hardware.lean`.**  Every `HardwareSpec`
   carries an *implicit* noise model (e.g. flux-ladder hardware comes with a
   bath-induced phase-noise channel; long-range Rydberg coupling comes with

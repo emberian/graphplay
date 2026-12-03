@@ -29,9 +29,11 @@ The dark subspace is the conceptual heart of the *graphs-with-tails* program of
 This module builds each graph operation as a concrete `WeightedGraph` (reusing
 `Graphplay.Weighted`), proves `herm`/`loopless` honestly, defines the dark
 subspace concretely as the kernel of the root coordinate restricted to each
-eigenspace, and proves both the decoupling lemma (`darkSubspace_decoupling`) and
-the dark-subspace PST-invariance theorem (`withTail_isPST_iff_dark` /
-`withTail_isPST_iff_mem_darkSubspace`) unconditionally.
+eigenspace, and proves the decoupling lemma (`darkSubspace_decoupling`), the
+propagator intertwining on Krylov-dark states
+(`withTail_evolve_mulVec_darkExtend`), and the twin-state dark theorem
+(`twinState_mem_darkSubspace`, `withTail_evolve_twinState`): for twin vertices
+`u, v` of `G` away from the root, `e_u - e_v` is stationary under every tail.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -393,17 +395,11 @@ theorem darkSubspace_decoupling (G : WeightedGraph V) (r : V) (m : ℕ) (lam : �
     rw [Finset.sum_congr rfl (fun v₂ _ => hbulk v₂), Finset.sum_const_zero]
     rw [darkExtend_inr, mul_zero]
 
-/-! ### Tail invariance of PST inside the dark subspace
+/-! ### The tailed walk on Krylov-dark states
 
-The decoupling lemma upgrades to the headline result: because the dark subspace
-is exactly invariant and the tailed walk restricts there to the *bulk* walk,
-perfect state transfer that takes place *within the dark subspace* is completely
-unaffected by attaching (or removing, or lengthening) the tail.
-
-We phrase this as: if `u, v` are bulk vertices whose standard basis vectors
-`e_u, e_v` are dark at the relevant eigenvalues (so the transfer lives entirely
-in the dark subspace), then PST between `u` and `v` in the bulk `G` holds iff PST
-between `inl u` and `inl v` holds in the tailed graph `withTail G r m`. -/
+Because the root is the only bulk vertex coupled to the tail, the tailed walk
+restricted to vectors whose whole Krylov orbit avoids the root is exactly the
+bulk walk, extended by zero on the tail. -/
 
 /-- The standard basis vector at a bulk vertex `u`, as a function `V → ℂ`. -/
 def bulkBasis (u : V) : V → ℂ := fun w => if w = u then 1 else 0
@@ -544,57 +540,57 @@ theorem withTail_evolve_mulVec_darkExtend (G : WeightedGraph V) (r : V) (m : ℕ
       exact hasSum_zero
     simpa [evB, darkExtend_inr] using hmapB.unique hzero
 
+private theorem exp_mulVec_of_eigen {U : Type*} [Fintype U] [DecidableEq U]
+    (M : Matrix U U ℂ) {x : U → ℂ} {lam : ℂ} (h : M.mulVec x = lam • x) :
+    (NormedSpace.exp M).mulVec x = Complex.exp lam • x := by
+  have hpow : ∀ n : ℕ, (M ^ n).mulVec x = (lam ^ n) • x := by
+    intro n
+    induction n with
+    | zero => simp
+    | succ k ih =>
+      rw [pow_succ, ← Matrix.mulVec_mulVec, h, Matrix.mulVec_smul, ih, smul_smul, pow_succ,
+        mul_comm]
+  have hsum : HasSum (fun n => (Nat.factorial n : ℂ)⁻¹ • M ^ n) (NormedSpace.exp M) :=
+    NormedSpace.exp_series_hasSum_exp' M
+  have hcont : Continuous (fun A : Matrix U U ℂ => A.mulVec x) := by
+    refine continuous_pi (fun i => ?_)
+    simp only [Matrix.mulVec, dotProduct]
+    exact continuous_finsetSum _ (fun j _ => (continuous_id.matrix_elem i j).mul continuous_const)
+  let φ : Matrix U U ℂ →+ (U → ℂ) :=
+    { toFun := fun A => A.mulVec x
+      map_zero' := by simp
+      map_add' := fun A B => by simp [Matrix.add_mulVec] }
+  have hφ := hsum.map φ hcont
+  have hterm : (φ ∘ fun n => (Nat.factorial n : ℂ)⁻¹ • M ^ n)
+      = (fun n => ((Nat.factorial n : ℂ)⁻¹ * (lam ^ n)) • x) := by
+    funext n
+    show ((Nat.factorial n : ℂ)⁻¹ • M ^ n).mulVec x = _
+    rw [Matrix.smul_mulVec, hpow n, smul_smul]
+  rw [hterm] at hφ
+  have hscalar : HasSum (fun n => (Nat.factorial n : ℂ)⁻¹ * (lam ^ n)) (Complex.exp lam) := by
+    rw [Complex.exp_eq_exp_ℂ]
+    simpa [smul_eq_mul] using NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) lam
+  exact hφ.unique (hscalar.smul_const x)
+
+/-- **Dark states are stationary under the tailed walk.**  A dark vector `x` at
+eigenvalue `λ` extends by zero to an eigenvector of the tailed adjacency
+(`darkSubspace_decoupling`), so the tailed propagator acts on it by the phase
+`exp(-i t λ)`. -/
+theorem withTail_evolve_of_mem_darkSubspace (G : WeightedGraph V) (r : V) (m : ℕ)
+    (lam : ℝ) {x : V → ℂ} (hx : x ∈ darkSubspace G r lam) (t : ℝ) :
+    ((withTail G r m).evolve t).mulVec (darkExtend (m + 1) x)
+      = Complex.exp (-(Complex.I * (t : ℂ)) * lam) • darkExtend (m + 1) x := by
+  unfold WeightedGraph.evolve
+  apply exp_mulVec_of_eigen
+  rw [Matrix.smul_mulVec, darkSubspace_decoupling G r m lam hx, smul_smul]
+
+
 end DarkTailExponential
 
 private theorem mulVec_bulkBasis (M : Matrix V V ℂ) (u v : V) :
     (M.mulVec (bulkBasis u)) v = M v u := by
   simp only [Matrix.mulVec, dotProduct, bulkBasis, mul_ite, mul_one, mul_zero,
     Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-
-private theorem mulVec_darkExtend_bulkBasis (m : ℕ)
-    (N : Matrix (V ⊕ Fin (m + 1)) (V ⊕ Fin (m + 1)) ℂ) (u v : V) :
-    (N.mulVec (darkExtend (m + 1) (bulkBasis u))) (Sum.inl v)
-      = N (Sum.inl v) (Sum.inl u) := by
-  simp only [Matrix.mulVec, dotProduct, Fintype.sum_sum_type, darkExtend_inr,
-    mul_zero, Finset.sum_const_zero, add_zero, darkExtend_inl, bulkBasis,
-    mul_ite, mul_one, Finset.sum_ite_eq', Finset.mem_univ, ite_true]
-
-/-- **Exact propagator invariance on Krylov-dark vertices.**
-If all walk iterates from `u` vanish at the root `r`
-(`∀ k, ((G.adj ^ k).mulVec (bulkBasis u)) r = 0`), then for every bulk vertex
-`v` and time `τ`, the tailed propagator entry `(Sum.inl u, Sum.inl v)` equals
-the bulk propagator entry `(u, v)`. -/
-theorem withTail_evolve_eq_of_dark (G : WeightedGraph V) (r : V) (m : ℕ)
-    (u v : V)
-    (hdark : ∀ k : ℕ, ((G.adj ^ k).mulVec (bulkBasis u)) r = 0) (τ : ℝ) :
-    (withTail G r m).evolve τ (Sum.inl u) (Sum.inl v) = G.evolve τ u v := by
-  have hev := congrFun (withTail_evolve_mulVec_darkExtend G r m hdark (-τ)) (Sum.inl v)
-  rw [mulVec_darkExtend_bulkBasis, darkExtend_inl, mulVec_bulkBasis,
-      ← WeightedGraph.evolve_conjTranspose, ← WeightedGraph.evolve_conjTranspose,
-      Matrix.conjTranspose_apply, Matrix.conjTranspose_apply] at hev
-  exact star_inj.mp hev
-
-/-- **Tail does not affect PST in the dark subspace (Xie–Tamon 2301.07251,
-unconditional).**
-
-If `bulkBasis u` is Krylov-dark with respect to the root `r` — every walk power
-`((G.adj ^ k).mulVec (bulkBasis u)) r = 0` vanishes at `r` (equivalently, `e_u`
-is orthogonal to the root's Krylov subspace / lies in the span of eigenvectors
-vanishing at `r`) — then attaching a tail of any length `m` at `r` leaves
-perfect state transfer between `u` and `v` completely unchanged:
-
-  `IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ`.
-
-Reference: Xie, Tamon, *Bound states and persistent currents on graphs with
-tails* (arXiv:2301.07251); Bernard, Tamon, Vinet, Xie (arXiv:2211.14704). -/
-theorem withTail_isPST_iff_dark
-    (G : WeightedGraph V) (r : V) (m : ℕ)
-    (u v : V)
-    (hdark : ∀ k : ℕ, ((G.adj ^ k).mulVec (bulkBasis u)) r = 0)
-    (τ : ℝ) :
-    IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ := by
-  unfold IsPST
-  rw [withTail_evolve_eq_of_dark G r m u v hdark τ]
 
 /-- Every vector in the supremum `⨆ lam : ℝ, darkSubspace G r lam` of dark
 eigenspaces satisfies the Krylov root-vanishing condition. -/
@@ -619,18 +615,100 @@ theorem mem_iSup_darkSubspace_imp_krylov (G : WeightedGraph V) (r : V)
     rw [hpow, Pi.smul_apply, smul_eq_mul, hw.2, mul_zero]
   exact hle hx
 
-/-- **Dark-eigenspace form of `withTail_isPST_iff_dark`.**
-If `bulkBasis u` lies in the span `⨆ lam : ℝ, darkSubspace G r lam` of bulk
-eigenvectors vanishing at `r` (each decoupled from the tail by
-`darkSubspace_decoupling`), then PST between `u` and `v` is invariant under
-attaching any tail at `r`. -/
-theorem withTail_isPST_iff_mem_darkSubspace
-    (G : WeightedGraph V) (r : V) (m : ℕ)
-    (u v : V)
-    (hdark : bulkBasis u ∈ ⨆ lam : ℝ, darkSubspace G r lam)
-    (τ : ℝ) :
-    IsPST G u v τ ↔ IsPST (withTail G r m) (Sum.inl u) (Sum.inl v) τ :=
-  withTail_isPST_iff_dark G r m u v (mem_iSup_darkSubspace_imp_krylov G r hdark) τ
+/-! ### Antisymmetric twin states
+
+Two bulk vertices `u, v` are **twins** when their adjacency rows agree off
+`{u, v}` and the `u`–`v` weight is symmetric.  The antisymmetric state
+`e_u - e_v` is then an eigenvector of `G.adj` with eigenvalue `-A_{uv}` (real
+by Hermiticity), and it vanishes at every root `r ∉ {u, v}`.  It is therefore a
+dark state: attaching a tail of any length at `r` leaves it stationary up to a
+global phase, and no amplitude ever enters the tail. -/
+
+/-- The antisymmetric twin state `e_u - e_v`. -/
+def twinState (u v : V) : V → ℂ := bulkBasis u - bulkBasis v
+
+omit [Fintype V] in
+theorem twinState_ne_zero {u v : V} (huv : u ≠ v) : twinState u v ≠ 0 := by
+  intro h
+  have := congrFun h u
+  simp [twinState, bulkBasis, huv] at this
+
+/-- The `u`–`v` weight of a symmetric pair is real, so `-(A_{uv}).re` cast back to
+`ℂ` is `-A_{uv}`. -/
+theorem ofReal_neg_re_adj_of_symm (G : WeightedGraph V) {u v : V}
+    (hsym : G.adj u v = G.adj v u) :
+    (((-(G.adj u v).re : ℝ)) : ℂ) = -G.adj u v := by
+  have h : star (G.adj u v) = G.adj u v := by
+    have := G.herm.apply u v
+    rwa [← hsym] at this
+  have him : (G.adj u v).im = 0 := Complex.conj_eq_iff_im.mp h
+  apply Complex.ext <;> simp [him]
+
+/-- **Twin states are dark.**  If `u, v` are twins in `G` (rows agree off
+`{u, v}`, symmetric `u`–`v` weight) and the root `r` is neither of them, then
+`e_u - e_v` is an eigenvector of `G.adj` with eigenvalue `-(A_{uv}).re`
+vanishing at `r`. -/
+theorem twinState_mem_darkSubspace (G : WeightedGraph V) (r : V) {u v : V}
+    (hru : r ≠ u) (hrv : r ≠ v)
+    (htwin : ∀ w, w ≠ u → w ≠ v → G.adj u w = G.adj v w)
+    (hsym : G.adj u v = G.adj v u) :
+    twinState u v ∈ darkSubspace G r (-(G.adj u v).re) := by
+  refine ⟨?_, ?_⟩
+  · rw [ofReal_neg_re_adj_of_symm G hsym]
+    funext w
+    simp only [twinState, Matrix.mulVec_sub, Pi.sub_apply, Pi.smul_apply, smul_eq_mul,
+      mulVec_bulkBasis]
+    by_cases hwu : w = u
+    · subst hwu
+      by_cases hwv : w = v
+      · subst hwv; simp
+      · simp [bulkBasis, hwv, G.loopless]
+    · by_cases hwv : w = v
+      · subst hwv; simp [bulkBasis, hwu, G.loopless, hsym]
+      · have hu : G.adj w u = star (G.adj u w) := (G.herm.apply w u).symm
+        have hv : G.adj w v = star (G.adj v w) := (G.herm.apply w v).symm
+        simp [bulkBasis, hwu, hwv, hu, hv, htwin w hwu hwv]
+  · simp [twinState, bulkBasis, hru, hrv]
+
+/-- **A twin state is stationary under the tailed walk.**  For twins `u, v` of
+`G` and a root `r ∉ {u, v}`, the tailed propagator multiplies the zero-extended
+state `e_u - e_v` by the phase `exp(i t A_{uv})`, for every tail length `m` and
+time `t`. -/
+theorem withTail_evolve_twinState (G : WeightedGraph V) (r : V) (m : ℕ) {u v : V}
+    (hru : r ≠ u) (hrv : r ≠ v)
+    (htwin : ∀ w, w ≠ u → w ≠ v → G.adj u w = G.adj v w)
+    (hsym : G.adj u v = G.adj v u) (t : ℝ) :
+    ((withTail G r m).evolve t).mulVec (darkExtend (m + 1) (twinState u v))
+      = Complex.exp (Complex.I * (t : ℂ) * G.adj u v)
+          • darkExtend (m + 1) (twinState u v) := by
+  rw [withTail_evolve_of_mem_darkSubspace G r m _
+    (twinState_mem_darkSubspace G r hru hrv htwin hsym) t,
+    ofReal_neg_re_adj_of_symm G hsym]
+  congr 2
+  ring
+
+/-- **Witness: the two leaves of `P₃`.**  In the path `0 — 1 — 2` rooted at the
+centre `1`, the leaves `0, 2` are twins; `e_0 - e_2` is a nonzero dark
+`0`-eigenvector, and it is exactly stationary under every tail attached at `1`. -/
+theorem tailPath_three_twin_witness :
+    twinState (0 : Fin 3) 2 ≠ 0 ∧
+    twinState (0 : Fin 3) 2 ∈ darkSubspace (tailPath 3) 1 0 ∧
+    ∀ (m : ℕ) (t : ℝ),
+      ((withTail (tailPath 3) 1 m).evolve t).mulVec (darkExtend (m + 1) (twinState 0 2))
+        = darkExtend (m + 1) (twinState (0 : Fin 3) 2) := by
+  have htwin : ∀ w : Fin 3, w ≠ 0 → w ≠ 2 → (tailPath 3).adj 0 w = (tailPath 3).adj 2 w := by
+    intro w h0 h2
+    fin_cases w <;> simp_all [tailPath]
+  have h02 : (tailPath 3).adj 0 2 = 0 := by simp [tailPath]
+  have h20 : (tailPath 3).adj 2 0 = 0 := by simp [tailPath]
+  have hsym : (tailPath 3).adj 0 2 = (tailPath 3).adj 2 0 := by rw [h02, h20]
+  have h10 : (1 : Fin 3) ≠ 0 := by decide
+  have h12 : (1 : Fin 3) ≠ 2 := by decide
+  refine ⟨twinState_ne_zero (by decide), ?_, fun m t => ?_⟩
+  · have := twinState_mem_darkSubspace (tailPath 3) 1 h10 h12 htwin hsym
+    rwa [h02, Complex.zero_re, neg_zero] at this
+  · rw [withTail_evolve_twinState (tailPath 3) 1 m h10 h12 htwin hsym t, h02, mul_zero,
+      Complex.exp_zero, one_smul]
 
 end StdLib
 end Graphplay

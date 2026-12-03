@@ -1102,43 +1102,228 @@ theorem szegedy_spectrum (G : WeightedGraph V) (μ : ℂ)
 
 end WeightedGraph
 
+namespace WeightedGraph
+
+variable {V : Type u} [Fintype V] [DecidableEq V]
+
+/-- **Entries of the Szegedy discriminant.**  `(Tᴴ S T)_{z z'} = conj φ_z(z') · φ_{z'}(z)`,
+the geometric-mean transition amplitude `√(P_{z z'} P_{z' z})`. -/
+theorem szDiscriminantMatrix_apply (G : WeightedGraph V) (z z' : V) :
+    G.szDiscriminantMatrix z z' = star (G.szCoinAmp z z') * G.szCoinAmp z' z := by
+  have hTS : ∀ q : V × V, ((G.szIso)ᴴ * szSwap V) z q = star (G.szIso (q.2, q.1) z) := by
+    intro q
+    rw [Matrix.mul_apply, Finset.sum_eq_single (q.2, q.1)]
+    · simp [szSwap, Matrix.conjTranspose_apply]
+    · intro p _ hp
+      have : ¬ (p.1 = q.2 ∧ p.2 = q.1) := fun h => hp (Prod.ext h.1 h.2)
+      simp [szSwap, this]
+    · simp
+  rw [szDiscriminantMatrix, Matrix.mul_apply, Finset.sum_eq_single (z', z)]
+  · rw [hTS]; simp [szIso]
+  · intro q _ hq
+    rw [hTS]
+    by_cases h1 : q.1 = z'
+    · have h2 : q.2 ≠ z := fun h2 => hq (Prod.ext h1 h2)
+      simp [szIso, h2]
+    · simp [szIso, h1]
+  · simp
+
+end WeightedGraph
+
+/-! ### Regular simple graphs: the discriminant is the random walk
+
+For a `d`-regular simple graph with `d > 0`, the 0/1 adjacency matrix gives
+`P_{z z'} = A_{z z'}/d` symmetric, so the Szegedy discriminant
+`√(P_{z z'} P_{z' z})` is exactly the random-walk operator.  This discharges the
+reversibility hypothesis of `szDiscriminant_spec` unconditionally. -/
+
+namespace SimpleGraph
+
+open WeightedGraph
+
+variable {V : Type u} [Fintype V] [DecidableEq V]
+
+theorem toWeighted_szMagRowSum (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    (toWeighted G).szMagRowSum x = G.degree x := by
+  have h : ∀ y, ‖(toWeighted G).adj x y‖ = if G.Adj x y then (1 : ℝ) else 0 := by
+    intro y; by_cases hxy : G.Adj x y <;> simp [toWeighted, hxy]
+  simp only [szMagRowSum, h, Finset.sum_boole, ← G.card_neighborFinset_eq_degree,
+    G.neighborFinset_eq_filter]
+
+theorem toWeighted_szRowSum (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (x : V) :
+    (toWeighted G).szRowSum x = G.degree x := by
+  simp only [szRowSum, toWeighted, _root_.SimpleGraph.adjMatrix_apply, Finset.sum_boole,
+    ← G.card_neighborFinset_eq_degree, G.neighborFinset_eq_filter]
+
+/-- **Regular instantiation of Szegedy reversibility.**  For a `d`-regular simple
+graph with `d > 0`, the random-walk operator equals the Szegedy discriminant. -/
+theorem toWeighted_randomWalkOp_eq_szDiscriminantMatrix
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hreg : G.IsRegularOfDegree d) (hd : 0 < d) :
+    (toWeighted G).randomWalkOp = (toWeighted G).szDiscriminantMatrix := by
+  ext z z'
+  rw [szDiscriminantMatrix_apply]
+  have hd0 : (d : ℝ) ≠ 0 := by exact_mod_cast hd.ne'
+  have hdC : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
+  simp only [randomWalkOp, szCoinAmp, toWeighted_szMagRowSum, toWeighted_szRowSum,
+    hreg.degree_eq, hd0, hdC, ite_false]
+  by_cases h : G.Adj z z'
+  · have h' : G.Adj z' z := h.symm
+    simp only [toWeighted, _root_.SimpleGraph.adjMatrix_apply, h, h', ite_true, norm_one,
+      Complex.star_def, Complex.conj_ofReal]
+    rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by positivity)]
+    push_cast; ring
+  · have h' : ¬ G.Adj z' z := fun h' => h h'.symm
+    simp [toWeighted, _root_.SimpleGraph.adjMatrix_apply, h, h']
+
+/-- No vertex of a `d`-regular simple graph with `d > 0` is isolated. -/
+theorem toWeighted_szMagRowSum_ne_zero
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hreg : G.IsRegularOfDegree d) (hd : 0 < d) (x : V) :
+    (toWeighted G).szMagRowSum x ≠ 0 := by
+  rw [toWeighted_szMagRowSum, hreg.degree_eq]; exact_mod_cast hd.ne'
+
+/-- The random-walk operator of a `d`-regular simple graph is `A / d`. -/
+theorem toWeighted_randomWalkOp_eq_smul_adjMatrix
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hreg : G.IsRegularOfDegree d) (hd : 0 < d) :
+    (toWeighted G).randomWalkOp = (d : ℂ)⁻¹ • G.adjMatrix ℂ := by
+  have hdC : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
+  ext z z'
+  simp only [randomWalkOp, toWeighted_szRowSum, hreg.degree_eq, hdC, ite_false,
+    Matrix.smul_apply, smul_eq_mul]
+  simp [toWeighted, div_eq_inv_mul]
+
+/-- **Szegedy's spectral correspondence for regular graphs (unconditional).**
+For a `d`-regular simple graph with `d > 0`, every eigenvalue `λ` of the adjacency
+matrix gives an eigenvalue `λ / d` of the Jordan discriminant `D₀ = ½(SR + RS)` of
+the Szegedy walk; by `szegedy_spectrum` these discriminant eigenvalues are exactly
+the cosines `cos θ` of the walk eigenvalues `exp(±iθ)`. -/
+theorem szegedy_spectrum_regular
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hreg : G.IsRegularOfDegree d) (hd : 0 < d)
+    {lam : ℂ} (hlam : lam ∈ spectrum ℂ (G.adjMatrix ℂ)) :
+    lam / d ∈ spectrum ℂ
+      (Graphplay.ForMathlib.reflStepDiscriminant (toWeighted G).szReflection (szSwap V)) := by
+  have hdC : (d : ℂ) ≠ 0 := by exact_mod_cast hd.ne'
+  apply (toWeighted G).randomWalk_eigenvalue_mem_discriminant
+    (toWeighted_szMagRowSum_ne_zero G hreg hd)
+    (toWeighted_randomWalkOp_eq_szDiscriminantMatrix G hreg hd)
+  rw [toWeighted_randomWalkOp_eq_smul_adjMatrix G hreg hd]
+  have := (spectrum.smul_mem_smul_iff (r := Units.mk0 ((d : ℂ)⁻¹) (inv_ne_zero hdC))
+    (a := G.adjMatrix ℂ) (s := lam)).mpr hlam
+  simpa [Units.smul_def, div_eq_inv_mul, smul_eq_mul] using this
+
+end SimpleGraph
+
 /-! ## §4 PST and uniform mixing in the DTQW setting
 
-Discrete-time PST asks for unit-modulus amplitude at the doubled-vertex
-`(u, *) → (v, *)` block after `τ ∈ ℕ` steps.  Discrete-time uniform mixing
-is the analogous statement on the entrywise squared modulus of `U_Sz^τ`.
+The walker *at vertex `u`* is the Szegedy vertex state `T e_u = |u⟩ ⊗ |φ_u⟩`
+(the `u`-th column of the Szegedy isometry `szIso`): tail at `u`, head in the
+coin state `φ_u(y) = √(P_{u y})`.  It is a unit vector whenever `u` is not
+isolated.  Discrete-time PST from `u` to `v` at step `τ` is unit modulus of the
+transition amplitude `⟨T e_v | U_Sz^τ | T e_u⟩`; the discrete-time mixing
+matrix records the Born probability of finding the tail at `v` after `τ` steps
+from `T e_u`.  Unitarity of the walk makes every row of the mixing matrix a
+probability distribution (`dtqwMixing_row_sum`).
 -/
 
-/-- Discrete-time perfect state transfer on the Szegedy walk between
-vertices `u` and `v` at step `τ : ℕ`.  Formalised by summing amplitudes
-over the doubled coordinate: the walker is "at `u`" iff it lives in the
-slice `{u} × V`, and "at `v`" iff in `{v} × V`.
+namespace WeightedGraph
 
-**Born-modulus normalisation (gold standard).**  The condition is unit
-modulus of the *normalised* head-marginal amplitude
-`⟨v-slice | U_Sz^τ | u-slice⟩ / √n` (with `n = card V`), exactly mirroring
-the continuous-time `IsPST := ‖evolve τ u v‖ = 1` and the corrected doubled
-`IsCellUniformSzegedyPST` (`DiscreteTime/Lifts.lean`).  Dividing by `√n`
-makes the two slices unit vectors, so `= 1` is the Born-rule transfer
-probability `1` of a normalised amplitude.  (Without the `√n` normalisation
-one would be asserting the *un-normalised* head-marginal has modulus `n`,
-which is not the unit-modulus transfer condition the corpus uses.) -/
+variable {V : Type u} [Fintype V] [DecidableEq V]
+
+/-- Powers of the Szegedy walk are unitary: `(U^τ)ᴴ · U^τ = 1`. -/
+theorem SzegedyWalk_pow_conjTranspose_mul (G : WeightedGraph V) (τ : ℕ) :
+    (G.SzegedyWalk ^ τ)ᴴ * G.SzegedyWalk ^ τ = 1 := by
+  have h1 : (G.SzegedyWalk)ᴴ * G.SzegedyWalk = 1 :=
+    mul_eq_one_comm.mp G.SzegedyWalk_unitary
+  induction τ with
+  | zero => simp
+  | succ n ih =>
+    rw [pow_succ, Matrix.conjTranspose_mul, Matrix.mul_assoc,
+      ← Matrix.mul_assoc ((G.SzegedyWalk ^ n)ᴴ), ih, Matrix.one_mul, h1]
+
+end WeightedGraph
+
+/-- The squared column norm of a matrix is the diagonal entry of its Gram matrix:
+`∑_p ‖M_{p c}‖² = (Mᴴ M)_{c c}`. -/
+theorem Matrix.sum_norm_sq_col_eq {m n : Type*} [Fintype m]
+    (M : Matrix m n ℂ) (c : n) :
+    ((∑ p, ‖M p c‖ ^ 2 : ℝ) : ℂ) = (Mᴴ * M) c c := by
+  rw [Matrix.mul_apply, Complex.ofReal_sum]
+  refine Finset.sum_congr rfl fun p _ => ?_
+  rw [Matrix.conjTranspose_apply, Complex.ofReal_pow, ← Complex.conj_mul']
+  rfl
+
+/-- Discrete-time perfect state transfer on the Szegedy walk from vertex `u`
+to vertex `v` at step `τ : ℕ`: the transition amplitude
+`⟨T e_v | U_Sz^τ | T e_u⟩ = (Tᴴ U_Sz^τ T)_{v u}` between the Szegedy vertex
+states has modulus one.  The vertex states are unit vectors (for non-isolated
+vertices), so this is Born-rule transfer probability one; at `τ = 0` it holds
+for `u = v` (`isDTQW_PST_zero_self`). -/
 def IsDTQW_PST {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (u v : V) (τ : ℕ) : Prop :=
-  ‖(∑ y, ((G.SzegedyWalk ^ τ) (u, y) (v, y))) / Real.sqrt (Fintype.card V)‖ = 1
+  ‖((G.szIso)ᴴ * G.SzegedyWalk ^ τ * G.szIso) v u‖ = 1
 
-/-- Mixing matrix at step `τ` for the Szegedy walk: traced over the
-"history" coordinate. -/
+/-- Mixing matrix at step `τ` for the Szegedy walk: entry `(u, v)` is the Born
+probability `∑_y |⟨v, y | U_Sz^τ | T e_u⟩|²` of finding the tail at `v` after
+`τ` steps from the vertex state `T e_u`.  Each row is a probability
+distribution (`dtqwMixing_row_sum`). -/
 noncomputable def WeightedGraph.dtqwMixing
     {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (τ : ℕ) : Matrix V V ℝ :=
-  fun u v => ∑ y, ‖((G.SzegedyWalk ^ τ) (u, y) (v, y))‖ ^ 2
+  fun u v => ∑ y, ‖(G.SzegedyWalk ^ τ * G.szIso) (v, y) u‖ ^ 2
 
-/-- Discrete-time uniform mixing on the Szegedy walk: at step `τ : ℕ`, the
-doubled-traced mixing matrix is the uniform distribution. -/
+/-- Discrete-time uniform mixing on the Szegedy walk: at step `τ : ℕ`, every row
+of the mixing matrix is the uniform distribution on `V`. -/
 def IsDTQW_UniformMixing {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (τ : ℕ) : Prop :=
   ∀ u v : V, G.dtqwMixing τ u v = 1 / (Fintype.card V : ℝ)
+
+namespace WeightedGraph
+
+variable {V : Type u} [Fintype V] [DecidableEq V]
+
+/-- **Rows of the DTQW mixing matrix sum to one.**  With no isolated vertices
+(`hpos`), `∑_v M_τ(u, v) = ‖U_Sz^τ T e_u‖² = ‖T e_u‖² = 1`, by unitarity of the
+walk and the isometry `Tᴴ T = 1`. -/
+theorem dtqwMixing_row_sum (G : WeightedGraph V)
+    (hpos : ∀ x : V, G.szMagRowSum x ≠ 0) (τ : ℕ) (u : V) :
+    ∑ v, G.dtqwMixing τ u v = 1 := by
+  have hW : (G.SzegedyWalk ^ τ * G.szIso)ᴴ * (G.SzegedyWalk ^ τ * G.szIso) = 1 := by
+    rw [Matrix.conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc _ (G.SzegedyWalk ^ τ),
+      G.SzegedyWalk_pow_conjTranspose_mul τ, Matrix.one_mul, G.szIso_conjTranspose_mul hpos]
+  have h := Matrix.sum_norm_sq_col_eq (G.SzegedyWalk ^ τ * G.szIso) u
+  rw [hW, Matrix.one_apply_eq, Fintype.sum_prod_type] at h
+  exact_mod_cast h
+
+/-- **`τ = 0` sanity: the mixing matrix starts at the identity.**  With no
+isolated vertices, `M_0(u, v) = [u = v]`. -/
+theorem dtqwMixing_zero (G : WeightedGraph V)
+    (hpos : ∀ x : V, G.szMagRowSum x ≠ 0) (u v : V) :
+    G.dtqwMixing 0 u v = if u = v then 1 else 0 := by
+  by_cases huv : u = v
+  · subst huv
+    rw [ite_eq_left rfl]
+    have h := Matrix.sum_norm_sq_col_eq G.szIso u
+    rw [G.szIso_conjTranspose_mul hpos, Matrix.one_apply_eq, Fintype.sum_prod_type,
+      Finset.sum_eq_single u (fun x _ hx => Finset.sum_eq_zero fun y _ => by
+        simp [szIso, hx]) (by simp)] at h
+    have h' : ∑ y, ‖G.szIso (u, y) u‖ ^ 2 = 1 := by exact_mod_cast h
+    simpa [dtqwMixing] using h'
+  · rw [ite_eq_right huv]
+    refine Finset.sum_eq_zero fun y _ => ?_
+    simp [szIso, Ne.symm huv]
+
+/-- **`τ = 0` sanity: every non-isolated vertex transfers to itself with
+probability one** — the PST amplitude is `(Tᴴ T)_{u u} = 1`. -/
+theorem isDTQW_PST_zero_self (G : WeightedGraph V)
+    (hpos : ∀ x : V, G.szMagRowSum x ≠ 0) (u : V) :
+    IsDTQW_PST G u u 0 := by
+  unfold IsDTQW_PST
+  rw [pow_zero, Matrix.mul_one, G.szIso_conjTranspose_mul hpos, Matrix.one_apply_eq, norm_one]
+
+end WeightedGraph
 
 /-! ## §5 Equitable-partition lifting for DTQW
 
@@ -1631,8 +1816,10 @@ theorem szegedy_ctqw_limit_of_pointwise_conv {V : Type u} [Fintype V] [Decidable
 The DTQW story in Graphplay tracks the CTQW story file-for-file:
 
 * `SzegedyWalk` is the DTQW dual of `WeightedGraph.evolve` (`Weighted.lean`);
-* `IsDTQW_PST` mirrors `IsPST` (`PST.lean`);
-* `IsDTQW_UniformMixing` mirrors `IsUniformMixing` (`Mixing.lean`);
+* `IsDTQW_PST` mirrors `IsPST` (`PST.lean`), with the Szegedy vertex state
+  `T e_u` in place of the vertex basis vector;
+* `IsDTQW_UniformMixing` mirrors `IsUniformMixing` (`Mixing.lean`), and
+  `dtqwMixing` is row-stochastic (`dtqwMixing_row_sum`);
 * `dtqw_equitable_lift` mirrors `cellUniformSubspace_invariant`
   (`Equitable.lean`);
 

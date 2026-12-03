@@ -42,9 +42,9 @@ The deliverables of this file are:
 4. Concrete examples: the endpoint pair of a path graph `P_n` is strongly
    cospectral (Chebyshev / Christandl-Datta-Ekert-Landahl).
 5. `IsPhantomSymmetric`: strong cospectrality without an underlying graph
-   automorphism witnessing it; the existence theorem due to Bachman-Tamon
-   (arXiv:1108.0339), proved by the explicit signed-double-cone witness in
-   `exists_phantomSymmetric_isPST`.
+   automorphism witnessing it; phantom-symmetric PST pairs exist
+   (Bachman–Tamon arXiv:1108.0339; `exists_phantomSymmetric_isPST`, witnessed by
+   the signed double cone `SignedDoubleCone.DC4`).
 
 (Equitable-partition functoriality of strong cospectrality is proven in the
 sibling `Graphplay.PST.QuotientIff`, not here, to avoid an import cycle.)
@@ -1296,8 +1296,7 @@ the smallest vertex-level realization of the Bachman–Tamon / GKSS phenomenon.
 * **Strong cospectrality** of `(0,1)` then follows for free from PST via
   `isStronglyCospectral_of_isPST`.
 
-So `(0, 1)` is a phantom-symmetric PST pair, which proves
-`exists_phantomSymmetric_isPST` below.
+So `(0, 1)` is a phantom-symmetric PST pair (`exists_phantomSymmetric_isPST`).
 -/
 
 namespace SignedDoubleCone
@@ -1564,24 +1563,12 @@ theorem DC4_isPhantomSymmetric : IsPhantomSymmetric DC4 0 1 :=
 
 end SignedDoubleCone
 
-/-- **Existence of phantom-symmetric PST pairs** (Godsil–Kirkland–Severini–Smith,
-*Number-Theoretic Nature of Communication in Quantum Spin Systems*, PRL 109 (2012)
-050502; Bachman–Tamon arXiv:1108.0339).
-
-There is a Hermitian-weighted graph with a **vertex** pair `(u, v)` that exhibits
-PST at a positive time and is *phantom symmetric*: strongly cospectral, yet with
-**no** graph automorphism mapping `u` to `v`.  So PST cannot be detected by the
-automorphism group alone, answering Godsil's question *"is a graph automorphism
-necessary for PST?"* in the negative.
-
-The witness is the explicit `4`-vertex **signed double cone**
-`SignedDoubleCone.DC4`: integer spectrum `{-2,-1,1,2}`, PST `0 ⇝ 1` at `τ = π`
-(off-diagonal amplitude exactly `-1`), and no automorphism sending `0` to `1`
-(the weighted-degree invariant `3/√2 ≠ -1/√2`).
-
-(The closely-related *cell-level* phenomenon — quotient PST between equitable
-cells with no automorphism relating them — is proven with an explicit `P₃`
-witness in `Graphplay.PST.QuotientIff.phantom_symmetry_PST_exists`.) -/
+/-- **Existence of phantom-symmetric PST pairs** (Godsil–Kirkland–Severini–Smith, PRL 109 (2012)
+050502; Bachman–Tamon arXiv:1108.0339): some Hermitian-weighted graph has a vertex pair with PST
+that is strongly cospectral but not related by any automorphism, so an automorphism is not
+necessary for PST.  The witness is the `4`-vertex signed double cone `SignedDoubleCone.DC4`, with
+PST `0 ⇝ 1` at `τ = π`, integer spectrum `{-2, -1, 1, 2}` and no automorphism sending `0` to `1`.
+(The cell-level analogue is `Graphplay.PST.QuotientIff.phantom_symmetry_PST_exists`.) -/
 theorem exists_phantomSymmetric_isPST :
     ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
       (G : WeightedGraph V) (u v : V) (τ : ℝ),

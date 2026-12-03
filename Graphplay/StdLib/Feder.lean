@@ -36,9 +36,11 @@ realise the boson / fermion statistics at the level of the **hop matrix**:
 * the **antisymmetric (fermionic)** adjacency multiplies by the permutation
   sign of the transposition that realises the move (Jordan–Wigner string).
 
-We prove `herm` and `loopless` for both as genuine `WeightedGraph`s, prove
-symmetric / antisymmetric subspace invariance, and prove the single-particle-to-
-`k`-particle bosonic PST lift (`feder_bosonic_pst_lift`, Feder's theorem) unconditionally via commuting slot Hamiltonians.
+We prove `herm` and `loopless` for both as genuine `WeightedGraph`s.  The
+single-particle-to-`k`-particle PST lift (Feder's theorem) and the
+symmetric/antisymmetric subspace projection are proved here: on the tuple space
+the bosonic propagator is the `k`-fold Kronecker power of the single-particle
+propagator (`evolve_bosonicWalk_apply`).
 
 References:
 
@@ -56,7 +58,8 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.GroupTheory.Perm.Sign
 import Graphplay.Weighted
 import Graphplay.PST
-import Graphplay.ManyBody
+import Graphplay.Product.PST
+import Mathlib.LinearAlgebra.Matrix.Reindex
 
 open scoped Matrix
 open NormedSpace
@@ -407,124 +410,138 @@ all `k` particles on the same vertex `v`.  Used to state single-particle PST
 lifting (the `k`-boson state where every particle starts at `u`). -/
 def diagConfig (k : ℕ) (v : V) : Config V k := fun _ => v
 
-/-- **Slot-sum decomposition of the bosonic `k`-particle adjacency.**
-Because `G` is loopless (`G.loopless`), the single-move guard `OneMove G x y i`
-(`(∀ j ≠ i, x j = y j) ∧ x i ≠ y i`) weights `G.adj (x i) (y i)` identically to
-the off-`i` agreement guard `∀ j ≠ i, x j = y j` of `slotEmbed i G.adj` (when
-`x i = y i`, `G.adj (x i) (y i) = 0`).  Hence `bosonicAdj G k` is the Kronecker
-sum of `G.adj` across the `k` particle slots. -/
-theorem bosonicAdj_eq_slotSum (G : WeightedGraph V) (k : ℕ) :
-    bosonicAdj G k = ∑ i : Fin k, slotEmbed i G.adj := by
-  ext x y
-  rw [Matrix.sum_apply]
+/-! ### The tuple-space propagator is the `k`-fold Kronecker power
+
+On the tuple space `Fin k → V` the bosonic hop matrix is the Kronecker sum
+`∑ᵢ 1 ⊗ ⋯ ⊗ A ⊗ ⋯ ⊗ 1` of `k` commuting copies of the host adjacency: a move at
+coordinate `i` fixes every other coordinate, and looplessness of `G` makes the
+side condition `x i ≠ y i` automatic.  Peeling off the first particle
+identifies `bosonicWalk G (k + 1)` with the Cartesian product
+`G □ bosonicWalk G k`, so the propagator factors entrywise as
+`∏ᵢ U(τ) (x i) (y i)`.  On diagonal configurations this is the `k`-th power of
+the single-particle amplitude, which is Feder's lift. -/
+
+/-- **First-particle decomposition of the bosonic adjacency**: a hop either
+moves particle `0` and fixes the rest, or fixes particle `0` and is a hop of
+the remaining `k` particles. -/
+theorem bosonicAdj_succ (G : WeightedGraph V) (k : ℕ) (x y : Config V (k + 1)) :
+    bosonicAdj G (k + 1) x y =
+      (if Fin.tail x = Fin.tail y then G.adj (x 0) (y 0) else 0)
+        + (if x 0 = y 0 then bosonicAdj G k (Fin.tail x) (Fin.tail y) else 0) := by
   unfold bosonicAdj moveAmpl
-  refine Finset.sum_congr rfl (fun i _ => ?_)
-  rw [slotEmbed_apply]
-  by_cases hxy : x i = y i
-  · have hnot : ¬ OneMove G x y i := fun hm => hm.2 hxy
-    rw [ite_eq_right hnot, hxy, G.loopless (y i)]
-    by_cases ha : ∀ j ≠ i, x j = y j
-    · rw [ite_eq_left ha]
-    · rw [ite_eq_right ha]
-  · have hiff : OneMove G x y i ↔ (∀ j ≠ i, x j = y j) :=
-      ⟨fun hm j hj => hm.1 j hj, fun ha => ⟨ha, hxy⟩⟩
-    exact if_congr hiff rfl rfl
+  rw [Fin.sum_univ_succ]
+  congr 1
+  · by_cases ht : Fin.tail x = Fin.tail y
+    · rw [ite_eq_left ht]
+      by_cases h0 : x 0 = y 0
+      · have hno : ¬ OneMove G x y 0 := fun h => h.2 h0
+        rw [ite_eq_right hno, h0, G.loopless]
+      · have hmove : OneMove G x y 0 := by
+          refine ⟨fun j hj => ?_, h0⟩
+          obtain ⟨j', rfl⟩ := Fin.exists_succ_eq_of_ne_zero hj
+          exact congrFun ht j'
+        rw [ite_eq_left hmove]
+    · have hno : ¬ OneMove G x y 0 := fun h =>
+        ht (funext fun j => h.1 j.succ (Fin.succ_ne_zero j))
+      rw [ite_eq_right hno, ite_eq_right ht]
+  · by_cases h0 : x 0 = y 0
+    · rw [ite_eq_left h0]
+      refine Finset.sum_congr rfl (fun i _ => ?_)
+      have hiff : OneMove G x y i.succ ↔ OneMove G (Fin.tail x) (Fin.tail y) i := by
+        constructor
+        · rintro ⟨hagree, hne⟩
+          exact ⟨fun j hj => hagree j.succ (fun e => hj (Fin.succ_injective _ e)), hne⟩
+        · rintro ⟨hagree, hne⟩
+          refine ⟨fun j hj => ?_, hne⟩
+          rcases Fin.eq_zero_or_eq_succ j with rfl | ⟨j', rfl⟩
+          · exact h0
+          · exact hagree j' (fun e => hj (congrArg Fin.succ e))
+      rw [if_congr hiff rfl rfl]
+      rfl
+    · rw [ite_eq_right h0]
+      refine Finset.sum_eq_zero (fun i _ => ?_)
+      have hno : ¬ OneMove G x y i.succ := fun h =>
+        h0 (h.1 0 (Fin.succ_ne_zero i).symm)
+      rw [ite_eq_right hno]
 
-/-- **Bosonic `k`-particle propagator tensor-power factorization.**
-Since the single-slot Hamiltonians `slotEmbed i M` pairwise commute (`slotComm`),
-`Matrix.exp_sum_of_commute` and `exp_slotEmbed` factor the `k`-particle
-continuous-time walk entrywise as the `k`-fold product of the single-particle
-propagator `G.evolve τ`. -/
-theorem bosonicWalk_evolve_apply (G : WeightedGraph V) (k : ℕ) (τ : ℝ)
-    (x y : Config V k) :
-    (bosonicWalk G k).evolve τ x y = ∏ i : Fin k, G.evolve τ (x i) (y i) := by
-  let M : Matrix V V ℂ := -(Complex.I * (τ : ℂ)) • G.adj
-  have hsum : -(Complex.I * (τ : ℂ)) • (bosonicWalk G k).adj
-      = ∑ i ∈ (Finset.univ : Finset (Fin k)), slotEmbed i M := by
-    ext x' y'
-    show (-(Complex.I * (τ : ℂ)) • bosonicAdj G k) x' y'
-      = (∑ i ∈ (Finset.univ : Finset (Fin k)), slotEmbed i M) x' y'
-    rw [Matrix.smul_apply, bosonicAdj_eq_slotSum, Matrix.sum_apply,
-        Matrix.sum_apply, Finset.smul_sum]
-    refine Finset.sum_congr rfl (fun i _ => ?_)
-    dsimp only [M]
-    rw [map_smul, Matrix.smul_apply]
-  change NormedSpace.exp (-(Complex.I * (τ : ℂ)) • (bosonicWalk G k).adj) x y = _
-  have hexp : NormedSpace.exp (∑ i ∈ (Finset.univ : Finset (Fin k)), slotEmbed i M)
-      = Finset.univ.noncommProd (fun i : Fin k => slotEmbed i (NormedSpace.exp M))
-          (slotComm (NormedSpace.exp M) Finset.univ) := by
-    rw [Matrix.exp_sum_of_commute (Finset.univ : Finset (Fin k))
-        (fun i => slotEmbed i M) (slotComm M Finset.univ)]
-    exact Finset.noncommProd_congr rfl (fun i _ => exp_slotEmbed i M) _
-  rw [hsum, hexp, noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
-      ite_eq_left (fun i hi => absurd (Finset.mem_univ i) hi)]
-  rfl
+/-- Splitting a `(k + 1)`-particle configuration into its first particle and
+the remaining `k`-particle configuration. -/
+def headTailEquiv (V : Type u) (k : ℕ) : Config V (k + 1) ≃ V × Config V k where
+  toFun x := (x 0, Fin.tail x)
+  invFun p := Fin.cons p.1 p.2
+  left_inv x := Fin.cons_self_tail x
+  right_inv p := by ext : 1 <;> simp
 
-section BosonicSymmetricEvolve
+/-- Under `headTailEquiv`, the `(k + 1)`-boson walk is the Cartesian product of
+the host with the `k`-boson walk. -/
+theorem bosonicWalk_succ_adj (G : WeightedGraph V) (k : ℕ) :
+    (bosonicWalk G (k + 1)).adj =
+      (WeightedGraph.cartesianProduct G (bosonicWalk G k)).adj.submatrix
+        (headTailEquiv V k) (headTailEquiv V k) := by
+  ext x y
+  rw [Matrix.submatrix_apply, WeightedGraph.cartesianProduct_adj]
+  exact bosonicAdj_succ G k x y
+
+section Propagator
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-/-- **The continuous-time bosonic propagator preserves the symmetric subspace.**
-Iterating `bosonic_preserves_symmetric` across matrix powers and passing to the
-convergent exponential series shows `((bosonicWalk G k).evolve τ) *ᵥ ψ` remains
-symmetric whenever `ψ` is symmetric. -/
-theorem bosonicWalk_evolve_preserves_symmetric (G : WeightedGraph V) (k : ℕ) (τ : ℝ)
-    (ψ : Config V k → ℂ) (hψ : IsSymmetric k ψ) :
-    IsSymmetric k (((bosonicWalk G k).evolve τ).mulVec ψ) := by
-  let z : ℂ := -(Complex.I * (τ : ℂ))
-  let M : Matrix (Config V k) (Config V k) ℂ := z • (bosonicWalk G k).adj
-  have hpow : ∀ n : ℕ, IsSymmetric k ((M ^ n).mulVec ψ) := by
-    intro n
-    induction n with
-    | zero => simpa using hψ
-    | succ n ih =>
-      intro π x
-      rw [pow_succ', ← Matrix.mulVec_mulVec]
-      dsimp only [M]
-      rw [Matrix.smul_mulVec]
-      change z * (((bosonicAdj G k).mulVec ((M ^ n).mulVec ψ)) (permConfig π x))
-        = z * (((bosonicAdj G k).mulVec ((M ^ n).mulVec ψ)) x)
-      rw [bosonic_preserves_symmetric G k _ ih π x]
-  intro π x
-  have hsum : HasSum (fun n : ℕ => (Nat.factorial n : ℂ)⁻¹ • M ^ n) (NormedSpace.exp M) :=
-    NormedSpace.exp_series_hasSum_exp' M
-  let evDiff : Matrix (Config V k) (Config V k) ℂ →+ ℂ :=
-    { toFun := fun A => (A.mulVec ψ) (permConfig π x) - (A.mulVec ψ) x
-      map_zero' := by simp
-      map_add' := fun A B => by simp [Matrix.add_mulVec]; ring }
-  have hcont : Continuous evDiff := by
-    change Continuous (fun A : Matrix (Config V k) (Config V k) ℂ =>
-      (∑ y, A (permConfig π x) y * ψ y) - (∑ y, A x y * ψ y))
-    refine Continuous.sub ?_ ?_
-    · exact continuous_finsetSum _ fun y _ =>
-        (continuous_id.matrix_elem (permConfig π x) y).mul continuous_const
-    · exact continuous_finsetSum _ fun y _ =>
-        (continuous_id.matrix_elem x y).mul continuous_const
-  have hterm0 : ∀ n : ℕ, evDiff ((Nat.factorial n : ℂ)⁻¹ • M ^ n) = 0 := by
-    intro n
-    show (((Nat.factorial n : ℂ)⁻¹ • M ^ n).mulVec ψ) (permConfig π x)
-      - (((Nat.factorial n : ℂ)⁻¹ • M ^ n).mulVec ψ) x = 0
-    rw [Matrix.smul_mulVec, Pi.smul_apply, Pi.smul_apply, smul_eq_mul, smul_eq_mul,
-        hpow n π x, sub_self]
-  have hzero : HasSum (fun n : ℕ => evDiff ((Nat.factorial n : ℂ)⁻¹ • M ^ n)) 0 := by
-    simp only [hterm0]; exact hasSum_zero
-  have heq0 : evDiff (NormedSpace.exp M) = 0 := (hsum.map evDiff hcont).unique hzero
-  exact sub_eq_zero.mp heq0
+/-- The matrix exponential commutes with relabelling the index type along an
+equivalence. -/
+private theorem exp_submatrix_equiv {α β : Type*} [Fintype α] [DecidableEq α]
+    [Fintype β] [DecidableEq β] (e : α ≃ β) (A : Matrix β β ℂ) :
+    NormedSpace.exp (A.submatrix e e) = (NormedSpace.exp A).submatrix e e := by
+  let E := Matrix.reindexAlgEquiv ℂ ℂ e.symm
+  have hcont : Continuous (E.toAlgHom : Matrix β β ℂ → Matrix α α ℂ) :=
+    E.toLinearMap.continuous_of_finiteDimensional
+  have hm := map_exp E.toAlgHom hcont A
+  change (NormedSpace.exp A).submatrix e e = NormedSpace.exp (A.submatrix e e) at hm
+  exact hm.symm
 
-end BosonicSymmetricEvolve
+/-- **The bosonic tuple-space propagator is the `k`-fold Kronecker power of the
+single-particle propagator**: the amplitude between configurations `x` and `y`
+is the product over particles of the single-particle amplitudes. -/
+theorem evolve_bosonicWalk_apply (G : WeightedGraph V) (k : ℕ) (τ : ℝ)
+    (x y : Config V k) :
+    (bosonicWalk G k).evolve τ x y = ∏ i, G.evolve τ (x i) (y i) := by
+  induction k with
+  | zero =>
+    have hadj : (bosonicWalk G 0).adj = 0 := by
+      ext a b
+      show bosonicAdj G 0 a b = 0
+      simp [bosonicAdj]
+    have hev : (bosonicWalk G 0).evolve τ = 1 := by
+      unfold WeightedGraph.evolve
+      rw [hadj, smul_zero, NormedSpace.exp_zero]
+    rw [hev, Subsingleton.elim x y, Matrix.one_apply_eq, Finset.univ_eq_empty,
+      Finset.prod_empty]
+  | succ k ih =>
+    have hev : (bosonicWalk G (k + 1)).evolve τ =
+        ((WeightedGraph.cartesianProduct G (bosonicWalk G k)).evolve τ).submatrix
+          (headTailEquiv V k) (headTailEquiv V k) := by
+      unfold WeightedGraph.evolve
+      rw [bosonicWalk_succ_adj, ← exp_submatrix_equiv]
+      rfl
+    rw [hev, Matrix.submatrix_apply]
+    show (WeightedGraph.cartesianProduct G (bosonicWalk G k)).evolve τ
+        (x 0, Fin.tail x) (y 0, Fin.tail y) = _
+    rw [WeightedGraph.evolve_cartesianProduct_apply, ih, Fin.prod_univ_succ]
+    rfl
 
-/-- **Feder's theorem (bosonic PST lift, unconditional).**
-If the single-particle host `G` has PST from `u` to `v` at time `τ`, then the
-bosonic `k`-particle Feder walk `G^{⊙k}` has PST from `diagConfig k u` to
-`diagConfig k v` at the **same** time `τ`:
-`‖(bosonicWalk G k).evolve τ (diagConfig k u) (diagConfig k v)‖ = 1`.
+/-- On diagonal configurations the `k`-boson amplitude is the `k`-th power of
+the single-particle amplitude. -/
+theorem evolve_bosonicWalk_diagConfig (G : WeightedGraph V) (k : ℕ) (τ : ℝ) (u v : V) :
+    (bosonicWalk G k).evolve τ (diagConfig k u) (diagConfig k v) = (G.evolve τ u v) ^ k := by
+  rw [evolve_bosonicWalk_apply]
+  simp [diagConfig]
 
-By `bosonicWalk_evolve_apply` (the `k`-particle propagator factors over the
-commuting slot Hamiltonians) the `(u…u, v…v)` matrix element is
-`(G.evolve τ u v)^k`, whose modulus is `‖G.evolve τ u v‖^k = 1^k = 1`.  Both
-endpoints are symmetric states, and the symmetric sector is invariant under the
-walk (`bosonicWalk_evolve_preserves_symmetric`), so this is genuinely transfer
-within the bosonic sector.
+end Propagator
+
+/-- **Feder's theorem (bosonic).**  If the single-particle host `G` has PST from
+`u` to `v` at time `τ`, then the bosonic `k`-particle Feder walk `G^{⊙k}` has
+PST from the all-`u` configuration to the all-`v` configuration at the **same**
+time `τ`: the amplitude is the `k`-th power of the single-particle amplitude
+(`evolve_bosonicWalk_diagConfig`), still of modulus one.
 
 Reference: D. M. Feder, *Phys. Rev. Lett.* **97**, 180502 (2006);
 Ge, Greenberg, Perez, Tamon (arXiv:1009.1340). -/
@@ -532,10 +549,8 @@ theorem feder_bosonic_pst_lift
     (G : WeightedGraph V) (k : ℕ) (u v : V) (τ : ℝ)
     (hPST : IsPST G u v τ) :
     IsPST (bosonicWalk G k) (diagConfig k u) (diagConfig k v) τ := by
-  have huv : ‖G.evolve τ u v‖ = 1 := hPST
-  unfold IsPST
-  rw [bosonicWalk_evolve_apply, norm_prod]
-  simp only [diagConfig, huv, Finset.prod_const_one]
+  unfold IsPST at hPST ⊢
+  rw [evolve_bosonicWalk_diagConfig, norm_pow, hPST, one_pow]
 
 /-! ## 5.  Pair / plus-state PST
 

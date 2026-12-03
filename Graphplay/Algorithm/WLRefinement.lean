@@ -105,33 +105,6 @@ we always re-encode the result into `ℕ` by listing the equivalence classes in
 the order in which they appear.
 -/
 
-/-! ### A `LinearOrder` on `Multiset α` via canonical sorted lists.
-
-`Multiset.sort (· ≤ ·)` produces the unique sorted list representative.  Two
-multisets are equal iff their sorted lists are equal.  We compare multisets
-lex-on-sorted-list to obtain a computable `LinearOrder`. -/
-
-/-- A canonical sorted-list representative of a multiset; computable. -/
-def multisetCanon {α : Type*} [LinearOrder α] (s : Multiset α) : List α :=
-  s.sort (· ≤ ·)
-
-theorem multisetCanon_injective {α : Type*} [LinearOrder α] :
-    Function.Injective (multisetCanon (α := α)) := by
-  intro s t h
-  have hs : ((s.sort (· ≤ ·)) : Multiset α) = s := Multiset.sort_eq _ _
-  have ht : ((t.sort (· ≤ ·)) : Multiset α) = t := Multiset.sort_eq _ _
-  -- From `h : s.sort (· ≤ ·) = t.sort (· ≤ ·)` deduce `s = t`.
-  have : ((s.sort (· ≤ ·)) : Multiset α) = ((t.sort (· ≤ ·)) : Multiset α) := by
-    show (↑(s.sort (· ≤ ·)) : Multiset α) = (↑(t.sort (· ≤ ·)) : Multiset α)
-    exact congrArg _ h
-  rw [hs, ht] at this
-  exact this
-
-/-- Computable linear order on `Multiset α` when `α` is linearly ordered, by
-comparing sorted-list representatives lexicographically. -/
-instance multisetLinearOrder {α : Type*} [LinearOrder α] : LinearOrder (Multiset α) :=
-  LinearOrder.lift' multisetCanon multisetCanon_injective
-
 /-- Re-encode an arbitrary coloring `c : V → α` (with `DecidableEq α`) as a
 coloring by `ℕ`: the index of `c v` in the deduplicated list of values
 obtained by enumerating `V` in its `LinearOrder` order.
@@ -181,9 +154,6 @@ hence stabilizes after finitely many steps (in fact within `|V| - 1` steps,
 since each non-stable step strictly increases the number of cells, and the
 number of cells is bounded by `|V|`).
 -/
-
-/-- The kernel equivalence of a coloring: `x ~ y` iff `c x = c y`. -/
-def Kernel {V : Type u} {α : Type v} (c : V → α) (x y : V) : Prop := c x = c y
 
 /-- A coloring `c'` **refines** `c` if `c' x = c' y → c x = c y`. -/
 def Refines {V : Type u} {α β : Type _} (c : V → α) (c' : V → β) : Prop :=
@@ -607,31 +577,26 @@ def wlCellCount
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj] : ℕ :=
   wlColorCount G (wlStableRound G)
 
-/-- The **stable cell map**: send each vertex to its color index inside
-`Fin (wlCellCount G)`.  This is the cell labelling of the WL-induced
-equitable partition.
-
-Concretely we send each vertex `v` to the index of its stable color in the
-sorted list of distinct stable colors. -/
-noncomputable def wlStableCells
+/-- The **round-`n` cell map**: each vertex is sent to the index of its round-`n`
+colour among the colours that occur, via `Finset.equivFin`. -/
+noncomputable def wlRoundCells
     {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
-    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] :
-    V → Fin (wlCellCount G) := by
-  -- Re-index the image of `wlStableColoring G` into `Fin (wlCellCount G)`
-  -- via the canonical bijection `s ≃ Fin s.card` of `Finset.equivFin`.
-  -- Each vertex's stable colour is a member of the image `Finset`, and
-  -- `wlCellCount G` is precisely that image's cardinality, so the index is
-  -- well-typed.
-  classical
-  intro v
-  -- The image of the stable colouring; its cardinality is `wlCellCount G`.
-  let s : Finset ℕ := Finset.univ.image (wlRefine G (wlStableRound G))
-  -- `wlStableColoring G v` lives in `s`.
-  have hmem : wlRefine G (wlStableRound G) v ∈ s :=
-    Finset.mem_image.mpr ⟨v, Finset.mem_univ v, rfl⟩
-  -- `s.card = wlCellCount G`, so we can transport the `Fin s.card` index.
-  have hcard : s.card = wlCellCount G := rfl
-  exact hcard ▸ s.equivFin ⟨wlRefine G (wlStableRound G) v, hmem⟩
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (n : ℕ) :
+    V → Fin (wlColorCount G n) :=
+  fun v => (Finset.univ.image (wlRefine G n)).equivFin
+    ⟨wlRefine G n v, Finset.mem_image.mpr ⟨v, Finset.mem_univ v, rfl⟩⟩
+
+/-- Two vertices share a round-`n` cell exactly when they share a round-`n` colour. -/
+theorem wlRoundCells_eq_iff
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (n : ℕ) (x y : V) :
+    wlRoundCells G n x = wlRoundCells G n y ↔ wlRefine G n x = wlRefine G n y := by
+  unfold wlRoundCells
+  constructor
+  · intro h
+    exact congrArg Subtype.val ((Finset.univ.image (wlRefine G n)).equivFin.injective h)
+  · intro h
+    exact congrArg _ (Subtype.ext h)
 
 /-- **Stability at `|V|` rounds.**  Once `n ≥ |V|`, one more WL round does not
 refine the partition: `wlRefine G n` and `wlRefine G (n+1)` induce the same
@@ -668,109 +633,117 @@ theorem wlRefine_neighbour_multiset_eq_of_card_le
   have := congrArg Prod.snd hwlstep
   simpa [wlStep] using this
 
-/-- **Equitability of the stable WL partition**.
+/-- **The round-`n` WL partition**, for `n ≥ |V|`, as an `EquitablePartition` of
+`toWeighted G`.  After `|V|` rounds the colouring is stable, and stability is the
+equitable condition. -/
+noncomputable def wlRoundPartition
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj]
+    (n : ℕ) (hn : n ≥ Fintype.card V) :
+    EquitablePartition (Graphplay.SimpleGraph.toWeighted G) (Fin (wlColorCount G n)) where
+  cells := wlRoundCells G n
+  uniform := by
+    classical
+    set cells : V → Fin (wlColorCount G n) := wlRoundCells G n with hcells
+    have hcell_iff : ∀ x y : V, cells x = cells y ↔ wlRefine G n x = wlRefine G n y :=
+      wlRoundCells_eq_iff G n
+    intro i j x y hx hy
+    -- `x, y` share cell `i`, hence share colour
+    have hcxy : wlRefine G n x = wlRefine G n y :=
+      (hcell_iff x y).1 (hx.trans hy.symm)
+    -- neighbour multisets agree
+    have hmulti := wlRefine_neighbour_multiset_eq_of_card_le G hn hcxy
+    -- rewrite the branching sums as counts in the neighbour multisets indexed
+    -- by colour, then use `hmulti`.  The adjacency of `toWeighted G` is `0/1`.
+    -- First express each branch sum as a `Multiset.count` of a fixed colour.
+    -- Pick the colour `cj` representing cell `j` (use any representative of `j`
+    -- if it exists; otherwise both sides are `0`).
+    -- We work directly: ∑_z [cells z = j] adj x z = #{z ∈ N(x) : cells z = j}.
+    have hsum : ∀ w : V,
+        (∑ z, (if cells z = j then (Graphplay.SimpleGraph.toWeighted G).adj w z else 0))
+          = ((Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)).card : ℂ) := by
+      intro w
+      rw [Finset.card_filter]
+      push_cast
+      apply Finset.sum_congr rfl
+      intro z _
+      by_cases hcj : cells z = j
+      · by_cases hadj : G.Adj w z
+        · simp [hcj, hadj, Graphplay.SimpleGraph.toWeighted,
+            _root_.SimpleGraph.adjMatrix_apply]
+        · simp [hcj, hadj, Graphplay.SimpleGraph.toWeighted,
+            _root_.SimpleGraph.adjMatrix_apply]
+      · simp [hcj]
+    rw [hsum x, hsum y]
+    -- reduce to cardinality equality of neighbour sets restricted to cell `j`.
+    congr 1
+    -- Case on whether cell `j` is inhabited.
+    by_cases hj : ∃ v₀ : V, cells v₀ = j
+    · obtain ⟨v₀, hv₀⟩ := hj
+      set cj : ℕ := wlRefine G n v₀ with hcj
+      -- `cells z = j ↔ wlRefine G n z = cj`.
+      have hcellcol : ∀ z : V, cells z = j ↔ wlRefine G n z = cj := by
+        intro z
+        rw [hcj]
+        rw [← hv₀]
+        exact (hcell_iff z v₀)
+      -- both cardinalities = count of `cj` in the neighbour multiset.
+      have hcard_eq_count : ∀ w : V,
+          (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)).card
+            = Multiset.count cj
+                ((Finset.univ.filter (fun u => G.Adj w u)).val.map (wlRefine G n)) := by
+        intro w
+        rw [Multiset.count_map, Finset.filter_val, Multiset.filter_filter]
+        -- LHS: rewrite the cell predicate to a colour predicate via `hcellcol`.
+        have hLHS : (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j))
+              = (Finset.univ.filter (fun z => cj = wlRefine G n z ∧ G.Adj w z)) := by
+          apply Finset.filter_congr
+          intro z _
+          rw [hcellcol z]
+          constructor
+          · rintro ⟨h1, h2⟩; exact ⟨h2.symm, h1⟩
+          · rintro ⟨h1, h2⟩; exact ⟨h2, h1.symm⟩
+        rw [hLHS, Finset.card_def, Finset.filter_val]
+      rw [hcard_eq_count x, hcard_eq_count y, hmulti]
+    · push Not at hj
+      have hempty : ∀ w : V,
+          (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)) = ∅ := by
+        intro w
+        rw [Finset.filter_eq_empty_iff]
+        intro z _
+        push Not
+        intro _
+        exact hj z
+      rw [hempty x, hempty y]
 
-After at least `|V|` rounds the WL coloring has stabilized; the induced
-partition is equitable as a partition of the weighted graph
-`toWeighted G`. -/
+/-- **The WL-stable partition** of `G`: the coarsest equitable partition of
+`toWeighted G` (`wlStablePartition_cells_eq_iff`, `wlRefine_coarsestEquitable`).  Its
+cells are the classes of `wlStableColoring G`.  This is the one bundled form of the
+1-WL fixed point; the colouring `wlStableColoring` is its cell map up to relabelling. -/
+noncomputable def wlStablePartition
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] :
+    EquitablePartition (Graphplay.SimpleGraph.toWeighted G) (Fin (wlCellCount G)) :=
+  wlRoundPartition G (wlStableRound G) (le_refl _)
+
+/-- Two vertices share a cell of `wlStablePartition G` exactly when they have the same
+stable colour. -/
+theorem wlStablePartition_cells_eq_iff
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (x y : V) :
+    (wlStablePartition G).cells x = (wlStablePartition G).cells y
+      ↔ wlStableColoring G x = wlStableColoring G y :=
+  wlRoundCells_eq_iff G (wlStableRound G) x y
+
+/-- **Equitability of the WL partition at any round `n ≥ |V|`** (existential form of
+`wlRoundPartition`). -/
 theorem wlRefine_isEquitable
     {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj]
     (n : ℕ) (hn : n ≥ Fintype.card V) :
     ∃ P : EquitablePartition (Graphplay.SimpleGraph.toWeighted G) (Fin (wlColorCount G n)),
-      ∀ x y, P.cells x = P.cells y ↔ wlRefine G n x = wlRefine G n y := by
-  classical
-  -- The cell index `Fin (wlColorCount G n)` is the image of `wlRefine G n`
-  -- re-indexed by `Finset.equivFin`; two vertices share a cell iff they share
-  -- a `wlRefine G n` colour.
-  set s : Finset ℕ := Finset.univ.image (wlRefine G n) with hs
-  -- the cell map: land in `Fin s.card` (which is `Fin (wlColorCount G n)`
-  -- definitionally), via the canonical `s ≃ Fin s.card`.
-  have hmem : ∀ v : V, wlRefine G n v ∈ s := fun v =>
-    Finset.mem_image.mpr ⟨v, Finset.mem_univ v, rfl⟩
-  set cells : V → Fin (wlColorCount G n) :=
-    fun v => s.equivFin ⟨wlRefine G n v, hmem v⟩ with hcells
-  -- cell equality ↔ colour equality
-  have hcell_iff : ∀ x y : V, cells x = cells y ↔ wlRefine G n x = wlRefine G n y := by
-    intro x y
-    rw [hcells]
-    constructor
-    · intro h
-      have := s.equivFin.injective h
-      exact congrArg Subtype.val this
-    · intro h
-      exact congrArg _ (Subtype.ext h)
-  -- the equitable / uniform condition
-  refine ⟨{ cells := cells
-            uniform := ?_ }, hcell_iff⟩
-  intro i j x y hx hy
-  -- `x, y` share cell `i`, hence share colour
-  have hcxy : wlRefine G n x = wlRefine G n y :=
-    (hcell_iff x y).1 (hx.trans hy.symm)
-  -- neighbour multisets agree
-  have hmulti := wlRefine_neighbour_multiset_eq_of_card_le G hn hcxy
-  -- rewrite the branching sums as counts in the neighbour multisets indexed
-  -- by colour, then use `hmulti`.  The adjacency of `toWeighted G` is `0/1`.
-  -- First express each branch sum as a `Multiset.count` of a fixed colour.
-  -- Pick the colour `cj` representing cell `j` (use any representative of `j`
-  -- if it exists; otherwise both sides are `0`).
-  -- We work directly: ∑_z [cells z = j] adj x z = #{z ∈ N(x) : cells z = j}.
-  have hsum : ∀ w : V,
-      (∑ z, (if cells z = j then (Graphplay.SimpleGraph.toWeighted G).adj w z else 0))
-        = ((Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)).card : ℂ) := by
-    intro w
-    rw [Finset.card_filter]
-    push_cast
-    apply Finset.sum_congr rfl
-    intro z _
-    by_cases hcj : cells z = j
-    · by_cases hadj : G.Adj w z
-      · simp [hcj, hadj, Graphplay.SimpleGraph.toWeighted,
-          _root_.SimpleGraph.adjMatrix_apply]
-      · simp [hcj, hadj, Graphplay.SimpleGraph.toWeighted,
-          _root_.SimpleGraph.adjMatrix_apply]
-    · simp [hcj]
-  rw [hsum x, hsum y]
-  -- reduce to cardinality equality of neighbour sets restricted to cell `j`.
-  congr 1
-  -- Case on whether cell `j` is inhabited.
-  by_cases hj : ∃ v₀ : V, cells v₀ = j
-  · obtain ⟨v₀, hv₀⟩ := hj
-    set cj : ℕ := wlRefine G n v₀ with hcj
-    -- `cells z = j ↔ wlRefine G n z = cj`.
-    have hcellcol : ∀ z : V, cells z = j ↔ wlRefine G n z = cj := by
-      intro z
-      rw [hcj]
-      rw [← hv₀]
-      exact (hcell_iff z v₀)
-    -- both cardinalities = count of `cj` in the neighbour multiset.
-    have hcard_eq_count : ∀ w : V,
-        (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)).card
-          = Multiset.count cj
-              ((Finset.univ.filter (fun u => G.Adj w u)).val.map (wlRefine G n)) := by
-      intro w
-      rw [Multiset.count_map, Finset.filter_val, Multiset.filter_filter]
-      -- LHS: rewrite the cell predicate to a colour predicate via `hcellcol`.
-      have hLHS : (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j))
-            = (Finset.univ.filter (fun z => cj = wlRefine G n z ∧ G.Adj w z)) := by
-        apply Finset.filter_congr
-        intro z _
-        rw [hcellcol z]
-        constructor
-        · rintro ⟨h1, h2⟩; exact ⟨h2.symm, h1⟩
-        · rintro ⟨h1, h2⟩; exact ⟨h2, h1.symm⟩
-      rw [hLHS, Finset.card_def, Finset.filter_val]
-    rw [hcard_eq_count x, hcard_eq_count y, hmulti]
-  · push Not at hj
-    have hempty : ∀ w : V,
-        (Finset.univ.filter (fun z => G.Adj w z ∧ cells z = j)) = ∅ := by
-      intro w
-      rw [Finset.filter_eq_empty_iff]
-      intro z _
-      push Not
-      intro _
-      exact hj z
-    rw [hempty x, hempty y]
+      ∀ x y, P.cells x = P.cells y ↔ wlRefine G n x = wlRefine G n y :=
+  ⟨wlRoundPartition G n hn, wlRoundCells_eq_iff G n⟩
 
 /-! ## 5. Coarsest equitable.
 
@@ -906,134 +879,57 @@ theorem wlRefine_coarsestEquitable
   intro x y h
   exact equitable_refines_wlRefine G P (wlStableRound G) x y h
 
-/-- **WL-discreteness forces a rigid automorphism group.**
+/-- **Automorphisms preserve every WL round.**  For a graph automorphism `σ` of `G`,
+`wlRefine G n (σ v) = wlRefine G n v`: the neighbours of `σ v` are the `σ`-images of the
+neighbours of `v`, so by induction the two vertices carry the same refinement data. -/
+theorem wlRefine_apply_iso
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (σ : G ≃g G) (n : ℕ) (v : V) :
+    wlRefine G n (σ v) = wlRefine G n v := by
+  induction n generalizing v with
+  | zero => rfl
+  | succ m ih =>
+    rw [wlRefine_succ_kernel]
+    have hF : Finset.univ.filter (fun w => G.Adj (σ v) w)
+        = (Finset.univ.filter (fun w => G.Adj v w)).map σ.toEquiv.toEmbedding := by
+      ext w
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_map,
+        Equiv.coe_toEmbedding, RelIso.coe_fn_toEquiv]
+      constructor
+      · intro h
+        refine ⟨σ.symm w, ?_, σ.apply_symm_apply w⟩
+        rw [← σ.map_rel_iff, σ.apply_symm_apply]
+        exact h
+      · rintro ⟨u, hu, rfl⟩
+        exact σ.map_rel_iff.mpr hu
+    apply Prod.ext
+    · exact ih v
+    · show (Finset.univ.filter (fun w => G.Adj (σ v) w)).val.map (wlRefine G m)
+        = (Finset.univ.filter (fun w => G.Adj v w)).val.map (wlRefine G m)
+      rw [hF, Finset.map_val, Multiset.map_map]
+      exact Multiset.map_congr rfl fun u _ => ih u
 
-If the WL-stable colouring is *discrete* — i.e. it separates every pair of
-distinct vertices — then `G` is **asymmetric** (rigid): its only automorphism
-is the identity.  The reason is that every automorphism of `G` preserves the
-WL colour of each vertex (`wlStable_refines_orbit` in `WLOrbit.lean`), so a
-non-identity automorphism `σ` with `σ v ≠ v` would force `v` and `σ v` to share
-a colour, contradicting injectivity.
+/-- **The orbit partition refines the WL-stable partition**: every automorphism of `G`
+preserves the stable colour of every vertex.  This holds for the full automorphism
+group. -/
+theorem wlStableColoring_apply_iso
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (σ : G ≃g G) (v : V) :
+    wlStableColoring G (σ v) = wlStableColoring G v :=
+  wlRefine_apply_iso G σ (wlStableRound G) v
 
-We phrase the conclusion concretely as: every graph automorphism (a
-permutation `σ` of `V` preserving adjacency) is the identity.
+/-- **WL-discreteness forces a rigid automorphism group.**  If the WL-stable colouring
+separates every pair of distinct vertices, the only automorphism of `G` is the
+identity, because `v` and `σ v` always share a colour.
 
-NOTE on directionality: only the forward implication holds in
-general.  The converse ("rigid ⇒ WL-discrete") is **false** — the CFI graphs
-are rigid yet WL-indistinguishable (see `CfiLowerBound`) — so we state the
-single implication rather than an `↔`.  This is the negative direction
-of the coarsest-equitable characterisation. -/
+The converse fails: the parity-lift graphs of `Graphplay.Algorithm.ParityWL` are not
+separated by WL at any fixed dimension (`CfiLowerBound`). -/
 theorem wlStable_discrete_imp_rigid
     {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj]
     (hdisc : ∀ x y, wlStableColoring G x = wlStableColoring G y → x = y) :
-    ∀ σ : G ≃g G, ∀ v : V, σ v = v := by
-  classical
-  intro σ v
-  -- `v` and `σ v` lie in the same `⟨σ⟩`-orbit, hence (orbit partition is
-  -- equitable, and WL is the coarsest equitable) in the same WL cell.
-  -- Discreteness then forces `σ v = v`.
-  -- 1. The `⟨σ⟩`-orbit partition as an `EquitablePartition`.
-  set g : Equiv.Perm V := σ.toEquiv with hg
-  -- the orbit equivalence under the cyclic group generated by `g`
-  let S : Setoid V := MulAction.orbitRel (Subgroup.zpowers g) V
-  let : DecidableEq (Quotient S) := Classical.decEq _
-  let : Fintype (Quotient S) := Quotient.fintype _
-  -- `g` preserves adjacency, hence the 0/1 weights of `toWeighted G`.
-  have hadjinv : ∀ (a b : V), G.Adj (g a) (g b) ↔ G.Adj a b := by
-    intro a b; exact σ.map_rel_iff
-  have hwinv : ∀ (a b : V),
-      (Graphplay.SimpleGraph.toWeighted G).adj (g a) (g b)
-        = (Graphplay.SimpleGraph.toWeighted G).adj a b := by
-    intro a b
-    by_cases h : G.Adj a b
-    · simp [Graphplay.SimpleGraph.toWeighted, _root_.SimpleGraph.adjMatrix_apply,
-        h, (hadjinv a b).mpr h]
-    · have hg' : ¬ G.Adj (g a) (g b) := fun hh => h ((hadjinv a b).mp hh)
-      simp [Graphplay.SimpleGraph.toWeighted, _root_.SimpleGraph.adjMatrix_apply,
-        h, hg']
-  -- the orbit partition
-  let Q : EquitablePartition (Graphplay.SimpleGraph.toWeighted G) (Quotient S) :=
-    { cells := fun w => Quotient.mk S w
-      uniform := by
-        intro i j x y hx hy
-        -- `x, y` same orbit ⟹ ∃ `h ∈ ⟨g⟩` with `h • y = x`.
-        have hxy : (Quotient.mk S x) = (Quotient.mk S y) := hx.trans hy.symm
-        have horb : S.r x y := Quotient.exact hxy
-        obtain ⟨h, hh⟩ := horb
-        have hhy : h • y = x := hh
-        -- reindex the `x`-sum (LHS) by the bijection `z ↦ h • z`.
-        rw [← Equiv.sum_comp (MulAction.toPerm h)
-          (fun z => if Quotient.mk S z = j then
-            (Graphplay.SimpleGraph.toWeighted G).adj x z else 0)]
-        refine Finset.sum_congr rfl (fun z _ => ?_)
-        simp only [MulAction.toPerm_apply]
-        -- `h • z` is in the same orbit as `z`, so cell labels match.
-        have hcell : (Quotient.mk S) (h • z) = (Quotient.mk S) z := by
-          apply Quotient.sound
-          exact ⟨h, rfl⟩
-        rw [hcell]
-        by_cases hzj : Quotient.mk S z = j
-        · rw [ite_eq_left hzj, ite_eq_left hzj]
-          -- `adj x (h • z) = adj (h • y) (h • z) = adj y z`.
-          -- weight invariance under `g`, lifted to its powers / inverse.
-          have hadjinv' : ∀ (a b : V), G.Adj (g⁻¹ a) (g⁻¹ b) ↔ G.Adj a b := by
-            intro a b
-            constructor
-            · intro hh'
-              have := (hadjinv (g⁻¹ a) (g⁻¹ b)).mpr hh'
-              simpa using this
-            · intro hh'
-              have : G.Adj (g (g⁻¹ a)) (g (g⁻¹ b)) := by simpa using hh'
-              exact (hadjinv (g⁻¹ a) (g⁻¹ b)).mp this
-          -- every integer power of `g` preserves adjacency.
-          have hzpow : ∀ (n : ℤ) (a b : V),
-              G.Adj ((g ^ n) a) ((g ^ n) b) ↔ G.Adj a b := by
-            intro n
-            refine Int.induction_on n ?_ ?_ ?_
-            · intro a b; simp
-            · intro m ihm a b
-              rw [zpow_add, zpow_one]
-              simp only [Equiv.Perm.mul_apply]
-              rw [ihm (g a) (g b)]; exact hadjinv a b
-            · intro m ihm a b
-              rw [zpow_sub, zpow_one]
-              simp only [Equiv.Perm.mul_apply]
-              rw [ihm (g⁻¹ a) (g⁻¹ b)]; exact hadjinv' a b
-          have hpres : ∀ (p : Equiv.Perm V), p ∈ Subgroup.zpowers g →
-              ∀ a b : V, G.Adj (p a) (p b) ↔ G.Adj a b := by
-            intro p hp
-            obtain ⟨n, rfl⟩ := hp
-            exact hzpow n
-          have hwh : ∀ (a b : V),
-              (Graphplay.SimpleGraph.toWeighted G).adj (h • a) (h • b)
-                = (Graphplay.SimpleGraph.toWeighted G).adj a b := by
-            intro a b
-            have hiff := hpres (h : Equiv.Perm V) h.2 a b
-            have hsmul : ∀ c : V, h • c = (h : Equiv.Perm V) c := fun c => rfl
-            by_cases hab : G.Adj a b
-            · rw [hsmul, hsmul]
-              simp [Graphplay.SimpleGraph.toWeighted, _root_.SimpleGraph.adjMatrix_apply,
-                hab, hiff.mpr hab]
-            · have hng : ¬ G.Adj ((h : Equiv.Perm V) a) ((h : Equiv.Perm V) b) :=
-                fun hh' => hab (hiff.mp hh')
-              rw [hsmul, hsmul]
-              simp [Graphplay.SimpleGraph.toWeighted, _root_.SimpleGraph.adjMatrix_apply,
-                hab, hng]
-          -- `adj x (h • z) = adj (h • y) (h • z) = adj y z`.
-          rw [← hhy, hwh y z]
-        · rw [ite_eq_right hzj, ite_eq_right hzj] }
-  -- 2. WL-stable is the coarsest equitable, so `Q` refines `wlStableColoring G`.
-  have href : Refines (wlStableColoring G) Q.cells := wlRefine_coarsestEquitable G Q
-  -- `v` and `σ v` are in the same orbit cell of `Q`.
-  have hsame : Q.cells (σ v) = Q.cells v := by
-    apply Quotient.sound
-    refine ⟨⟨g, ⟨1, by simp⟩⟩, ?_⟩
-    show g • v = σ v
-    rfl
-  -- hence same WL colour, hence `σ v = v` by discreteness.
-  have hcol : wlStableColoring G (σ v) = wlStableColoring G v := href _ _ hsame
-  exact hdisc (σ v) v hcol
+    ∀ σ : G ≃g G, ∀ v : V, σ v = v :=
+  fun σ v => hdisc _ _ (wlStableColoring_apply_iso G σ v)
 
 /-! ## 6. Bridge to coherent algebras: coherent algebra.
 
@@ -1081,12 +977,98 @@ theorem wlStable_commutes_adj
       (∀ x y, P.cells x = P.cells y ↔ wlStableColoring G x = wlStableColoring G y) ∧
       ∀ v : V → ℂ, v ∈ P.cellUniformSubspace →
         (Graphplay.SimpleGraph.toWeighted G).adj.mulVec v ∈ P.cellUniformSubspace := by
-  -- The WL-stable partition (round `|V|`) is equitable by `wlRefine_isEquitable`;
-  -- `cellUniformSubspace_invariant` then gives the adjacency-invariance.
-  obtain ⟨P, hP⟩ := wlRefine_isEquitable G (Fintype.card V) (le_refl _)
-  refine ⟨P, hP, ?_⟩
-  intro v hv
-  exact P.cellUniformSubspace_invariant v hv
+  exact ⟨wlStablePartition G, wlStablePartition_cells_eq_iff G,
+    fun v hv => (wlStablePartition G).cellUniformSubspace_invariant v hv⟩
+
+/-! ### 1-WL indistinguishability
+
+The ranked colours `wlRefine G n` are indices into the colours occurring in `G`, so they
+cannot be compared between two graphs: every regular graph has the constant colouring
+`0` at every round, whatever its degree.  Comparison uses the unranked iterates
+`wlRawIter`, which keep the refinement data itself and induce the same partition as
+`wlRefine` at every round (`wlRawIter_eq_iff_wlRefine`). -/
+
+/-- Colour type of the unranked 1-WL iterate at round `r`. -/
+def wlRawType : ℕ → Type
+  | 0 => Unit
+  | r + 1 => wlRawType r × Multiset (wlRawType r)
+
+instance wlRawType.instDecidableEq : ∀ r, DecidableEq (wlRawType r)
+  | 0 => inferInstanceAs (DecidableEq Unit)
+  | r + 1 =>
+    letI := wlRawType.instDecidableEq r
+    inferInstanceAs (DecidableEq (wlRawType r × Multiset (wlRawType r)))
+
+/-- The **unranked 1-WL iterate**: `r` rounds of `wlStep` from the constant colouring,
+with no re-ranking, so that colours of different graphs live in one type. -/
+def wlRawIter
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] :
+    ∀ r : ℕ, V → wlRawType r
+  | 0 => fun _ => ()
+  | r + 1 => wlStep G (wlRawIter G r)
+
+/-- The unranked and ranked iterates induce the same partition at every round. -/
+theorem wlRawIter_eq_iff_wlRefine
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (n : ℕ) (x y : V) :
+    wlRawIter G n x = wlRawIter G n y ↔ wlRefine G n x = wlRefine G n y := by
+  induction n generalizing x y with
+  | zero => exact ⟨fun _ => rfl, fun _ => rfl⟩
+  | succ m ih =>
+    rw [wlRefine_succ_kernel]
+    exact wlStep_partition_congr G (wlRawIter G m) (wlRefine G m) ih x y
+
+/-- **1-WL indistinguishability**: at every round the two graphs have the same
+histogram of unranked 1-WL colours.  The vertex types may differ. -/
+def WlIndistinguishable
+    {V₁ : Type u} {V₂ : Type v} [Fintype V₁] [DecidableEq V₁] [Fintype V₂] [DecidableEq V₂]
+    (G : _root_.SimpleGraph V₁) (H : _root_.SimpleGraph V₂)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] : Prop :=
+  ∀ r : ℕ, Finset.univ.val.map (wlRawIter G r) = Finset.univ.val.map (wlRawIter H r)
+
+/-- The colour every vertex of a `d`-regular graph has at round `r`. -/
+def wlRegularColor (d : ℕ) : ∀ r : ℕ, wlRawType r
+  | 0 => ()
+  | r + 1 => (wlRegularColor d r, Multiset.replicate d (wlRegularColor d r))
+
+/-- On a `d`-regular graph every vertex has colour `wlRegularColor d r` at round `r`. -/
+theorem wlRawIter_of_regular
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hreg : ∀ v : V, (Finset.univ.filter (fun w => G.Adj v w)).card = d) (r : ℕ) (v : V) :
+    wlRawIter G r v = wlRegularColor d r := by
+  induction r generalizing v with
+  | zero => rfl
+  | succ m ih =>
+    have hc : wlRawIter G m = fun _ => wlRegularColor d m := funext ih
+    show wlStep G (wlRawIter G m) v = _
+    rw [hc]
+    simp only [wlStep, wlRegularColor, Multiset.map_const', Finset.card_val, hreg v]
+
+/-- **1-WL cannot tell apart two regular graphs of the same degree and order.** -/
+theorem wlIndistinguishable_of_regular
+    {V₁ : Type u} {V₂ : Type v} [Fintype V₁] [DecidableEq V₁] [Fintype V₂] [DecidableEq V₂]
+    (G : _root_.SimpleGraph V₁) (H : _root_.SimpleGraph V₂)
+    [DecidableRel G.Adj] [DecidableRel H.Adj] {d : ℕ}
+    (hG : ∀ v : V₁, (Finset.univ.filter (fun w => G.Adj v w)).card = d)
+    (hH : ∀ v : V₂, (Finset.univ.filter (fun w => H.Adj v w)).card = d)
+    (hcard : Fintype.card V₁ = Fintype.card V₂) :
+    WlIndistinguishable G H := by
+  intro r
+  rw [show wlRawIter G r = fun _ => wlRegularColor d r from funext (wlRawIter_of_regular G hG r),
+    show wlRawIter H r = fun _ => wlRegularColor d r from funext (wlRawIter_of_regular H hH r),
+    Multiset.map_const', Multiset.map_const', Finset.card_val, Finset.card_val,
+    Finset.card_univ, Finset.card_univ, hcard]
+
+/-- On a regular graph the WL-stable colouring is constant. -/
+theorem wlStableColoring_const_of_regular
+    {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] {d : ℕ}
+    (hreg : ∀ v : V, (Finset.univ.filter (fun w => G.Adj v w)).card = d) (x y : V) :
+    wlStableColoring G x = wlStableColoring G y :=
+  (wlRawIter_eq_iff_wlRefine G (wlStableRound G) x y).mp
+    ((wlRawIter_of_regular G hreg _ x).trans (wlRawIter_of_regular G hreg _ y).symm)
 
 /-! ## 7. Higher-order WL: `k`-WL.
 
@@ -1237,19 +1219,18 @@ theorem not_kWlIndistinguishable_top_bot :
   intro h
   exact absurd (h 0) (by decide)
 
-/-- **Cai–Fürer–Immerman lower bound (1992)** — stated as a `Prop`, per the
-def-conjecture pattern: the gadget construction is not formalised here.
+/-- **Cai–Fürer–Immerman lower bound (1992)**, as a `Prop`.
 
 For every arity `k` there exist finite graphs `G, H` that are
 **non-isomorphic** yet **`k`-WL-indistinguishable** in the canonical sense
 (`KWlIndistinguishable`: equal colour histograms at every round of `kWlIter`).
-Hence no fixed level of the WL hierarchy decides graph isomorphism.  CFI
-realise this with `n = O(k)`-vertex gadget pairs over a connected base graph;
-see Cai–Fürer–Immerman, *An optimal lower bound on the number of variables for
-graph identification*, Combinatorica 1992.
+Hence no fixed level of the WL hierarchy decides graph isomorphism.
 
-The `k = 1` case is proved outright in `cfiLowerBound_at_one` (the oblivious
-level-1 test is degenerate); the content of the conjecture is `k ≥ 2`. -/
+The statement is proved in `Graphplay.Algorithm.ParityWL` as
+`ParityWL.cfiLowerBound_unconditional`, with the parity lifts of `K_{k+2}` as witnesses;
+it lives there because the gadget needs machinery this file does not import.  The
+`k = 1` case is also proved directly below (`cfiLowerBound_at_one`): the oblivious
+level-1 test is degenerate, and the content of the statement is `k ≥ 2`. -/
 def CfiLowerBound : Prop :=
   ∀ k : ℕ, ∃ (V : Type) (iF : Fintype V) (iD : DecidableEq V)
     (G H : _root_.SimpleGraph V)

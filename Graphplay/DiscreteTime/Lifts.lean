@@ -40,12 +40,13 @@ rather than against the raw quotient graph.
   power form `szegedyWalk_pow_mul_doubledCellEmbed` and the compression identity
   `doubledCellEmbedH_szegedyWalk_pow_doubledCellEmbed` are **real bodies**,
   proved by induction from (★) + isometry.
-* **§4** genuine, non-vacuous `‖·‖`-transfer predicates
+* **§4** transfer predicates on the doubled cell-uniform sector
   (`IsCellUniformSzegedyPST`, `IsQuotientSzegedyPST`,
-  `IsCellUniformSzegedyMixing`) mirroring `IsCellUniformPST` / `dtqwMixing`.
-  Both arc coordinates are cell-resolved (tail cells `(i,j)`, head cells
-  `(b,b')`), the head being summed as the DTQW history-marginal; a *free*
-  vertex-head sum is not walk-invariant, the cell-uniform head is.
+  `IsCellUniformSzegedyMixing`), with the head cell averaged uniformly: both
+  arc coordinates are cell-resolved (tail cells `(i,j)`, head cells `(b,b')`).
+  The PST amplitude is `1` at `τ = 0`, and the mixing probabilities sum to `1`
+  over the target cell (`cellUniformSzegedyMixingProb_row_sum`, from unitarity
+  of the Szegedy quotient `szegedyQuotient_pow_conjTranspose_mul`).
 * **§5** the lift theorems, **all real bodies now**.  The general doubled
   matrix-element `doubledCellUniform_matrixElement` (the literal doubled
   `cellUniform_matrixElement`, pure index bookkeeping) powers the bridge
@@ -57,7 +58,7 @@ rather than against the raw quotient graph.
   the bridge / matrix element.
 * **§6** identification of the compression with the *intrinsic* Szegedy walk of
   the quotient graph — the **one genuinely-deep residue**, now **resolved** (all
-  real bodies, sorry-free).  The compression factors as `szegedyQuotient =
+  real bodies).  The compression factors as `szegedyQuotient =
   S_I · (2 • ψProj − 1)` (`szegedyQuotient_factor`), where `S_I = szSwap I`
   (`szSwapQuotient`, real body) and `ψProj` is the rank-one-per-block projector
   built from the **compression coin amplitudes** `ψ(i,b) =
@@ -74,7 +75,7 @@ rather than against the raw quotient graph.
   intrinsic walk is that of the *lumped Markov chain* on cells.  The property
   lifts of §5 deliberately do **not** depend on any of this.
 
-Honest hypotheses threaded throughout: `[Nonempty V]`,
+Hypotheses threaded throughout: `[Nonempty V]`,
 `hME : P.MagnitudeEquitable` (the DTQW-only extra, strictly stronger than
 signed equitability), `hne : ∀ k, P.cellCard k ≠ 0`.
 
@@ -322,66 +323,68 @@ theorem doubledCellEmbedH_szegedyWalk_pow_doubledCellEmbed [Nonempty V]
   rw [Matrix.mul_assoc, szegedyWalk_pow_mul_doubledCellEmbed P hME hne,
     ← Matrix.mul_assoc, doubledCellEmbed_conjTranspose_mul P hne, Matrix.one_mul]
 
-/-! ## §4 Genuine, non-vacuous DTQW transfer predicates
+/-! ## §4 DTQW transfer predicates on the doubled cell-uniform sector
 
-These mirror `IsCellUniformPST` / `dtqwMixing`: Born-modulus,
-`√(|C_·|)`-normalized amplitudes of the **doubled** cell-uniform sector (the
-sector the equitable lift preserves).  The Szegedy walker's two arc coordinates
-are *both* cell-resolved — the tail at cells `(i, j)`, the head at cells
-`(b, b')` — and the DTQW "history marginal" is the sum over the head cell(s),
-mirroring `IsDTQW_PST`'s `∑_y` but at the level of the doubled cell-uniform
-basis rather than raw vertices (a free vertex-head sum is *not* preserved by the
-walk; the cell-uniform head is).  They are NOT stubs — each is a genuine
-`‖·‖ = 1` (resp. `= 1/|I|`) transfer condition on the *normalized* amplitude;
-e.g. `IsCellUniformSzegedyPST i i 0` already fails for `|I| > 1`. -/
+The Szegedy walker's two arc coordinates are both cell-resolved: the doubled
+cell-uniform arc state `e_i ⊗ e_b` has its tail uniform on cell `i` and its head
+uniform on cell `b` (a free vertex-head sum is not walk-invariant; the
+cell-uniform head is).  The block amplitude
+`⟨e_j ⊗ e_b' | U_Sz^τ | e_i ⊗ e_b⟩` is the `√|C_·|`-normalized cell sum below.
 
-/-- **Cell-uniform Szegedy PST.**  Born-modulus-1 of the normalized doubled
-arc-block amplitude after `τ` steps.  The Szegedy walker lives on the arc space
-`V × V` (tail, head); the *doubled cell-uniform arc state at `(i, b)`* is the
-tensor `e_i ⊗ e_b` of the tail-cell-uniform state on cell `i` with the
-head-cell-uniform state on cell `b`.  The amplitude here is
+The walker *at tail cell `i`* is taken with its head cell uniformly random: the
+density matrix `ρ_i = (1/|I|) ∑_b |e_i ⊗ e_b⟩⟨e_i ⊗ e_b|`.  Accordingly
 
-  `∑_b ⟨e_j ⊗ e_b | U_Sz^τ | e_i ⊗ e_b⟩`,
+* the PST amplitude is the head-averaged trace
+  `(1/|I|) ∑_b ⟨e_j ⊗ e_b | U_Sz^τ | e_i ⊗ e_b⟩`, which is `1` at `τ = 0`, `i = j`
+  (`isCellUniformSzegedyPST_zero_self`);
+* the mixing probability of tail cell `j` is
+  `(1/|I|) ∑_b ∑_b' |⟨e_j ⊗ e_b' | U_Sz^τ | e_i ⊗ e_b⟩|²`, and by unitarity these
+  sum to `1` over `j` (`cellUniformSzegedyMixingProb_row_sum`), so uniform mixing
+  `= 1/|I|` for every `j` is a genuine probability condition. -/
 
-the position-marginal over the *head cell* `b` of the tail-`i` → tail-`j`
-transition: with the tail at cell `i`/`j` (vertices `x ∈ C_i`, `x' ∈ C_j`) and
-the head at the common cell `b` (vertices `y, y' ∈ C_b`), normalized by
-`√|C_i| √|C_j|` for the tails and `|C_b| = √|C_b|·√|C_b|` for the head.  Summing
-over `b` is the DTQW head-marginal exactly mirroring `IsDTQW_PST`'s `∑_y` (but
-*cell*-resolved, because the doubled cell-uniform sector is what the equitable
-lift preserves).  This is the DTQW analogue of `IsCellUniformPST` (the Szegedy
-walk replacing `G.evolve`).  It is a genuine transfer condition (modulus exactly
-one of a normalized unit-vector amplitude), not a degenerate existential. -/
+/-- **Cell-uniform Szegedy PST.**  The head-averaged doubled cell-uniform
+amplitude `(1/|I|) ∑_b ⟨e_j ⊗ e_b | U_Sz^τ | e_i ⊗ e_b⟩` from tail cell `i` to
+tail cell `j` after `τ` steps has modulus one.  This is the DTQW analogue of
+`IsCellUniformPST`, the Szegedy walk replacing `G.evolve`. -/
 def IsCellUniformSzegedyPST (P : EquitablePartition G I) (i j : I) (τ : ℕ) : Prop :=
-  ‖∑ b, (∑ x, ∑ x', ∑ y, ∑ y',
+  ‖(∑ b, (∑ x, ∑ x', ∑ y, ∑ y',
       if P.cells x = i ∧ P.cells x' = j ∧ P.cells y = b ∧ P.cells y' = b
         then (G.SzegedyWalk ^ τ) (x', y') (x, y) else 0) /
       ((Real.sqrt (P.cellCard i) : ℂ) * (Real.sqrt (P.cellCard j) : ℂ) *
-        ((Real.sqrt (P.cellCard b) : ℂ) * (Real.sqrt (P.cellCard b) : ℂ)))‖ = 1
+        ((Real.sqrt (P.cellCard b) : ℂ) * (Real.sqrt (P.cellCard b) : ℂ)))) /
+      (Fintype.card I : ℂ)‖ = 1
 
-/-- **Quotient Szegedy PST.**  Born-modulus-1 of the quotient arc-block
-amplitude `∑_b (szegedyQuotient^τ)_{(j,b),(i,b)}` — the position-marginal of the
-compressed walk on the quotient arc space `I × I`.  This is the quotient-side
-predicate that the lift transfers from / to. -/
+/-- **Quotient Szegedy PST.**  The head-averaged amplitude
+`(1/|I|) ∑_b (szegedyQuotient^τ)_{(j,b),(i,b)}` of the compressed walk on the
+quotient arc space `I × I` has modulus one.  This is the quotient-side predicate
+that the lift transfers from / to. -/
 def IsQuotientSzegedyPST (P : EquitablePartition G I) (i j : I) (τ : ℕ) : Prop :=
-  ‖∑ b, (P.szegedyQuotient ^ τ) (j, b) (i, b)‖ = 1
+  ‖(∑ b, (P.szegedyQuotient ^ τ) (j, b) (i, b)) / (Fintype.card I : ℂ)‖ = 1
 
-/-- **Cell-uniform Szegedy mixing.**  The `‖·‖²` (Born-probability) analogue of
-`IsCellUniformSzegedyPST`: the total Born probability of the doubled
-cell-uniform tail-`i` → tail-`j` transition, summed over *all* head-cell pairs
-`(b, b')`, equals `1/|I|` — the uniform distribution on the `|I|` quotient cells.
-Each squared term is the modulus-squared of the same normalized doubled
-arc-block amplitude `⟨e_j ⊗ e_{b'} | U_Sz^τ | e_i ⊗ e_b⟩` whose un-squared,
-head-diagonal (`b = b'`) marginal drives `IsCellUniformSzegedyPST`.  This is the
-DTQW analogue of `IsDTQW_UniformMixing` lifted to the doubled cell-uniform
-sector. -/
-def IsCellUniformSzegedyMixing (P : EquitablePartition G I) (i j : I) (τ : ℕ) : Prop :=
+/-- **Cell-uniform Szegedy mixing probability.**  The Born probability of finding
+the tail in cell `j` after `τ` steps, starting from tail cell `i` with a uniformly
+random head cell:
+`(1/|I|) ∑_b ∑_b' |⟨e_j ⊗ e_b' | U_Sz^τ | e_i ⊗ e_b⟩|²`. -/
+noncomputable def cellUniformSzegedyMixingProb (P : EquitablePartition G I) (τ : ℕ)
+    (i j : I) : ℝ :=
   (∑ b, ∑ b', ‖(∑ x, ∑ x', ∑ y, ∑ y',
       if P.cells x = i ∧ P.cells x' = j ∧ P.cells y = b ∧ P.cells y' = b'
         then (G.SzegedyWalk ^ τ) (x', y') (x, y) else 0) /
       ((Real.sqrt (P.cellCard i) : ℂ) * (Real.sqrt (P.cellCard j) : ℂ) *
-        ((Real.sqrt (P.cellCard b) : ℂ) * (Real.sqrt (P.cellCard b') : ℂ)))‖ ^ 2)
-      = 1 / (Fintype.card I : ℝ)
+        ((Real.sqrt (P.cellCard b) : ℂ) * (Real.sqrt (P.cellCard b') : ℂ)))‖ ^ 2) /
+    (Fintype.card I : ℝ)
+
+/-- **Quotient Szegedy mixing probability**: the quotient-side
+`(1/|I|) ∑_b ∑_b' |(szegedyQuotient^τ)_{(j,b'),(i,b)}|²`. -/
+noncomputable def szegedyQuotientMixingProb (P : EquitablePartition G I) (τ : ℕ)
+    (i j : I) : ℝ :=
+  (∑ b, ∑ b', ‖(P.szegedyQuotient ^ τ) (j, b') (i, b)‖ ^ 2) / (Fintype.card I : ℝ)
+
+/-- **Cell-uniform Szegedy mixing.**  From tail cell `i`, the tail-cell
+distribution after `τ` steps is uniform at `j`: probability `1/|I|`.  This is the
+DTQW analogue of `IsDTQW_UniformMixing` on the doubled cell-uniform sector. -/
+def IsCellUniformSzegedyMixing (P : EquitablePartition G I) (i j : I) (τ : ℕ) : Prop :=
+  P.cellUniformSzegedyMixingProb τ i j = 1 / (Fintype.card I : ℝ)
 
 /-! ## §5 The LIFT theorems
 
@@ -487,7 +490,7 @@ theorem cellUniformSzegedyBlock_eq_quotient [Nonempty V]
 
 /-- **The DTQW PST iff lift** (DTQW analogue of `cellUniformPST_iff_quotientPST`):
 host-side cell-uniform Szegedy PST holds **iff** the Szegedy quotient exhibits
-quotient PST.  Proved sorry-free by a single rewrite through the (now proven)
+quotient PST.  Proved by a single rewrite through the (now proven)
 bridge `cellUniformSzegedyBlock_eq_quotient`; all the mathematical content sits
 in `dtqw_equitable_lift` (the square) + the doubled `cellUniform_matrixElement`.
 Neither *direction* of this iff is deep. -/
@@ -517,44 +520,99 @@ theorem cellUniformSzegedyPST_of_quotient [Nonempty V]
     P.IsCellUniformSzegedyPST i j τ :=
   (cellUniformSzegedyPST_iff_quotient P hME hne i j τ).mpr h
 
-/-- **The DTQW mixing iff lift.**  Host-side cell-uniform Szegedy mixing holds
-iff the Szegedy quotient's doubled mixing block equals `1/|I|`.  This is the
-`‖·‖²` analogue of `cellUniformSzegedyPST_iff_quotient`.
+/-- **The mixing bridge**: the host-side cell-uniform mixing probability equals
+the quotient-side one.  Per head-cell pair `(b, b')`, the doubled
+`cellUniform_matrixElement` + compression identity turns each normalized host
+block amplitude into the quotient entry `(szegedyQuotient^τ)((j,b'),(i,b))`. -/
+theorem cellUniformSzegedyMixingProb_eq_quotient [Nonempty V]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (hne : ∀ k, P.cellCard k ≠ 0) (τ : ℕ) (i j : I) :
+    P.cellUniformSzegedyMixingProb τ i j = P.szegedyQuotientMixingProb τ i j := by
+  unfold cellUniformSzegedyMixingProb szegedyQuotientMixingProb
+  congr 1
+  refine Finset.sum_congr rfl fun b _ => Finset.sum_congr rfl fun b' _ => ?_
+  rw [doubledCellUniform_matrixElement P (G.SzegedyWalk ^ τ) i j b b',
+    doubledCellEmbedH_szegedyWalk_pow_doubledCellEmbed P hME hne τ]
 
-Proof: the `‖·‖²` analogue of the bridge — applying the
-*same* doubled `cellUniform_matrixElement` + compression identity per head-cell
-pair `(b, b')` turns each normalized host block amplitude into the quotient
-entry `(szegedyQuotient^τ)((j,b'),(i,b))`; squaring the moduli and summing over
-`(b, b')` is then termwise identical on both sides.  Mechanical bookkeeping on
-top of the proven square, with `‖·‖²` in place of the bare amplitude. -/
+/-- **The DTQW mixing iff lift.**  Host-side cell-uniform Szegedy mixing holds
+iff the Szegedy quotient's mixing probability equals `1/|I|`. -/
 theorem cellUniformSzegedyMixing_iff_quotient [Nonempty V]
     (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
     (hne : ∀ k, P.cellCard k ≠ 0) (i j : I) (τ : ℕ) :
     P.IsCellUniformSzegedyMixing i j τ ↔
-      (∑ b, ∑ b', ‖(P.szegedyQuotient ^ τ) (j, b') (i, b)‖ ^ 2)
-        = 1 / (Fintype.card I : ℝ) := by
+      P.szegedyQuotientMixingProb τ i j = 1 / (Fintype.card I : ℝ) := by
   unfold IsCellUniformSzegedyMixing
-  -- Each host block amplitude is the quotient entry (doubled matrix element +
-  -- compression); squared moduli therefore match termwise.
-  have hterm : ∀ b b' : I,
-      ‖(∑ x, ∑ x', ∑ y, ∑ y',
-          if P.cells x = i ∧ P.cells x' = j ∧ P.cells y = b ∧ P.cells y' = b'
-            then (G.SzegedyWalk ^ τ) (x', y') (x, y) else 0) /
-          ((Real.sqrt (P.cellCard i) : ℂ) * (Real.sqrt (P.cellCard j) : ℂ) *
-            ((Real.sqrt (P.cellCard b) : ℂ) * (Real.sqrt (P.cellCard b') : ℂ)))‖ ^ 2
-        = ‖(P.szegedyQuotient ^ τ) (j, b') (i, b)‖ ^ 2 := by
-    intro b b'
-    rw [doubledCellUniform_matrixElement P (G.SzegedyWalk ^ τ) i j b b',
-      ← doubledCellEmbedH_szegedyWalk_pow_doubledCellEmbed P hME hne τ]
-  rw [show (∑ b, ∑ b', ‖(∑ x, ∑ x', ∑ y, ∑ y',
-          if P.cells x = i ∧ P.cells x' = j ∧ P.cells y = b ∧ P.cells y' = b'
-            then (G.SzegedyWalk ^ τ) (x', y') (x, y) else 0) /
-          ((Real.sqrt (P.cellCard i) : ℂ) * (Real.sqrt (P.cellCard j) : ℂ) *
-            ((Real.sqrt (P.cellCard b) : ℂ) * (Real.sqrt (P.cellCard b') : ℂ)))‖ ^ 2)
-        = ∑ b, ∑ b', ‖(P.szegedyQuotient ^ τ) (j, b') (i, b)‖ ^ 2 from by
-    apply Finset.sum_congr rfl; intro b _
-    apply Finset.sum_congr rfl; intro b' _
-    exact hterm b b']
+  rw [cellUniformSzegedyMixingProb_eq_quotient P hME hne]
+
+/-- **The Szegedy quotient is unitary**: `(Q^τ)ᴴ Q^τ = 1`.  From the intertwiner
+`U_Sz^τ (B⊗B) = (B⊗B) Q^τ`, the isometry `(B⊗B)ᴴ(B⊗B) = 1` and unitarity of
+`U_Sz^τ`: `(Q^τ)ᴴ Q^τ = (B⊗B·Q^τ)ᴴ(B⊗B·Q^τ) = (B⊗B)ᴴ (U^τ)ᴴ U^τ (B⊗B) = 1`. -/
+theorem szegedyQuotient_pow_conjTranspose_mul [Nonempty V]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (hne : ∀ k, P.cellCard k ≠ 0) (τ : ℕ) :
+    (P.szegedyQuotient ^ τ)ᴴ * P.szegedyQuotient ^ τ = 1 := by
+  have hB := doubledCellEmbed_conjTranspose_mul P hne
+  have hU := G.SzegedyWalk_pow_conjTranspose_mul τ
+  have hint := szegedyWalk_pow_mul_doubledCellEmbed P hME hne τ
+  calc (P.szegedyQuotient ^ τ)ᴴ * P.szegedyQuotient ^ τ
+      = (P.doubledCellEmbed * P.szegedyQuotient ^ τ)ᴴ
+          * (P.doubledCellEmbed * P.szegedyQuotient ^ τ) := by
+        rw [Matrix.conjTranspose_mul, Matrix.mul_assoc, ← Matrix.mul_assoc P.doubledCellEmbedᴴ,
+          hB, Matrix.one_mul]
+    _ = (G.SzegedyWalk ^ τ * P.doubledCellEmbed)ᴴ
+          * (G.SzegedyWalk ^ τ * P.doubledCellEmbed) := by rw [hint]
+    _ = 1 := by
+        rw [Matrix.conjTranspose_mul, Matrix.mul_assoc,
+          ← Matrix.mul_assoc ((G.SzegedyWalk ^ τ)ᴴ), hU, Matrix.one_mul, hB]
+
+/-- **Quotient mixing rows sum to one**: `∑_j szegedyQuotientMixingProb τ i j = 1`,
+by unitarity of the Szegedy quotient (each column `(i, b)` of `Q^τ` is a unit
+vector, and the head cell `b` is averaged over `|I|` values). -/
+theorem szegedyQuotientMixingProb_row_sum [Nonempty V]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (hne : ∀ k, P.cellCard k ≠ 0) (τ : ℕ) (i : I) :
+    ∑ j, P.szegedyQuotientMixingProb τ i j = 1 := by
+  have hcol : ∀ b : I, ∑ j, ∑ b', ‖(P.szegedyQuotient ^ τ) (j, b') (i, b)‖ ^ 2 = 1 := by
+    intro b
+    have h := Matrix.sum_norm_sq_col_eq (P.szegedyQuotient ^ τ) (i, b)
+    rw [szegedyQuotient_pow_conjTranspose_mul P hME hne τ, Matrix.one_apply_eq,
+      Fintype.sum_prod_type] at h
+    exact_mod_cast h
+  have hI : (Fintype.card I : ℝ) ≠ 0 := by
+    have : 0 < Fintype.card I := Fintype.card_pos_iff.mpr ⟨i⟩
+    exact_mod_cast this.ne'
+  unfold szegedyQuotientMixingProb
+  rw [← Finset.sum_div, Finset.sum_comm, Finset.sum_congr rfl fun b _ => hcol b]
+  simp [hI]
+
+/-- **Cell-uniform mixing rows sum to one**: from tail cell `i`, the tail-cell
+probabilities `cellUniformSzegedyMixingProb τ i j` form a probability
+distribution on `I`, so `IsCellUniformSzegedyMixing i j τ` for all `j` is the
+uniform-distribution condition. -/
+theorem cellUniformSzegedyMixingProb_row_sum [Nonempty V]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (hne : ∀ k, P.cellCard k ≠ 0) (τ : ℕ) (i : I) :
+    ∑ j, P.cellUniformSzegedyMixingProb τ i j = 1 := by
+  simp only [cellUniformSzegedyMixingProb_eq_quotient P hME hne]
+  exact szegedyQuotientMixingProb_row_sum P hME hne τ i
+
+/-- **`τ = 0` sanity (quotient)**: every cell transfers to itself with modulus
+one, `(1/|I|) ∑_b 1 = 1`. -/
+theorem isQuotientSzegedyPST_zero_self (P : EquitablePartition G I) (i : I) :
+    P.IsQuotientSzegedyPST i i 0 := by
+  have hI : (Fintype.card I : ℂ) ≠ 0 := by
+    have : 0 < Fintype.card I := Fintype.card_pos_iff.mpr ⟨i⟩
+    exact_mod_cast this.ne'
+  unfold IsQuotientSzegedyPST
+  simp [hI]
+
+/-- **`τ = 0` sanity (host)**: cell-uniform Szegedy PST from a cell to itself
+holds at `τ = 0`. -/
+theorem isCellUniformSzegedyPST_zero_self [Nonempty V]
+    (P : EquitablePartition G I) (hME : P.MagnitudeEquitable)
+    (hne : ∀ k, P.cellCard k ≠ 0) (i : I) :
+    P.IsCellUniformSzegedyPST i i 0 :=
+  cellUniformSzegedyPST_of_quotient P hME hne (isQuotientSzegedyPST_zero_self P i)
 
 /-! ## §6 The one genuinely-deep residue: identification with the intrinsic
 quotient Szegedy walk.
@@ -615,7 +673,7 @@ relative to the mass `|C_b|·‖A_{r_i r_b}‖`.  So with `Q.adj = symmQuotient`
 coin amplitudes differ whenever two cells reached from one tail have *unequal
 size* (and agree iff all reachable cells are equal-sized).
 
-Smallest witness (`szegedyQuotient_ne_symmQuotientWalk_counterexample`, an honest
+Smallest witness (`szegedyQuotient_ne_symmQuotientWalk_counterexample`, a
 prose record): the star `K_{1,3}` with the three leaves split `{1} ⊔ {2,3}`,
 magnitude-equitable.  From tail cell `0`: the compression coin amplitudes are
 `ψ(0,·) = (0, 1/√3, √(2/3)) ≈ (0, 0.577, 0.816)`, whereas the `symmQuotient`-built
@@ -627,7 +685,7 @@ The **correct** intrinsic walk to compare against is the Szegedy walk of the
 `|C_b|·‖A_{r_i r_b}‖` (equivalently, in the real-nonnegative case, the **raw
 branching quotient** `P.quotient`, whose magnitude `‖∑_{z∈C_b} A_{r_i z}‖ =
 |C_b|·‖A_{r_i r_b}‖` is exactly the mass — verified numerically to match `ψ`
-edge-for-edge).  That is the content of the honest, gated
+edge-for-edge).  That is the content of the gated
 `szegedyQuotient_eq_quotientWalk_of_coinAmp`. -/
 
 /-- **`(B⊗B)ᴴ` collapses a doubled generator to a quotient basis vector.**
@@ -887,7 +945,7 @@ reflection compression: `szegedyQuotient = S_I · ((B⊗B)ᴴ R_V (B⊗B))`.  Th
 walk is `U_Sz = S_V R_V`; insert the range projector
 `(B⊗B)(B⊗B)ᴴ = 1`-on-the-subspace between `S_V` and `R_V` (it fixes the columns
 of `R_V·(B⊗B)`, `doubledCellEmbed_projFix_szReflection`), then compress the swap
-factor (`szSwapQuotient`).  This is the honest content-free assembly: the deep
+factor (`szSwapQuotient`).  This is the content-free assembly: the deep
 content is already in `szReflectionProjQuotient`. -/
 theorem szegedyQuotient_factor [Nonempty V] (P : EquitablePartition G I)
     (hME : P.MagnitudeEquitable) (hne : ∀ k, P.cellCard k ≠ 0) :
@@ -908,14 +966,14 @@ theorem szegedyQuotient_factor [Nonempty V] (P : EquitablePartition G I)
           (P.doubledCellEmbedᴴ * G.szReflection * P.doubledCellEmbed) := by
         rw [szSwapQuotient P hne]; simp only [Matrix.mul_assoc]
 
-/-! ### The honest, gated identification.
+/-! ### The gated identification.
 
 The factorization `szegedyQuotient = S_I · (2 • ψProj − 1)` is now *proved*.  The
 intrinsic quotient walk is `Q.SzegedyWalk = S_I · (2 • Q.szReflectionProj − 1)`.
 So the identification holds **exactly when** the per-edge coin-amplitude identity
 holds; we state that as the hypothesis and discharge the rest. -/
 
-/-- **Identification with the intrinsic quotient Szegedy walk — honest, gated
+/-- **Identification with the intrinsic quotient Szegedy walk — gated
 form.**  IF the intrinsic quotient coin amplitudes `Q.szCoinAmp` agree with the
 *compression coin amplitudes* `ψ = compressionCoinAmp` (the per-edge identity
 `hcoin`), THEN the Szegedy compression equals the intrinsic quotient Szegedy walk.
@@ -949,8 +1007,7 @@ theorem szegedyQuotient_eq_quotientWalk_of_coinAmp [Nonempty V]
   · rw [ite_eq_left h, ite_eq_left h, Q.szCoinAmp_conj, h, hcoin q.1 p.2, hcoin q.1 q.2]
   · rw [ite_eq_right h, ite_eq_right h]
 
-/-- **The originally-stated `symmQuotient`-gated identity is FALSE** (honest
-record; not provable, and we do not pretend otherwise).
+/-- **The `symmQuotient`-gated identity is false.**
 
 For the would-be statement `(∀ i j, i ≠ j → Q.adj i j = symmQuotient i j) →
 szegedyQuotient = Q.SzegedyWalk` to hold one needs (by `szegedyQuotient_factor`

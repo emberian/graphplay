@@ -476,4 +476,15 @@ theorem chiralAverageMixingQuotient
   rw [hW i j]
   exact hmix W hW i j
 
+/-! ### Time-averaged mixing and spectral gap rates
+
+The identification `WeightedGraph.averageMixing = StdLib.AverageMixing.avgMixing`
+(`Graphplay.MetastableSinkAttention.averageMixing_eq_avgMixing`) with a uniform
+spectral-gap Cesàro convergence rate lives in
+`Graphplay.Integrations.MetastableSinkAttention` §3, because it requires the
+spectral-decomposition infrastructure of `Graphplay.StdLib.AverageMixing` and
+the interval-integral bounds. Uniform vertex-independent rates and the
+two-timescale metastable Cesàro plateau theorem live in
+`Graphplay.Mixing.CesaroPlateau`. -/
+
 end Graphplay

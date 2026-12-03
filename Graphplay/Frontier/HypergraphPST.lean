@@ -595,7 +595,7 @@ theorem mixing_lift_clique
   exact Graphplay.chiralMixingQuotient P σ hred t hmix
 
 omit [DecidableEq E] in
-/-- **Search lift, clique model.**  Optimal search on the marked-refined
+/-- **Search lift, clique model.**  Optimal search on the
 quotient of the clique-expansion equitable partition lifts to optimal search on
 `cliqueLaplacian`. -/
 theorem search_lift_clique
@@ -609,12 +609,10 @@ theorem search_lift_clique
         (relEquitable_clique (E := E) H edge henum hsimple π).cells x
           = (relEquitable_clique (E := E) H edge henum hsimple π).cells y →
         (x ∈ M ↔ y ∈ M))
-    (hne : ∀ i, 0 < ((relEquitable_clique (E := E) H edge henum hsimple π).refineByMarked
-        M hM).cellCard i)
-    (hquot : IsRefinedQuotientOptimalSearch
-        (relEquitable_clique (E := E) H edge henum hsimple π) M hM γ τ) :
+    (hquot : IsQuotientOptimalSearch
+        (relEquitable_clique (E := E) H edge henum hsimple π) M γ τ) :
     IsOptimalSearch (cliqueLaplacian (E := E) edge) M γ τ :=
-  optimal_search_lift (relEquitable_clique (E := E) H edge henum hsimple π) M hM hne γ τ hquot
+  optimal_search_lift (relEquitable_clique (E := E) H edge henum hsimple π) M hM γ τ hquot
 
 /-! ## 4. Doubly-equitable hypergraphs -/
 

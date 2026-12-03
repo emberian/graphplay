@@ -193,7 +193,7 @@ def runLindblad : IO Unit := do
 def runSynthHost (m : Nat) : IO Unit := do
   IO.println ""
   IO.println s!"=== 7. Synthesized PST host K₂ □ (edgeless Fin {m}) ==="
-  IO.println s!"    InverseDesign.synthesizePST builds {2*m} vertices, vertex i ↔ i+{m}"
+  IO.println s!"    Product.cartesian builds {2*m} vertices, vertex i ↔ i+{m}"
   IO.println s!"    (m disjoint edges); CERTIFIED IsPST (0,0)→(1,0) at π/2 upstream."
   IO.println s!"    Here we NUMERICALLY confirm: ψ(0)=|0⟩, measure |⟨{m}|ψ(t)⟩|²"
   let H := synthPSTHostH m
@@ -333,7 +333,7 @@ def runAttention (b : Nat) : IO Unit := do
   printTwoTable "cell0" "cell1" fullRows
   IO.println s!"  → max |full − quotient| over the run = {roundTo 9 maxDiff}"
   IO.println s!"  → full-graph symmetric-subspace dynamics ≡ 2×2 quotient (agree to ~1e-6):"
-  IO.println s!"     the equitable-partition reduction of Integrations/MachineLearning is CONFIRMED numerically"
+  IO.println s!"     the equitable-partition reduction of Graphplay.Equitable is CONFIRMED numerically"
 
 def main : IO Unit := do
   IO.println "graphplay CTQW numerical simulator"

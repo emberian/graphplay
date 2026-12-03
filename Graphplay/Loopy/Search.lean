@@ -498,9 +498,9 @@ theorem cnoLoopy_hypotheses_inhabited :
 marked vertex; at `τ = 0` the evolution is the identity and the success
 amplitude is `1 ≥ 1/√2` within budget `0 ≤ π√1`. -/
 theorem searchSuccess_optimal_fin_one (A : Matrix (Fin 1) (Fin 1) ℂ) (w : Fin 1) :
-    ∃ γ τ : ℝ, 0 < γ ∧ τ ≤ Real.pi * Real.sqrt (Fintype.card (Fin 1)) ∧
+    ∃ γ τ : ℝ, 0 < γ ∧ 0 ≤ τ ∧ τ ≤ Real.pi * Real.sqrt (Fintype.card (Fin 1)) ∧
       1 / Real.sqrt 2 ≤ searchSuccess A w γ τ := by
-  refine ⟨1, 0, one_pos, by positivity, ?_⟩
+  refine ⟨1, 0, one_pos, le_rfl, by positivity, ?_⟩
   have hev : searchEvolve A w 1 0 = 1 := by
     unfold searchEvolve
     rw [show -(Complex.I * ((0 : ℝ) : ℂ)) = (0 : ℂ) by simp, zero_smul,

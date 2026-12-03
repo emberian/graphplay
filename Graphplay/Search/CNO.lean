@@ -430,9 +430,9 @@ end ExactTwoByTwo
 `w` is *optimal* if there is a coupling `γ` and a time `τ = O(√N)` at which the
 closed-system search evolution concentrates constant amplitude on `w`, i.e. the
 singleton search succeeds with constant probability.  Phrased via the existing
-`IsOptimalSearch` predicate from `Graphplay/Search.lean` (constant amplitude
-`≥ 1/√2` into the marked subspace), together with the `O(√N)` running-time
-budget on `τ`.
+`IsOptimalSearch` predicate from `Graphplay/Search.lean` (marked success
+probability `≥ 1/2`, i.e. amplitude `≥ 1/√2` on `w`), together with the
+`O(√N)` running-time budget `0 ≤ τ ≤ π·√N`.
 
 The `√N` running time is the content of the quadratic speedup.  The timing
 budget is recorded with a **concrete universal constant** `C = π` (NO free
@@ -445,6 +445,7 @@ cell-inflate reparametrization can dilate the search time by a bounded factor.) 
 def IsOptimalCTQWSearch (G : WeightedGraph V) (w : V) : Prop :=
   ∃ (γ τ : ℝ),
     0 < γ ∧
+    0 ≤ τ ∧
     τ ≤ Real.pi * Real.sqrt (Fintype.card V) ∧
     IsOptimalSearch G ({w} : Finset V) γ τ
 
@@ -1009,7 +1010,7 @@ theorem complete_graph_optimal_search
   -- Childs–Goldstone optimal coupling `γ = 1/N` and search time `τ* = (π/2)·√N`.
   -- The concrete budget `τ* = (π/2)·√N ≤ π·√N` is met with room to spare.
   refine ⟨1 / N, (Real.pi / 2) * Real.sqrt N,
-    by positivity, ?_, ?_⟩
+    by positivity, by positivity, ?_, ?_⟩
   · -- `(π/2)·√N ≤ π·√N`, since `π/2 ≤ π` and `√N ≥ 0`.
     rw [← hNdef]
     apply mul_le_mul_of_nonneg_right _ (Real.sqrt_nonneg _)
@@ -1026,18 +1027,13 @@ theorem complete_graph_optimal_search
     by_cases h : u = v
     · rw [h]
     · rw [hcomplete u v h, hcomplete v u (Ne.symm h)]
-  have hcollapse : (∑ m, if m ∈ ({w} : Finset V)
-        then (∑ v, (G.searchEvolve {w} (1 / N) τ) m v) / Real.sqrt (Fintype.card V) else 0)
+  have hcollapse : (∑ v, (G.searchEvolve {w} (1 / N) τ) w v) / Real.sqrt (Fintype.card V)
       = (∑ v, (G.searchEvolve {w} (1 / N) τ) v w) / Real.sqrt N := by
-    rw [Finset.sum_eq_single w]
-    · rw [ite_eq_left (Finset.mem_singleton_self w), ← hNdef]
-      congr 1
-      exact Finset.sum_congr rfl
-        (fun v _ => G.searchEvolve_apply_comm_of_symm {w} (1 / N) τ hsymm w v)
-    · intro b _ hb; rw [ite_eq_right (by simpa [Finset.mem_singleton] using hb)]
-    · intro h; exact absurd (Finset.mem_univ w) h
-  show ‖_‖ ≥ 1 / Real.sqrt 2
-  rw [hcollapse]
+    rw [← hNdef]
+    congr 1
+    exact Finset.sum_congr rfl
+      (fun v _ => G.searchEvolve_apply_comm_of_symm {w} (1 / N) τ hsymm w v)
+  rw [isOptimalSearch_singleton_iff, hcollapse]
   -- the exact closed form of the marked column sum.
   rw [cg_colSum G w τ hcomplete, ← hNdef, cg_block_colSum N hN2]
   -- At `τ* = (π/2)·√N`, `s·c = -i·π/2`, so `cosh(sc) = 0`, `sinh(sc)/c = -i·√N`,
@@ -1422,7 +1418,7 @@ theorem chainSearchAmplitude_eq_massForm {G : WeightedGraph V}
 /-- **Finite-chain sufficient condition for optimal CTQW search.**
 Let `P` be a marked-union equitable partition of `G` for the singleton `{w}`,
 with `{w}` *exactly* its own cell (size one, `hcell`).  Suppose there is a
-coupling `γ > 0` and a time `τ ≤ C·√N` (`C ≥ 0`) at which the **finite
+coupling `γ > 0` and a time `0 ≤ τ ≤ C·√N` (`C ≥ 0`) at which the **finite
 refined-quotient chain amplitude** reaches the success threshold
 `‖chainSearchAmplitude P w γ τ hM‖ ≥ 1/√2`.  Then host CTQW search for `w` is
 optimal (`IsOptimalCTQWSearch G w`).
@@ -1446,27 +1442,21 @@ theorem optimal_search_of_chain_amplitude {G : WeightedGraph V}
     -- lattice) has symmetric adjacency, so this is supplied for free.
     (hsymm : ∀ u v : V, G.adj u v = G.adj v u)
     (γ τ C : ℝ) (hγ : 0 < γ) (_hC : 0 ≤ C) (hCπ : C ≤ Real.pi)
-    (hτ : τ ≤ C * Real.sqrt (Fintype.card V))
+    (hτ0 : 0 ≤ τ) (hτ : τ ≤ C * Real.sqrt (Fintype.card V))
     (hampl : ‖chainSearchAmplitude P w γ τ hM‖ ≥ 1 / Real.sqrt 2) :
     IsOptimalCTQWSearch G w := by
   -- The supplied budget `C ≤ π` meets the concrete universal budget `π·√N`.
   have hτπ : τ ≤ Real.pi * Real.sqrt (Fintype.card V) :=
     hτ.trans (mul_le_mul_of_nonneg_right hCπ (Real.sqrt_nonneg _))
-  refine ⟨γ, τ, hγ, hτπ, ?_⟩
-  -- `IsOptimalSearch G {w} γ τ` collapses to `‖(∑_v U(τ)_{w,v})/√N‖ ≥ 1/√2`
+  refine ⟨γ, τ, hγ, hτ0, hτπ, ?_⟩
+  -- `IsOptimalSearch G {w} γ τ` is `‖(∑_v U(τ)_{w,v})/√N‖ ≥ 1/√2`
   -- (row amplitude); via symmetry, `= ‖(∑_v U(τ)_{v,w})/√N‖`.
-  show ‖_‖ ≥ 1 / Real.sqrt 2
-  have hcollapse : (∑ m, if m ∈ ({w} : Finset V)
-        then (∑ v, (G.searchEvolve {w} γ τ) m v) / Real.sqrt (Fintype.card V) else 0)
+  have hcollapse : (∑ v, (G.searchEvolve {w} γ τ) w v) / Real.sqrt (Fintype.card V)
       = (∑ v, (G.searchEvolve {w} γ τ) v w) / Real.sqrt (Fintype.card V) := by
-    rw [Finset.sum_eq_single w]
-    · rw [ite_eq_left (Finset.mem_singleton_self w)]
-      congr 1
-      exact Finset.sum_congr rfl
-        (fun v _ => G.searchEvolve_apply_comm_of_symm {w} γ τ hsymm w v)
-    · intro b _ hb; rw [ite_eq_right (by simpa [Finset.mem_singleton] using hb)]
-    · intro h; exact absurd (Finset.mem_univ w) h
-  rw [hcollapse, search_colSum_eq_chain P w γ τ hM hcell]
+    congr 1
+    exact Finset.sum_congr rfl
+      (fun v _ => G.searchEvolve_apply_comm_of_symm {w} γ τ hsymm w v)
+  rw [isOptimalSearch_singleton_iff, hcollapse, search_colSum_eq_chain P w γ τ hM hcell]
   exact hampl
 
 end ChainCriterion

@@ -4,7 +4,7 @@
 **Softmax and block structure** — closing the gap between the QK-transpose-level
 structure that attention *probes* measure (the pre-softmax logit matrix `S`) and
 the post-softmax attention operator that the rest of the library *consumes*
-(`MachineLearning.AttentionMatrix`, a row-stochastic matrix).
+(`AttentionMatrix`, a row-stochastic matrix).
 
 The probe sees the logits `S i j` (or, in practice, an approximation of them).
 The library consumes `softmaxRow S`, the row-wise softmax.  Three transfer
@@ -29,8 +29,14 @@ results bridge the two:
   `exp(2ε) − 1`.  This is the statement a real probe licenses: it never sees an
   exactly-block logit matrix, only an ε-block one.
 
+* **`ℓ^∞ → ℓ^1` Lipschitz bound** (`softmaxRow_l1_lipschitz`,
+  `softmaxRow_l1_mul_le`, `softmaxRow_tv_le`).  Row-wise, softmax is
+  `1`-Lipschitz from the sup norm of the logits to the `ℓ^1` norm of the
+  attention row, `∑ⱼ |pⱼ − p'ⱼ| ≤ 2 tanh (ε / 2) ≤ ε`, with no dependence on the
+  row length; equivalently the total variation is at most `ε / 2`.
+
 Finally `softmaxAttention` packages `softmaxRow S` as a genuine
-`MachineLearning.AttentionMatrix` (nonnegativity and row-stochasticity from the
+`AttentionMatrix` (nonnegativity and row-stochasticity from the
 softmax basics), feeding the equitable-partition machinery downstream.
 
 ## References
@@ -39,7 +45,10 @@ softmax basics), feeding the equitable-partition machinery downstream.
 -/
 
 import Mathlib.Analysis.SpecialFunctions.Exp
-import Graphplay.Integrations.MachineLearning
+import Mathlib.Analysis.SpecialFunctions.Trigonometric.DerivHyp
+import Mathlib.Data.Matrix.Basic
+import Mathlib.Data.Fintype.Basic
+import Mathlib.Algebra.BigOperators.Field
 
 open scoped Matrix
 
@@ -47,6 +56,16 @@ namespace Graphplay
 namespace EpsSoftmax
 
 variable {n : ℕ}
+
+
+/-- A row-stochastic attention score matrix over a finite token index `α`. -/
+structure AttentionMatrix (α : Type*) [Fintype α] [DecidableEq α] where
+  /-- The softmax-normalized attention scores. -/
+  score : Matrix α α ℝ
+  /-- Entrywise nonnegativity. -/
+  nonneg : ∀ i j, 0 ≤ score i j
+  /-- Row-stochasticity. -/
+  rowStoch : ∀ i, ∑ j, score i j = 1
 
 /-! ## 1. Softmax basics: definition, positivity, row sums -/
 
@@ -199,19 +218,207 @@ theorem softmaxRow_eps_block (S : Matrix (Fin n) (Fin n) ℝ)
 
 /-! ## 5. Packaging softmax as a row-stochastic attention matrix -/
 
-/-- **`softmaxRow S` as a `MachineLearning.AttentionMatrix`.**  The
+/-- **`softmaxRow S` as a `AttentionMatrix`.**  The
 row-wise softmax of any logit matrix is a nonnegative, row-stochastic matrix, i.e.
 exactly the data the equitable-partition / quantum-walk machinery downstream
 consumes.  This is the bridge object: feed it `S` from the QK-transpose probe and
 get the attention operator the library analyses. -/
 noncomputable def softmaxAttention (S : Matrix (Fin n) (Fin n) ℝ) :
-    MachineLearning.AttentionMatrix (Fin n) where
+    AttentionMatrix (Fin n) where
   score := softmaxRow S
   nonneg := fun i j => (softmaxRow_pos S i j).le
   rowStoch := fun i => softmaxRow_rowSum S i
 
 @[simp] theorem softmaxAttention_score (S : Matrix (Fin n) (Fin n) ℝ) :
     (softmaxAttention S).score = softmaxRow S := rfl
+
+/-! ## 6. Softmax is `1`-Lipschitz from `ℓ^∞` to `ℓ^1` -/
+
+/-- `sinh u ≤ u · cosh u` for `u ≥ 0`, i.e. `tanh u ≤ u`. -/
+theorem sinh_le_mul_cosh {u : ℝ} (hu : 0 ≤ u) : Real.sinh u ≤ u * Real.cosh u := by
+  have hmono : MonotoneOn (fun v : ℝ => v * Real.cosh v - Real.sinh v) (Set.Ici 0) := by
+    have hd : ∀ v : ℝ, HasDerivAt (fun v : ℝ => v * Real.cosh v - Real.sinh v)
+        (1 * Real.cosh v + v * Real.sinh v - Real.cosh v) v := fun v =>
+      ((hasDerivAt_id v).mul (Real.hasDerivAt_cosh v)).sub (Real.hasDerivAt_sinh v)
+    refine monotoneOn_of_deriv_nonneg (convex_Ici 0)
+      (continuous_iff_continuousAt.mpr fun v => (hd v).continuousAt).continuousOn
+      (fun v _ => (hd v).differentiableAt.differentiableWithinAt) ?_
+    intro v hv
+    rw [interior_Ici] at hv
+    rw [(hd v).deriv]
+    have hs : 0 ≤ Real.sinh v := Real.sinh_nonneg_iff.mpr (le_of_lt hv)
+    nlinarith [mul_nonneg (le_of_lt hv) hs]
+  have h := hmono (Set.mem_Ici.mpr le_rfl) (Set.mem_Ici.mpr hu) hu
+  simp only [zero_mul, Real.sinh_zero, sub_self] at h
+  linarith
+
+/-- `2 (e^ε − 1) ≤ ε (e^ε + 1)` for `ε ≥ 0`: the inequality `tanh (ε / 2) ≤ ε / 2`
+with denominators cleared. -/
+theorem two_mul_exp_sub_one_le {ε : ℝ} (hε : 0 ≤ ε) :
+    2 * (Real.exp ε - 1) ≤ ε * (Real.exp ε + 1) := by
+  have h := sinh_le_mul_cosh (u := ε / 2) (by linarith)
+  rw [Real.sinh_eq, Real.cosh_eq] at h
+  have he : Real.exp ε = Real.exp (ε / 2) * Real.exp (ε / 2) := by
+    rw [← Real.exp_add]; congr 1; ring
+  have hinv : Real.exp (-(ε / 2)) * Real.exp (ε / 2) = 1 := by
+    rw [← Real.exp_add, neg_add_cancel, Real.exp_zero]
+  have h3 := mul_le_mul_of_nonneg_right h (Real.exp_pos (ε / 2)).le
+  have e1 : (Real.exp (ε / 2) - Real.exp (-(ε / 2))) / 2 * Real.exp (ε / 2)
+      = (Real.exp (ε / 2) * Real.exp (ε / 2) - 1) / 2 := by
+    linear_combination (-1 / 2 : ℝ) * hinv
+  have e2 : ε / 2 * ((Real.exp (ε / 2) + Real.exp (-(ε / 2))) / 2) * Real.exp (ε / 2)
+      = ε * (Real.exp (ε / 2) * Real.exp (ε / 2) + 1) / 4 := by
+    linear_combination (ε / 4) * hinv
+  rw [e1, e2] at h3
+  rw [he]
+  linarith
+
+/-- **Total variation between two probability vectors with bounded likelihood
+ratio oscillation.**  If `p`, `q` are probability vectors on a finite type with
+`p j · q k ≤ x² · q j · p k` for all `j`, `k` (the likelihood ratio `p / q`
+varies by at most the factor `x²`), then
+
+  `‖p − q‖₁ ≤ 2 (x − 1) / (x + 1)`.
+
+With `P = p(A)`, `a = q(A)` for `A = {q ≤ p}`, one has `‖p − q‖₁ = 2 (P − a)`
+and `P (1 − a) ≤ x² a (1 − P)`; the bound is the maximum of `P − a` under that
+constraint, attained at `a = 1 / (x + 1)`. -/
+theorem l1_dist_mul_le_of_ratio {ι : Type*} [Fintype ι] (p q : ι → ℝ)
+    (hp : ∀ j, 0 ≤ p j) (hq : ∀ j, 0 ≤ q j) (hp1 : ∑ j, p j = 1) (hq1 : ∑ j, q j = 1)
+    {x : ℝ} (hx : 1 ≤ x) (h : ∀ j k, p j * q k ≤ x ^ 2 * (q j * p k)) :
+    (∑ j, |p j - q j|) * (x + 1) ≤ 2 * (x - 1) := by
+  classical
+  obtain ⟨A, hA⟩ : ∃ A : Finset ι, A = Finset.univ.filter (fun j => q j ≤ p j) := ⟨_, rfl⟩
+  obtain ⟨P, hP⟩ : ∃ P : ℝ, P = ∑ j ∈ A, p j := ⟨_, rfl⟩
+  obtain ⟨a, ha⟩ : ∃ a : ℝ, a = ∑ j ∈ A, q j := ⟨_, rfl⟩
+  have hPc : ∑ j ∈ Aᶜ, p j = 1 - P := by
+    rw [← hp1, ← Finset.sum_add_sum_compl A p, hP]; ring
+  have hac : ∑ j ∈ Aᶜ, q j = 1 - a := by
+    rw [← hq1, ← Finset.sum_add_sum_compl A q, ha]; ring
+  have hl1 : ∑ j, |p j - q j| = 2 * (P - a) := by
+    rw [← Finset.sum_add_sum_compl A]
+    have h1 : ∑ j ∈ A, |p j - q j| = P - a := by
+      rw [hP, ha, ← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun j hj => abs_of_nonneg (sub_nonneg.mpr ?_)
+      rw [hA] at hj
+      exact (Finset.mem_filter.mp hj).2
+    have h2 : ∑ j ∈ Aᶜ, |p j - q j| = (1 - a) - (1 - P) := by
+      rw [← hac, ← hPc, ← Finset.sum_sub_distrib]
+      refine Finset.sum_congr rfl fun j hj => ?_
+      have hj' : ¬ q j ≤ p j := by
+        rw [Finset.mem_compl, hA] at hj
+        exact fun hle => hj (Finset.mem_filter.mpr ⟨Finset.mem_univ j, hle⟩)
+      rw [abs_of_neg (by linarith [not_le.mp hj'])]
+      ring
+    rw [h1, h2]; ring
+  have hcross : P * (1 - a) ≤ x ^ 2 * (a * (1 - P)) := by
+    rw [← hac, ← hPc, hP, ha, Finset.sum_mul_sum, Finset.sum_mul_sum, Finset.mul_sum]
+    refine Finset.sum_le_sum fun j _ => ?_
+    rw [Finset.mul_sum]
+    exact Finset.sum_le_sum fun k _ => h j k
+  have hP0 : 0 ≤ P := hP ▸ Finset.sum_nonneg fun j _ => hp j
+  have ha0 : 0 ≤ a := ha ▸ Finset.sum_nonneg fun j _ => hq j
+  have hP1 : P ≤ 1 := by
+    have : 0 ≤ ∑ j ∈ Aᶜ, p j := Finset.sum_nonneg fun j _ => hp j
+    linarith
+  have ha1 : a ≤ 1 := by
+    have : 0 ≤ ∑ j ∈ Aᶜ, q j := Finset.sum_nonneg fun j _ => hq j
+    linarith
+  rw [hl1]
+  have hD : 0 < 1 - a + x ^ 2 * a := by nlinarith [mul_nonneg (sq_nonneg x) ha0, sq_nonneg (x - 1)]
+  have hPD : P * (1 - a + x ^ 2 * a) ≤ x ^ 2 * a := by linarith
+  have key : (2 * (P - a) * (x + 1)) * (1 - a + x ^ 2 * a)
+      ≤ (2 * (x - 1)) * (1 - a + x ^ 2 * a) := by
+    have h1 := mul_nonneg (by linarith : (0 : ℝ) ≤ x + 1) (sub_nonneg.mpr hPD)
+    have h2 := mul_nonneg (sub_nonneg.mpr hx) (sq_nonneg (a * (x + 1) - 1))
+    linarith
+  exact le_of_mul_le_mul_right key hD
+
+/-- **Sharp `ℓ^∞ → ℓ^1` modulus of softmax.**  If the logits of row `i` agree
+within `ε`, the two softmax rows satisfy
+
+  `‖softmax(S i) − softmax(S' i)‖₁ ≤ 2 (e^ε − 1) / (e^ε + 1) = 2 tanh (ε / 2)`,
+
+independently of the row length.  Equality holds for a two-point row with
+logits `(ε / 2, −ε / 2)` against `(−ε / 2, ε / 2)`. -/
+theorem softmaxRow_l1_mul_le (S S' : Matrix (Fin n) (Fin n) ℝ) (i : Fin n) {ε : ℝ}
+    (h : ∀ j, |S i j - S' i j| ≤ ε) :
+    (∑ j, |softmaxRow S i j - softmaxRow S' i j|) * (Real.exp ε + 1)
+      ≤ 2 * (Real.exp ε - 1) := by
+  have hε : 0 ≤ ε := (abs_nonneg _).trans (h i)
+  refine l1_dist_mul_le_of_ratio (fun j => softmaxRow S i j) (fun j => softmaxRow S' i j)
+    (fun j => (softmaxRow_pos S i j).le) (fun j => (softmaxRow_pos S' i j).le)
+    (softmaxRow_rowSum S i) (softmaxRow_rowSum S' i) (Real.one_le_exp hε) fun j k => ?_
+  have hnum : Real.exp (S i j) * Real.exp (S' i k)
+      ≤ Real.exp ε ^ 2 * (Real.exp (S' i j) * Real.exp (S i k)) := by
+    rw [sq, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add, ← Real.exp_add]
+    exact Real.exp_le_exp.mpr (by linarith [(abs_le.mp (h j)).2, (abs_le.mp (h k)).1])
+  have hZ : 0 < softmaxDenom S i * softmaxDenom S' i :=
+    mul_pos (softmaxDenom_pos S i) (softmaxDenom_pos S' i)
+  have e1 : softmaxRow S i j * softmaxRow S' i k
+      = Real.exp (S i j) * Real.exp (S' i k) / (softmaxDenom S i * softmaxDenom S' i) := by
+    rw [softmaxRow_apply, softmaxRow_apply]; ring
+  have e2 : Real.exp ε ^ 2 * (softmaxRow S' i j * softmaxRow S i k)
+      = Real.exp ε ^ 2 * (Real.exp (S' i j) * Real.exp (S i k))
+          / (softmaxDenom S i * softmaxDenom S' i) := by
+    rw [softmaxRow_apply, softmaxRow_apply]; ring
+  rw [e1, e2]
+  exact div_le_div_of_nonneg_right hnum hZ.le
+
+/-- **Softmax is `1`-Lipschitz from `ℓ^∞` to `ℓ^1`.**  If the logits of row `i`
+agree within `ε`, then `∑ⱼ |softmax(S i)ⱼ − softmax(S' i)ⱼ| ≤ ε`, with no
+dependence on the row length `n`. -/
+theorem softmaxRow_l1_lipschitz (S S' : Matrix (Fin n) (Fin n) ℝ) (i : Fin n) {ε : ℝ}
+    (h : ∀ j, |S i j - S' i j| ≤ ε) :
+    ∑ j, |softmaxRow S i j - softmaxRow S' i j| ≤ ε := by
+  have hε : 0 ≤ ε := (abs_nonneg _).trans (h i)
+  have h1 := softmaxRow_l1_mul_le S S' i h
+  have h2 := two_mul_exp_sub_one_le hε
+  have hpos : 0 < Real.exp ε + 1 := by positivity
+  exact le_of_mul_le_mul_right (h1.trans h2) hpos
+
+/-- **Total variation.**  Under an `ε` perturbation of the logits of row `i`,
+the softmax mass of every set of keys moves by at most `ε / 2`:
+`TV(softmax(S i), softmax(S' i)) ≤ ε / 2`. -/
+theorem softmaxRow_tv_le (S S' : Matrix (Fin n) (Fin n) ℝ) (i : Fin n) {ε : ℝ}
+    (h : ∀ j, |S i j - S' i j| ≤ ε) (A : Finset (Fin n)) :
+    |∑ j ∈ A, softmaxRow S i j - ∑ j ∈ A, softmaxRow S' i j| ≤ ε / 2 := by
+  have hl1 := softmaxRow_l1_lipschitz S S' i h
+  have hzero : ∑ j ∈ A, (softmaxRow S i j - softmaxRow S' i j)
+      + ∑ j ∈ Aᶜ, (softmaxRow S i j - softmaxRow S' i j) = 0 := by
+    rw [Finset.sum_add_sum_compl, Finset.sum_sub_distrib, softmaxRow_rowSum, softmaxRow_rowSum,
+      sub_self]
+  have hA : |∑ j ∈ A, (softmaxRow S i j - softmaxRow S' i j)|
+      ≤ ∑ j ∈ A, |softmaxRow S i j - softmaxRow S' i j| := Finset.abs_sum_le_sum_abs _ _
+  have hAc : |∑ j ∈ Aᶜ, (softmaxRow S i j - softmaxRow S' i j)|
+      ≤ ∑ j ∈ Aᶜ, |softmaxRow S i j - softmaxRow S' i j| := Finset.abs_sum_le_sum_abs _ _
+  have hsplit := Finset.sum_add_sum_compl A fun j => |softmaxRow S i j - softmaxRow S' i j|
+  have heq : |∑ j ∈ Aᶜ, (softmaxRow S i j - softmaxRow S' i j)|
+      = |∑ j ∈ A, (softmaxRow S i j - softmaxRow S' i j)| := by
+    rw [eq_neg_of_add_eq_zero_right hzero, abs_neg]
+  rw [← Finset.sum_sub_distrib]
+  linarith
+
+/-- The half-sum form of the total-variation bound:
+`½ ∑ⱼ |softmax(S i)ⱼ − softmax(S' i)ⱼ| ≤ ε / 2`. -/
+theorem softmaxRow_half_l1_le (S S' : Matrix (Fin n) (Fin n) ℝ) (i : Fin n) {ε : ℝ}
+    (h : ∀ j, |S i j - S' i j| ≤ ε) :
+    (1 / 2 : ℝ) * ∑ j, |softmaxRow S i j - softmaxRow S' i j| ≤ ε / 2 := by
+  linarith [softmaxRow_l1_lipschitz S S' i h]
+
+/-- **Averages under perturbed softmax weights.**  For values bounded by `c`,
+the two softmax averages of row `i` differ by at most `ε · c`. -/
+theorem abs_sum_softmaxRow_sub_mul_le (S S' : Matrix (Fin n) (Fin n) ℝ) (i : Fin n) {ε : ℝ}
+    (h : ∀ j, |S i j - S' i j| ≤ ε) (f : Fin n → ℝ) {c : ℝ} (hf : ∀ j, |f j| ≤ c) :
+    |∑ j, (softmaxRow S i j - softmaxRow S' i j) * f j| ≤ ε * c := by
+  have hc : 0 ≤ c := (abs_nonneg _).trans (hf i)
+  calc |∑ j, (softmaxRow S i j - softmaxRow S' i j) * f j|
+      ≤ ∑ j, |(softmaxRow S i j - softmaxRow S' i j) * f j| := Finset.abs_sum_le_sum_abs _ _
+    _ ≤ ∑ j, |softmaxRow S i j - softmaxRow S' i j| * c := Finset.sum_le_sum fun j _ => by
+        rw [abs_mul]
+        exact mul_le_mul_of_nonneg_left (hf j) (abs_nonneg _)
+    _ = (∑ j, |softmaxRow S i j - softmaxRow S' i j|) * c := by rw [Finset.sum_mul]
+    _ ≤ ε * c := mul_le_mul_of_nonneg_right (softmaxRow_l1_lipschitz S S' i h) hc
 
 end EpsSoftmax
 end Graphplay

@@ -1,196 +1,148 @@
--- This module is the root of the `Graphplay` library.
--- See `paper/graphplay_pitch.typ` and `README.md` for orientation.
+/-
+# Graphplay
 
--- Upstream-bound infrastructure staging (PR-ready, Mathlib-general)
-import Graphplay.ForMathlib.Basic
-import Graphplay.ForMathlib.HilbertSchmidt
-import Graphplay.ForMathlib.CourantFischer
-import Graphplay.ForMathlib.Brouwer
-
--- Proof-automation library (tactics / simp-sets / helper lemmas)
-import Graphplay.TacticsInit
-import Graphplay.Tactics
-
--- Core spine (Towers 1-2)
-import Graphplay.Basic
-import Graphplay.Weighted
-import Graphplay.Loopy
-import Graphplay.Loopy.Laplacian
-import Graphplay.Equitable
-import Graphplay.Spectral
-
--- Constructive engine + primitives
-import Graphplay.Product
-import Graphplay.Product.PST
-import Graphplay.Bundle
-import Graphplay.PST
-import Graphplay.Mixing
-import Graphplay.Search
-import Graphplay.Search.CNO
-import Graphplay.Loopy.Search
-
--- Chiral / operator-algebra (Tower 2 chiral, Tower 3)
-import Graphplay.Chiral
-import Graphplay.QuantumGraph
-import Graphplay.OperatorSystem
-
--- Graphons (Tower 4)
-import Graphplay.Graphon
-import Graphplay.Graphon.Equitable
-import Graphplay.Graphon.PST
-import Graphplay.Graphon.Limit
-import Graphplay.Graphon.Spectrum
-import Graphplay.Graphon.LimitReverse
-import Graphplay.Graphon.Lindblad
-import Graphplay.Graphon.CutNormDynamics
-
--- Categorical (Tower 5)
-import Graphplay.Categorical
-import Graphplay.Categorical.Topos
-
--- Coalgebraic bisimulation and abstract interpretation
-import Graphplay.Bisimulation
-import Graphplay.Bisimulation.DistributedQuotient
+Unified Lean 4 mathematical library for equitable intertwiners, continuous- and
+discrete-time quantum walks, circulant Hadamard matrices, operator systems and
+quantum information, graphon limits, Weisfeiler–Leman parity lifts, and
+metastable attention dynamics.
+-/
 import Graphplay.AbstractInterpretation
-
--- Computable substrate + surface embeddings + demo
-import Graphplay.Computable
-import Graphplay.Computable.Float
+import Graphplay.Algorithm.Coloring
+import Graphplay.Algorithm.ParityWL
+import Graphplay.Algorithm.RefinementDeductionDuality
+import Graphplay.Algorithm.WLOrbit
+import Graphplay.Algorithm.WLRefinement
+import Graphplay.Applications.IBMHeavyHex
+import Graphplay.Applications.SparseSearch
+import Graphplay.Basic
+import Graphplay.Bisimulation
+import Graphplay.Bundle
+import Graphplay.Categorical
+import Graphplay.Chiral
 import Graphplay.CombinatorialMap
-import Graphplay.Examples.Torus
-import Graphplay.Examples.KleinBottle
-import Graphplay.Examples.HeawoodOnTorus
-import Graphplay.Demo
-
--- k-ary relational
-import Graphplay.Relational
-
--- Conservation, topology, information, conservation laws
-import Graphplay.ConservationLaw
-import Graphplay.TopologicalProtection
-import Graphplay.Information
-import Graphplay.Information.EquitableEntanglementDFS
-import Graphplay.LovaszTheta
-import Graphplay.QuantumCSP
-import Graphplay.ManyBody
 import Graphplay.DiscreteTime
 import Graphplay.DiscreteTime.Lifts
-
--- PST, PGST, peak state transfer, monogamy, and complementation
-import Graphplay.PST.Cospectrality
-import Graphplay.PST.GodsilRatio
-import Graphplay.PST.QuotientIff
-import Graphplay.PST.DiagonalShift
-import Graphplay.PST.Periodicity
-import Graphplay.PST.Universal
-import Graphplay.PST.UniversalRatio
-import Graphplay.PST.PeakStateTransfer
-import Graphplay.PST.PGSTKronecker
-import Graphplay.PST.MonogamyAndComplement
-
--- Weisfeiler–Leman refinement, coloring, and inverse-design algorithms
-import Graphplay.Algorithm.WLRefinement
-import Graphplay.Algorithm.WLOrbit
-import Graphplay.Algorithm.Coloring
-import Graphplay.Algorithm.ChiralOpt
-import Graphplay.Algorithm.StdLibMatch
-import Graphplay.Algorithm.PrimitiveDSL
-
--- Stdlib of known PST/mixing families
-import Graphplay.StdLib.Path
-import Graphplay.StdLib.HypercubeBridge
-import Graphplay.StdLib.Hypercube
-import Graphplay.StdLib.HypercubeProduct
-import Graphplay.StdLib.Hamming
-import Graphplay.StdLib.Cayley
-import Graphplay.StdLib.CompleteMultipartite
-import Graphplay.StdLib.Corona
-import Graphplay.StdLib.Join
-import Graphplay.StdLib.Circulant
-import Graphplay.StdLib.AverageMixing
-import Graphplay.StdLib.CoinedWalk
-import Graphplay.StdLib.Feder
-import Graphplay.StdLib.AlgebraicConnectivity
-import Graphplay.StdLib.GraphsWithTails
-import Graphplay.StdLib.Cycle
-import Graphplay.StdLib.Tree
-import Graphplay.StdLib.DeBruijn
-import Graphplay.StdLib.Star
-import Graphplay.StdLib.Computable
-
--- Frontier extensions
-import Graphplay.Frontier.ChiralBundlePST
+import Graphplay.Equitable
+import Graphplay.Examples.HeawoodOnTorus
+import Graphplay.Examples.KleinBottle
+import Graphplay.Examples.Torus
+import Graphplay.ForMathlib.Brouwer
+import Graphplay.ForMathlib.CourantFischer
+import Graphplay.ForMathlib.HilbertSchmidt
+import Graphplay.ForMathlib.JordanLemma
 import Graphplay.Frontier.BundlePSTLift
 import Graphplay.Frontier.ChiralGraphon
 import Graphplay.Frontier.CoherentAlgebra
-import Graphplay.Frontier.NonCommutativeCoherent
 import Graphplay.Frontier.FractionalRevivalNC
 import Graphplay.Frontier.HypergraphPST
-import Graphplay.Frontier.NoiseEquitable
-import Graphplay.Frontier.FilteredColimitPST
-import Graphplay.Frontier.Conjecture93
-import Graphplay.Frontier.WeakCoupling
-import Graphplay.Frontier.DiracLimit
-
--- Cross-framework integrations
-import Graphplay.Integrations.TQFT
-import Graphplay.Integrations.RMT
-import Graphplay.Integrations.TensorNetworks
-import Graphplay.Integrations.OptimalTransport
-import Graphplay.Integrations.MeanFieldGames
-import Graphplay.Integrations.Hodge
-import Graphplay.Integrations.LatticeDeduction
-import Graphplay.Integrations.LDTSoundness
-import Graphplay.Integrations.LDTCompleteness
-import Graphplay.Integrations.LDTPolymorphism
-import Graphplay.Integrations.LDTSoundnessRun
-import Graphplay.Integrations.LDTHierarchy
-import Graphplay.Integrations.LDTKindChecker
-import Graphplay.Integrations.LatticeGauge
-import Graphplay.Integrations.WLRefinement
-import Graphplay.Integrations.QuantumMarkov
-import Graphplay.Integrations.MatrixInversion
-import Graphplay.Integrations.MachineLearning
+import Graphplay.Graphon
+import Graphplay.Graphon.CutNormDynamics
+import Graphplay.Graphon.Equitable
+import Graphplay.Graphon.Forcing
+import Graphplay.Graphon.Limit
+import Graphplay.Graphon.PST
+import Graphplay.Graphon.SidorenkoBridge
+import Graphplay.Graphon.Spectrum
+import Graphplay.Information
+import Graphplay.Information.DephasingBridge
+import Graphplay.Information.Entropy
+import Graphplay.Information.EquitableEntanglementDFS
+import Graphplay.Information.GKLSContraction
+import Graphplay.Information.GKLSSemigroup
 import Graphplay.Integrations.AttentionComplexity
-import Graphplay.Integrations.QuantumAdvantage
-import Graphplay.Integrations.StructuredAttention
-import Graphplay.Integrations.EquitableMechanism
-
--- ε-equitable theory (approximate partitions with certified error)
+import Graphplay.Integrations.Connectome
+import Graphplay.Integrations.EpsDynamics
 import Graphplay.Integrations.EpsEquitable
+import Graphplay.Integrations.EpsIntertwiner
 import Graphplay.Integrations.EpsSoftmax
 import Graphplay.Integrations.EpsSpectral
-import Graphplay.Integrations.EpsDynamics
-import Graphplay.Integrations.MetastableSinkAttention
-import Graphplay.Integrations.OpenAIMath
-
--- Kernel-checked equitability certificates for trained models
 import Graphplay.Integrations.EquitableCertChecker
-import Graphplay.Integrations.GQACertSmolLM2
-import Graphplay.Integrations.NovelAttention
-import Graphplay.Integrations.AliBiAttention
-import Graphplay.Integrations.ChiralPhaseCoherent
-import Graphplay.Integrations.Connectome
-
--- Engineering toolkit
+import Graphplay.Integrations.EquitableMechanism
+import Graphplay.Integrations.Hodge
+import Graphplay.Integrations.LDTCompleteness
+import Graphplay.Integrations.LDTHierarchy
+import Graphplay.Integrations.LDTKindChecker
+import Graphplay.Integrations.LDTPathConsistency
+import Graphplay.Integrations.LDTPolymorphism
+import Graphplay.Integrations.LDTSoundness
+import Graphplay.Integrations.LatticeDeduction
+import Graphplay.Integrations.LatticeGauge
+import Graphplay.Integrations.MeanFieldGames
+import Graphplay.Integrations.MetastableSinkAttention
+import Graphplay.Integrations.OptimalTransport
+import Graphplay.Integrations.QuantumAdvantage
+import Graphplay.Integrations.TQFT
+import Graphplay.Loopy
+import Graphplay.Loopy.Laplacian
+import Graphplay.Loopy.Search
+import Graphplay.LovaszTheta
+import Graphplay.ManyBody
+import Graphplay.Mixing
+import Graphplay.Mixing.CesaroPlateau
+import Graphplay.OperatorSystem
+import Graphplay.OperatorSystem.BlockExpectation
+import Graphplay.OperatorSystem.NumericalRange
+import Graphplay.OperatorSystem.PPTSquared
+import Graphplay.OperatorSystem.PPTSquared.Absorbing
+import Graphplay.OperatorSystem.PPTSquared.Basic
+import Graphplay.OperatorSystem.PPTSquared.Combinatorial
+import Graphplay.OperatorSystem.PPTSquared.Kraus
+import Graphplay.OperatorSystem.PPTSquared.MagicSquare
+import Graphplay.OperatorSystem.PPTSquared.ProjectionData
+import Graphplay.OperatorSystem.PPTSquared.Rectangular
+import Graphplay.OperatorSystem.PPTSquared.TensorAssembly
+import Graphplay.OperatorSystem.PPTSquared.Unconditional
+import Graphplay.PST
+import Graphplay.PST.CirculantHadamard
+import Graphplay.PST.CirculantHadamardAlternating
+import Graphplay.PST.CirculantHadamardAux
+import Graphplay.PST.CirculantHadamardCompare
+import Graphplay.PST.CirculantHadamardDescent
+import Graphplay.PST.CirculantUniformMixing
+import Graphplay.PST.Cospectrality
+import Graphplay.PST.DiagonalShift
+import Graphplay.PST.GodsilRatio
+import Graphplay.PST.MonogamyAndComplement
+import Graphplay.PST.PGSTKronecker
+import Graphplay.PST.PeakStateTransfer
+import Graphplay.PST.Periodicity
+import Graphplay.PST.QuotientIff
+import Graphplay.PST.Universal
+import Graphplay.PST.UniversalRatio
+import Graphplay.Product
+import Graphplay.Product.PST
+import Graphplay.QuantumCSP
+import Graphplay.QuantumGraph
+import Graphplay.Relational
+import Graphplay.Search
+import Graphplay.Search.CNO
+import Graphplay.Simulate
+import Graphplay.Spectral
+import Graphplay.StdLib.AlgebraicConnectivity
+import Graphplay.StdLib.AverageMixing
+import Graphplay.StdLib.Cayley
+import Graphplay.StdLib.Circulant
+import Graphplay.StdLib.CompleteMultipartite
+import Graphplay.StdLib.Corona
+import Graphplay.StdLib.Cycle
+import Graphplay.StdLib.DeBruijn
+import Graphplay.StdLib.Feder
+import Graphplay.StdLib.GraphsWithTails
+import Graphplay.StdLib.Hamming
+import Graphplay.StdLib.Hypercube
+import Graphplay.StdLib.HypercubeBridge
+import Graphplay.StdLib.HypercubeProduct
+import Graphplay.StdLib.Join
+import Graphplay.StdLib.Path
+import Graphplay.StdLib.Star
+import Graphplay.StdLib.Tree
+import Graphplay.Tactics
+import Graphplay.TacticsInit
 import Graphplay.Toolkit
-import Graphplay.Toolkit.Spec
 import Graphplay.Toolkit.Bundle
-import Graphplay.Toolkit.Report
 import Graphplay.Toolkit.Hardware
 import Graphplay.Toolkit.Noise
+import Graphplay.Toolkit.Report
 import Graphplay.Toolkit.Scheduler
-import Graphplay.Toolkit.InverseDesign
-
--- Numerical CTQW simulator (runnable, Float-backed)
-import Graphplay.Simulate
-
--- Applied spectral disassembly case studies
-import Graphplay.Applications.IBMHeavyHex
-import Graphplay.Applications.MajoranaOne
-
--- Compile-into-hardware: ML primitives → real chips (falsifiable experiment)
-import Graphplay.Applications.CompileML
-
--- Sparse, buildable search advantage (hypercube; beyond all-to-all K_n)
-import Graphplay.Applications.SparseSearch
+import Graphplay.Toolkit.Spec
+import Graphplay.Weighted

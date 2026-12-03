@@ -1,270 +1,95 @@
-> PDFs live in the local paper library. Restore exact saved versions with `python3 tools/paperbin.py restore`; see [PAPERS.txt](PAPERS.txt).
+> PDFs live in the local paper library. Restore saved versions with `python3 tools/paperbin.py restore`; see [PAPERS.txt](PAPERS.txt).
 
 # Graphplay
 
-**The equitable-partition quotient of quantum walks, formalized in Lean 4.**
+**Equitable-partition quotients, spectral quantum walks, non-commutative graphs, higher-order Weisfeiler–Leman expressivity, graphon limits, and metastable dynamics — mechanized in Lean 4.**
 
-Read enough of the perfect-state-transfer / mixing / spatial-search literature
-and one structure recurs: the dynamics collapse onto a small invariant subspace,
-and the apparent miracle is a spectral condition on an `r × r` matrix whose size
-is independent of the host. Graphplay mechanizes that collapse. The lift — host
-dynamics hold *iff* the small symmetric quotient does — is a machine-checked
-theorem, and a stdlib of named families, a numerical simulator, and an
-inverse-design toolkit hang off it.
+Across continuous-time and discrete-time quantum walks, quantum channels, constraint-propagation hierarchies, graphons, and structured/residual attention, apparent high-dimensional phenomena repeatedly factor through an **equitable (or $\varepsilon$-equitable) partition** onto a small symmetric quotient $\widetilde{Q} = D^{1/2} Q D^{-1/2}$. **Graphplay** mechanizes that exact and approximate reduction spine in **Lean `v4.36.0` + Mathlib `v4.36.0`** across 140 library modules and three executables, paired with unconditional resolutions and classifications across spectral graph theory, quantum information, Weisfeiler–Leman logic, and graphon extremal combinatorics.
 
-The library is ~155 Lean files on **Lean `v4.36.0` + Mathlib `v4.36.0`** and
-builds with zero errors, zero `sorry`s, zero `native_decide`s, and zero
-non-`module` warnings.
-
-## What's proven (axiom-clean)
-
-The results below are `#print axioms`-clean: only `propext`,
-`Classical.choice`, `Quot.sound` — no `sorryAx`, no custom axioms, no
-`Lean.ofReduceBool`.
-
-**The spine lift, finite and continuous.**
-`EquitablePartition.cellUniformPST_iff_quotientPST` and
-`GraphBundle.pst_iff_quotient`: cell-uniform perfect state transfer on a host
-holds iff PST holds on its symmetric quotient `Q̃ = D^{1/2} Q D^{-1/2}`. The same
-two-way lift is proven for pretty-good state transfer
-(`cellUniformPGST_iff_quotientPGST`), peak state transfer
-(`cellUniformPeakST_iff_symmQuotientGraph_isPeakST`), fractional revival
-(`isCellUniformFR_iff_isQuotientFR`), mixing, looped Cesàro mixing, and spatial
-search (`cellUniformSearch_iff_quotientSearch`). The graphon counterpart
-(`Graphon.cellUniformPST_iff_quotientPST`, `op_restrict_eq_quotient`) is equally
-clean, including the Hilbert–Schmidt `MemLp` closure (`kernelIntegralFun_memLp`)
-and compact-operator approximation (`kernelIntegralCLM_isCompactOperator`).
-
-**Godsil's necessary condition, ratio bridge, and complete PGST / Kronecker criterion.**
-- `isPST_imp_isStronglyCospectral`: PST forces strong cospectrality, via a
-  from-scratch spectral-projector calculus (`eigenProjEntry`, `E² = E`,
-  `E_λ E_μ = 0`, `U(τ) = Σ_λ e^{-iτλ} E_λ`) for arbitrary Hermitian matrices —
-  surviving the chiral/complex case, where the transferred phase has unit modulus
-  rather than `±1`.
-- **The Godsil PST ⇔ ratio-condition bridge** (`isPST_exists_iff_isGodsilPSTReady`):
-  for a real-symmetric (`IsSymm`) graph with full eigenvalue support, PST occurs
-  at some time iff the supported eigenvalues are integer-aligned with
-  parity-matched signs.
-- **Complete PGST spectral characterization (`PST/PGSTKronecker`)**: proves the
-  continuous inhomogeneous Kronecker theorem (`continuous_kronecker_iff`, via
-  Haar measure and Fourier density on `UnitAddTorus`) and derives the full
-  bidirectional spectral characterizations of `IsPGST` for arbitrary Hermitian /
-  chiral graphs (`isPGST_iff_kronecker`) and real-symmetric graphs
-  (`isPGST_iff_bcgs_of_real`), irrational-period Cartesian product PGST
-  (`isPGST_cartesianProduct_of_irrational_ratio`), and explicit PGST without PST
-  on `P₃ □ P₂` (`P3_cartesianProduct_P2_isPGST`, `P3_cartesianProduct_P2_not_isPST`).
-
-**Peak state transfer, the monogamy tetralogy, and graph complementation.**
-- `PST/PeakStateTransfer` formalizes Coutinho–Guo–Schmeits peak state transfer:
-  the spectral `boundingMatrix`, phase-alignment characterization
-  (`isPeakST_iff_phase_aligned`), exact destructive-interference zero at double
-  peak time (`evolve_two_mul_eq_zero_of_isPeakST`: `G.evolve (2 * τ) v u = 0`),
-  sharp worst-case post-selected single-qubit fidelity `F² ≥ 4b/(1+b)²`
-  (`postSelected_sqFidelity_ge`), sedentariness PGST exclusion
-  (`IsSedentary.norm_evolve_le_and_not_isPGST`), and Cartesian product closure.
-- `PST/MonogamyAndComplement` proves **unconditional real-symmetric PST monogamy**
-  with no simple-spectrum assumption (`isPST_monogamous_of_isSymm`), contrasted
-  with explicit 4-vertex / complete counterexamples proving non-monogamy of real
-  PGST (`pgst_non_monogamous_K2_sqrt2` on `K₂(1) □ K₂(√2)`), real fractional
-  revival (`fr_non_monogamous_K2_3_4` on `K₂(3) □ K₂(4)`), and peak state
-  transfer (`peakST_non_monogamous_completeGraph` on `K_n`), alongside the exact
-  propagator formula and `2/n` uniform bound for regular graph complements
-  (`complement_evolve_eq`, `abs_norm_complement_evolve_sub_le_two_div_card`).
-
-**Named families, classifications, and machine-checked negative-PST theorems.**
-- Christandl-et-al. hypercube antipodal PST at `τ = π/2` (`isPST_hypercube_antipode`),
-  Cartesian product PST (`cartesianProduct_pst`), and doubly-stochastic AAKV
-  average mixing (`avgMixing_doublyStochastic`).
-- **Unconditional cycle PST classification** (`cycle_PST_iff` in `StdLib/Cayley`):
-  `C_n` (`n ≥ 2`) admits PST iff `n = 2 ∨ n = 4` (via reflection symmetry for odd
-  `n`, Niven's irrationality theorem `irrational_cos_rat_mul_pi` for even `n ≥ 8`,
-  and parity on `C_6`).
-- Angeles-Canul odd-parity double-cone apex PST (`instDoubleConeApexPST`),
-  complete-multipartite Laplacian integrality (`completeMultipartite_laplacian_integral`),
-  unconditional Bose–Mesner association scheme reconstruction
-  (`BMAlgebra_characterization`), and negative-PST obstructions
-  (`no_PST_of_not_cospectral`, `pendantCorona_no_PST`).
-- **A quadratic search separation on `K_n` and its quotient lift**
-  (`quantum_search_quadratic_advantage`, `ml_structured_search_quantum_advantage`):
-  continuous-time quantum search on an `r`-cell symmetric host costs `O(√r)` vs
-  `Ω(r)` classical, independent of host size.
-
-**Operator systems, quantum information, and decoherence-free dark subspaces.**
-- `OperatorSystem` proves **Choi's theorem
-  (`isCompletelyPositive_iff_choi_posSemidef`)** and **Stinespring's dilation
-  theorem (`UCPMap.stinespring_dilation`)** unconditionally
-  via explicit spectral Kraus factorization (`kraus_of_choi_posSemidef`);
-  `QuantumCSP` proves **Tsirelson's `2√2` bound and two-qubit Bell
-  tightness** unconditionally, the CHSH classical/quantum separation, and
-  `QuantumValue_le_CommutingOperatorValue`; and `LovaszTheta` proves equitable
-  quotient monotonicity (`lovaszTheta_via_equitable_partition`).
-- `Information/EquitableEntanglementDFS` develops `physlib`-compatible partial
-  trace (`traceRight`, `traceLeft`), `purity`, Wootters concurrence, and Rényi-2
-  entropy:
-  - **Equitable cut entanglement invariance** (`equitable_cut_entanglement_invariance`):
-    across any union of cells, single-excitation cut purity and Rényi-2 entropy
-    equal those of the `|I|`-vertex quotient walk at all times, achieving a
-    maximal 1-ebit Bell cut iff balanced fractional revival holds
-    (`bell_cut_one_ebit_of_isCellUniformFR`).
-  - **Quotient–fiber decoupling** (`traceRight_ketBra_evolve_eq_add`): cross terms
-    between symmetric and fiber-antisymmetric sectors vanish identically under
-    partial trace, keeping cell-uniform states pure across `Quotient ⊗ Fiber`.
-  - **Equitable dark subspaces as Lidar–Chuang–Whaley DFS**: `darkSubspace P`
-    (`dim = |V| − |I|`) decouples completely from cell-uniform Lindblad baths
-    (`lindbladDissipator_eq_zero_of_cellProj_zero`), and `moduleDarkSubspace P i₀`
-    is immune simultaneously to collective cell emission and arbitrary
-    cell-diagonal Lindblad dephasing (`moduleDark_lindbladDissipator_eq_zero`).
-
-**Graphon cut-norm dynamics (`Graphon/CutNormDynamics`).**
-Proves the Hilbert-space self-adjoint Duhamel bound
-(`norm_exp_sub_exp_le_of_isSelfAdjoint`), a quantitative `C₄` cut-norm to
-`L²`-operator-norm estimate (`op_sub_op_norm_pow_four_le_cutNormDiff`) yielding
-**unconditional operator-norm convergence of graphon quantum walks under
-`CutNormTendsto`** (`evolve_tendsto_of_cutNormTendsto`), an explicit dyadic Walsh
-step-graphon sequence separating cut/operator-norm convergence from
-Hilbert–Schmidt convergence (`walshStepSeq_hs_evolve_lower`), and sharp spectral
-pinching / Mantel bounds for dense-scaled bipartite quantum transport
-(`bipartite_transport_pinching`, `bipartite_transport_le_mantel`).
-
-## Structured, ε-equitable, and metastable/sink attention
-
-- **Exact symmetry & linear-in-`n` complexity**: `Integrations/MachineLearning`
-  and `Integrations/AttentionComplexity` prove that block-equitable attention
-  reduces to an `r × r` symmetric quotient (`multiHead_restrict_eq_symmQuotient`)
-  and collapses `O(n²·d)` forward/backward apply to `O(n·r·d)`
-  (`blockAttentionApply_eq_fullAttentionApply`, `training_step_linear_under_equitable`).
-- **Kernel-checked GQA certificates**: `Integrations/EquitableCertChecker` and
-  `Integrations/GQACertSmolLM2` certify an exact `9 → 3` equitable collapse on the
-  dyadic-rational layer-0 `K∥V` Gram matrix of `SmolLM2-135M` via `decide +kernel`.
-- **ε-equitable perturbation theory**: `EpsEquitable`, `EpsSoftmax`,
-  `EpsSpectral`, and `EpsDynamics` carry approximate logit block structure through
-  softmax (`exp(2ε) − 1` modulus, `softmaxRow_eps_block`), Weyl quotient
-  eigenvalue bounds (`√n · ε`, `exists_eigenvalue_near_of_quotient_eigenpair`),
-  and Hermitian Duhamel dynamics (`|t| · n · ε`, `epsEquitable_quotient_dynamics`).
-- **Metastable clustering, rank collapse, attention sinks, and looped walks**
-  (`Integrations/MetastableSinkAttention`): proves exact and metastable
-  `δ`-cluster softmax quotients (`metastable_softmaxRow_eps_block`), exponential
-  inter-cluster leak suppression under an overlap gap (`overlap_gap_leak_le_exp_neg`),
-  Doeblin and self-consistent doubly-exponential rank collapse
-  (`quadratic_softmax_contraction_sq`, `doubly_exponential_decay`), adaptive-NOP
-  and broadcast attention-sink escape (`nop_sink_multilayer_drift`,
-  `broadcastSink_isExactBlock`), and quantitative `O(1/K)` looped-walk Cesàro
-  convergence to Godsil's AAKV matrix (`loopedCesaroMixing_sub_aakv_le`,
-  `cellUniformLoopedCesaro_eq_symmQuotient`).
-
-## Bridges to 2026 discrete & spectral breakthroughs (`Integrations/OpenAIMath`)
-
-- **`𝔽₂` parity lifts as equitable fiber bundles**: formalizes `parityLiftGraph G b`
-  (matching `OAI.ParityWL`), proves that for minimum degree `≥ 2` the base
-  projection is an exact `EquitablePartition` whose `quotient`, `symmQuotient`,
-  and cell-uniform CTQW evolution are independent of the parity assignment `b`
-  (`parityLift_cellUniform_evolve_eq`), and proves non-isomorphism of the even and
-  odd lifts over `K₃` (`parityLift_K3_zero_not_iso_odd`: `K₃ ⊔ K₃` vs `C₆`).
-- **Real circulant Hadamard & uniform mixing**: proves `n = 1` and `n = 4`
-  constructions, Ryser's `n = 4 m²` obstruction from scratch
-  (`ryser_four_mul_sq_of_existsRealCirculantHadamard`, classifying all `0 < n < 16`
-  unconditionally), and the bridge from real instantaneous uniform mixing on
-  circulants (`existsRealCirculantHadamard_of_real_uniformMixing`).
-- **Numerical range & constant-1 Lumer–Phillips contraction**: proves
-  `‖exp(t • A)‖ ≤ exp(t * ω)` unconditionally in `L²`-operator norm from
-  numerical-range abscissa `Re W(A) ≤ ω` (`norm_exp_le_of_numericalRange_re_le`),
-  alongside the `OAI.DirectCrouzeix` complete Crouzeix interface (`UniversalBound 2`).
-- **35-vertex, 66-edge Sidorenko incidence graph**: kernel-verified degree-3
-  bipartite incidence construction (`sidorenkoGraph`, `sidorenkoGraph_edgeFinset_card`).
-
-## It runs
-
-```sh
-lake exe graphplay-sim
-```
-
-A `Float`-backed CTQW simulator (`exp(-iτH)` via scaling-and-squaring), printing
-probability-vs-time tables across 10 experiments (Childs–Goldstone search on
-`K_16`, hypercube `Q_3` antipodal PST, chiral magnetic-flux transport, fractional
-revival, Lindblad dephasing, and attention-quotient evolution).
-
-## It engineers
-
-```sh
-lake exe graphplay-toolkit examples/k4_equal_fiber.json
-```
-
-`Toolkit/InverseDesign.synthesizePST` runs the spine backwards: pick a small
-quotient with the property you want, inflate it through an equitable bundle, and
-the host inherits the property with a machine-checked certificate
-(`engineered_host_has_PST`).
-
-## The nine-tower spine
-
-The universal object at every level is the equitable partition; the universal
-operation is the quotient (a small finite Hermitian matrix); the universal
-theorem is the lift. Remaining external results (MIP\*=RE game separation,
-Lovász orthonormal-representation strong duality, Villani Kantorovich duality,
-BCLSV refined-spine stepping compactness, Birkhoff contraction, HHL convergence)
-enter as **content-bearing typeclass assumptions** — cited hypotheses the
-conditioned theorems depend on explicitly.
-
-| Tower | Object | Status |
-|-------|--------|--------|
-| 1 | `SimpleGraph V` | proven, computable, `#eval`-able |
-| 2 | `WeightedGraph V` (Hermitian ℂ) | spine lifts (PST / PGST / Peak ST / FR / mixing / search) axiom-clean |
-| 3 | Operator system / quantum graph | Choi, Stinespring, Tsirelson `2√2`, and Bose–Mesner reconstruction proven unconditionally |
-| 4 | `Graphon Ω μ` (Hilbert–Schmidt op) | operator layer, compact HS closure, and cut-norm → operator-norm CTQW convergence axiom-clean |
-| 5 | Categorical (filtered colimits) | functors / quotient / adjunction concrete; Quotient preserves filtered colimits (proven) |
-| 6 | Sheaves of `*`-algebras | `constSheaf` concrete; stalkwise PST lift and spectral inclusion proven |
-| 7 | ∞-categorical / derived | finite-shadow scaffold; awaits Mathlib ∞-category library |
-| 8 | Distributed / multi-agent quotients | concrete consensus & distributed-quotient reductions |
-| 9 | Self-referential / meta-quotient | fixed-point quotient closure |
-
-## Applied studies
-
-- `Applications/IBMHeavyHex` builds a complete-site subdivision `K_N` with a
-  role-equitable partition, proving its quotient spectrum `{±2√(N−1)}`, unit-cell
-  quotient PST at `π/4`, and `heavyHexPSTTime = π/(4√(N−1))`.
-- `Applications/MajoranaOne` builds the parity-sector projector system of a tetron
-  chip (`cellProjectorSystem`): Hermitian, idempotent, mutually orthogonal,
-  summing to the identity.
-- `Applications/CompileML` and `Applications/SparseSearch` compile structured ML
-  and sparse hypercube search instances onto hardware-realizable Hamiltonians.
-
-## Build
-
-```sh
-lake build                       # library + executables: 0 errors, 0 sorrys
-lake exe graphplay-sim           # numerical CTQW simulator
-lake exe graphplay-toolkit <spec.json>
-lake exe graphplay               # banner + usage
-```
-
-Depends on Mathlib `v4.36.0` (`leanprover-community/mathlib4` via `lakefile.toml`);
-toolchain pinned to `leanprover/lean4:v4.36.0` in `lean-toolchain`.
-
-## Status
-
-- **0 build errors, 0 `sorry`s, 0 custom axioms, 0 `native_decide`s, 0 non-`module` warnings.**
-- **Axiom-clean** across the finite and graphon spine lifts, PGST / Kronecker
-  characterizations, Peak ST, real PST monogamy & counterexamples, `2/n`
-  complementation, cycle / hypercube / multipartite / double-cone / Bose–Mesner
-  theorems, Choi & Stinespring, Tsirelson, equitable-cut entanglement & dark-subspace
-  DFS, graphon cut-norm CTQW convergence, ε-equitable / metastable / sink
-  attention, and the `OpenAIMath` parity-lift / circulant-Hadamard / Lumer–Phillips
-  theorems.
-- **Conditioned on cited assumptions:** MIP\*=RE commuting-operator separation,
-  Lovász SDP strong duality / Perfect Graph Theorem, BCLSV refined-spine
-  compactness, Reed–Simon continuous-tail decay, CNO general spectral-ratio search,
-  and HHL / CTQW matrix-inversion rates.
-
-## Manuscripts & references
-
-`paper/` holds the manuscripts (`quasi_infinite_adjoint_v3`, the collaborator
-pitch, the research-program catalog), the applied disassembly studies
-(`applied_ibm_heavy_hex.md`, `applied_majorana1.md`), and the coverage audits.
-`references/` mirrors the CTQW literature.
-
-## License
-
-MIT and Apache 2.0. The portions under `Graphplay/ForMathlib` are CC0.
+Every theorem in `Graphplay` builds with **zero `sorry`s, zero custom axioms, zero `native_decide`s, zero theorem-wrapper `Prop` typeclasses, and zero non-`module` warnings**, depending strictly on Lean's standard kernel axioms (`propext`, `Classical.choice`, `Quot.sound`).
 
 ---
 
-*The big matrix whispers what its quotient already knew.* ( ◕‿◕ )
+## Headline Formalized Results
+
+### 1. The Equitable-Partition Spine & Spectral State-Transfer Classifications
+
+- **Two-way spine lifts (`Equitable.lean`, `Bundle.lean`, `PST/*`, `Search.lean`, `DiscreteTime/*`):**
+  Cell-uniform dynamics on a Hermitian weighted host hold **iff** the corresponding dynamics hold on the `r × r` symmetrized quotient $\widetilde{Q} = D^{1/2} Q D^{-1/2}$ — proved for perfect state transfer (`cellUniformPST_iff_quotientPST`), pretty-good state transfer (`cellUniformPGST_iff_quotientPGST`), Coutinho–Guo–Schmeits peak state transfer (`cellUniformPeakST_iff_symmQuotientGraph_isPeakST`), non-commutative fractional revival (`isCellUniformFR_iff_isQuotientFR`), average/Cesàro mixing, normalized spatial search (`optimal_search_lift` for $\sum_{m \in M} |\langle m | U(\tau) | s \rangle|^2 \ge 1/2$), normalized Szegedy discrete-time quantum walks (`toWeighted_randomWalkOp_eq_szDiscriminantMatrix`, `szegedy_spectrum_regular`), and Hilbert–Schmidt graphons (`Graphon.cellUniformPST_iff_quotientPST`).
+- **Unconditional Circulant Hadamard & Even Barker Classifications (`PST/CirculantHadamard*.lean`):**
+  Proves via cyclotomic algebraic-integer descent (Turyn–Cohn–Schmidt) that an $n \times n$ real circulant Hadamard matrix ($n > 0$) exists **iff $n \in \{1, 4\}$** (`existsRealCirculantHadamard_iff`), and classifies even-length Barker sequences (`existsEvenBarker_iff`, $n \in \{2, 4\}$).
+- **Complete Real-Uniform-Mixing Classification on Circulants (`PST/CirculantUniformMixing.lean`):**
+  Separates general Hermitian/chiral circulant walks from symmetric ones for all $n > 0$:
+  - Real-weighted circulant instantaneous uniform mixing exists **iff $n \in \{1, 4\}$** (`existsRealCirculantUniformMixing_iff`, realized at $n = 4$ by the chiral $C_4$ $SO(4)$ walk at $\tau = \pi/4$);
+  - **Symmetric** real circulant uniform mixing exists **iff $n = 1$** (`existsRealSymmCirculantUniformMixing_iff`, obstructed at $n = 4$ by $\det U(\tau) = 1$ vs. $\det(\pm\frac{1}{2}H_4) = -1$).
+- **Unconditional Galois-Orbit Godsil Rationality (`StdLib/AverageMixing.lean`):**
+  For *every* finite graph with rational adjacency entries — with zero integrality or simple-spectrum assumptions — the infinite-time average mixing matrix $\widehat{M} = \sum_\lambda E_\lambda \circ \overline{E_\lambda}$ has strictly rational entries (`avgMixing_rational_of_rat_adj`).
+- **Kronecker PGST, Fundamental Peak Time, Monogamy, & Named Graph Families (`PST/*`, `StdLib/*`, `Frontier/HypergraphPST.lean`, `Integrations/QuantumAdvantage.lean`):**
+  - Bidirectional Kronecker and BCGS spectral characterizations of PGST (`isPGST_iff_kronecker`, `isPGST_iff_bcgs_of_real`) via continuous inhomogeneous Kronecker density on `UnitAddTorus`;
+  - Exact odd-multiple law for peak state transfer (`isPeakST_iff_odd_mul_fundamental_time` for all $m \in \mathbb{Z}$) and destructive interference $U(2\tau)_{vu} = 0$;
+  - Unconditional real-symmetric PST monogamy (`isPST_monogamous_of_isSymm`) contrasted with 4-vertex / $K_n$ non-monogamy counterexamples for PGST, FR, and Peak ST, plus $2/n$ regular-complement propagator bounds;
+  - Cycle PST iff $n \in \{2, 4\}$ (`cycle_PST_iff`), Tan–Feng–Cao abelian Cayley PST criterion, Hamming scheme $H(d, q)$ PST iff $q \le 4$, Christandl–Landahl–Wootters weighted paths (`isPST_CLWPath`), Feder multi-boson symmetric-power lifts (`feder_bosonic_pst_lift`), chiral $K_3$ universal directional PST (`chiralK3_universal_pst`), $K_2 \circ K_1$ corona PGST (`coronaK2K1_isPGST`), Steiner triple system no-PST for $|V| \ge 3$ (`steinerTriple_not_isPST`), twin dark states on graphs with tails (`twinState_mem_darkSubspace`), and exact $K_n$ Childs–Goldstone spatial search (`completeGraph_isOptimalCTQWSearch`).
+
+### 2. Operator Systems, Nonlocal Games, Lovász $\vartheta$, & the Unconditional Single-Channel $\mathrm{PPT}^2$ Disproof
+
+- **Unconditional Disproof of the Single-Channel $\mathrm{PPT}^2$ Conjecture (`OperatorSystem/PPTSquared/*`):**
+  Proves **`exists_pptChannel_comp_self_not_entanglementBreaking`** with zero external hypotheses: constructs a trace-preserving completely positive PPT channel $\Theta$ whose self-composition $\Theta \circ \Theta$ is **not** entanglement-breaking. The mechanization comprises:
+  - **Holevo's Entanglement-Breaking Characterization (`PPTSquared/Basic.lean`):** `isEntanglementBreaking_iff_choiMatrix_isSeparable` (via spectral partial pairing) and composition closure;
+  - **Mermin–Peres Magic-Square Parity Obstruction (`PPTSquared/MagicSquare.lean`):** commuting real symmetric involutions, real PVM contexts, and `no_positive_selection`;
+  - **Frankl–Rödl Restricted-Intersection Amplification & Tensor Assembly (`PPTSquared/{Combinatorial,TensorAssembly}.lean`):** explicit question-vector family over 8-element subsets with $\kappa k^3 < b^3$ and `RectangularProjectionData`;
+  - **Rectangular Transpose-Kraus Nonseparability & Absorbing-Flag Channel (`PPTSquared/{Rectangular,Absorbing,Unconditional}.lean`):** PPT property of $\Psi$ and $\Psi^\dagger$, Choi nonseparability of $\Psi^\dagger \circ \Psi$, and corner embedding into a single TP-PPT channel $\Theta$.
+- **Lovász $\vartheta$, Strong Sion SDP Duality, & the Commuting-Operator Quantum Sandwich (`LovaszTheta.lean`, `QuantumCSP.lean`, `OperatorSystem.lean`):**
+  - Strong primal-dual Lovász SDP equality via Sion's minimax theorem, Hoffman's chromatic lower bound, and $\vartheta(C_5) = \sqrt{5}$ via explicit $\mathbb{Q}(\sqrt{5})$ rank-one SOS certificates (`lovaszTheta_cycleGraph5`);
+  - Unconditional Tsirelson's bound $\omega^*(\mathrm{CHSH}) = \omega^{\mathrm{co}}(\mathrm{CHSH}) = (2+\sqrt{2})/4$, $\omega^*(G) \le \omega^{\mathrm{co}}(G)$, and the **full Cubitt–Mančinska–Newman–Severini–Winter quantum Lovász sandwich** even for commuting-operator strategies (`lovaszTheta_le_of_commutingOperatorValue_eq_one`, `lovaszTheta_le_quantumChromaticNumber_compl`, $\chi_q(K_k) = k$);
+  - Choi's theorem (`isCompletelyPositive_iff_choi_posSemidef`), Stinespring dilation (`UCPMap.stinespring_dilation`), block conditional expectations (`OperatorSystem/BlockExpectation.lean`), and Stahlke non-commutative graph homomorphisms (`isQuantumColorable_K_n_quantum_iff`).
+- **Native Mathlib-`CFC` Quantum Information, Numerical Range, & GKLS Semigroups (`Information/*`, `OperatorSystem/NumericalRange.lean`):**
+  - Von Neumann entropy, Umegaki relative entropy, Petz/Donald identities, CPTP and cell-dephasing data processing (`Information/Entropy.lean`);
+  - Toeplitz–Hausdorff convexity of the numerical range, **constant-$1$ Lumer–Phillips operator-norm contraction** (`norm_exp_le_of_numericalRange_re_le`), and Crouzeix's bound on $2 \times 2$ and normal operators (`OperatorSystem/NumericalRange.lean`);
+  - GKLS Lindblad semigroups $\exp(t\mathcal{L})$, Hilbert–Schmidt contraction, dephasing-assisted 3-site transport, equitable cut entanglement invariance, and Lidar–Chuang–Whaley decoherence-free dark subspaces (`Information/{GKLSSemigroup,GKLSContraction,DephasingBridge,EquitableEntanglementDFS}.lean`).
+
+### 3. Weisfeiler–Leman Expressivity, Parity Lifts, & Abstract-Interpretation Duality
+
+- **Higher-Order $k$-WL Parity-Lift Duality & Unconditional CFI Lower Bound (`Algorithm/ParityWL.lean`, `Algorithm/WLOrbit.lean`, `Algorithm/WLRefinement.lean`, `Bisimulation.lean`):**
+  - Proves that for every $k \ge 4$ on minimum-degree $\ge 2$ base graphs, both separate and joint $k$-WL equivalences on $\mathbb{F}_2$ parity lifts coincide with cycle-space cocycle equivalence, yielding the **unconditional Cai–Fürer–Immerman lower bound (`cfi_kwl_lower_bound`)** for all $k \ge 2$ across all rounds;
+  - Computable 1-WL `wlStablePartition` (coarsest equitable partition) bridged to multiset coalgebra bisimulation (`bagBisimilar_iff_wlStable`);
+  - Higman's non-trivial rank-3 vertex-transitivity / no-phantom theorem (`babai_mathon_rank3_no_phantom`) contrasted with concrete $C_6 \sqcup 2K_3$ phantom symmetry (`exists_phantomSymmetry_c6_2k3`).
+- **Refinement–Deduction Duality & Pair-Domain Path Consistency (`Algorithm/RefinementDeductionDuality.lean`, `Integrations/LDT*`, `AbstractInterpretation.lean`):**
+  - Proves per-coordinate tuple Galois abstraction $\gamma(\alpha(S)) = S$ is lossless **iff $S$ is rectangular** (`gamma_alpha_eq_iff_isProductSet`), semilattice width-1 relational arc-consistency completeness, and exact 2-step UNSAT refutation of unsatisfiable 3-XOR parity systems via pair-domain generalized arc consistency where binary path consistency stalls (`LDTPathConsistency.lean`).
+
+### 4. Graphons, Sidorenko Violations, Forcing Failure, & Metastable Attention Dynamics
+
+- **Counting Lemma, Two-Way Sidorenko Equivalence, & Non-Forcing (`Graphon/SidorenkoBridge.lean`, `Graphon/Forcing.lean`, `Graphon/Spectrum.lean`, `ForMathlib/HilbertSchmidt.lean`):**
+  - Compactness of Hilbert–Schmidt integral operators (`kernelIntegralCLM_isCompactOperator`), the Borgs–Chayes–Lovász–Sós–Vesztergombi counting lemma, and two-way finite $\iff$ graphon Sidorenko equivalence (`sidorenko_iff_graphon`);
+  - Kernel-verified 35-vertex, 66-edge girth-6 3-regular/2-regular bipartite incidence graph (`sidorenkoGraphFin35`) with no nontrivial equitable partition (`sidorenkoGraph_no_nontrivial_equitablePartition`);
+  - **Forcing failure from Sidorenko violations (`not_isForcing_of_graphonViolation`):** proves via a two-clique affine perturbation on $[0, 1]^2$ and the intermediate value theorem that no bipartite graph admitting a positive-minimum graphon Sidorenko violation can be forcing.
+- **Cut-Norm Dynamics, $\varepsilon$-Intertwiners, & Spherical Residual-Attention Metastability (`Graphon/CutNormDynamics.lean`, `Integrations/Eps*`, `Mixing/CesaroPlateau.lean`, `Integrations/MetastableSinkAttention.lean`, `Integrations/AttentionComplexity.lean`):**
+  - Cut-norm $\to$ operator-norm CTQW continuity (`evolve_tendsto_of_cutNormTendsto`), dyadic Walsh Hilbert–Schmidt separation, and sharp bipartite quantum transport bounds (`bipartite_transport_pinching`, unique transition parameter $q_\tau$);
+  - $\varepsilon$-intertwiner Duhamel & Cesàro plateau bounds (`EpsIntertwiner.lean`, `CesaroPlateau.lean`) and multi-dimensional Sylvester Davis–Kahan subspace perturbation (`EpsSpectral.lean`);
+  - $O(n r d)$ exact block-equitable attention (`blockAttentionApply_eq_fullAttentionApply`), causal-mask row-sum equitability, $n$-independent `softmaxRow` $\ell_1$-Lipschitz continuity (`softmaxRow_l1_lipschitz`), $n$-free doubly-exponential Dong–Cordonnier–Loukas rank collapse (`pureAttnTraj_tokenOsc_doubly_exponential_nfree`), and **unit-sphere $\mathbb{S}^{d-1}$ residual-attention clustering metastability (`spherical_metastability`)**.
+
+### 5. Discrete Geometry, Cohomology, Topological Codes, & Games
+
+- **Combinatorial Hodge Theory, Toric Code `ModularData`, Mean-Field Games, & Surface Chromatic Bounds (`Integrations/{Hodge,TQFT,LatticeGauge,MeanFieldGames,EquitableMechanism,Connectome}.lean`, `Algorithm/Coloring.lean`, `Examples/*`):**
+  - Discrete Hodge decomposition, CSS codes, and concrete $\mathbb{Z}_2$ Toric Code `ModularData (Fin 4)` satisfying unitary $S$-matrix nondegeneracy and $(ST)^3 = S^2$;
+  - Unconditional Kuhn–Sperner / Brouwer finite-game Nash equilibrium existence and equitable mechanism reductions;
+  - Rotation-system cellular embeddings, Heawood's surface chromatic bound, and explicit `K_7`-on-torus realizations (`Examples/HeawoodOnTorus.lean`).
+
+---
+
+## Executables & Build
+
+```sh
+# Build the full 140-module Lean library and all three executables
+lake build
+
+# Run the numerical CTQW scaling-and-squaring simulator across 10 benchmark regimes
+lake exe graphplay-sim
+
+# Compile a JSON bundle specification into its verified host-quotient diagnostic report
+lake exe graphplay-toolkit examples/k4_equal_fiber.json
+
+# Print library summary banner
+lake exe graphplay
+```
+
+Pinned to **Lean `v4.36.0`** (`lean-toolchain`) and **Mathlib `v4.36.0`** (`lakefile.toml`). Dual-licensed under [Apache-2.0](LICENSE-APACHE) and [MIT](LICENSE-MIT).

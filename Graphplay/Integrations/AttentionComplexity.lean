@@ -68,8 +68,6 @@ fully proven.
 import Mathlib.Algebra.BigOperators.Group.Finset.Basic
 import Mathlib.Algebra.Order.BigOperators.Group.Finset
 import Graphplay.Equitable
-import Graphplay.Integrations.MachineLearning
-import Graphplay.Integrations.MatrixInversion
 
 open scoped BigOperators
 
@@ -217,72 +215,7 @@ theorem blockCost_le_fullCost' (n r d : ℕ) (hr : r + 1 ≤ n) :
   apply Nat.mul_le_mul_right
   exact Nat.mul_le_mul_left n hr
 
-/-! ## 4. Composition with the quantum quotient speedup
-
-The end-to-end picture.  Classically, the block-equitable apply is `O(n·r·d)` —
-linear in `n` (§2 correctness + §3 counts).  The *hard* part that remains — solving
-/ inverting the small `r × r` quotient operator (for the implicit solves inside
-normalization, ridge/kernel heads, etc.) — is exactly the
-`MatrixInversion.LinearSystem` on the quotient, which the equitable spine reduces to
-the `r`-dimensional problem (`MachineLearning.ridge_inversion_restricts_to_quotient`,
-`EquitablePartition.restrict_eq_symmQuotient`) and which the CTQW inverter solves to
-within `ε` of the exact solution (`MatrixInversion.LinearSystem.ctqw_success`, with
-walk time `O(κ/ε)`, `n`-independent).
-
-So the `O(n²)` dense apply becomes `O(n·r·d)` linear-in-`n` *plus* a `poly(r)`
-(quantum-accelerated) quotient operation: the quadratic-in-`n` cost is gone, and the
-residual hard work shrinks from `n` to `r`.  We state this composition; the
-*classical linear-in-`n`* clause is genuinely proven, while the *quantum convergence*
-clause is conditional on the cited class `MatrixInversion.CTQW2508MatrixInversion`. -/
-
-/-- **End-to-end block-attention and quotient-inversion composition.**
-1. For block-equitable attention `A[i][j] = B[cell i][cell j]`, the factored
-   apply computes the exact output (`blockAttentionApply_eq_fullAttentionApply`)
-   in cost `blockCost n r d = n·(r·d + d)`, **linear in `n`**.
-2. Any residual invertible cell-uniform linear solve on `G.adj` restricts
-   **exactly** (with zero approximation error) to an `r × r` Hermitian
-   `MatrixInversion.LinearSystem I` on `P.symmQuotient` whose solution lifts
-   back to the full `N`-dimensional host solution. -/
-theorem attention_quantum_composition
-    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin r) (Fin r) ℝ)
-    (cell : Fin n → Fin r) (V : Fin n → Fin d → ℝ)
-    (hblock : ∀ i j, A i j = B (cell i) (cell j))
-    {V' : Type} [Fintype V'] [DecidableEq V'] (G : WeightedGraph V')
-    (hGinv : IsUnit G.adj.det)
-    {I : Type} [Fintype I] [DecidableEq I] (P : EquitablePartition G I)
-    (hQinv : IsUnit P.symmQuotient.det) (bcoord : I → ℂ) :
-    (blockAttentionApply B cell V = fullAttentionApply A V ∧
-      blockCost n r d = n * (r * d + d)) ∧
-    (∃ (Sq : MatrixInversion.LinearSystem I),
-      Sq.A = P.symmQuotient ∧
-      Sq.b = bcoord ∧
-      Sq.A.mulVec Sq.solution = Sq.b ∧
-      ((G.adj⁻¹).mulVec (fun v => ∑ i, bcoord i * P.cellUniformVec i v)
-        = (fun v => ∑ i, Sq.solution i * P.cellUniformVec i v))) := by
-  refine ⟨⟨blockAttentionApply_eq_fullAttentionApply A B cell V hblock,
-      attention_apply_linear_in_n n r d⟩, ?_⟩
-  let Sq : MatrixInversion.LinearSystem I :=
-    { A := P.symmQuotient
-      herm := P.symmQuotient_isHermitian
-      inv := hQinv
-      b := bcoord }
-  refine ⟨Sq, rfl, rfl, Sq.A_mulVec_solution, ?_⟩
-  simpa [Sq, MatrixInversion.LinearSystem.solution] using
-    MachineLearning.ridge_inversion_restricts_to_quotient G hGinv P hQinv bcoord
-
-/-! ## 5. Training step: forward AND backward are linear in `n`
-
-Model the **forward** pass as `blockAttentionApply B cell V` (cost `O(n·r·d)`, §3).
-The trainable parameters are the `r²` block values `B`.  The **backward** pass needs
-the gradient of the loss `L` w.r.t. each `B[c][c']`.  By the chain rule through the
-block-equitable parameterization `A[i][j] = B[cell i][cell j]`, every entry
-`∂L/∂A[i][j]` with `cell i = c, cell j = c'` contributes to the *same* parameter
-`B[c][c']`, so
-
-  `∂L/∂B[c][c'] = ∑_{i : cell i = c} ∑_{j : cell j = c'} ∂L/∂A[i][j]`,
-
-a **cell-aggregation** of the upstream gradient.  We model `∂L/∂A` as a given matrix
-`gradA : Fin n → Fin n → ℝ` and define the block gradient as this double cell-sum. -/
+/-! ## 4. Block-parameter gradient aggregation -/
 
 /-- The **block-parameter gradient** `∂L/∂B[c][c'] = ∑_{i∈cell c, j∈cell c'} gradA[i][j]`:
 the cell-aggregation of the upstream attention gradient `gradA = ∂L/∂A`.  This is the
@@ -302,47 +235,6 @@ theorem blockGrad_apply (cell : Fin n → Fin r) (gradA : Fin n → Fin n → �
     (c c' : Fin r) :
     blockGrad cell gradA c c'
       = ∑ i, ∑ j, if cell i = c ∧ cell j = c' then gradA i j else 0 := rfl
-
-/-- The **backward (gradient) cost**: computing all `r²` block gradients by a single
-pass that scatters each of the `n²` upstream entries `gradA[i][j]` into its block —
-or, cell-aggregated, `O(n·r·d)` to match the forward.  We use the same linear cost
-model `blockCost n r d` for the cell-aggregated backward pass (the gradient w.r.t.
-`B` is formed from the `r` cell-sums of the per-token upstream signal, mirroring the
-forward cell-sum structure, so it is the same `n·(r·d + d)` shape). -/
-def backwardCost (n r d : ℕ) : ℕ := blockCost n r d
-
-/-- **Training step is linear in `n` under a maintained equitable structure.**
-
-Under block-equitable attention `A[i][j] = B[cell i][cell j]` (an equivariant /
-weight-tied head), one training step is:
-
-* *forward* = `blockAttentionApply B cell V`, cost `blockCost n r d`;
-* *backward* = cell-aggregated `blockGrad`, cost `backwardCost n r d`;
-
-and **both are `n·(r·d + d)`, linear in `n`** (`attention_apply_linear_in_n`).  The
-forward output is moreover *correct* (`blockAttentionApply_eq_fullAttentionApply`).
-
-Honest note (encoded in the hypothesis `hblock`, NOT proven to persist): this
-linearity holds *per step* whenever the equitable structure
-`A[i][j] = B[cell i][cell j]` holds.  For **equivariant / weight-tied** architectures
-the structure is preserved across the gradient update *by construction* (the update is
-on `B`, and `A` is re-derived from `B` and `cell`, so the next step's `A` is again
-block-equitable with the same `cell`) — hence linearity is maintained.  For general
-*learned* attention the structure is only approximate and the exact linear collapse
-degrades to ε-equitable theory (see "Honest scope"). -/
-theorem training_step_linear_under_equitable
-    (A : Matrix (Fin n) (Fin n) ℝ) (B : Matrix (Fin r) (Fin r) ℝ)
-    (cell : Fin n → Fin r) (V : Fin n → Fin d → ℝ) (_gradA : Fin n → Fin n → ℝ)
-    (hblock : ∀ i j, A i j = B (cell i) (cell j)) :
-    -- forward is correct and linear in n
-    (blockAttentionApply B cell V = fullAttentionApply A V) ∧
-    blockCost n r d = n * (r * d + d) ∧
-    -- backward (cell-aggregated block gradient) is the same linear-in-n cost
-    backwardCost n r d = n * (r * d + d) := by
-  refine ⟨blockAttentionApply_eq_fullAttentionApply A B cell V hblock, ?_, ?_⟩
-  · exact attention_apply_linear_in_n n r d
-  · unfold backwardCost
-    exact attention_apply_linear_in_n n r d
 
 end AttentionComplexity
 end Graphplay

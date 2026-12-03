@@ -41,11 +41,6 @@ Verdicts use `decide +kernel` (`Rat.add` is `@[irreducible]`, which blocks the
 elaborator-side evaluator but not the kernel); this is still plain kernel
 reduction — no `native_decide`, no new axioms.
 
-The companion generated module `Graphplay.Integrations.GQACertSmolLM2`
-(emitted by `experiments/export_gqa_cert.py`) instantiates this checker on the
-measured head-axis tying structure of SmolLM2-135M's grouped-query attention,
-upgrading the `experiments/gqa_defect.json` defect-0 measurement to a
-kernel-checked certificate.
 -/
 
 import Graphplay.Equitable

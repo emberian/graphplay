@@ -903,11 +903,6 @@ def Hypercube.numEdges (n : ℕ) : ℕ := n * 2^(n-1)
 /-- Smoke test: `Q_3` has 8 vertices and 12 edges. -/
 example : Hypercube.numEdges 3 = 12 := by decide
 
-#eval Hypercube.numEdges 3
-#eval Hypercube.numEdges 4
-#eval (Hypercube.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨1, by decide⟩
-#eval (Hypercube.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨7, by decide⟩
-#eval Matrix.trace (Hypercube.adjMatrixℚ 3)
 
 /-! ## Convenience aliases -/
 

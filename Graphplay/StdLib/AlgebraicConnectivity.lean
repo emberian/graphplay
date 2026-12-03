@@ -455,7 +455,7 @@ content of `restrict_eq_symmQuotient`.  For the *Laplacian* `L = D − A` to
 intertwine the *quotient Laplacian* `D_Q − Q`, the only extra fact needed is that
 the full diagonal degree `Re(deg x)` is **constant on each cell and equal to the
 quotient row-sum** `∑_j Q_{ij}` — the genuine equitable degree-balance, captured
-below as the content-bearing local typeclass `LaplacianDegreeAligned`.  Under it,
+below as the predicate `IsLaplacianDegreeAligned`.  Under it,
 the interlacing reduces — with no further deep input — to the adjacency lift. -/
 
 /-- **Cell-inflate adjacency intertwining.**  `A *ᵥ (cellInflate v) = cellInflate
@@ -482,16 +482,15 @@ Non-vacuous: it holds whenever the quotient is the standard equitable quotient o
 a real graph with cells of equal size (so `√|C_i|/√|C_j| = 1` and the
 symmetric-quotient row-sum is the ordinary cell degree `Re(deg)`), e.g. for any
 orbit partition of a vertex-transitive graph. -/
-class LaplacianDegreeAligned
+def IsLaplacianDegreeAligned
     {I : Type v} [Fintype I] [DecidableEq I]
-    {G : WeightedGraph V} (P : EquitablePartition G I) : Prop where
-  degree_eq_rowSum : ∀ x : V,
-    ((G.degree x).re : ℂ) = ∑ j, P.symmQuotient (P.cells x) j
+    {G : WeightedGraph V} (P : EquitablePartition G I) : Prop :=
+  ∀ x : V, ((G.degree x).re : ℂ) = ∑ j, P.symmQuotient (P.cells x) j
 
-/-! ### Discharging `LaplacianDegreeAligned`: the degree-balance is a *theorem*
+/-! ### Discharging `IsLaplacianDegreeAligned`: the degree-balance is a *theorem*
 on the equal-cell-size scope.
 
-The class field is **not** a universal fact about all equitable partitions: with
+The predicate is **not** a universal fact about all equitable partitions: with
 unequal cell sizes the symmetric-normalization factor `√|C_i|/√|C_j|` does *not*
 cancel, so `∑_j Q̃_{ij} ≠ ∑_j Q_{ij} = deg`.  But it *is* a genuine theorem on
 the all-cells-equal-size scope, and the canonical witness is the **discrete
@@ -501,7 +500,7 @@ weights `Re(deg) = deg`, discharging the field with a real (non-aliased) proof.
 
 We build the discrete partition, prove `Q̃ = A` for it from first principles
 (`branching` collapses to the single off-cell vertex), and supply a concrete,
-non-vacuous `instance` for any `SimpleGraph.toWeighted` host (real `0/1`
+non-vacuous witness for any `SimpleGraph.toWeighted` host (real `0/1`
 weights). -/
 
 /-- The **discrete partition** of `G`: index type `I = V`, `cells = id`, every
@@ -551,8 +550,8 @@ theorem discretePartition_rowSum (G : WeightedGraph V) (x : V) :
   rfl
 
 /-- **The degree-balance theorem on the discrete partition (real weights).**
-`(Re deg x : ℂ) = ∑_j Q̃_{(cells x) j}` — the exact `LaplacianDegreeAligned`
-field, proved (not aliased): the row-sum is `deg x` and `RealNonnegWeights`
+`(Re deg x : ℂ) = ∑_j Q̃_{(cells x) j}` — the exact `IsLaplacianDegreeAligned`
+predicate, proved (not aliased): the row-sum is `deg x` and `RealNonnegWeights`
 forces `deg x` real, so `Re(deg x) = deg x`. -/
 theorem discretePartition_degree_eq_rowSum (G : WeightedGraph V)
     (hw : RealNonnegWeights G) (x : V) :
@@ -565,28 +564,28 @@ theorem discretePartition_degree_eq_rowSum (G : WeightedGraph V)
     exact Finset.sum_eq_zero fun w _ => (hw x w).1
   apply Complex.ext <;> simp [hdeg_im]
 
-/-- **Non-vacuous instance.**  For any simple graph's `toWeighted` host (genuine
-real `0/1` weights), the discrete partition satisfies `LaplacianDegreeAligned`.
+/-- For any simple graph's `toWeighted` host (genuine real `0/1` weights), the
+discrete partition satisfies `IsLaplacianDegreeAligned`.
 The proof is the real degree-balance `discretePartition_degree_eq_rowSum`, with
 `RealNonnegWeights` discharged from the `0/1` adjacency — so the interlacing
 `equitable_laplacian_interlacing` applies to an actual graph, not vacuously. -/
-instance discretePartition_laplacianDegreeAligned
+theorem discretePartition_laplacianDegreeAligned
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj] :
-    LaplacianDegreeAligned (discretePartition (Graphplay.SimpleGraph.toWeighted G)) where
-  degree_eq_rowSum x := by
+    IsLaplacianDegreeAligned (discretePartition (Graphplay.SimpleGraph.toWeighted G)) := by
+    intro x
     refine discretePartition_degree_eq_rowSum _ ?_ x
     intro u w
     show ((G.adjMatrix ℂ) u w).im = 0 ∧ 0 ≤ ((G.adjMatrix ℂ) u w).re
     rw [_root_.SimpleGraph.adjMatrix_apply]
     by_cases h : G.Adj u w <;> simp [h]
 
-/-- **Laplacian cell-inflate intertwining.**  Under `LaplacianDegreeAligned`, the
+/-- **Laplacian cell-inflate intertwining.**  Under `IsLaplacianDegreeAligned`, the
 full Laplacian carries the cell-inflate of `v` to the cell-inflate of the
 quotient-Laplacian action `(D_Q − Q) *ᵥ v`. -/
 theorem laplacian_mulVec_cellInflate_eq
     {I : Type v} [Fintype I] [DecidableEq I]
     {G : WeightedGraph V} (P : EquitablePartition G I)
-    [hal : LaplacianDegreeAligned P] (v : I → ℂ) :
+    (hal : IsLaplacianDegreeAligned P) (v : I → ℂ) :
     G.laplacian.adj.mulVec (P.cellInflateVec v)
       = P.cellInflateVec
           ((Matrix.diagonal (fun i => ∑ j, P.symmQuotient i j) - P.symmQuotient).mulVec v) := by
@@ -600,7 +599,7 @@ theorem laplacian_mulVec_cellInflate_eq
     funext x
     rw [Matrix.mulVec_diagonal]
     simp only [EquitablePartition.cellInflateVec, Matrix.mulVec_diagonal]
-    rw [hal.degree_eq_rowSum x, mul_div_assoc]
+    rw [hal x, mul_div_assoc]
   rw [hdiag]
   -- Distribute the cell-inflate over the difference (it is linear: `cellInflateLin`).
   rw [show P.cellInflateVec ((Matrix.diagonal (fun i => ∑ j, P.symmQuotient i j)).mulVec v)
@@ -611,7 +610,7 @@ theorem laplacian_mulVec_cellInflate_eq
   rfl
 
 /-- **Equitable-partition Laplacian interlacing.**  If `P` is an equitable
-partition of `G` satisfying the degree-balance `LaplacianDegreeAligned`, every
+partition of `G` satisfying the degree-balance `IsLaplacianDegreeAligned`, every
 eigenvalue of the *quotient Laplacian* `D_Q − Q` (with `Q = P.symmQuotient`) lies
 in the (complex) spectrum of the full Laplacian `L = D − A`.
 
@@ -624,7 +623,7 @@ then follows from the eigenspace embedding. -/
 theorem equitable_laplacian_interlacing
     {I : Type v} [Fintype I] [DecidableEq I]
     (G : WeightedGraph V) (P : EquitablePartition G I)
-    [LaplacianDegreeAligned P]
+    (hal : IsLaplacianDegreeAligned P)
     (hne : ∀ k, P.cellCard k ≠ 0)
     (μ : ℂ) (hμ : μ ∈ spectrum ℂ
         (Matrix.diagonal (fun i => ∑ j, P.symmQuotient i j) - P.symmQuotient)) :
@@ -646,7 +645,7 @@ theorem equitable_laplacian_interlacing
   have hinf_ne : P.cellInflateVec v ≠ 0 :=
     P.cellInflateVec_ne_zero_of_ne_zero v hvne hne'
   have hinf_eig : G.laplacian.adj.mulVec (P.cellInflateVec v) = μ • P.cellInflateVec v := by
-    rw [laplacian_mulVec_cellInflate_eq P v, ← hM, hveig]
+    rw [laplacian_mulVec_cellInflate_eq P hal v, ← hM, hveig]
     -- `cellInflateVec (μ • v) = μ • cellInflateVec v` by linearity.
     show P.cellInflateLin (μ • v) = μ • P.cellInflateLin v
     rw [map_smul]

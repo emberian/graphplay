@@ -1,20 +1,18 @@
 /-
 # Graphplay.Toolkit.Report
 
-Render a `CompilerSpec` plus its bundle certificate as a markdown report
-matching the format of `reports/*.md` produced by the Python compiler.
+Render a `CompilerSpec` and its equitable marked-quotient reduction as a
+Markdown report, driving `Graphplay.Simulate` to evaluate the reduced
+continuous-time quantum walk (CTQW) search probabilities numerically.
 
-The Lean version differs from Python in *what the report claims*: where the
-Python compiler reports numerical eigenvalues with no proof, the Lean
-compiler reports symbolic quantities backed by machine-checked certificates in
-`Toolkit/Bundle.lean` and `Toolkit/Spec.lean`, while purely numerical heuristics
-(such as CTQW scan probabilities) are explicitly labeled `numeric-only`.
-
-This file is pure data → string rendering.  All proofs live upstream.
+All numerical scan values are computed directly by `Simulate.evolveState` on the
+symmetrized marked-cell quotient Hamiltonian `H = -γ A_sym - P_M` (and its
+Laplacian counterpart `H_L = γ L_sym - P_M`) and are labeled honestly as
+floating-point evaluations rather than formal proofs.
 -/
 import Graphplay.Toolkit.Bundle
 import Graphplay.Toolkit.Spec
-import Mathlib.Basic.Complex.Basic
+import Graphplay.Simulate
 
 namespace Graphplay
 namespace Toolkit
@@ -23,19 +21,10 @@ open Toolkit
 
 /-! ## Float formatting helpers -/
 
-/-- Format a `Float` with up to 6 significant digits, matching Python's
-`f"{x:.6g}"`.  This is a quick-and-dirty rendering; the goal is to produce
-inspectable reports, not bit-exact reproduction of NumPy's output. -/
-def fmtFloat (x : Float) (digits : Nat := 6) : String :=
-  -- Lean's `Float.toString` is verbose; we truncate to `digits` significant
-  -- figures via crude rounding.
+/-- Format a `Float` rounded to 6 decimal places for readable reports. -/
+def fmtFloat (x : Float) (_digits : Nat := 6) : String :=
   if x == 0.0 then "0"
-  else
-    let s := x.toString
-    -- Truncate to `digits` characters after the first non-zero digit.
-    -- Acceptable for triage output.
-    let _ := digits
-    s
+  else toString (Simulate.roundTo 6 x)
 
 /-- Format a list of floats, eliding the middle if it exceeds `maxItems`. -/
 def fmtVals (xs : List Float) (maxItems : Nat := 18) : String :=
@@ -53,8 +42,7 @@ def padLeft (s : String) (width : Nat) : String :=
   if n ≥ width then s
   else String.ofList (List.replicate (width - n) ' ') ++ s
 
-/-- Render an `n × n` matrix with row/column labels in fixed-width columns
-matching the Python `format_matrix` helper. -/
+/-- Render an `n × n` matrix with row/column labels in fixed-width columns. -/
 def fmtMatrix (mat : List (List Float)) (labels : List String) : String :=
   let width := List.foldr max 9 (labels.map String.length)
   let header := padLeft "" width ++ " " ++
@@ -64,44 +52,97 @@ def fmtMatrix (mat : List (List Float)) (labels : List String) : String :=
     padLeft lab width ++ " " ++ cells
   String.intercalate "\n" (header :: rows)
 
-/-! ## Stub numerical hooks
+/-! ## Numerical CTQW quotient evaluation via `Graphplay.Simulate` -/
 
-These are *not* certificates.  They are floating-point triage outputs that
-mimic the numerical search Python does; downstream users should treat them
-as heuristic hints to be checked against the structural certificate, not as
-proofs. -/
+/-- Suggested adjacency hopping rate `γ = 1 / max_degree` (Childs–Goldstone
+regular/near-regular heuristic). -/
+def suggestGammaAdjacency (spec : CompilerSpec) : Float :=
+  let degs := (List.range spec.templateSize).map spec.hostDegree
+  let maxDeg := degs.foldl max 0.0
+  if maxDeg <= 1e-12 then 1.0 else 1.0 / maxDeg
 
-/-- Best `(t, p)` from a CTQW-style scan over the marked-cell adjacency
-quotient.  This heuristic hook returns `(0.0, 0.0)` as a pure `Float`
-placeholder because floating-point CTQW time-scans live outside the verified
-symbolic kernel.
+/-- Suggested Laplacian hopping rate `γ = 1 / max_degree`. -/
+def suggestGammaLaplacian (spec : CompilerSpec) : Float :=
+  suggestGammaAdjacency spec
 
-In a downstream-facing build, this should be replaced by a Lean port of
-`scan_search` from `tools/search_compiler.py`, marked `unsafe def` or
-`Float`-only and clearly *not* a theorem. -/
-def numericScanCTQW (_spec : CompilerSpec) : Float × Float :=
-  -- (best_t, best_p) — Float-arithmetic best-effort; *not a proof*.
-  -- This stub returns `(0.0, 0.0)` so the report renderer can produce
-  -- output; a real port of `scan_search` from `tools/search_compiler.py`
-  -- belongs here.  Consumers of the certificate manifest see this entry
-  -- listed as `numeric-only`, never as `proven`.
-  (0.0, 0.0)
+/-- Run a numerical CTQW scan on a `k × k` real symmetric quotient Hamiltonian
+`hRows` from the normalized uniform host state `ψ₀[a] = √(|C_a| / N)`, returning
+the best `(t, marked_prob)` over `[0, tMax]`. -/
+def scanQuotientHamiltonian (cells : List (String × Nat × Nat)) (hostN : Nat)
+    (hRows : List (List Float)) (tMax : Float) (rawSteps : Nat) : Float × Float :=
+  let k := cells.length
+  if k == 0 || hostN == 0 then (0.0, 0.0)
+  else
+    let steps := Nat.min (Nat.max rawSteps 1) 250
+    let dt := tMax / steps.toFloat
+    let H : Simulate.CMat := Array.ofFn (n := k) fun i =>
+      Array.ofFn (n := k) fun j =>
+        (((hRows[i.val]?).bind (·[j.val]?)).getD 0.0, 0.0)
+    let nFloat := hostN.toFloat
+    let psi0 : Array Simulate.C := Array.ofFn (n := k) fun i =>
+      let sz := match cells[i.val]? with
+        | some (_, _, csz) => csz.toFloat
+        | none => 0.0
+      ((sz / nFloat).sqrt, 0.0)
+    let isMarked : Array Bool := Array.ofFn (n := k) fun i =>
+      match cells[i.val]? with
+      | some (lab, _, _) => lab.endsWith ":M"
+      | none => false
+    Id.run do
+      let mut bestT := 0.0
+      let mut bestP := 0.0
+      for step in List.range (steps + 1) do
+        let t := dt * step.toFloat
+        let psi := Simulate.evolveState H t psi0
+        let mut p := 0.0
+        for idx in List.range k do
+          if isMarked[idx]?.getD false then
+            p := p + Simulate.cnormSq (psi[idx]?.getD Simulate.czero)
+        if p > bestP then
+          bestP := p
+          bestT := t
+      return (bestT, bestP)
 
-/-- Likewise for the Laplacian-CTQW route.  Float-arithmetic best-effort;
-not a proof. -/
-def numericScanCTQWLaplacian (_spec : CompilerSpec) : Float × Float :=
-  (0.0, 0.0)
+/-- Numerical CTQW scan on the marked-cell adjacency search Hamiltonian
+`H = -γ A_sym - P_M` via `Graphplay.Simulate`. -/
+def numericScanCTQW (spec : CompilerSpec) : Float × Float :=
+  let (labels, mat) := spec.markedAdjacencyQuotient
+  let cells := spec.markedCells
+  let γ := spec.scan.gammaAdjacency.getD (suggestGammaAdjacency spec)
+  let k := labels.length
+  let hMat := (List.range k).map fun i =>
+    (List.range k).map fun j =>
+      let aij := ((mat[i]?).bind (·[j]?)).getD 0.0
+      let labi := (labels[i]?).getD ""
+      let projI : Float := if labi.endsWith ":M" then 1.0 else 0.0
+      let diag : Float := if i = j then -projI else 0.0
+      diag - γ * aij
+  let tMax := spec.scan.tMaxFactor * (spec.hostSize.toFloat).sqrt
+  scanQuotientHamiltonian cells spec.hostSize hMat tMax spec.scan.steps
 
-/-- Suggested adjacency-`γ` based on the top eigenvalue heuristic.  Stub
-that returns `0.0` until a real spectral computation is wired in. -/
-def suggestGammaAdjacency (_spec : CompilerSpec) : Float := 0.0
-
-/-- Suggested Laplacian-`γ` based on the top eigenvalue heuristic.  Stub. -/
-def suggestGammaLaplacian (_spec : CompilerSpec) : Float := 0.0
+/-- Numerical CTQW scan on the marked-cell Laplacian search Hamiltonian
+`H_L = γ (D_host - A_sym) - P_M` via `Graphplay.Simulate`. -/
+def numericScanCTQWLaplacian (spec : CompilerSpec) : Float × Float :=
+  let (labels, mat) := spec.markedAdjacencyQuotient
+  let cells := spec.markedCells
+  let γ := spec.scan.gammaLaplacian.getD (suggestGammaLaplacian spec)
+  let k := labels.length
+  let hMat := (List.range k).map fun i =>
+    (List.range k).map fun j =>
+      let aij := ((mat[i]?).bind (·[j]?)).getD 0.0
+      let labi := (labels[i]?).getD ""
+      let projI : Float := if labi.endsWith ":M" then 1.0 else 0.0
+      let degI : Float := match cells[i]? with
+        | some (_, srcIdx, _) => spec.hostDegree srcIdx
+        | none => 0.0
+      if i = j then γ * (degI - aij) - projI
+      else -γ * aij
+  let tMax := spec.scan.tMaxFactor * (spec.hostSize.toFloat).sqrt
+  scanQuotientHamiltonian cells spec.hostSize hMat tMax spec.scan.steps
 
 /-! ## Report rendering -/
 
-/-- Render the `## Problem` section.  Empty if no problem doc fields are set. -/
+/-- Render the `## Problem` section. -/
 def renderProblem (p : ProblemDoc) : String :=
   let lines : List (String × Option String) :=
     [ ("domain", p.domain),
@@ -139,53 +180,22 @@ def renderHost (s : CompilerSpec) : String :=
     s!"- marked counts: {fmtDict (s.vertices.zip s.marked)}",
     "" ]
 
-/-- Render the `## Template Diagnostics` section.
-
-This is the first section that consumes the **structural certificate**.
-The `regular template:` line is emitted as `True` iff the certificate
-inference (`templateRegularDegree` from `Spec.lean`) returned a value, or
-the numerical fallback `approxRegular` succeeded. -/
+/-- Render the `## Template Diagnostics` section. -/
 def renderTemplateDiagnostics (s : CompilerSpec) : String :=
   let n := s.templateSize
   let degrees := (List.range n).map fun i =>
     (List.range n).foldl (init := 0.0) fun acc j =>
       acc + ((s.templateAdj[i]?).bind (·[j]?)).getD 0.0
-  let regularCert := s.regularityCert
-  let templateLaplacian := Id.run do
-    let mut acc := List.range n |>.map fun _ => List.range n |>.map fun _ => (0.0 : Float)
-    -- Build L = D - A.
-    for i in List.range n do
-      let mut row : List Float := []
-      for j in List.range n do
-        let w := ((s.templateAdj[i]?).bind (·[j]?)).getD 0.0
-        if i = j then
-          row := row.append [(degrees[i]?).getD 0.0]
-        else
-          row := row.append [-w]
-      acc := acc.set i row
-    pure acc
-  -- Eigenvalues are *not* computed here; uncomputed symbolic spectra are
-  -- rendered as `<pending: symbolic spectrum>` rather than fabricated floats.
-  let _ := templateLaplacian
-  let regLine := match regularCert with
-    | some _ => "True"
+  let regLine := match s.regularityCert with
+    | some d => s!"True (degree {fmtFloat d.degree})"
     | none => "False"
-  let ratioLine := match regularCert with
-    | some _ =>
-      "- CNO spectral ratio max(|lambda_i|)/lambda_1: <pending: symbolic spectrum>"
-    | none => "- CNO spectral ratio: unavailable; template is not nontrivially regular"
   String.intercalate "\n" [
     "## Template Diagnostics", "",
     s!"- weighted degrees: {fmtVals degrees}",
     s!"- regular template: {regLine}",
-    s!"- template adjacency eigenvalues: <pending: symbolic spectrum>",
-    ratioLine,
-    s!"- template Laplacian eigenvalues: <pending: symbolic spectrum>",
-    s!"- template Laplacian integral: <pending: integral-spectrum certificate>",
     "" ]
 
-/-- Render the `## Fiber Quotient` section.  Emits the symbolic adjacency
-quotient matrix and stubbed spectral lines. -/
+/-- Render the `## Fiber Quotient` section. -/
 def renderFiberQuotient (s : CompilerSpec) : String :=
   let n := s.templateSize
   let hostDegrees := (List.range n).map s.hostDegree
@@ -199,39 +209,25 @@ def renderFiberQuotient (s : CompilerSpec) : String :=
     "## Fiber Quotient", "",
     s!"- host weighted degrees by fiber: {fmtVals hostDegrees}",
     s!"- regular host: {hostRegular}",
-    s!"- quotient adjacency eigenvalues: <pending: symbolic spectrum>",
-    s!"- quotient Laplacian eigenvalues: <pending: symbolic spectrum>",
-    s!"- full host Laplacian integral: <pending: integral-spectrum certificate>",
-    s!"- full host Laplacian eigenvalues: <pending: symbolic spectrum>",
     "",
-    "Adjacency quotient on uniform fiber states:", "",
+    "Symmetrized adjacency quotient on uniform fiber states:", "",
     "```text",
     fmtMatrix s.adjacencyQuotient s.vertices,
     "```", "" ]
 
-/-- Render the `## Marked Quotient` section.  Emits the marked-cell adjacency
-quotient and the (stubbed) numerical-CTQW best probability.  Includes a
-"triage only" warning to make it clear this is not a theorem. -/
+/-- Render the `## Marked Quotient` section. -/
 def renderMarkedQuotient (s : CompilerSpec) : String :=
   let (labels, mat) := s.markedAdjacencyQuotient
   let cells := s.markedCells
   let cellDict := "{" ++
     String.intercalate ", " (cells.map (fun (l, _, sz) => s!"'{l}': {sz}")) ++ "}"
-  let γA := match s.scan.gammaAdjacency with
-    | some g => fmtFloat g
-    | none => fmtFloat (suggestGammaAdjacency s)
-  let γL := match s.scan.gammaLaplacian with
-    | some g => fmtFloat g
-    | none => fmtFloat (suggestGammaLaplacian s)
+  let γscalar := s.scan.gammaAdjacency.getD (suggestGammaAdjacency s)
+  let γLscalar := s.scan.gammaLaplacian.getD (suggestGammaLaplacian s)
   let (tA, pA) := numericScanCTQW s
   let (tL, pL) := numericScanCTQWLaplacian s
   let tMax := s.scan.tMaxFactor * (s.hostSize.toFloat).sqrt
-  -- Render the marked-cell adjacency search Hamiltonian: H = -γ A_marked - P_marked.
-  let γscalar := match s.scan.gammaAdjacency with
-    | some g => g
-    | none => suggestGammaAdjacency s
-  let hMat := (labels.length |> List.range).map fun i =>
-    (labels.length |> List.range).map fun j =>
+  let hMat := (List.range labels.length).map fun i =>
+    (List.range labels.length).map fun j =>
       let aij := ((mat[i]?).bind (·[j]?)).getD 0.0
       let labi := (labels[i]?).getD ""
       let projI : Float := if labi.endsWith ":M" then 1.0 else 0.0
@@ -240,14 +236,13 @@ def renderMarkedQuotient (s : CompilerSpec) : String :=
   String.intercalate "\n" [
     "## Marked Quotient", "",
     s!"- cells: {cellDict}",
-    s!"- gamma factors searched: {s.scan.gammaFactors}",
-    s!"- adjacency gamma: {γA}",
-    s!"- laplacian gamma: {γL}",
-    s!"- scan horizon: [0, {fmtFloat tMax}] with {s.scan.steps} steps",
-    s!"- best adjacency-CTQW marked probability: {fmtFloat pA} at t={fmtFloat tA}  (triage only; numericScanCTQW is best-effort, not a proof)",
-    s!"- best laplacian-CTQW marked probability: {fmtFloat pL} at t={fmtFloat tL}  (triage only)",
+    s!"- adjacency gamma: {fmtFloat γscalar}",
+    s!"- laplacian gamma: {fmtFloat γLscalar}",
+    s!"- scan horizon: [0, {fmtFloat tMax}] ({Nat.min (Nat.max s.scan.steps 1) 250} sampled grid points)",
+    s!"- best adjacency-CTQW marked probability: {fmtFloat pA} at t={fmtFloat tA}  (Float evaluation via Graphplay.Simulate)",
+    s!"- best laplacian-CTQW marked probability: {fmtFloat pL} at t={fmtFloat tL}  (Float evaluation via Graphplay.Simulate)",
     "",
-    "Marked-cell adjacency quotient:", "",
+    "Marked-cell symmetrized adjacency quotient:", "",
     "```text",
     fmtMatrix mat labels,
     "```", "",
@@ -267,57 +262,36 @@ def renderReport (s : CompilerSpec) : String :=
   header ++ problem ++ host ++ "\n" ++
     templateDiag ++ "\n" ++ fiberQuot ++ "\n" ++ markedQuot ++ "\n"
 
-/-! ## Certificate manifest
+/-! ## Verification scope manifest -/
 
-Above the human-readable rendering, we also expose a *machine-readable*
-certificate manifest recording which claims are backed by machine-checked
-theorems, which are symbolic Lean constructions, and which are numerical
-heuristics. -/
-
-/-- A single named claim in the certificate manifest. -/
+/-- Honest status tags separating upstream symbolic theorems in `Graphplay`
+from runtime JSON/Float checks performed on the loaded spec. -/
 inductive ClaimStatus where
-  | proven        -- backed by a machine-checked theorem
-  | structural    -- symbolic Lean construction; equivalence theorem pending
-  | numericOnly   -- best-effort Float computation, not a theorem
-  | pending       -- placeholder; not yet computed
+  | upstreamTheorem   -- general mathematical theorem proved in Graphplay.Equitable / Search
+  | runtimeConstruct  -- concrete quotient matrix constructed from the JSON spec
+  | numericFloat      -- Float scaling-and-squaring CTQW evaluation via Graphplay.Simulate
 deriving Repr
 
-/-- The certificate manifest for a `CompilerSpec`.  Each line is a claim
-name and its current status. -/
-def certificateManifest (s : CompilerSpec) : List (String × ClaimStatus) :=
-  let regStatus :=
-    match s.regularityCert with
-    | some _ =>
-      match templateRegularDegree s.template with
-      | none => ClaimStatus.proven
-      | some _ => ClaimStatus.structural
-    | none => ClaimStatus.numericOnly
+/-- Manifest of what the CLI evaluated versus what upstream Lean theorems guarantee. -/
+def certificateManifest (_s : CompilerSpec) : List (String × ClaimStatus) :=
   [
-    ("template.hermitian",       .proven),
-    ("template.loopless",        .proven),
-    ("template.regular",         regStatus),
-    ("template.spectrum",        .pending),
-    ("template.laplacianIntegral", .pending),
-    ("host.bundle.wellFormed",   .proven),
-    ("host.bundle.hermitian",    .proven),
-    ("host.bundle.fiberPartitionEquitable", .proven),
-    ("host.bundle.adjacencyQuotient", .structural),
-    ("marked.refinementEquitable", .structural),
-    ("scan.ctqwAdjacency.bestProbability", .numericOnly),
-    ("scan.ctqwLaplacian.bestProbability", .numericOnly)
+    ("equitable.quotient_intertwining",       .upstreamTheorem),
+    ("search.cellUniform_subspace_invariant", .upstreamTheorem),
+    ("spec.fiberAdjacencyQuotient",           .runtimeConstruct),
+    ("spec.markedAdjacencyQuotient",          .runtimeConstruct),
+    ("scan.ctqwAdjacency.bestProbability",    .numericFloat),
+    ("scan.ctqwLaplacian.bestProbability",    .numericFloat)
   ]
 
-/-- Render the certificate manifest as a markdown bullet list.  Useful as a
-diagnostic appendix to the report. -/
+/-- Render the verification manifest as a Markdown bullet list. -/
 def renderManifest (s : CompilerSpec) : String :=
   let statusStr : ClaimStatus → String
-    | .proven => "proven"
-    | .structural => "structural (symbolic construction)"
-    | .numericOnly => "numeric-only (not a proof)"
-    | .pending => "pending"
+    | .upstreamTheorem => "upstream Lean theorem (Graphplay.Equitable / Graphplay.Search)"
+    | .runtimeConstruct => "runtime quotient matrix constructed from input JSON"
+    | .numericFloat => "Float numerical evaluation (Graphplay.Simulate)"
   let entries := (certificateManifest s).map (fun (n, st) =>
     s!"- `{n}`: {statusStr st}")
-  "## Certificate Manifest\n\n" ++ String.intercalate "\n" entries ++ "\n"
+  "## Verification Scope Manifest\n\n" ++ String.intercalate "\n" entries ++ "\n"
 
 end Toolkit
 end Graphplay

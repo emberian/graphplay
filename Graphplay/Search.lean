@@ -14,12 +14,12 @@ is a tuning parameter, and `P_M` is the diagonal projector onto `span{|m⟩ :
 m ∈ M}`.  An "optimal search" finds the marked set with constant probability
 in time `τ = O(√(n / |M|))`.
 
-For bundle / equitable-partition graphs, search Hamiltonians often decompose
-along the partition.  The right partition refines the original cells by
-intersection with the marked set: each cell `Cᵢ` is split into `Cᵢ ∩ M` and
-`Cᵢ \ M`.  On this *marked-refined* partition, the search Hamiltonian becomes
-block-diagonal in the cell-uniform subspace, and search on the host reduces
-to search on the refined quotient.
+For an equitable partition `P` of which the marked set is a union of cells, the
+marked projector preserves the cell-uniform subspace, the search Hamiltonian acts
+there as the quotient generator `-γ·Q̃ − D_M`, and the host marked success
+probability equals the quotient one (`isOptimalSearch_iff_quotient`).  The
+marked-refined partition `refineByMarked` (index `I × Bool`, some cells empty)
+gives the same reduction in a form convenient for singleton marked sets.
 -/
 
 /-- Search Hamiltonian `H = -γ · A − P_M` for marked set `M ⊆ V`. -/
@@ -78,34 +78,31 @@ theorem WeightedGraph.searchEvolve_apply_comm_of_symm
   rwa [Matrix.transpose_apply] at h
 
 /-- Optimal spatial search: starting from the **uniform** state
-`|s⟩ = 𝟙/√N` (`N = card V`), the search evolution `U(τ)` reaches the marked
-subspace with constant success amplitude in time `τ`.  The constant is taken
-as `1/√2` here for concreteness.
+`|s⟩ = 𝟙/√N` (`N = card V`), the search evolution `U(τ)` places probability at
+least `1/2` on the marked set:
 
-**Marked-subspace success functional (Childs–Goldstone).**  The success
-amplitude is the marked-block projection of `U(τ)|s⟩`:
+  `∑_{m∈M} |⟨m|U(τ)|s⟩|² ≥ 1/2`,  `⟨m|U(τ)|s⟩ = (∑_v U(τ)_{m,v})/√N`.
 
-  `⟨w|U(τ)|s⟩ = ∑_{m∈M} (U(τ)·s)_m = ∑_{m∈M} (∑_v U(τ)_{m,v})/√N`,
-
-i.e. the matrix element of `U(τ)` between the uniform start `|s⟩` and
-the (unnormalised) marked indicator `|M⟩ = ∑_{m∈M}|m⟩`.  The amplitude is
-`Real.sqrt N`-normalised (only on the start `|s⟩`; the marked indicator is
-*not* renormalised, exactly as in Childs–Goldstone, so the constant `1/√2` is
-the standard `Θ(1)` success threshold).
-
-The row/column orientation matters: summing `U(τ)_{v,m}` over *all*
-rows `v`,
-`‖∑_v ∑_{m∈M} U(τ)_{v,m}/√N‖ = ‖⟨s|U(τ)|M⟩‖`, is the success amplitude
-of the *time-reversed* search (`|M⟩ → |s⟩`), equal to
-`‖⟨w|U(τ)|s⟩‖` only when `U(τ)` is *symmetric* (real-symmetric adjacency).
-Since `WeightedGraph.adj` is merely *Hermitian*, the two differ in general,
-so the row form below — the `⟨w|U|s⟩` projection — is the faithful
-Childs–Goldstone functional. -/
+The amplitude is the row projection `⟨m|U(τ)|s⟩`; it agrees with the column
+sum `∑_v U(τ)_{v,m}/√N` when `U(τ)` is symmetric
+(`searchEvolve_apply_comm_of_symm`).  For a single marked vertex this is the
+amplitude bound `|⟨w|U(τ)|s⟩| ≥ 1/√2` (`isOptimalSearch_singleton_iff`). -/
 def IsOptimalSearch {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (M : Finset V) (γ τ : ℝ) : Prop :=
-  ‖(∑ m, if m ∈ M
-              then (∑ v, G.searchEvolve M γ τ m v) / Real.sqrt (Fintype.card V)
-              else 0)‖ ≥ 1 / Real.sqrt 2
+  ∑ m ∈ M, ‖(∑ v, G.searchEvolve M γ τ m v) / Real.sqrt (Fintype.card V)‖ ^ 2 ≥ 1 / 2
+
+/-- **Single marked vertex.**  For `M = {w}`, optimal search is the amplitude bound
+`‖⟨w|U(τ)|s⟩‖ ≥ 1/√2`. -/
+theorem isOptimalSearch_singleton_iff {V : Type u} [Fintype V] [DecidableEq V]
+    (G : WeightedGraph V) (w : V) (γ τ : ℝ) :
+    IsOptimalSearch G {w} γ τ ↔
+      ‖(∑ v, G.searchEvolve {w} γ τ w v) / Real.sqrt (Fintype.card V)‖ ≥ 1 / Real.sqrt 2 := by
+  unfold IsOptimalSearch
+  rw [Finset.sum_singleton, ge_iff_le, ge_iff_le]
+  have h2 : (1 / Real.sqrt 2) ^ 2 = 1 / 2 := by
+    rw [div_pow, one_pow, Real.sq_sqrt (by norm_num)]
+  rw [← h2]
+  exact pow_le_pow_iff_left₀ (by positivity) (norm_nonneg _) two_ne_zero
 
 /-! ### Marked-refined equitable partitions
 
@@ -402,6 +399,12 @@ theorem cellEmbed_mulVec (P : EquitablePartition G I) (w : I → ℂ) :
   intro i _
   rw [mul_comm]
 
+/-- The cell of a vertex is nonempty. -/
+theorem _root_.Graphplay.EquitablePartition.cellCard_pos_of_mem (P : EquitablePartition G I)
+    (v : V) : 0 < P.cellCard (P.cells v) := by
+  unfold EquitablePartition.cellCard
+  exact_mod_cast Finset.card_pos.mpr ⟨v, by simp⟩
+
 /-- The **cell-mass vector** `m̂_i = √|C_i|`: the chain image of the host uniform
 state's *unnormalized* weights. -/
 noncomputable def massVec (P : EquitablePartition G I) : I → ℂ :=
@@ -410,10 +413,10 @@ noncomputable def massVec (P : EquitablePartition G I) : I → ℂ :=
 /-- **The cell-embedding of the cell-mass vector is the all-ones vector.**  Each
 normalized cell indicator `e_i = 𝟙_{C_i}/√|C_i|`, rescaled by `√|C_i|`, is the raw
 indicator `𝟙_{C_i}`; summing the raw indicators over all cells gives `𝟙`.  Hence
-`E·m̂ = 𝟙`, i.e. the host uniform start `|s⟩ = 𝟙/√N` is the cell-embedding image of
+`E·m̂ = 𝟙` (every cell `P.cells v` contains `v`, so no emptiness hypothesis is
+needed), i.e. the host uniform start `|s⟩ = 𝟙/√N` is the cell-embedding image of
 `m̂/√N` — the chain image of the uniform state. -/
-theorem cellEmbed_mulVec_massVec (P : EquitablePartition G I)
-    (hne : ∀ i, 0 < P.cellCard i) :
+theorem cellEmbed_mulVec_massVec (P : EquitablePartition G I) :
     (cellEmbed P).mulVec (massVec P) = (fun _ => (1 : ℂ)) := by
   funext v
   rw [cellEmbed_mulVec]
@@ -423,7 +426,7 @@ theorem cellEmbed_mulVec_massVec (P : EquitablePartition G I)
     rw [ite_eq_left rfl]
     have hne' : (Real.sqrt (P.cellCard (P.cells v)) : ℂ) ≠ 0 := by
       rw [Ne, Complex.ofReal_eq_zero]
-      exact ne_of_gt (Real.sqrt_pos.mpr (hne (P.cells v)))
+      exact ne_of_gt (Real.sqrt_pos.mpr (P.cellCard_pos_of_mem v))
     field_simp
   · intro i _ hi
     unfold EquitablePartition.cellUniformVec
@@ -574,139 +577,166 @@ theorem markedProj_cellEmbed (P : EquitablePartition G I) (M : Finset V)
     · rw [ite_eq_left hmM, ite_eq_left (hmem.mp hmM)]
     · rw [ite_eq_right hmM, ite_eq_right (fun h => hmM (hmem.mpr h))]
 
-end CellEmbedLift
 
-/-- **Optimal search on the refined quotient** (genuine, host-faithful hypothesis
-form).  This is the **exact** refined-quotient image of the host's uniform-overlap
-success amplitude `⟨𝟙_M | U(τ) | 𝟙⟩/√N`.
+/-! ### Search on a marked-union equitable partition.
 
-The host start `|s⟩ = 𝟙/√N` is the cell-embedding image of the cell-mass weights
-`m̂'_{jb} = √|C'_{jb}|` (`cellEmbed_mulVec_massVec`), and the marked indicator
-`𝟙_M` projects a refined cell-uniform combination onto the cell masses over the
-*marked* cells `(·, true)` (`markedProj_cellEmbed`).  Hence the quotient
-amplitude is the refined-quotient block evolution `exp(-iτ·(-γ·Q̃' − markedDiag))`
-applied to the cell-mass vector, contracted against the cell masses on the marked
-cells, normalized by `√N`:
+When the marked set `M` is a union of cells (`hM`), the marked projector `P_M`
+already preserves the cell-uniform subspace of `P` itself: on it, `P_M` acts as
+the diagonal indicator of the marked cells `M.image P.cells`.  The search
+dynamics from the uniform start therefore live on the `|I|`-dimensional quotient
+with generator `-γ·Q̃ − D_M`, and the host marked success probability equals the
+quotient success probability `∑_{i marked} |(exp(-iτ·H_Q)·m̂)_i|² / N`. -/
 
-  `‖(∑_{ib.2=true} √|C'_{ib}| · (exp(-iτ·H_chain)·m̂')_{ib}) / √N‖ ≥ 1/√2`.
+/-- The marked-cell diagonal `D_M` on the quotient: `1` on the cells meeting `M`. -/
+noncomputable def quotientMarkedDiag (P : EquitablePartition G I) (M : Finset V) :
+    Matrix I I ℂ :=
+  Matrix.diagonal (fun i => if i ∈ M.image P.cells then (1 : ℂ) else 0)
 
-This `√|C'|`-weighting on *both* the start (`m̂'`) and the marked projection is
-the correct chain image of the host functional (a
-`1/√(2|I|)` uniform-over-quotient-cells weighting would match the host
-only when all cells are equal-sized).
-It is the host-faithful quotient-side analogue of `IsOptimalSearch`. -/
-def IsRefinedQuotientOptimalSearch
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {G : WeightedGraph V} (P : EquitablePartition G I) (M : Finset V)
-    (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M))
-    (γ τ : ℝ) : Prop :=
-  let P' := P.refineByMarked M hM
-  ‖(∑ ib : MarkedRefined I,
-      if ib.2 = true then
-        (Real.sqrt (P'.cellCard ib) : ℂ) *
-          ((NormedSpace.exp (-(Complex.I * (τ : ℂ)) •
-              (-(γ : ℂ) • P'.symmQuotient - markedDiag I))).mulVec
-                (fun jb => (Real.sqrt (P'.cellCard jb) : ℂ))) ib
-      else 0) / Real.sqrt (Fintype.card V)‖ ≥ 1 / Real.sqrt 2
+/-- The quotient search Hamiltonian `H_Q = -γ·Q̃ − D_M`. -/
+noncomputable def quotientSearchHamiltonian (P : EquitablePartition G I) (M : Finset V)
+    (γ : ℝ) : Matrix I I ℂ :=
+  -(γ : ℂ) • P.symmQuotient - quotientMarkedDiag P M
 
-/-- **Optimal search on the refined quotient lifts to optimal search on the
-host.**  Given that the marked set is a union of cells (`hM`, so the marked-
-refined partition is equitable and `search_quotient_reduction` applies) and all
-refined cells are nonempty (`hne`), if the refined quotient supports optimal
-search (in the host-faithful `IsRefinedQuotientOptimalSearch` sense) then so does
-the host.
+/-- `A · E = E · Q̃`: the adjacency preserves the cell-uniform subspace and acts
+there as the symmetric quotient. -/
+theorem adj_mul_cellEmbed (P : EquitablePartition G I) :
+    G.adj * cellEmbed P = cellEmbed P * P.symmQuotient := by
+  apply Matrix.ext_of_mulVec_single
+  intro j
+  rw [← Matrix.mulVec_mulVec, ← Matrix.mulVec_mulVec, cellEmbed_mulVec,
+    P.restrict_eq_symmQuotient, cellEmbed_mulVec]
 
-The proof is the exact transport of the
-host success amplitude onto the finite refined-quotient chain:
-
-* `∑_{m∈M} ∑_v U(τ)_{m,v} = ∑_{m∈M} (U(τ)·𝟙)_m` — the host functional is the
-  marked-row projection of `U(τ)` applied to the all-ones vector `𝟙`;
-* `𝟙 = E'·m̂'` with `m̂'_{ib} = √|C'_{ib}|` (`cellEmbed_mulVec_massVec`, using
-  `hne`) — the uniform start is the cell-embedding image of the cell-mass vector;
-* `U(τ)·E' = E'·exp(-iτ·H_chain)` (`searchEvolve_mul_cellEmbed`, the evolution-level
-  intertwining built from `search_quotient_reduction`), so
-  `U(τ)·𝟙 = E'·(exp(-iτ·H_chain)·m̂')`;
-* `∑_{m∈M} (E'·z)_m = ∑_{ib.2=true} √|C'_{ib}|·z_{ib}` (`markedProj_cellEmbed`,
-  each refined cell wholly in/out of `M`).
-
-Composing these makes the host amplitude `‖∑_{m∈M}∑_v U_{m,v}/√N‖` *definitionally*
-equal to the `IsRefinedQuotientOptimalSearch` amplitude, so the `≥ 1/√2` bound
-transfers verbatim.  No symmetry of the adjacency is needed: the host functional
-here is the `⟨𝟙_M|U(τ)|𝟙⟩` row projection. -/
-theorem optimal_search_lift
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {G : WeightedGraph V} (P : EquitablePartition G I) (M : Finset V)
-    (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M))
-    (hne : ∀ i, 0 < (P.refineByMarked M hM).cellCard i)
-    (γ τ : ℝ)
-    (hquot : IsRefinedQuotientOptimalSearch P M hM γ τ) :
-    IsOptimalSearch G M γ τ := by
+/-- **Generator intertwining for a marked-union partition.**  If `M` is a union of
+cells of `P`, then `H_search · E = E · H_Q`. -/
+theorem searchHamiltonian_mul_cellEmbed (P : EquitablePartition G I) (M : Finset V)
+    (γ : ℝ) (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M)) :
+    G.searchHamiltonian M γ * cellEmbed P
+      = cellEmbed P * quotientSearchHamiltonian P M γ := by
   classical
-  set P' := P.refineByMarked M hM with hP'
-  set s : ℂ := -(Complex.I * (τ : ℂ)) with hs
-  set Hc : Matrix (MarkedRefined I) (MarkedRefined I) ℂ :=
-    -(γ : ℂ) • P'.symmQuotient - markedDiag I with hHc
+  have hH : G.searchHamiltonian M γ
+      = -(γ : ℂ) • G.adj - Matrix.diagonal (fun v => if v ∈ M then (1 : ℂ) else 0) := by
+    ext u v
+    simp only [WeightedGraph.searchHamiltonian, Matrix.sub_apply, Matrix.smul_apply,
+      smul_eq_mul, Matrix.diagonal_apply]
+    by_cases h : u = v
+    · subst h; by_cases hu : u ∈ M <;> simp [hu]
+    · simp [h]
+  have hD : Matrix.diagonal (fun v => if v ∈ M then (1 : ℂ) else 0) * cellEmbed P
+      = cellEmbed P * quotientMarkedDiag P M := by
+    ext v j
+    rw [Matrix.diagonal_mul, quotientMarkedDiag, Matrix.mul_diagonal]
+    by_cases hv : P.cells v = j
+    · have hiff : v ∈ M ↔ j ∈ M.image P.cells := by
+        constructor
+        · intro hvM; exact Finset.mem_image.mpr ⟨v, hvM, hv⟩
+        · intro hj
+          obtain ⟨u, huM, huj⟩ := Finset.mem_image.mp hj
+          exact (hM u v (huj.trans hv.symm)).mp huM
+      by_cases hvM : v ∈ M
+      · simp [hvM, hiff.mp hvM]
+      · have hj : j ∉ M.image P.cells := fun h => hvM (hiff.mpr h)
+        simp only [hvM, hj, ↓reduceIte, zero_mul, mul_zero]
+    · have : cellEmbed P v j = 0 := by
+        simp [cellEmbed, EquitablePartition.cellUniformVec, hv]
+      rw [this]; ring
+  rw [hH, Matrix.sub_mul, Matrix.smul_mul, adj_mul_cellEmbed, hD, quotientSearchHamiltonian,
+    Matrix.mul_sub, Matrix.mul_smul]
+
+/-- **Evolution intertwining for a marked-union partition:**
+`U(τ) · E = E · exp(-iτ·H_Q)`. -/
+theorem searchEvolve_mul_cellEmbed_quotient (P : EquitablePartition G I) (M : Finset V)
+    (γ τ : ℝ) (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M)) :
+    G.searchEvolve M γ τ * cellEmbed P
+      = cellEmbed P
+        * NormedSpace.exp (-(Complex.I * (τ : ℂ)) • quotientSearchHamiltonian P M γ) := by
+  unfold WeightedGraph.searchEvolve
+  exact exp_intertwine_cellEmbed _ _ _ _ (searchHamiltonian_mul_cellEmbed P M γ hM)
+
+/-- **Host marked success probability = quotient success probability.**  If `M` is
+a union of cells of `P`, then with `z = exp(-iτ·H_Q)·m̂` (`m̂_i = √|C_i|`),
+
+  `∑_{m∈M} ‖⟨m|U(τ)|s⟩‖² = ∑_{i ∈ M.image P.cells} ‖z_i‖² / N`. -/
+theorem searchSuccess_eq_quotient (P : EquitablePartition G I) (M : Finset V)
+    (γ τ : ℝ) (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M)) :
+    ∑ m ∈ M, ‖(∑ v, G.searchEvolve M γ τ m v) / Real.sqrt (Fintype.card V)‖ ^ 2
+      = ∑ i ∈ M.image P.cells,
+          ‖(NormedSpace.exp (-(Complex.I * (τ : ℂ)) • quotientSearchHamiltonian P M γ)).mulVec
+              (massVec P) i‖ ^ 2 / (Fintype.card V : ℝ) := by
+  classical
+  set z : I → ℂ :=
+    (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • quotientSearchHamiltonian P M γ)).mulVec
+      (massVec P) with hz
   set U := G.searchEvolve M γ τ with hU
-  set mhat : MarkedRefined I → ℂ := fun jb => (Real.sqrt (P'.cellCard jb) : ℂ) with hmhat
-  -- The refined-quotient block column at the cell-mass start.
-  set z : MarkedRefined I → ℂ := (NormedSpace.exp (s • Hc)).mulVec mhat with hz
-  -- Fold the (host-faithful) quotient hypothesis to the `z`/`mhat`/`Hc` abbreviations.
-  rw [IsRefinedQuotientOptimalSearch] at hquot
-  simp only [← hP', ← hs, ← hHc, ← hmhat, ← hz] at hquot
-  unfold IsOptimalSearch
-  -- Step A: pull `/√N` out and rewrite the inner row sum `∑_v U_{m,v}` as `(U·𝟙)_m`.
-  rw [show (∑ m, if m ∈ M then (∑ v, U m v) / Real.sqrt (Fintype.card V) else 0)
-        = (∑ m, if m ∈ M then (U.mulVec (fun _ => (1 : ℂ))) m else 0)
-            / Real.sqrt (Fintype.card V) from ?_]
-  · -- Step C: `U·𝟙 = E'·z` via `𝟙 = E'·m̂'` and the evolution intertwining.
-    have hone : (cellEmbed P').mulVec (massVec P') = (fun _ => (1 : ℂ)) :=
-      cellEmbed_mulVec_massVec P' hne
-    have hUone : U.mulVec (fun _ => (1 : ℂ)) = (cellEmbed P').mulVec z := by
-      rw [← hone, Matrix.mulVec_mulVec]
-      have hint : U * cellEmbed P' = cellEmbed P' * NormedSpace.exp (s • Hc) := by
-        rw [hU, hHc, hs]; exact searchEvolve_mul_cellEmbed P M γ τ hM
-      rw [hint, ← Matrix.mulVec_mulVec]; rfl
-    rw [show (∑ m, if m ∈ M then (U.mulVec (fun _ => (1 : ℂ))) m else 0)
-          = (∑ m, if m ∈ M then ((cellEmbed P').mulVec z) m else 0) from by rw [hUone]]
-    -- Step D: marked-row projection onto the cell masses over the `(·, true)` cells.
-    -- The result is exactly the (folded) `IsRefinedQuotientOptimalSearch` amplitude.
-    rw [markedProj_cellEmbed P M hM z]
-    exact hquot
-  · -- Step A side goal: `∑_v U_{m,v} = (U·𝟙)_m` (all-ones), and factor `/√N`.
-    rw [Finset.sum_div]
-    apply Finset.sum_congr rfl
-    intro m _
-    by_cases h : m ∈ M
-    · rw [ite_eq_left h, ite_eq_left h]
+  set N : ℝ := (Fintype.card V : ℝ) with hN
+  -- Row sums of `U` are the entries of `U·𝟙 = E·z`.
+  have hUone : U.mulVec (fun _ => (1 : ℂ)) = (cellEmbed P).mulVec z := by
+    rw [← cellEmbed_mulVec_massVec P, Matrix.mulVec_mulVec, hU,
+      searchEvolve_mul_cellEmbed_quotient P M γ τ hM, ← Matrix.mulVec_mulVec]
+  have hrow : ∀ m : V, (∑ v, U m v)
+      = z (P.cells m) * (1 / (Real.sqrt (P.cellCard (P.cells m)) : ℂ)) := by
+    intro m
+    have h1 : (∑ v, U m v) = U.mulVec (fun _ => (1 : ℂ)) m := by
       simp only [Matrix.mulVec, dotProduct, mul_one]
-    · rw [ite_eq_right h, ite_eq_right h, zero_div]
+    rw [h1, hUone, cellEmbed_mulVec]
+    show ∑ i, z i * P.cellUniformVec i m = _
+    rw [Finset.sum_eq_single (P.cells m)]
+    · unfold EquitablePartition.cellUniformVec; rw [ite_eq_left rfl]
+    · intro i _ hi
+      unfold EquitablePartition.cellUniformVec
+      rw [ite_eq_right (fun h => hi h.symm), mul_zero]
+    · intro h; exact absurd (Finset.mem_univ _) h
+  -- Each marked vertex contributes `‖z_{cell}‖² / (|C| · N)`.
+  have hterm : ∀ m : V,
+      ‖(∑ v, U m v) / Real.sqrt N‖ ^ 2
+        = ‖z (P.cells m)‖ ^ 2 / (P.cellCard (P.cells m) * N) := by
+    intro m
+    rw [hrow m, norm_div, norm_mul, norm_div, norm_one, Complex.norm_real, Complex.norm_real,
+      Real.norm_of_nonneg (Real.sqrt_nonneg _), Real.norm_of_nonneg (Real.sqrt_nonneg _),
+      div_pow, mul_pow, div_pow, one_pow, Real.sq_sqrt (P.cellCard_nonneg _),
+      Real.sq_sqrt (by positivity)]
+    field_simp
+  rw [Finset.sum_congr rfl (fun m _ => hterm m),
+    Finset.sum_comp (f := fun i => ‖z i‖ ^ 2 / (P.cellCard i * N)) (g := P.cells)]
+  apply Finset.sum_congr rfl
+  intro i hi
+  obtain ⟨u, huM, hui⟩ := Finset.mem_image.mp hi
+  -- The marked vertices in cell `i` are the whole cell.
+  have hfilter : M.filter (fun m => P.cells m = i)
+      = Finset.univ.filter (fun m => P.cells m = i) := by
+    ext m
+    simp only [Finset.mem_filter, Finset.mem_univ, true_and, and_iff_right_iff_imp]
+    intro hm; exact (hM u m (hui.trans hm.symm)).mp huM
+  have hcard : ((M.filter (fun m => P.cells m = i)).card : ℝ) = P.cellCard i := by
+    rw [hfilter]; rfl
+  have hpos : 0 < P.cellCard i := hui ▸ P.cellCard_pos_of_mem u
+  rw [nsmul_eq_mul, hcard]
+  field_simp
 
-/-- The infinite-attached-tail special case (Bernard–Tamon–Vinet–Xie,
-arXiv:2211.14704): the distance-from-attachment partitions on an infinite tail
-form a filtered diagram of equitable partitions whose colimit recovers the
-full-tail walk.  Optimal search persists in the limit when it holds uniformly
-along the diagram (matching the BTVX finite-graph *persistence* direction).
+/-- The **quotient optimal-search** predicate: on the `|I|`-dimensional quotient
+`H_Q = -γ·Q̃ − D_M`, started from the cell-mass vector `m̂` (the image of the
+uniform state), the marked cells carry probability at least `1/2`. -/
+def IsQuotientOptimalSearch (P : EquitablePartition G I) (M : Finset V) (γ τ : ℝ) :
+    Prop :=
+  ∑ i ∈ M.image P.cells,
+      ‖(NormedSpace.exp (-(Complex.I * (τ : ℂ)) • quotientSearchHamiltonian P M γ)).mulVec
+          (massVec P) i‖ ^ 2 / (Fintype.card V : ℝ) ≥ 1 / 2
 
-Finite-parent form: the unbounded-tail statement proper is about an
-*unbounded* tail and requires an `InverseLimit`/`UnionGraph` extension not
-present here.  What is provable at this finite level is the *quotient
-lift* itself: given a family of marked-refined partitions `P n` all sharing the
-marked-union property `hM n`, if for some truncation `n` the refined quotient
-supports optimal search, then the (finite) host does.  The family and the
-per-truncation quotient hypothesis are load-bearing via
-`optimal_search_lift`. -/
-theorem search_infinite_tail
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (G : WeightedGraph V) (M : Finset V) (γ τ : ℝ)
-    (P : ℕ → EquitablePartition G I)
-    (hM : ∀ n, ∀ x y : V, (P n).cells x = (P n).cells y → (x ∈ M ↔ y ∈ M))
-    (hne : ∀ n, ∀ i, 0 < ((P n).refineByMarked M (hM n)).cellCard i)
-    (n : ℕ)
-    (hquot : IsRefinedQuotientOptimalSearch (P n) M (hM n) γ τ) :
+/-- **Optimal search on a marked-union equitable partition is exactly optimal
+search on its quotient.** -/
+theorem isOptimalSearch_iff_quotient (P : EquitablePartition G I) (M : Finset V)
+    (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M)) (γ τ : ℝ) :
+    IsOptimalSearch G M γ τ ↔ IsQuotientOptimalSearch P M γ τ := by
+  unfold IsOptimalSearch IsQuotientOptimalSearch
+  rw [searchSuccess_eq_quotient P M γ τ hM]
+
+/-- **Optimal search on the quotient lifts to the host**, for any equitable
+partition of which the marked set is a union of cells. -/
+theorem optimal_search_lift (P : EquitablePartition G I) (M : Finset V)
+    (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M)) (γ τ : ℝ)
+    (hquot : IsQuotientOptimalSearch P M γ τ) :
     IsOptimalSearch G M γ τ :=
-  optimal_search_lift (P n) M (hM n) (hne n) γ τ hquot
+  (isOptimalSearch_iff_quotient P M hM γ τ).mpr hquot
+
+end CellEmbedLift
 
 end Graphplay
