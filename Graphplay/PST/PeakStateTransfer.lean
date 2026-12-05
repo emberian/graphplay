@@ -29,9 +29,8 @@ universal spectral upper bound is achieved at time `τ`:
    * `norm_eigenProjEntry_le_sqrt_diag` : Cauchy–Schwarz on each eigenspace
      projector entry `‖(E_λ)_{u,v}‖ ≤ √((E_λ)_{u,u} (E_λ)_{v,v})`.
    * `boundingMatrix_le_one` : `boundingMatrix G u v ≤ 1`.
-   * `boundingMatrix_eq_one_iff_isCospectral_and_isStronglyCospectral` and
-     `boundingMatrix_eq_one_iff_isStronglyCospectral` : saturation `M_{u,v} = 1`
-     holds iff `u` and `v` are cospectral and strongly cospectral.
+   * `boundingMatrix_eq_one_iff_isStronglyCospectral` : saturation `M_{u,v} = 1`
+     holds iff `u` and `v` are strongly cospectral.
 2. **Phase-alignment characterization** (`isPeakST_iff_phase_aligned`,
    Coutinho–Guo–Schmeits `arXiv:2505.11986`, Lemma 5.2): `IsPeakST G u v τ`
    holds iff `0 < M_{u,v}` and there exists a unit complex phase `γ` such that
@@ -404,16 +403,14 @@ theorem boundingMatrix_le_one (G : WeightedGraph V) (u v : V) :
         rw [sum_specFinset_eigenProjDiag G u, sum_specFinset_eigenProjDiag G v]
         norm_num
 
-/-- **Saturation of the universal spectral bound (`M_{u,v} = 1`)**:
-`boundingMatrix G u v = 1` iff `u` and `v` are both cospectral (`IsCospectral G u v`)
-and parallel on every eigenspace (`IsStronglyCospectral G u v`).
-
-Note that in `Graphplay.PST.Cospectrality`, textbook strong cospectrality
-(`E_λ e_u = ε_λ E_λ e_v`, `‖ε_λ‖ = 1`) is factored into `IsCospectral` (equal
-diagonal weights) and `IsStronglyCospectral` (eigenspace parallelism). -/
-theorem boundingMatrix_eq_one_iff_isCospectral_and_isStronglyCospectral
+/-- **Saturation of the universal spectral bound (`M_{u,v} = 1`)**
+(Coutinho–Guo–Schmeits `arXiv:2505.11986`): `boundingMatrix G u v = 1` iff
+`u` and `v` are strongly cospectral, i.e. cospectral and parallel on every
+eigenspace. -/
+theorem boundingMatrix_eq_one_iff_isStronglyCospectral
     (G : WeightedGraph V) (u v : V) :
-    boundingMatrix G u v = 1 ↔ IsCospectral G u v ∧ IsStronglyCospectral G u v := by
+    boundingMatrix G u v = 1 ↔ IsStronglyCospectral G u v := by
+  show boundingMatrix G u v = 1 ↔ IsCospectral G u v ∧ IsParallel G u v
   constructor
   · intro hM
     have hcs_all : ∀ lam ∈ specFinset G,
@@ -496,18 +493,6 @@ theorem boundingMatrix_eq_one_iff_isCospectral_and_isStronglyCospectral
     rw [heq, ← hcosp lam ((mem_specFinset_iff G lam).mp hlam),
       Real.sqrt_mul_self (eigenProjDiag_nonneg G lam u), norm_mul, hε, one_mul,
       Complex.norm_real, Real.norm_eq_abs, abs_of_nonneg (eigenProjDiag_nonneg G lam u)]
-
-theorem boundingMatrix_eq_one_imp_isStronglyCospectral (G : WeightedGraph V) {u v : V}
-    (hM : boundingMatrix G u v = 1) : IsStronglyCospectral G u v :=
-  ((boundingMatrix_eq_one_iff_isCospectral_and_isStronglyCospectral G u v).mp hM).2
-
-/-- Under cospectrality (`IsCospectral G u v`), `boundingMatrix G u v = 1` is
-equivalent to `IsStronglyCospectral G u v` (Coutinho–Guo–Schmeits `arXiv:2505.11986`). -/
-theorem boundingMatrix_eq_one_iff_isStronglyCospectral (G : WeightedGraph V) {u v : V}
-    (hcosp : IsCospectral G u v) :
-    boundingMatrix G u v = 1 ↔ IsStronglyCospectral G u v := by
-  rw [boundingMatrix_eq_one_iff_isCospectral_and_isStronglyCospectral]
-  exact ⟨fun h => h.2, fun h => ⟨hcosp, h⟩⟩
 
 /-! ## 2. Peak state transfer and phase-alignment characterization (`2505.11986` Lemma 5.2) -/
 
@@ -792,23 +777,23 @@ theorem evolve_two_mul_eq_zero_of_isPeakST (G : WeightedGraph V)
 /-! ## 4. Sharp post-selected single-qubit quantum fidelity (`2505.11986` Lemma 4.1) -/
 
 /-- **Post-selected arrival probability lower bound** (`arXiv:2505.11986`, Lemma 4.1):
-for peak amplitude `b ∈ (0, 1]` and ground-population weight `x = |α|² ∈ [0, 1]`,
+for peak amplitude `b ∈ (0, 1]` and ground-population weight `x = |α|² ≥ 0`,
 the post-selection success probability `x + (1 - x) b²` is at least `b²`
 (and hence strictly positive). -/
 theorem postSelected_arrival_prob_ge {b x : ℝ}
-    (_hb0 : 0 < b) (hb1 : b ≤ 1) (hx0 : 0 ≤ x) (_hx1 : x ≤ 1) :
+    (hb0 : 0 < b) (hb1 : b ≤ 1) (hx0 : 0 ≤ x) :
     b ^ 2 ≤ x + (1 - x) * b ^ 2 := by
   have hb_sq : b ^ 2 ≤ 1 := by nlinarith
   nlinarith
 
 /-- **Sharp worst-case post-selected squared fidelity** (`arXiv:2505.11986`, Lemma 4.1):
-for `b ∈ (0, 1]` and `x ∈ [0, 1]`,
+for `b ∈ (0, 1]` and `x ≥ 0`,
 `4 * b / (1 + b) ^ 2 ≤ (x + (1 - x) * b) ^ 2 / (x + (1 - x) * b ^ 2)`. -/
 theorem postSelected_sqFidelity_ge {b x : ℝ}
-    (hb0 : 0 < b) (hb1 : b ≤ 1) (hx0 : 0 ≤ x) (hx1 : x ≤ 1) :
+    (hb0 : 0 < b) (hb1 : b ≤ 1) (hx0 : 0 ≤ x) :
     4 * b / (1 + b) ^ 2 ≤ (x + (1 - x) * b) ^ 2 / (x + (1 - x) * b ^ 2) := by
   have hden1 : 0 < (1 + b) ^ 2 := by positivity
-  have hprob : b ^ 2 ≤ x + (1 - x) * b ^ 2 := postSelected_arrival_prob_ge hb0 hb1 hx0 hx1
+  have hprob : b ^ 2 ≤ x + (1 - x) * b ^ 2 := postSelected_arrival_prob_ge hb0 hb1 hx0
   have hden2 : 0 < x + (1 - x) * b ^ 2 := lt_of_lt_of_le (by positivity) hprob
   rw [div_le_div_iff₀ hden1 hden2]
   have hid :
@@ -819,9 +804,9 @@ theorem postSelected_sqFidelity_ge {b x : ℝ}
   linarith
 
 /-- **Sharpness of the worst-case post-selected fidelity** (`arXiv:2505.11986`, Lemma 4.1):
-at `x = b / (1 + b) ∈ (0, 1/2] ⊆ [0, 1]`, equality `4 * b / (1 + b) ^ 2` is achieved. -/
+for `b > 0`, at `x = b / (1 + b) ∈ [0, 1]` equality `4 * b / (1 + b) ^ 2` is achieved. -/
 theorem postSelected_sqFidelity_eq_at_worst_case {b : ℝ}
-    (hb0 : 0 < b) (_hb1 : b ≤ 1) :
+    (hb0 : 0 < b) :
     0 ≤ b / (1 + b) ∧ b / (1 + b) ≤ 1 ∧
       (b / (1 + b) + (1 - b / (1 + b)) * b) ^ 2 /
           (b / (1 + b) + (1 - b / (1 + b)) * b ^ 2) =
@@ -892,7 +877,7 @@ theorem IsPeakST.postSelected_qubit_fidelity_ge {G : WeightedGraph V} {u v : V} 
   have hb2_pos : 0 < b ^ 2 := sq_pos_of_pos hb0
   have hp_ge : b ^ 2 ≤ p := by
     rw [hp_eq]
-    exact postSelected_arrival_prob_ge hb0 hb1 hx0 hx1
+    exact postSelected_arrival_prob_ge hb0 hb1 hx0
   have hp_pos : 0 < p := lt_of_lt_of_le hb2_pos hp_ge
   have hsqrtp_pos : 0 < Real.sqrt p := Real.sqrt_pos.mpr hp_pos
   have hsqrtp_ne : Real.sqrt p ≠ 0 := ne_of_gt hsqrtp_pos
@@ -953,7 +938,7 @@ theorem IsPeakST.postSelected_qubit_fidelity_ge {G : WeightedGraph V} {u v : V} 
       positivity
     have hquot_nn : 0 ≤ (x + (1 - x) * b) / Real.sqrt p := div_nonneg hnum_nn hsqrtp_pos.le
     rw [abs_of_nonneg hquot_nn]
-    have hsq_bound := postSelected_sqFidelity_ge hb0 hb1 hx0 hx1
+    have hsq_bound := postSelected_sqFidelity_ge hb0 hb1 hx0
     rw [← hp_eq] at hsq_bound
     have hlhs_sq : (2 * Real.sqrt b / (1 + b)) ^ 2 = 4 * b / (1 + b) ^ 2 := by
       rw [div_pow, mul_pow, Real.sq_sqrt hb0.le]

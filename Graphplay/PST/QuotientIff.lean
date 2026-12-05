@@ -28,31 +28,13 @@ In this file we:
    as `cellUniform_invariant_iff_equitable`.
 3. **State the reverse implication** as `cellUniformPST_iff_quotientPST`,
    completing the Bachman–Tamon iff.
-4. **Reformulate** the iff in terms of *strong cospectrality* (interface to
-   sibling `Graphplay.PST.Cospectrality`): cell-uniform states `|C_i⟩, |C_j⟩`
-   are automatically strongly cospectral when `P` is equitable.
-5. **Phantom symmetry corollary**: a cell-uniform pair can admit PST without
-   any host-graph automorphism swapping the cells.  This is Bachman–Tamon's
-   main qualitative observation and the conceptual reason quotient PST is
-   strictly more powerful than symmetry-based PST.
-6. **Chiral / signed extension**: combine with
-   `WeightedGraph.signedBy_preserves_equitable` from `Graphplay.Chiral` to lift
-   the iff to chirally-signed bundles whose signing is *cross-constant* on
-   cells.
-
-Sibling modules (assumed to compile against this file):
-
-* `Graphplay.PST.Cospectrality`  — provides `IsStronglyCospectral` and the
-  spectral-projector reformulation.
-* `Graphplay.PST.GodsilRatio`    — provides the eigenvalue support /
-  Godsil-ratio numerical-witness machinery used (downstream) to reduce
-  PST to an arithmetic condition on the quotient spectrum.
-
-The quotient-PST iff, its strong-cospectrality
-reformulation, and the phantom-symmetry existence corollary are all
-proven (the latter via the explicit `BachmanTamonWitness` `P_3` example),
-connecting the quotient-PST iff to the
-cospectrality and signed-bundle infrastructure.
+4. **Strong cospectrality** of the cell-uniform states `|C_i⟩, |C_j⟩` is
+   equivalent to strong cospectrality of the vertices `i, j` of the symmetric
+   quotient (`cospectral_iff`, `parallel_iff`, `stronglyCospectral_iff`).
+5. **Phantom symmetry**: a cell-uniform pair can admit PST although no
+   automorphism of the host maps a vertex of one cell into the other
+   (`phantom_symmetry_PST_exists`, witnessed by `P_3` with the endpoint/centre
+   partition).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -421,32 +403,20 @@ theorem cellUniformPST_iff_quotientPST
   · intro hquot
     exact P.cellUniformPST_of_quotientPST (i := i) (j := j) (τ := τ) hne hquot
 
-/-! ## 5. Strong-cospectrality reformulation.
+/-! ## 5. Strong cospectrality of cell-uniform states.
 
-The sibling module `Graphplay.PST.Cospectrality` provides the predicate
-`IsStronglyCospectral G u v` meaning that the spectral projectors of `G.adj`
-satisfy `E_λ u = ±E_λ v` for every eigenvalue `λ` (and `u, v` have the same
-spectral support).  By Coutinho–Godsil, PST between `u` and `v` *requires*
-strong cospectrality.
+For vectors `a, b` and a spectral projector `E_λ` of `G.adj`, write
+`⟨a| E_λ |b⟩` for the cross entry.  The cell-uniform states `|C_i⟩, |C_j⟩` are
+*cospectral* when `⟨C_i| E_λ |C_i⟩ = ⟨C_j| E_λ |C_j⟩` for every `λ`, and
+*parallel* when `⟨C_i| E_λ |C_j⟩` is a unit phase times the geometric mean of
+the two diagonal entries.  Since the cell embedding `B` satisfies
+`Bᴴ E_λ B = Ẽ_λ` (the spectral projector of the symmetric quotient), both
+conditions are equivalent to the corresponding vertex conditions for `i, j` in
+`P.symmQuotient`: `cospectral_iff`, `parallel_iff`, `stronglyCospectral_iff`.
 
-The Bachman–Tamon iff has a clean cospectrality reformulation: cell-uniform
-states `|C_i⟩, |C_j⟩` in the host are **automatically** strongly cospectral
-when `P` is equitable, because both vectors live in the cell-uniform
-subspace, and the restriction of `G.adj` to that subspace has the same
-spectrum as `P.quotient`.  Strong cospectrality of `|C_i⟩, |C_j⟩` in the host
-is therefore equivalent to strong cospectrality of `e_i, e_j` in `P.quotient`.
--/
-
-/-! ### Keystone spectral-projector transport machinery.
-
-The following block builds the eigenbasis-transport keystone
-`stronglyCospectral_iff` from scratch: host spectral projector `hostProj`,
-quotient projector `quotProj`, the polynomial functional-calculus transport
-`Bᴴ · hostProj · B = quotProj` (via Lagrange interpolation + Mathlib's matrix
-Hermitian `cfc`), and the cross/diagonal bridges to the spelled-out
-strong-cospectrality predicates.  Cells must be nonempty (`hne`) for the
-cell-embedding `B` to be an isometry; this is the same hypothesis the rest of
-the PST cluster carries.
+The transport `Bᴴ · hostProj · B = quotProj` is proved by Lagrange
+interpolation and Mathlib's Hermitian functional calculus.  Cells must be
+nonempty (`hne`) for `B` to be an isometry.
 -/
 
 /-- Host spectral projector onto the `lam`-eigenspace of `G.herm`. -/
@@ -734,9 +704,12 @@ theorem hostDiag_eq_quotDiag (P : EquitablePartition G I)
   rw [hostDiag, quotDiag]
   exact Complex.ofReal_inj.mp (h1.trans h2.symm)
 
-/-- **THE KEYSTONE.**  Host cell-uniform strong cospectrality iff quotient strong
-cospectrality, both in spelled-out spectral-projector cross-entry form. -/
-theorem stronglyCospectral_iff (P : EquitablePartition G I)
+/-- **Cell-uniform parallelism descends to the quotient.**  The cell-uniform
+vectors `|C_i⟩, |C_j⟩` have parallel projections onto every eigenspace of
+`G.adj` iff the vertices `i, j` are parallel in the symmetric quotient
+`P.symmQuotient`.  Both sides are stated through the spectral-projector cross
+entries, with `hostDiag`/`quotDiag` the diagonal entries. -/
+theorem parallel_iff (P : EquitablePartition G I)
     (hne : ∀ k, P.cellCard k ≠ 0) (i j : I) :
     (∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
       ∃ ε : ℂ, ‖ε‖ = 1 ∧
@@ -799,97 +772,62 @@ theorem stronglyCospectral_iff (P : EquitablePartition G I)
         exact_mod_cast this
       rw [hdi, zero_mul, Real.sqrt_zero, Complex.ofReal_zero, mul_zero]
 
-/-- The sibling cospectrality predicate, instantiated on cell-uniform pairs.
-We state the equivalence between *vertex* strong cospectrality of `e_i, e_j`
-on the quotient and *vector* strong cospectrality of `|C_i⟩, |C_j⟩` on the
-host. -/
-theorem stronglyCospectral_cellUniform_iff_quotient
-    (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0) (i j : I) :
-    -- Host-side: `|C_i⟩` and `|C_j⟩` are strongly cospectral as *vectors*.
-    -- For every eigenvalue `λ` of `G.adj`, the spectral projector of `G.adj`
-    -- onto the `λ`-eigenspace sends `cellUniformVec i` and `cellUniformVec j`
-    -- to parallel vectors: the cross entry is a unit-modulus phase times the
-    -- geometric mean of the two diagonal entries.  We spell the projector
-    -- entries out inline (in the host eigenbasis) to stay decoupled from the
-    -- sibling `Cospectrality.lean` vector predicate.
+/-- **Cell-uniform cospectrality descends to the quotient.**  The cell-uniform
+vectors `|C_i⟩, |C_j⟩` have equal spectral weights `⟨C_i| E_λ |C_i⟩ =
+⟨C_j| E_λ |C_j⟩` at every eigenvalue of `G.adj` iff the vertices `i, j` of the
+symmetric quotient have equal spectral weights at every eigenvalue of
+`P.symmQuotient`. -/
+theorem cospectral_iff (P : EquitablePartition G I)
+    (hne : ∀ k, P.cellCard k ≠ 0) (i j : I) :
     (∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
-      ∃ ε : ℂ, ‖ε‖ = 1 ∧
-        (∑ k : V, if G.herm.eigenvalues k = lam
-            then (∑ x, star (G.herm.eigenvectorBasis k x) * P.cellUniformVec i x)
-              * star (∑ x, star (G.herm.eigenvectorBasis k x) * P.cellUniformVec j x)
-            else 0)
-          = ε * Complex.ofReal (Real.sqrt
-              ((∑ k : V, if G.herm.eigenvalues k = lam
-                  then Complex.normSq (∑ x, star (G.herm.eigenvectorBasis k x)
-                        * P.cellUniformVec i x)
-                  else 0)
-               * (∑ k : V, if G.herm.eigenvalues k = lam
-                  then Complex.normSq (∑ x, star (G.herm.eigenvectorBasis k x)
-                        * P.cellUniformVec j x)
-                  else 0))))
+        hostDiag P lam i = hostDiag P lam j)
       ↔
-    -- Quotient-side: `e_i` and `e_j` are strongly cospectral as vertices of
-    -- the (Hermitian) symmetric quotient `P.symmQuotient`, in its own
-    -- eigenbasis.
     (∀ lam : ℝ, lam ∈ Set.range P.symmQuotient_isHermitian.eigenvalues →
-      ∃ ε : ℂ, ‖ε‖ = 1 ∧
-        (∑ k : I, if P.symmQuotient_isHermitian.eigenvalues k = lam
-            then P.symmQuotient_isHermitian.eigenvectorBasis k i
-              * star (P.symmQuotient_isHermitian.eigenvectorBasis k j)
-            else 0)
-          = ε * Complex.ofReal (Real.sqrt
-              ((∑ k : I, if P.symmQuotient_isHermitian.eigenvalues k = lam
-                  then Complex.normSq (P.symmQuotient_isHermitian.eigenvectorBasis k i)
-                  else 0)
-               * (∑ k : I, if P.symmQuotient_isHermitian.eigenvalues k = lam
-                  then Complex.normSq (P.symmQuotient_isHermitian.eigenvectorBasis k j)
-                  else 0)))) := by
-  -- The spelled-out diagonal sums are definitionally `hostDiag`/`quotDiag`;
-  -- the keystone `stronglyCospectral_iff` discharges the iff via the
-  -- polynomial-functional-calculus eigenbasis transport `Bᴴ · hostProj · B = quotProj`.
-  exact P.stronglyCospectral_iff hne i j
+        quotDiag P lam i = quotDiag P lam j) := by
+  constructor
+  · intro hH lam hlam
+    have hlamH : lam ∈ Set.range G.herm.eigenvalues := by
+      obtain ⟨k, rfl⟩ := hlam; exact P.quot_eigenvalue_mem_host hne k
+    rw [← P.hostDiag_eq_quotDiag hne lam i, ← P.hostDiag_eq_quotDiag hne lam j]
+    exact hH lam hlamH
+  · intro hQ lam _
+    rw [P.hostDiag_eq_quotDiag hne lam i, P.hostDiag_eq_quotDiag hne lam j]
+    by_cases hmem : lam ∈ Set.range P.symmQuotient_isHermitian.eigenvalues
+    · exact hQ lam hmem
+    · have hd : ∀ k : I, quotDiag P lam k = 0 := by
+        intro k
+        have := P.quot_diag_eq_quotProj lam k
+        rw [P.quotProj_eq_zero_of_not_mem lam hmem] at this
+        exact_mod_cast this
+      rw [hd i, hd j]
 
-/-- **Automatic strong cospectrality (corollary).**  For an equitable
-partition `P`, the cell-uniform vectors `|C_i⟩` and `|C_j⟩` are strongly
-cospectral in `G` whenever `e_i` and `e_j` are strongly cospectral in the
-symmetric quotient `P.symmQuotient`.
-
-Stated with the quotient-side and host-side strong-cospectrality
-predicates (the same spelled-out spectral-projector cross-entry conditions used
-in `stronglyCospectral_cellUniform_iff_quotient`), and discharged via that
-iff. -/
-theorem cellUniform_stronglyCospectral_of_quotient
-    (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0) (i j : I)
-    (hquot :
-      ∀ lam : ℝ, lam ∈ Set.range P.symmQuotient_isHermitian.eigenvalues →
+/-- **Strong cospectrality of cell-uniform states is strong cospectrality in
+the quotient.**  The cell-uniform vectors `|C_i⟩, |C_j⟩` are cospectral and
+parallel with respect to the spectral projectors of `G.adj` iff the vertices
+`i, j` are cospectral and parallel with respect to those of the symmetric
+quotient `P.symmQuotient`. -/
+theorem stronglyCospectral_iff (P : EquitablePartition G I)
+    (hne : ∀ k, P.cellCard k ≠ 0) (i j : I) :
+    ((∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
+        hostDiag P lam i = hostDiag P lam j) ∧
+      (∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
+        ∃ ε : ℂ, ‖ε‖ = 1 ∧
+          (∑ k : V, if G.herm.eigenvalues k = lam
+              then (∑ x, star (G.herm.eigenvectorBasis k x) * P.cellUniformVec i x)
+                * star (∑ x, star (G.herm.eigenvectorBasis k x) * P.cellUniformVec j x)
+              else 0)
+            = ε * Complex.ofReal (Real.sqrt (hostDiag P lam i * hostDiag P lam j))))
+      ↔
+    ((∀ lam : ℝ, lam ∈ Set.range P.symmQuotient_isHermitian.eigenvalues →
+        quotDiag P lam i = quotDiag P lam j) ∧
+      (∀ lam : ℝ, lam ∈ Set.range P.symmQuotient_isHermitian.eigenvalues →
         ∃ ε : ℂ, ‖ε‖ = 1 ∧
           (∑ k : I, if P.symmQuotient_isHermitian.eigenvalues k = lam
               then P.symmQuotient_isHermitian.eigenvectorBasis k i
                 * star (P.symmQuotient_isHermitian.eigenvectorBasis k j)
               else 0)
-            = ε * Complex.ofReal (Real.sqrt
-                ((∑ k : I, if P.symmQuotient_isHermitian.eigenvalues k = lam
-                    then Complex.normSq (P.symmQuotient_isHermitian.eigenvectorBasis k i)
-                    else 0)
-                 * (∑ k : I, if P.symmQuotient_isHermitian.eigenvalues k = lam
-                    then Complex.normSq (P.symmQuotient_isHermitian.eigenvectorBasis k j)
-                    else 0)))) :
-    ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
-      ∃ ε : ℂ, ‖ε‖ = 1 ∧
-        (∑ k : V, if G.herm.eigenvalues k = lam
-            then (∑ x, star (G.herm.eigenvectorBasis k x) * P.cellUniformVec i x)
-              * star (∑ x, star (G.herm.eigenvectorBasis k x) * P.cellUniformVec j x)
-            else 0)
-          = ε * Complex.ofReal (Real.sqrt
-              ((∑ k : V, if G.herm.eigenvalues k = lam
-                  then Complex.normSq (∑ x, star (G.herm.eigenvectorBasis k x)
-                        * P.cellUniformVec i x)
-                  else 0)
-               * (∑ k : V, if G.herm.eigenvalues k = lam
-                  then Complex.normSq (∑ x, star (G.herm.eigenvectorBasis k x)
-                        * P.cellUniformVec j x)
-                  else 0))) :=
-  (P.stronglyCospectral_cellUniform_iff_quotient hne i j).mpr hquot
+            = ε * Complex.ofReal (Real.sqrt (quotDiag P lam i * quotDiag P lam j)))) :=
+  and_congr (P.cospectral_iff hne i j) (P.parallel_iff hne i j)
 
 /-! ## 5b. An explicit phantom-symmetric quotient-PST witness.
 
@@ -1156,37 +1094,15 @@ theorem no_automorphism_swaps :
 
 end BachmanTamonWitness
 
-/-! ## 6. Phantom-symmetry corollary.
+/-! ## 6. Phantom symmetry. -/
 
-Bachman–Tamon's main qualitative observation (arXiv:1108.0339, §4) is that
-quotient PST can admit pairs `(i, j)` with no automorphism of `G` swapping
-two representatives of the cells.  This is impossible for the classical
-"automorphism-based" PST constructions (which always exhibit `u ↦ v` as the
-action of an involutive automorphism).  We package this as a corollary,
-deliberately phrased so that *no* automorphism hypothesis is required.
-
-It is proven by the explicit `BachmanTamonWitness` above. -/
-
-/-- **Phantom-symmetry corollary.**  There exist a weighted graph
-`G`, an equitable partition `P : EquitablePartition G I`, indices `i, j : I`
-and a time `τ : ℝ` such that:
-
-* `IsCellUniformPST G P i j τ` holds (host PST between cell-uniform states),
-* no automorphism of `G` maps any representative of cell `i` to any
-  representative of cell `j` (cells are "phantom" — they exist as PST
-  endpoints without symmetry).
-
-Bachman–Tamon exhibit an explicit example with a 6-vertex graph and a 2-cell
-partition (their Fig. 1).  We instead discharge the existential with the smaller
-explicit witness built in `BachmanTamonWitness` above: the path `P_3` with the
-endpoint/centre partition `{0,2} | {1}`, whose symmetric quotient is `√2 · X`
-and which therefore has cell-uniform PST at `τ = π/(2√2)` while no
-adjacency-automorphism maps an endpoint to the centre (the degrees differ).
-
-The cells `0 ≠ 1` are nonempty, and the no-automorphism clause is proven
-via a weighted-degree argument (the identity permutation satisfies it
-because it fixes the endpoint cell — it does *not* trivially refute the
-claim). -/
+/-- **Cell-uniform PST without a host automorphism** (Bachman–Tamon,
+arXiv:1108.0339, §4).  There are a weighted graph `G`, an equitable partition
+`P`, cells `i, j` and a time `τ` with cell-uniform PST from `i` to `j`, such
+that no automorphism of `G` maps any vertex of cell `i` into cell `j`.  The
+witness is the path `P_3` with the endpoint/centre partition `{0,2} | {1}`:
+its symmetric quotient is `√2 · X`, giving cell-uniform PST at `τ = π/(2√2)`,
+while endpoints and centre have different degrees. -/
 theorem phantom_symmetry_PST_exists :
     ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
       (G : WeightedGraph V)
@@ -1203,109 +1119,6 @@ theorem phantom_symmetry_PST_exists :
     BachmanTamonWitness.tau,
     BachmanTamonWitness.isCellUniformPST_witness,
     BachmanTamonWitness.no_automorphism_swaps⟩
-
-/-! ## 7. Chiral / signed extension.
-
-Combining the Bachman–Tamon iff with `WeightedGraph.signedBy_preserves_equitable`
-from `Graphplay/Chiral.lean`, the iff carries over to chirally-signed bundles
-whose signing is *cross-constant* on the cells.  Concretely, if `s` is a
-chiral signing of `G` cross-constant on the cells of `P`, then `P` is again
-equitable for the signed graph `G.signedBy s`, and the quotient PST iff
-applies verbatim to `(G.signedBy s, P)` with the *signed quotient matrix*
-on the right-hand side.
-
-Note: the signed quotient differs from `P.quotient` by the cell-pair phase
-factor `τ(i, j) := s.σ x y` for any `x ∈ C_i`, `y ∈ C_j` (well-defined by
-cross-constance).  This is the algebraic content of the Levine et al.
-(arXiv:2605.04414) chiral PST/mixing optimization theorem (Lemma 3 there).
--/
-
-/-- **Chirally-signed iff.**  Let `P` be an equitable partition of `G`, and
-let `s` be a chiral signing of `G` that is cross-constant on `P.cells`
-(i.e. `s.σ x y` depends only on `(P.cells x, P.cells y)`).  Then the
-Bachman–Tamon iff holds for the signed graph `G.signedBy s` with the same
-partition `P` (now viewed as equitable for the signed graph via
-`signedBy_preserves_equitable`):
-
-  `IsCellUniformPST (G.signedBy s) (G.signedBy_preserves_equitable P s h) i j τ
-   ↔ PST on the *signed quotient* between `i` and `j` at time `τ`.`
-
-Where the signed quotient is `P.quotient` multiplied entrywise by the cell-pair
-phase function `τ_pair : I → I → ℂ` extracted from `s` via cross-constance.
--/
-theorem cellUniformPST_iff_quotientPST_signed
-    (P : EquitablePartition G I) (s : ChiralSigning V)
-    (h : s.CrossConstant P.cells)
-    (hne : ∀ k, (G.signedBy_preserves_equitable P s h).cellCard k ≠ 0)
-    (i j : I) (τ : ℝ) :
-    let P' := G.signedBy_preserves_equitable P s h
-    IsCellUniformPST (G.signedBy s) P' i j τ ↔
-      -- PST on the *signed quotient*: the Born-rule modulus condition on the
-      -- symmetric quotient of the signed equitable partition.
-      ‖(NormedSpace.exp (-(Complex.I * (τ : ℂ)) • P'.symmQuotient)) j i‖ = 1 := by
-  intro P'
-  exact P'.cellUniformPST_iff_quotientPST hne i j τ
-
-/-- **Chiral phantom symmetry (corollary).**  Combining
-`phantom_symmetry_PST_exists` with `cellUniformPST_iff_quotientPST_signed`:
-there exist cell-uniform PST pairs on a chirally-signed bundle with no host
-automorphism of the *signed* graph swapping the cells.  This is the chiral
-analogue of Bachman–Tamon's main qualitative observation and the conceptual
-input to the optimal mixing time `π / (3√3)` of `unitaryHammingChiralK4`
-(Levine et al., 2605.04414, Theorem 2). -/
-theorem phantom_symmetry_chiral_PST_exists :
-    ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
-      (G : WeightedGraph V)
-      (I : Type) (_ : Fintype I) (_ : DecidableEq I)
-      (P : EquitablePartition G I)
-      (s : ChiralSigning V) (h : s.CrossConstant P.cells)
-      (i j : I) (τ : ℝ),
-      IsCellUniformPST (G.signedBy s)
-        (G.signedBy_preserves_equitable P s h) i j τ ∧
-        -- no automorphism of the *signed* graph swaps cells `i`, `j`:
-        (∀ (φ : V ≃ V),
-          (∀ x y, (G.signedBy s).adj (φ x) (φ y) = (G.signedBy s).adj x y) →
-          ∀ x, P.cells x = i → P.cells (φ x) ≠ j) := by
-  -- Take the unsigned `phantom_symmetry_PST_exists`
-  -- witness and apply the *trivial* signing (`G.signedBy 1 = G`, which is
-  -- cross-constant via `τ ≡ 1`).  Cell map, cardinalities, adjacency and
-  -- evolution are all unchanged, so both conjuncts transfer verbatim.
-  obtain ⟨V, instF, instD, G, I, instFI, instDI, P, i, j, τ, hpst, hno⟩ :=
-    phantom_symmetry_PST_exists
-  refine ⟨V, instF, instD, G, I, instFI, instDI, P, ChiralSigning.trivial V,
-    ⟨fun _ _ => 1, fun _ _ => rfl⟩, i, j, τ, ?_, ?_⟩
-  · -- `G.signedBy 1 = G`, and the preserved partition has the same cells/cards.
-    -- `IsCellUniformPST` depends only on `adj` (via `evolve`) and `cellCard`,
-    -- both invariant; the signed graph reduces to `G`.
-    have hcard : ∀ k, (G.signedBy_preserves_equitable P (ChiralSigning.trivial V)
-        ⟨fun _ _ => 1, fun _ _ => rfl⟩).cellCard k = P.cellCard k := fun k => rfl
-    have hev : (G.signedBy (ChiralSigning.trivial V)).evolve τ = G.evolve τ :=
-      congrArg (fun (H : WeightedGraph V) => H.evolve τ) (WeightedGraph.signedBy_trivial G)
-    unfold IsCellUniformPST
-    simp only [hcard, hev]
-    exact hpst
-  · intro φ hφ x hx
-    -- The signed-graph adjacency equals `G.adj` (trivial signing), so the
-    -- automorphism hypothesis is exactly the unsigned one.
-    apply hno φ ?_ x hx
-    intro a b
-    have := hφ a b
-    simpa only [WeightedGraph.signedBy_trivial] using this
-
-/-! ## 8. Index lemma for downstream files. -/
-
-/-- **Index lemma.**  Packaging the iff together with the no-leakage
-condition: when `P` is equitable, `IsCellUniformPST` and quotient PST coincide
-*and* the host evolution stays inside the cell-uniform subspace.
-This is the form most useful for downstream consumers (chiral bundle PST,
-hypergraph PST, graphon PST, etc.). -/
-theorem cellUniformPST_iff_quotientPST_with_noLeakage
-    (P : EquitablePartition G I) (hne : ∀ k, P.cellCard k ≠ 0) (i j : I) (τ : ℝ) :
-    (NoCellUniformLeakage G P) ∧
-      (IsCellUniformPST G P i j τ ↔
-        ‖(NormedSpace.exp (-(Complex.I * (τ : ℂ)) • P.symmQuotient)) j i‖ = 1) :=
-  ⟨P.noLeakage_of_equitable,
-   P.cellUniformPST_iff_quotientPST hne i j τ⟩
 
 end EquitablePartition
 end Graphplay

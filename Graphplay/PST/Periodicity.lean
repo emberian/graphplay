@@ -16,9 +16,7 @@ So *every* PST vertex is necessarily periodic.  The converse fails in general,
 but periodicity drives the entire classification programme: Godsil's theorem
 that PST at `u` forces the *eigenvalue support* of `u` to consist of integers
 (after rescaling), the consequent restriction to graphs with integer / quadratic
-spectra, and the "universal PST" and switching-automorphism scaffolding of
-Kay (arXiv:1310.3885) and the Cameron–Fallat–et-al. universal-state-transfer
-work (arXiv:1701.04145).
+spectra.
 
 This module provides:
 
@@ -32,17 +30,13 @@ This module provides:
     of Godsil's necessary condition; proved from `evolve_add`, unitarity, and the
     complex-symmetry `Uᵀ = U` of the real-symmetric evolution),
   - **`isPeriodic_of_isPST`**: the existential corollary (real-symmetric),
-* and the classification statements:
-  - `isPeriodic_iff_eigenvalue_support_ratios_rational` (Godsil's integrality /
-    rationality criterion),
-  - `UniversalPST` / `isUniversalPST` and the switching-automorphism
-    characterization (Kay 1310.3885; Cameron et al. 1701.04145).
+* and the classification statement
+  `isPeriodic_iff_eigenvalue_support_ratios_rational` (Godsil's integrality /
+  rationality criterion).
 
 References:
 * C. Godsil, *Periodic graphs* (arXiv:1009.5375) and *State transfer on graphs*
   (Discrete Math. 312 (2012) 129–147).
-* A. Kay, *The perfect state transfer graph limbo* (arXiv:1310.3885).
-* S. Cameron et al., *Universal state transfer on graphs* (arXiv:1701.04145).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -670,10 +664,8 @@ gives rational ratios of supported eigenvalue differences; cospectrality
 (`PST.isPST_imp_cospectral`) makes the supports of `u` and `v` coincide; and the
 finite rational-ratio data assembles into the arithmetic-progression form of
 `IsGodsilRatio` by clearing a single common denominator
-(`arithProg_of_ratios_rational`).  The *backward* half is
-false in this `IsStronglyCospectral`-only generality (it needs the
-sign/parity-matching condition, absent from the predicate — see the note on
-that theorem).  -/
+(`arithProg_of_ratios_rational`).  The converse `IsGodsilRatio ⇒ ∃ τ, IsPST` is false: PST also needs the
+sign/parity-matching condition of `PST.IsGodsilPSTReady`.  -/
 
 /-- If `q.den ∣ n` (as integers) then `q · n` is an integer. -/
 private theorem rat_mul_int_isInt_godsil (q : ℚ) (n : ℤ) (h : ((q.den : ℤ)) ∣ n) :
@@ -903,101 +895,5 @@ theorem isPST_exists_iff_isGodsilPSTReady_of_isSymm_of_fullSupport
     obtain ⟨a, b, kof, ha, halign, hsign⟩ := h
     refine ⟨Real.pi / a, by positivity, ?_⟩
     exact PST.isPST_of_aligned_paritySigned G u v a b ha kof halign hsign
-
-/-! ## Universal PST and switching automorphisms -/
-
-/-- **Universal state transfer.**  A graph `G` is a *universal PST graph* (from
-`u`) if for *every* other vertex `v` there exists a time `τ_v` with PST from `u`
-to `v`.  Equivalently the single excitation initially at `u` can be routed with
-certainty to any chosen vertex.
-
-Reference: Cameron, Fallat, Godsil, Holmes, et al., *Universal state transfer
-on graphs* (arXiv:1701.04145). -/
-def UniversalPST (G : WeightedGraph V) (u : V) : Prop :=
-  ∀ v : V, v ≠ u → ∃ τ : ℝ, IsPST G u v τ
-
-/-- **Universal PST forces periodicity.**  If `G` is a universal-PST host from
-`u`, then (taking any single target with positive transfer time) `u` is
-periodic.  This is the immediate corollary of `isPeriodic_of_isPST`, valid
-whenever there is a second vertex reachable at positive time. -/
-theorem isPeriodic_of_universalPST (G : WeightedGraph V) (hsymm : G.adj.IsSymm)
-    {u : V} (_h : UniversalPST G u)
-    (hex : ∃ v τ, v ≠ u ∧ 0 < τ ∧ IsPST G u v τ) : IsPeriodic G u := by
-  obtain ⟨v, τ, _, hτ, hpst⟩ := hex
-  exact isPeriodic_of_isPST G hsymm hτ hpst
-
-/-- A **switching (vertex-permutation) automorphism** of `G` at the pair
-`(u, v)`: a permutation `σ` of the vertices that swaps `u ↔ v` and fixes the
-adjacency matrix (graph automorphism).  This is the *combinatorial* upgrade of
-Kay's switching map — an `Equiv.Perm V` adjacency automorphism.
-
-**Caveat (why no unconditional existence theorem from PST in this file).**  Kay's
-switching map `T = E₊ − E₋` (the spectral idempotents split by the parity of
-`e^{−iτ θ_r}`) is an *orthogonal involution commuting with `A`* and sending the
-`u`-state to the `v`-state, but it is a 0/1 *permutation* matrix only
-under the integer/simple-spectrum hypotheses of Kay 1310.3885.  In the
-complex-Hermitian generality of `WeightedGraph` a PST host need not be
-vertex-transitive, so no `SwitchingAutomorphism` (vertex permutation)
-need exist.  The provable operator-level content is captured by
-`SwitchingUnitary` and `switchingUnitary_of_isPST` below. -/
-structure SwitchingAutomorphism (G : WeightedGraph V) (u v : V) where
-  /-- The underlying vertex permutation. -/
-  perm : Equiv.Perm V
-  /-- It swaps the two PST endpoints. -/
-  swaps : perm u = v ∧ perm v = u
-  /-- It preserves the (Hermitian) adjacency matrix entrywise. -/
-  preserves_adj : ∀ x y, G.adj (perm x) (perm y) = G.adj x y
-
-/-- A **switching unitary** of `G` at the pair `(u, v)` and time `τ`: the
-operator-level content of Kay's switching map that PST supplies.  It is
-a *unitary* `W` on the vertex Hilbert space that carries the `u`-basis state to a
-unit-modulus phase multiple of the `v`-basis state — i.e. it swaps the two
-endpoints *as states* (up to a global phase), the modulus-1 amplitude witnessing
-perfect transfer.
-
-This is exactly what `T = E₊ − E₋` does at the spectral level, *minus* the
-unprovable (in this generality) upgrade to a 0/1 permutation matrix.  The witness
-in `switchingUnitary_of_isPST` is the evolution `U(τ)` itself. -/
-structure SwitchingUnitary (G : WeightedGraph V) (u v : V) (τ : ℝ) where
-  /-- The underlying unitary on the vertex space. -/
-  mat : Matrix V V ℂ
-  /-- It is unitary: `Wᴴ W = 1`. -/
-  unitary : mat.conjTranspose * mat = 1
-  /-- The transfer phase (the `(u,v)` amplitude). -/
-  phase : ℂ
-  /-- The phase has unit modulus (perfect transfer). -/
-  phase_unit : ‖phase‖ = 1
-  /-- `W` sends the `u`-basis state to `phase · e_v`: the `u`-row of `W` is
-  concentrated at `v` with amplitude `phase`. -/
-  swaps_state : ∀ w : V, mat u w = if w = v then phase else 0
-
-/-- **Kay's switching map, operator level.**  If `G` has PST between `u`
-and `v` at time `τ`, then the evolution unitary `U(τ)` is a *switching unitary*:
-a unitary on the vertex space carrying the `u`-state to a unit-modulus phase
-multiple of the `v`-state.  This is the hypothesis-free content of Kay's
-switching map `T = E₊ − E₋` at the operator level.
-
-Unitarity is `evolve_unitary`, and the state-swap is
-`evolve_row_concentrated` (the `u`-row concentrates at `v`, modulus 1) packaged
-as the explicit `u`-row of `U(τ)`.
-
-**Not strengthened to `SwitchingAutomorphism`** (an `Equiv.Perm V`
-adjacency automorphism): that holds only under the integer/simple-spectrum
-hypotheses of Kay 1310.3885 (which pin `T` to a 0/1 permutation), absent here —
-PST hosts need not be vertex-transitive.  See the caveat on `SwitchingAutomorphism`.
-
-Reference: Kay, *The perfect state transfer graph limbo* (arXiv:1310.3885);
-Godsil's automorphism characterization of PST. -/
-theorem switchingUnitary_of_isPST (G : WeightedGraph V) {u v : V} {τ : ℝ}
-    (h : IsPST G u v τ) : Nonempty (SwitchingUnitary G u v τ) :=
-  ⟨{ mat := G.evolve τ
-     unitary := G.evolve_unitary τ
-     phase := G.evolve τ u v
-     phase_unit := h
-     swaps_state := fun w => by
-       by_cases hw : w = v
-       · subst hw; simp
-       · rw [ite_eq_right hw]
-         exact evolve_row_concentrated G τ h hw }⟩
 
 end Graphplay

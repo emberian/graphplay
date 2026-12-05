@@ -29,9 +29,7 @@ This file:
    sign-pinning bridge `isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport`),
 4. records concrete corollaries (paths, hypercubes, abelian Cayley
    graphs),
-5. extends to equitable-partition quotients,
-6. extends to the chiral/Hermitian-complex case,
-7. records the graphon open problem.
+5. extends to equitable-partition quotients.
 
 Cross references:
 * Godsil, "When can perfect state transfer occur?", Electron. J. Combin.
@@ -332,19 +330,17 @@ together the cospectrality structure of any time evolution that exits
 to a unit-modulus matrix element, and the "⇐" direction is a
 Dirichlet/Kronecker simultaneous-approximation construction. -/
 
-/-! ### Strong cospectrality
-
-The sibling module `Graphplay.PST.Cospectrality` develops strong
-cospectrality with its own projector API; this file gives a self-contained
-coordinate-level definition of `IsStronglyCospectral` — the Godsil–Royle
-predicate.
+/-! ### Parallel vertices
 
 The spectral projector onto the `λ`-eigenspace, in coordinates given by the
 unitary eigenvector matrix `eigU`, has `(u, v)` entry
 `(E_λ)_{u,v} = ∑_{i : eigenvalues i = λ} (eigU u i) · conj (eigU v i)`.
-Strong cospectrality of `u, v` asserts that for every eigenvalue `λ` the
-columns `E_λ e_u` and `E_λ e_v` are parallel, equivalently the cross entry is
-a unit-modulus phase times the geometric mean of the two diagonal entries. -/
+`u, v` are parallel when for every eigenvalue `λ` the columns `E_λ e_u` and
+`E_λ e_v` are parallel, equivalently the cross entry is a unit-modulus phase
+times the geometric mean of the two diagonal entries.  Together with
+cospectrality `(E_λ)_{u,u} = (E_λ)_{v,v}` this is strong cospectrality
+(`Graphplay.IsStronglyCospectral` in `Graphplay.PST.Cospectrality`, stated
+with the bridged projector entries of that module). -/
 
 /-- The `(u, v)` entry of the spectral projector onto the `λ`-eigenspace,
 expressed through the unitary eigenvector matrix `eigU`. -/
@@ -426,32 +422,25 @@ theorem eigenProjDiagLocal_of_injective (G : WeightedGraph V)
   · intro j _ hj; rw [ite_eq_right (fun h => hj (hinj h))]
   · intro h; exact absurd (Finset.mem_univ i) h
 
-/-- **Strong cospectrality** (Godsil–Royle; the spectral-parallelism
-characterization).  `u` and `v` are strongly cospectral in `G` if, for every
-real eigenvalue `λ`, the projections `E_λ e_u`, `E_λ e_v` are parallel: the
+/-- `u` and `v` are **parallel** in `G` (Godsil–Smith): for every real
+eigenvalue `λ`, the projections `E_λ e_u`, `E_λ e_v` are parallel, i.e. the
 cross entry equals a unit-modulus phase times the geometric mean of the
 diagonal entries. -/
-def IsStronglyCospectral (G : WeightedGraph V) (u v : V) : Prop :=
+def IsParallel (G : WeightedGraph V) (u v : V) : Prop :=
   ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
     ∃ ε : ℂ, ‖ε‖ = 1 ∧
       eigenProjEntryLocal G lam u v
         = ε * Complex.ofReal
             (Real.sqrt (eigenProjDiagLocal G lam u * eigenProjDiagLocal G lam v))
 
-/-- **Simple spectrum ⟹ every pair is strongly cospectral.**  If the
-eigenvalues of `G.adj` are all distinct (each eigenspace is one-dimensional),
-then *any* two vertices `u, v` are strongly cospectral: each `λ`-eigenspace is a
-single ray, so the projected vectors `E_λ e_u, E_λ e_v` are automatically
-parallel.  Entrywise, the cross entry `(E_λ)_{u,v} = (eigU)_{u,i} conj (eigU)_{v,i}`
-has modulus exactly `‖(eigU)_{u,i}‖·‖(eigU)_{v,i}‖ = √((E_λ)_{u,u}(E_λ)_{v,v})`,
-saturating the geometric-mean bound.
-
-This is the structural reason endpoints of the path `P_n` are strongly
-cospectral (its spectrum `2cos(kπ/(n+1))`, `k=1..n`, is simple): see
-Coutinho–Godsil (2021), Cor. 8.2. -/
-theorem isStronglyCospectral_of_injective_eigenvalues
+/-- **Simple spectrum ⟹ every pair is parallel.**  If the eigenvalues of
+`G.adj` are all distinct, each `λ`-eigenspace is a single ray, so the projected
+vectors `E_λ e_u, E_λ e_v` are parallel: the cross entry
+`(E_λ)_{u,v} = (eigU)_{u,i} conj (eigU)_{v,i}` has modulus
+`‖(eigU)_{u,i}‖·‖(eigU)_{v,i}‖ = √((E_λ)_{u,u}(E_λ)_{v,v})`. -/
+theorem isParallel_of_injective_eigenvalues
     (G : WeightedGraph V) (hinj : Function.Injective G.herm.eigenvalues) (u v : V) :
-    IsStronglyCospectral G u v := by
+    IsParallel G u v := by
   rintro lam ⟨i, hi⟩
   subst hi
   rw [eigenProjEntryLocal_of_injective G hinj i,
@@ -1015,22 +1004,17 @@ theorem isPST_imp_cospectral (G : WeightedGraph V) (τ : ℝ) (u v : V)
     rw [← lhs, ← rhs]; ring
   exact_mod_cast key
 
-/-- **PST implies strong cospectrality** (Godsil's *necessary* condition;
-the forward / "easy" half of his existence theorem).  If perfect state
-transfer occurs from `u` to `v` at time `τ` (i.e. `‖U(τ) u v‖ = 1`), then
-`u` and `v` are strongly cospectral.
-
-The proof goes through the spectral-projector algebra above: PST forces `U(τ) e_u = γ e_v` with `‖γ‖ = 1`, applying each
-projector `E_μ` yields `(E_μ)_{u,v} = (e^{iτμ} γ) (E_μ)_{u,u}` together with
-`(E_μ)_{u,u} = (E_μ)_{v,v}` (cospectrality), so the cross entry is a
-unit-modulus phase times the geometric mean of the diagonal entries.
-
-Reference: Godsil, *When can perfect state transfer occur?*, Electron. J.
-Combin. 19 (2012) #P29, Theorem 2.1 (necessity); Coutinho–Godsil (2021),
-Ch. 8. -/
-theorem isPST_imp_isStronglyCospectral (G : WeightedGraph V) (τ : ℝ) (u v : V)
+/-- **PST implies parallelism.**  If `‖U(τ) u v‖ = 1`, then `U(τ) e_u = γ e_v`
+with `‖γ‖ = 1`; applying each projector `E_μ` gives
+`(E_μ)_{u,v} = (e^{iτμ} γ) (E_μ)_{u,u}`, and with `(E_μ)_{u,u} = (E_μ)_{v,v}`
+(`isPST_imp_cospectral`) the cross entry is a unit-modulus phase times the
+geometric mean of the diagonal entries.  Together the two statements are
+Godsil's necessary condition (*When can perfect state transfer occur?*,
+Electron. J. Combin. 19 (2012) #P29, Thm 2.1): PST forces strong
+cospectrality. -/
+theorem isPST_imp_isParallel (G : WeightedGraph V) (τ : ℝ) (u v : V)
     (hpst : ‖G.evolve τ u v‖ = 1) :
-    IsStronglyCospectral G u v := by
+    IsParallel G u v := by
   intro mu hmu
   set γ := G.evolve τ u v with hγ
   have hγnorm : ‖γ‖ = 1 := hpst
@@ -1195,10 +1179,10 @@ so the global phase `β = e^{-iπb/a}` makes every cross entry time-coherent and
 `isPST_of_phase_coherent` collapses `U(τ)_{u,v}` to the unit-modulus `β`.
 
 The parity-matching `σ_λ = (-1)^{kof λ}` is the sign condition Godsil's
-theorem requires.  It is not implied by unit-modulus strong cospectrality
-`IsStronglyCospectral` (whose phase `ε_λ` is free on the whole unit circle,
-with no relation to the integer parity of `λ`); for that reason the naive
-implication `IsStronglyCospectral ∧ IsGodsilRatio ⇒ ∃τ, PST` is false.
+theorem requires.  It is not implied by strong cospectrality
+(cospectrality with `IsParallel`, whose phase `ε_λ` is free on the whole unit circle,
+with no relation to the integer parity of `λ`); for that reason the
+implication "strongly cospectral ∧ `IsGodsilRatio` ⇒ ∃τ, PST" is false.
 The parity-signed alignment supplies exactly the missing coherence.
 
 Reference: Godsil, *When can perfect state transfer occur?*, Electron. J.
@@ -1233,12 +1217,12 @@ the **parity-signed** cross-projector structure `(E_λ)_{u,v} = (-1)^{kof λ}
 (E_λ)_{u,u}`.  This is the RHS of Godsil's existence theorem: it folds
 the eigenvalue arithmetic and the sign-matching into one predicate.
 
-It is **strictly stronger** than `IsStronglyCospectral G u v ∧ IsGodsilRatio
+It is **strictly stronger** than `IsParallel G u v ∧ IsGodsilRatio
 G u v`: the latter only knows the cross entry is *some* unit-modulus phase times
 the geometric mean (with the phase free on the whole unit circle), whereas PST
 requires that phase to be the *parity sign* `(-1)^{kof λ}` matched to the
 arithmetic.  The gap between the two is why the naive
-`IsStronglyCospectral ∧ IsGodsilRatio ⇒ PST` direction is false (see
+`IsParallel ∧ IsGodsilRatio ⇒ PST` direction is false (see
 `isPST_of_aligned_paritySigned`). -/
 def IsGodsilPSTReady (G : WeightedGraph V) (u v : V) : Prop :=
   ∃ (a b : ℝ) (kof : ℝ → ℤ), 0 < a ∧
@@ -1447,9 +1431,7 @@ arithmetic alignment of the support (`λ = b + a·(kof λ)`, `a > 0`) together w
 the parity-matched cross-projector structure
 `(E_λ)_{u,v} = (-1)^{kof λ} (E_λ)_{u,u}`.
 
-This is the forward half of `isPST_exists_iff_isGodsilPSTReady` (and, via the
-projector bridge, of `Cospectrality`'s
-`IsStronglyCospectral.isPST_iff_godsilPSTReady`).
+This is the forward half of `isPST_exists_iff_isGodsilPSTReady`.
 
 **Why full support is necessary.**  Unconditional
 `IsPST → IsGodsilPSTReady` is false: `IsGodsilPSTReady` demands the alignment
@@ -1602,22 +1584,6 @@ theorem isPST_exists_of_isGodsilPSTReady
     ∃ τ : ℝ, IsPST G u v τ := by
   obtain ⟨a, b, kof, ha, halign, hsign⟩ := h
   exact ⟨Real.pi / a, isPST_of_aligned_paritySigned G u v a b ha kof halign hsign⟩
-
-/-- **Forward necessary condition: PST ⇒ strong cospectrality.**  Any time at
-which PST occurs forces `u, v` strongly cospectral.  This is the
-*unconditional* (no real-symmetry, no number theory) half of Godsil's
-necessity, proven via the spectral-projector algebra above
-(`isPST_imp_isStronglyCospectral`).
-
-The full forward direction also yields the Godsil ratio condition (`IsPST ⇒
-IsGodsilRatio`), but that half requires the periodicity machinery of the
-downstream `Graphplay.PST.Periodicity` module (recorded there as
-`isPST_imp_isGodsilRatio_of_isSymm`); it is not stated here to avoid a circular
-import. -/
-theorem isPST_imp_isStronglyCospectral'
-    {G : WeightedGraph V} {u v : V} {τ : ℝ} (h : IsPST G u v τ) :
-    IsStronglyCospectral G u v :=
-  isPST_imp_isStronglyCospectral G τ u v h
 
 /-! ## 4. Concrete corollaries -/
 
@@ -1900,214 +1866,6 @@ theorem eigenvalueSupport_quotient_subset_spectrum
   exact (spectrum.algebraMap_mem_iff ℂ).mp hspecGℂ
 
 end EquitablePartition
-
-/-! ## 6. Chiral / Hermitian-complex extension
-
-For a chiral (magnetic) signing `s : V → ℂ` with `‖s x‖ = 1`, the
-adjacency matrix is replaced by `A_s := D_s · A · D_s⁻¹` where
-`D_s = diag(s)`.  Because `D_s` is unitary, `A_s` is Hermitian with
-the *same real spectrum* as `A`; in particular the eigenvalue support
-is preserved up to the unitary change of basis by `D_s`.  Godsil's
-ratio condition therefore lifts verbatim to the chiral setting on the
-**real** part of the spectrum, with a possible unit-modulus phase
-correction tracked by the chiral signing.
--/
-
-section Chiral
-
-/-- The chiral analog of `EigenvalueSupport` for a diagonal unit-modulus
-signing `s : V → ℂ` (the magnetic similarity `A_s := D_s · A · D_s⁻¹`,
-`D_s = diag s`).
-
-The body is `EigenvalueSupport G u`; the signing `s` is not consulted.
-Because `D_s` is a *diagonal unitary*, the conjugated adjacency `A_s` has the
-**same real spectrum** as `A`, with eigenprojectors
-`E_λ^{A_s} = D_s E_λ D_s⁻¹`, and
-`E_λ^{A_s} e_u = s(u)⁻¹ · D_s (E_λ e_u)`, which is nonzero **iff** `E_λ e_u`
-is nonzero (`s(u) ≠ 0` and `D_s` invertible).  Hence the chiral real
-eigenvalue support coincides, as a `Set ℝ`, with `EigenvalueSupport G u`:
-the signing affects only the *phases* of the projected vector `E_λ e_u`, not
-which real `λ` survive.  The phase correction is tracked separately, as the
-`α = s(v)·conj(s(u))` clause of `IsChiralGodsilRatio`.
-Reference: Levine et al., 2605.04414, §4. -/
-def chiralEigenvalueSupport
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (_s : V → ℂ) (u : V) : Set ℝ :=
-  EigenvalueSupport G u
-
-/-- **Chiral Godsil ratio condition.**  In the presence of a chiral
-signing `s : V → ℂ` (unit modulus pointwise), the existence of PST is
-governed by the same Godsil arithmetic-alignment condition on the
-*real* eigenvalues of `G.adj`, plus a unit-modulus *phase* correction
-`α : ℂ` (modulus 1) coming from the product `s(v) * conj (s(u))` along
-the transferred amplitude. -/
-def IsChiralGodsilRatio
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (s : V → ℂ) (u v : V) : Prop :=
-  IsGodsilRatio G u v ∧ ∃ α : ℂ, ‖α‖ = 1 ∧ α = s v * star (s u)
-
-/-- With a unit-modulus signing `s`, the phase clause in
-`IsChiralGodsilRatio` is automatically satisfiable, so the chiral
-ratio condition collapses to the ordinary Godsil ratio condition.
-The witness phase is `α = s v * conj (s u)`, whose modulus is
-`‖s v‖ * ‖s u‖ = 1`. -/
-theorem isChiralGodsilRatio_iff_isGodsilRatio
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (s : V → ℂ) (hs : ∀ x, ‖s x‖ = 1) (u v : V) :
-    IsChiralGodsilRatio G s u v ↔ IsGodsilRatio G u v := by
-  unfold IsChiralGodsilRatio
-  constructor
-  · rintro ⟨hr, _⟩; exact hr
-  · intro hr
-    refine ⟨hr, s v * star (s u), ?_, rfl⟩
-    rw [norm_mul, norm_star, hs v, hs u, one_mul]
-
-/-- **Chiral existence theorem (real-symmetric + full-support).**
-For a unit-modulus chiral signing `s` on a real-symmetric host with `u` of full
-eigenvalue support, PST between `u` and `v` occurs at some *positive* time iff the
-pair carries Godsil's PST-ready spectral data `IsGodsilPSTReady` *and* the
-(always-satisfiable) unit-modulus chiral phase clause
-`∃ α, ‖α‖ = 1 ∧ α = s v · conj (s u)` holds.  Because `D_s = diag s` is a
-*diagonal unitary*, the conjugated adjacency `A_s` has the same real spectrum and
-eigenprojector supports as `A` (the signing affects only phases, not which real
-eigenvalues survive), so the chiral existence question reduces to the ordinary one
-— exactly `isPST_exists_iff_isGodsilPSTReady`.
-
-The hypotheses `hsymm` and `hfull` are necessary for the forward direction
-(PST constrains only the supported spectrum, `IsGodsilPSTReady` constrains all
-of it — the `K₂ ⊔ H` obstruction).  The chiral phase clause is always
-satisfiable for a unit-modulus signing, so it carries no extra constraint — it
-records the transfer phase `s v · conj (s u)`.
-
-Citation: Godsil 2012 + Lippner–Tamon's "Magnetic perfect state transfer" line of
-work, e.g. Bachman–Fratila–Tamon–Tomon (2024+) on chiral PST in cycles and Cayley
-graphs. -/
-theorem isPST_exists_chiral_iff
-    {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (hsymm : G.adj.IsSymm) (s : V → ℂ) (hs : ∀ x, ‖s x‖ = 1)
-    {u v : V}
-    (hfull : ∀ lam ∈ Finset.univ.image G.herm.eigenvalues,
-        lam ∈ EigenvalueSupport G u) :
-    (∃ τ : ℝ, 0 < τ ∧ IsPST G u v τ) ↔
-      IsGodsilPSTReady G u v ∧ ∃ α : ℂ, ‖α‖ = 1 ∧ α = s v * star (s u) := by
-  constructor
-  · rintro ⟨τ, hτ, h⟩
-    refine ⟨(isPST_exists_iff_isGodsilPSTReady G hsymm hfull).mp ⟨τ, hτ, h⟩,
-      s v * star (s u), ?_, rfl⟩
-    rw [norm_mul, norm_star, hs v, hs u, one_mul]
-  · rintro ⟨hready, _⟩
-    obtain ⟨a, b, kof, ha, halign, hsign⟩ := hready
-    exact ⟨Real.pi / a, by positivity,
-      isPST_of_aligned_paritySigned G u v a b ha kof halign hsign⟩
-
-end Chiral
-
-/-! ## 7. Open: graphon analogue
-
-The graphon adjacency operator `T_W : L² [0,1] → L² [0,1]` defined by
-`(T_W f)(x) = ∫_0^1 W(x,y) f(y) dy` is a compact self-adjoint operator
-with discrete real spectrum `{μ_k}` accumulating at `0`.
-
-**Open problem.** State and prove a continuous-spectrum analogue of
-Godsil's condition for the existence of "perfect transport" of
-`L²`-mass on the graphon (e.g. for translation-invariant graphons on
-`ℝ/ℤ`, this should reduce to a Fourier-coefficient arithmetic
-condition).  Almost certainly the right object is a *measure-valued*
-analogue of the eigenvalue support, replacing the finite sum
-`∑_λ E_λ e_u` with a spectral measure `dE_u(λ)`.
-
-We record this only as a `Prop` placeholder for now. -/
-
-section Graphon
-
-/-- **Open conjecture (graphon Godsil condition).**  The graphon
-operator analogue: existence of perfect transport between two
-"vertex" densities `u, v : L¹ [0,1]` is governed by an arithmetic
-condition on the support of the spectral measure `dE_u`.  Conjectural
-form; no proof attempted.
-
-This `Prop` is stated as a stub to be filled in once the spectral-
-measure machinery (`Mathlib.Analysis.InnerProductSpace.Spectrum`) is
-extended to compact self-adjoint operators on `L²`. -/
-def GraphonGodsilOpen : Prop :=
-  ∀ {H : Type} [NormedAddCommGroup H] [InnerProductSpace ℂ H] [CompleteSpace H]
-    (T : H →L[ℂ] H), IsSelfAdjoint T →
-    ∀ (u v : H) (τ : ℝ), ‖u‖ = 1 → ‖v‖ = 1 → 0 < τ →
-      ‖inner (𝕜 := ℂ) v (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • T) u)‖ = 1 →
-      ∃ (a b : ℝ), 0 < a ∧
-        ∀ μ ∈ spectrum ℝ T, inner (𝕜 := ℂ) u (T u) = (μ : ℂ) →
-          ∃ k : ℤ, μ = b + a * (k : ℝ)
-
-end Graphon
-
-/-! ## p-adic remark
-
-The `Mathlib.NumberTheory.Padics.PadicNumbers` import is included
-because Godsil's condition can be reformulated *p-adically*: an
-algebraic real `λ` lies on the arithmetic progression `b + a ℤ` iff
-every Galois conjugate of `(λ - b)/a` is a `p`-adic integer for every
-prime `p` (a quasi-integrality criterion).  This reformulation is
-useful for *integral* graphs (graphs whose eigenvalues are algebraic
-integers), where the Godsil condition reduces to ordinary integrality
-+ parity.  We do not develop the p-adic theory here; we only flag the
-connection. -/
-
-/-- **Rational quasi-integrality criterion** (the `ℚ`-specialisation of the
-p-adic reformulation of Godsil's arithmetic condition).  A rational number `q`
-is an integer (`q.den = 1`) **iff** its `p`-adic norm is at most `1` for every
-prime `p`.
-
-This is the number-theoretic content flagged in the remark above: the
-Galois-conjugate version reduces, for an eigenvalue that is *already rational*
-(the integral-graph case), to exactly this statement, since a rational number
-has only itself as a Galois conjugate and `padicNorm p q ≤ 1` is precisely the
-condition "`q` is a `p`-adic integer".  The forward direction is `padicNorm`'s
-integrality bound; the reverse direction says a denominator `> 1` is detected
-by the `p`-adic norm at any prime dividing it. -/
-theorem padic_quasiIntegral_iff (q : ℚ) :
-    q.den = 1 ↔ ∀ p : ℕ, p.Prime → padicNorm p q ≤ 1 := by
-  constructor
-  · -- An integer has `p`-adic norm `≤ 1` at every prime.
-    intro hden p hp
-    have : Fact p.Prime := ⟨hp⟩
-    -- `q = q.num` as a rational when `q.den = 1`, so `padicNorm p q = padicNorm p (q.num)`.
-    have hq : (q.num : ℚ) = q := Rat.intCast_num_of_den_eq_one hden
-    rw [← hq]
-    exact padicNorm.of_int q.num
-  · -- Conversely, a denominator `> 1` is detected by a prime divisor.
-    intro h
-    by_contra hden
-    -- `q.den ≥ 2`, so it has a prime factor `p`.
-    have hden2 : 2 ≤ q.den := by
-      have hpos := q.den_pos
-      omega
-    obtain ⟨p, hp, hpdvd⟩ := (q.den).exists_prime_and_dvd (by omega)
-    have : Fact p.Prime := ⟨hp⟩
-    -- At such a prime the `p`-adic norm exceeds `1`, contradicting `h p hp`.
-    have hp1 : 1 < padicNorm p q := by
-      -- `padicValRat p q < 0` because `p ∣ q.den` and `q` is reduced.
-      have hq0 : q ≠ 0 := by
-        intro h0; rw [h0] at hden; exact hden (by simp)
-      have hval : padicValRat p q < 0 := by
-        rw [padicValRat_def]
-        have hnum : padicValInt p q.num = 0 := by
-          rw [padicValInt]
-          -- `p ∤ q.num` since `gcd(num, den) = 1` and `p ∣ den`.
-          have hcop : Nat.Coprime q.num.natAbs q.den := q.reduced
-          have hpnum : ¬ (p ∣ q.num.natAbs) := by
-            intro hpn
-            exact hp.one_lt.ne' (Nat.eq_one_of_dvd_coprimes hcop hpn hpdvd)
-          rw [multiplicity_eq_zero_of_not_dvd hpnum]
-        have hden' : 1 ≤ multiplicity p q.den :=
-          one_le_multiplicity_of_dvd (by omega) hpdvd
-        have hden'' : (1 : ℤ) ≤ (multiplicity p q.den : ℤ) := by exact_mod_cast hden'
-        rw [hnum]
-        simp only [Int.natCast_zero, zero_sub]
-        omega
-      rw [padicNorm.eq_zpow_of_ne_zero hq0]
-      apply one_lt_zpow₀ (by exact_mod_cast hp.one_lt)
-      omega
-    exact absurd (h p hp) (not_le.mpr hp1)
 
 end PST
 end Graphplay

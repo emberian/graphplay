@@ -1,5 +1,5 @@
 /-
-# Graphon/Spectrum.lean — Continuous vs. discrete spectrum, Tower 4 closure
+# Graphon/Spectrum.lean — Continuous vs. discrete spectrum of graphon operators
 
 The classical PST machinery built on top of `Graphon/Equitable.lean` and
 `Graphon/PST.lean` lives **entirely inside the cell-uniform subspace** of
@@ -13,9 +13,9 @@ infinite-dimensional Hilbert space and can have **continuous spectrum** — poin
 `λ ∈ spectrum ℂ T_W` for which the resolvent `(T_W - λ)⁻¹` fails to be a
 bounded inverse but for which there is **no L²-eigenstate**.  In physical
 language these are "wave-packet" or "scattering" eigenstates: generalised
-eigenstates that exist only as distributions, not as honest L² vectors.
+eigenstates that exist only as distributions, not as L² vectors.
 
-Tower 4's honest closing move is therefore to:
+This file therefore:
 
 1.  Distinguish *pointwise* (eigenvalue, with L²-eigenstate), *continuous*
     (resolvent fails to be bounded-invertible but no L²-eigenstate exists)
@@ -30,8 +30,9 @@ Tower 4's honest closing move is therefore to:
     constant-edge graphon, limit of complete graphs `K_n` under the cut
     norm); for these no cell-uniform PST is possible because the only
     invariant cell-uniform subspace is the (one-dimensional) constants.
-5.  Lift the L1-Tower **strong cospectrality** notion to graphons, so that
-    Tower-4 PST has the same syntactic shape as the finite predecessor.
+5.  Lift **strong cospectrality** to the cells of a graphon equitable
+    partition and prove it necessary for cell-uniform PST
+    (`cellUniformPST_implies_stronglyCospectral`).
 
 Mathlib references used in statements:
 
@@ -46,8 +47,6 @@ Mathlib references used in statements:
   eigenstates (we do not formalise distributions here, only state the
   L²-eigenvalue condition).
 
-Status: the file is **fully proven** and `sorry`-free; every theorem is
-`#print axioms`-clean with zero external typeclasses.  In particular,
 `not_hasContinuousTailSector` proves via the compact self-adjoint Riesz–Schauder
 spectral theorem that **no** bounded graphon over a finite measure space can
 carry an eigenvalue-free nonzero closed invariant subspace (`HasContinuousTailSector`),
@@ -118,10 +117,10 @@ For a bounded self-adjoint operator `T : H →L[ℂ] H` on a Hilbert space `H`,
 the spectrum `spectrum ℂ T ⊆ ℂ` decomposes into three disjoint subsets:
 
 * **Point spectrum** `σ_p(T) := { λ | ∃ v ≠ 0, T v = λ v }` — the
-  honest eigenvalues with L²-eigenvectors.
+  eigenvalues with L²-eigenvectors.
 * **Continuous spectrum** `σ_c(T) := { λ ∈ spectrum ∖ σ_p(T)
                                           | range (T - λ) is dense }` —
-  the resolvent fails to be a bounded inverse, but there is no honest
+  the resolvent fails to be a bounded inverse, but there is no
   eigenvector.
 * **Residual spectrum** `σ_r(T) := { λ ∈ spectrum ∖ σ_p(T)
                                           | range (T - λ) is not dense }` —
@@ -259,7 +258,7 @@ spectrum is empty.
 In this regime classical finite-style spectral arguments — diagonalisation,
 the Godsil ratio condition for PST — apply *globally* on `L²(μ)`.
 
-This is the "well-behaved" Tower-4 regime. -/
+-/
 def HasPointSpectrum (W : Graphon Ω μ) : Prop :=
   W.continuousSpectrum = (∅ : Set ℂ)
 
@@ -267,7 +266,7 @@ def HasPointSpectrum (W : Graphon Ω μ) : Prop :=
 `λ ∈ spectrum` that is in the continuous part, i.e. there is no L²-eigenvector
 witnessing it.
 
-This is the "honest infinite-dimensional" regime; classical PST arguments do
+In this regime classical PST arguments do
 not apply, and the cell-uniform sector decouples from the wave-packet sector
 (see `cellUniformPST_decouples_from_continuous` below). -/
 def HasContinuousSpectrum (W : Graphon Ω μ) : Prop :=
@@ -348,8 +347,7 @@ bridge to `pointSpectrum`: when the matrices are the **symmetric quotients**
 `H n = P_n.symmQuotient` of a graphon equitable-partition sequence converging to
 `Plim.symmQuotient`, any convergent sequence of their (real) eigenvalues lands in
 `spectrum ℂ Plim.symmQuotient`, hence — by `cellUniform_pointSpectrum` — in
-`pointSpectrum Wlim`.  No spectral-measure machinery is required, and the proof
-is axiom-clean. -/
+`pointSpectrum Wlim`.  No spectral-measure machinery is required. -/
 
 /-- **The spectrum is closed under simultaneous matrix + eigenvalue limits.**  If
 `H n → Hlim` (entrywise) in `Matrix I I ℂ` and `lam n ∈ spectrum ℂ (H n)` with
@@ -358,7 +356,7 @@ is axiom-clean. -/
 The engine is `λ ∈ spectrum ℂ H ↔ det(λ•1 − H) = 0` (over the field `ℂ`,
 `spectrum.mem_iff` + `Matrix.isUnit_iff_isUnit_det` + `isUnit_iff_ne_zero`)
 together with joint continuity of `(H, λ) ↦ det(λ•1 − H)`
-(`Continuous.matrix_det`).  Pure matrix-analytic, axiom-clean. -/
+(`Continuous.matrix_det`). -/
 theorem spectrum_isClosed_of_tendsto
     {I : Type v} [Fintype I] [DecidableEq I]
     {H : ℕ → Matrix I I ℂ} {Hlim : Matrix I I ℂ}
@@ -407,7 +405,7 @@ This composes the pure-matrix `spectrum_isClosed_of_tendsto` with the
 cell-uniform spectral bridge `cellUniform_pointSpectrum` (which embeds the finite
 symmetric-quotient spectrum into the graphon point spectrum via the cell-uniform
 isometry).  It is the spectral counterpart of `pst_time_convergence`: amplitudes
-*and* eigenvalues both transport to the graphon limit.  Axiom-clean. -/
+*and* eigenvalues both transport to the graphon limit. -/
 theorem pointSpectrum_tendsto_of_symmQuotient_tendsto
     {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
     {I : Type v} [Fintype I] [DecidableEq I]
@@ -430,22 +428,7 @@ theorem pointSpectrum_tendsto_of_symmQuotient_tendsto
     exact hlim_spec
   exact cellUniform_pointSpectrum Plim hlin_spec
 
-/-! ### 3b. Step graphons (finite weighted graphs) — purely discrete -/
-
-/-- A **step graphon** is one whose kernel is constant on the blocks of a
-finite measurable partition.  In Graphplay these are exactly the kernels
-that arise from finite weighted graphs by `Graphon.ofWeighted`.
-
-For step graphons there is a *finest* equitable partition whose cell-uniform
-subspace is all of `L²(μ)`; consequently the graphon operator has **pure
-point spectrum** equal to the spectrum of the associated finite matrix.
-
-We state the existence of such a partition as a hypothesis-shaped predicate
-and the spectral consequence as a separate theorem. -/
-def IsStepGraphon (W : Graphon Ω μ) : Prop :=
-  ∃ (J : Type v) (_ : Fintype J) (_ : DecidableEq J)
-    (P : @GraphonEquitablePartition Ω _ μ J _ _ W),
-      P.cellUniformSubspace = ⊤
+/-! ### 3b. Graphons spanned by cell indicators — purely discrete -/
 
 /-- In finite dimensions every spectral point of `W.op` is an L²-eigenvalue:
 `spectrum ℂ W.op ⊆ pointSpectrum W`.  This is the bridge from the
@@ -466,21 +449,20 @@ theorem spectrum_subset_pointSpectrum_of_finiteDimensional (W : Graphon Ω μ)
   obtain ⟨hv_mem, hv_ne⟩ := hv
   exact ⟨v, hv_ne, Module.End.mem_eigenspace_iff.mp hv_mem⟩
 
-/-- **Step graphons have pure point spectrum.**  Their spectrum is the
-spectrum of a finite Hermitian matrix (the quotient adjacency for the finest
-equitable partition), and there is no continuous part. -/
-theorem isStepGraphon_hasPointSpectrum (W : Graphon Ω μ)
-    (hW : W.IsStepGraphon) : W.HasPointSpectrum := by
-  -- if the cell-uniform subspace is all of L²(μ), then L²(μ) is
-  -- finite-dimensional and every spectral point is an eigenvalue
-  obtain ⟨J, _, _, P, hP⟩ := hW
-  -- the whole space `L²(μ)` equals the (finite-dim) cell-uniform subspace.
+/-- **Pure point spectrum when the cell indicators span `L²(μ)`.**  If an
+equitable partition `P` of `W` has cell-uniform subspace equal to all of
+`L²(μ)` (so `L²(μ)` is finite-dimensional, as for a purely atomic `μ` with
+finitely many atoms, each its own cell), then `W.op` has no continuous
+spectrum. -/
+theorem hasPointSpectrum_of_cellUniformSubspace_eq_top {W : Graphon Ω μ}
+    {J : Type v} [Fintype J] [DecidableEq J]
+    (P : @GraphonEquitablePartition Ω _ μ J _ _ W)
+    (hP : P.cellUniformSubspace = ⊤) : W.HasPointSpectrum := by
   have : FiniteDimensional ℂ (Lp ℂ 2 μ) := by
     have hfd : FiniteDimensional ℂ P.cellUniformSubspace :=
       cellUniformSubspace_finiteDimensional P
     have : FiniteDimensional ℂ (⊤ : Submodule ℂ (Lp ℂ 2 μ)) := hP ▸ hfd
     exact (Submodule.topEquiv.finiteDimensional)
-  -- pure point: continuousSpectrum is empty since every spectral point is an eigenvalue.
   rw [HasPointSpectrum]
   ext lam
   simp only [continuousSpectrum, Set.mem_ofPred_eq, Set.mem_empty_iff_false, iff_false]
@@ -1003,29 +985,15 @@ normalised L²-states `φ₀ ⊥ φ₁` exhibit wave-packet PST at time `τ`, th
 *return amplitude* `⟨φ₀, W.evolve τ φ₀⟩` is **zero**: the evolved state has left
 the initial direction entirely (it sits on the `φ₁` ray).
 
-**Formulation note.**  The original headline here —
-*"if `pointSpectrum W = ∅` then no wave-packet PST between orthogonal states at
-any `τ ≠ 0`"* — is **FALSE** as stated, and the "BLOCKED on spectral measures"
-note was masking a genuine counterexample, not just a missing Mathlib lemma:
-
-  Take `W.op` unitarily equivalent to multiplication by `x` on `L²([0,1])`
-  (purely **continuous** spectrum, so `pointSpectrum W = ∅`), and `φ₀` the
-  constant `1`.  Its spectral measure is Lebesgue on `[0,1]`, whose
-  characteristic function `⟨φ₀, evolve τ φ₀⟩ = ∫₀¹ e^{-iτx} dx = (e^{-iτ}-1)/(-iτ)`
-  **vanishes** at `τ = 2π`.  Set `φ₁ := W.evolve (2π) φ₀`.  Then `‖φ₁‖ = 1`
-  (unitarity), `⟨φ₀, φ₁⟩ = 0` (the integral above is `0`), so `φ₀ ⊥ φ₁` is an
-  orthogonal normalised pair — yet `‖⟨φ₁, evolve (2π) φ₀⟩‖ = ‖⟨φ₁,φ₁⟩‖ = 1`, i.e.
-  wave-packet PST **holds** at `τ = 2π ≠ 0`.  Pure continuity does **not**
-  preclude wave-packet transfer.
-
-The genuine content surviving this counterexample is the **necessary condition**
-stated here, and it is exactly the spectral fact the false claim was groping at:
-wave-packet PST is the Cauchy–Schwarz equality case for unit vectors, which
+Wave-packet PST is the Cauchy–Schwarz equality case for unit vectors, which
 forces `W.evolve τ φ₀` to be a unit-modulus multiple of `φ₁`; orthogonality
-`φ₀ ⊥ φ₁` then kills the overlap with `φ₀`.  No spectral-measure machinery is
-needed — `evolve` unitarity plus the `Lp` equality case suffice, and the proof
-is axiom-clean.  (In the counterexample this reads: `⟨φ₀, evolve(2π) φ₀⟩ = 0`,
-which is precisely the vanishing of the characteristic function.) -/
+`φ₀ ⊥ φ₁` then kills the overlap with `φ₀`.
+
+Empty point spectrum does not preclude wave-packet transfer.  If `W.op` is
+unitarily equivalent to multiplication by `x` on `L²([0,1])` and `φ₀ = 1`, then
+`⟨φ₀, evolve τ φ₀⟩ = ∫₀¹ e^{-iτx} dx` vanishes at `τ = 2π`, so
+`φ₁ := W.evolve (2π) φ₀` is a unit vector orthogonal to `φ₀` reached with unit
+fidelity. -/
 theorem wavePacketTransfer_imp_returnAmplitude_zero
     (W : Graphon Ω μ)
     (phi0 phi1 : Lp ℂ 2 μ) (hphi : inner ℂ phi0 phi1 = (0 : ℂ))
@@ -1152,8 +1120,7 @@ multiple of any idempotent, then read off the off-diagonal modulus to get the
 non-degenerate triviality theorem below. -/
 
 /-- **Exponential of a scalar multiple of an idempotent matrix.**  If `E` is
-idempotent (`E * E = E`) then `exp(z • E) = 1 + (eᶻ − 1) • E`.  This is the
-honest analytic core of the rank-one constant-graphon spectrum: the exponential
+idempotent (`E * E = E`) then `exp(z • E) = 1 + (eᶻ − 1) • E`.  The exponential
 series telescopes because `(z • E)ⁿ = zⁿ • E` for `n ≥ 1`.  Proved entrywise in
 the native (entrywise-topology) matrix exponential via `exp_eq_tsum_rat`. -/
 theorem exp_smul_idempotent (E : Matrix I I ℂ) (hE : E * E = E) (z : ℂ) :
@@ -1365,29 +1332,17 @@ theorem constant_graphon_pst_trivial [NoAtoms μ]
     exact hnd
   linarith [hbound, hlt]
 
-/-! ## 6½. Matrix-level forward Godsil extraction (PST ⟹ strong cospectrality)
+/-! ## 6½. PST ⟹ strong cospectrality for Hermitian matrices
 
-The headline `cellUniformPST_implies_stronglyCospectral` reduces, via
-`cellUniformPST_iff_quotientPST`, to **finite** PST on the Hermitian quotient
-`P.symmQuotient`.  The Tower-1 spectral-projector spine
-(`Graphplay.PST.isPST_imp_isStronglyCospectral`) proves the forward
-"PST ⟹ strong cospectrality" extraction, but it is phrased over a
-`WeightedGraph` — and `symmQuotient` has a (generally non-constant) **non-zero
-diagonal** (the per-cell self-flux), so it is *not loopless* and does not fit
-the `WeightedGraph` interface.
+`cellUniformPST_implies_stronglyCospectral` reduces, via
+`cellUniformPST_iff_quotientPST`, to PST on the Hermitian quotient
+`P.symmQuotient`.  That matrix has in general a nonzero diagonal (the per-cell
+self-flux), so it is not the adjacency of a `WeightedGraph`, and the
+spectral-projector argument of `Graphplay.PST.GodsilRatio` is carried out here
+for an arbitrary Hermitian matrix `H : Matrix I I ℂ`.
 
-We therefore replicate the (short) projector-algebra forward extraction here,
-for an **arbitrary** Hermitian matrix `H : Matrix I I ℂ`, keyed off
-`Matrix.IsHermitian`.  This is the exact analogue of the Tower-1 spine, built
-on Mathlib's `IsHermitian.eigenvectorUnitary` / `spectral_theorem` and the
-matrix exponential, and is axiom-clean.
-
-Note the phase is `‖ε‖ = 1` (the **chiral** unit-circle phase), *not* `±1`:
-`symmQuotient` is genuinely complex-Hermitian (its entries
-`√μ_i · Q_{ij} / √μ_j` inherit the complex graphon kernel `Q`), so the
-real-symmetric `±1` constraint is false in general.  This matches the finite
-Tower-1 `IsStronglyCospectral` (`‖ε‖ = 1`) and the file's own Section-7
-documentation. -/
+The phase in `IsParallel` is a unit complex number, not `±1`: `symmQuotient`
+is complex Hermitian in general. -/
 
 namespace HermProj
 
@@ -1718,24 +1673,29 @@ theorem pst_imp_cospectral (τ : ℝ) (u v : I)
     rw [← lhs, ← rhs]; ring
   exact_mod_cast key
 
-/-- **Strong cospectrality** of basis vectors `i, j` for a Hermitian matrix
-`H`: for every eigenvalue `λ`, the cross projector entry `(E_λ)_{i,j}` is a
-unit-modulus phase times the geometric mean of the diagonal entries.  This is
-the chiral (`‖ε‖ = 1`) projector-parallelism condition. -/
-def IsStronglyCospectral (hH : H.IsHermitian) (i j : I) : Prop :=
+/-- Basis vectors `i, j` are **cospectral** for the Hermitian matrix `H`: the
+spectral projectors have equal diagonal entries `(E_λ)_{i,i} = (E_λ)_{j,j}`. -/
+def IsCospectral (hH : H.IsHermitian) (i j : I) : Prop :=
+  ∀ lam : ℝ, lam ∈ Set.range hH.eigenvalues → projDiag hH lam i = projDiag hH lam j
+
+/-- Basis vectors `i, j` are **parallel** for the Hermitian matrix `H`: for
+every eigenvalue `λ`, the cross projector entry `(E_λ)_{i,j}` is a
+unit-modulus phase times the geometric mean of the diagonal entries. -/
+def IsParallel (hH : H.IsHermitian) (i j : I) : Prop :=
   ∀ lam : ℝ, lam ∈ Set.range hH.eigenvalues →
     ∃ ε : ℂ, ‖ε‖ = 1 ∧
       proj hH lam i j
         = ε * Complex.ofReal (Real.sqrt (projDiag hH lam i * projDiag hH lam j))
 
-/-- **PST ⟹ strong cospectrality** for a bare Hermitian matrix.  This is the
-matrix-level analogue of Godsil's necessary condition
-(`Graphplay.PST.isPST_imp_isStronglyCospectral`), proven axiom-cleanly here so
-it applies to `symmQuotient` (which is Hermitian but not loopless, hence not a
-`WeightedGraph`). -/
-theorem pst_imp_stronglyCospectral (τ : ℝ) (i j : I)
+/-- Basis vectors `i, j` are **strongly cospectral** for the Hermitian matrix
+`H`: cospectral and parallel, i.e. `E_λ e_i = ε_λ E_λ e_j` with `‖ε_λ‖ = 1`. -/
+def IsStronglyCospectral (hH : H.IsHermitian) (i j : I) : Prop :=
+  IsCospectral hH i j ∧ IsParallel hH i j
+
+/-- **PST ⟹ parallel** for a Hermitian matrix. -/
+theorem pst_imp_parallel (τ : ℝ) (i j : I)
     (hpst : ‖evolve hH τ i j‖ = 1) :
-    IsStronglyCospectral hH i j := by
+    IsParallel hH i j := by
   intro mu hmu
   set γ := evolve hH τ i j with hγ
   have hγnorm : ‖γ‖ = 1 := hpst
@@ -1759,118 +1719,52 @@ theorem pst_imp_stronglyCospectral (τ : ℝ) (i j : I)
     norm_cast
     rw [Real.sqrt_mul_self (projDiag_nonneg hH mu i)]
 
+/-- **PST ⟹ strong cospectrality** for a Hermitian matrix (Godsil's necessary
+condition): if `‖exp(-iτH)_{i,j}‖ = 1` then `i, j` are cospectral and
+parallel. -/
+theorem pst_imp_stronglyCospectral (τ : ℝ) (i j : I)
+    (hpst : ‖evolve hH τ i j‖ = 1) :
+    IsStronglyCospectral hH i j :=
+  ⟨fun mu hmu => pst_imp_cospectral hH τ i j hpst mu hmu, pst_imp_parallel hH τ i j hpst⟩
+
+/-- Strong cospectrality is symmetric. -/
+theorem IsStronglyCospectral.symm {i j : I} (h : IsStronglyCospectral hH i j) :
+    IsStronglyCospectral hH j i := by
+  refine ⟨fun lam hlam => (h.1 lam hlam).symm, fun lam hlam => ?_⟩
+  obtain ⟨ε, hε, heq⟩ := h.2 lam hlam
+  refine ⟨star ε, by rw [norm_star, hε], ?_⟩
+  rw [proj_conjTranspose_apply hH lam i j, heq, star_mul']
+  refine congrArg (star ε * ·) ?_
+  rw [Complex.star_def, Complex.conj_ofReal, mul_comm (projDiag _ lam i)]
+
 end HermProj
 
-/-! ## 7. Strong cospectrality on graphons (Tower-4 lift of L1)
+/-! ## 7. Strong cospectrality of cells
 
-In Tower 1 (`Graphplay/PST.lean`) we have the finite notion of **strong
-cospectrality** between two vertices `u, v` of a finite weighted graph
-`H`: the spectral projections of `H` onto each eigenspace either agree at
-`u, v` or differ only by a sign.  This is the natural sufficient
-condition for PST (Coutinho–Godsil 2016).
+For an equitable partition `P` of a graphon, `W.op` restricted to the
+finite-dimensional cell-uniform subspace is the Hermitian matrix
+`P.symmQuotient` in the orthonormal basis of normalised cell indicators.  Cells
+`i, j` are strongly cospectral when the corresponding basis vectors are
+strongly cospectral for `P.symmQuotient`. -/
 
-The graphon-level lift is between two *cells* `i, j` of an equitable
-partition — equivalently, between the normalised cell indicators
-`e_i, e_j ∈ L²(μ)`.  Because the cell-uniform subspace is
-finite-dimensional and `W.op` restricts to a Hermitian matrix
-`P.quotient` there, the natural definition is **strong cospectrality of
-the standard basis vectors `E_i, E_j ∈ ℂ^I` for the matrix `P.quotient`**.
-
-We state it via existence of a spectral decomposition of `P.quotient`. -/
-
-/-- **Strong cospectrality on the quotient.**  For the finite Hermitian
-symmetric-quotient matrix `P.symmQuotient` and two cells `i, j`, strong
-cospectrality holds when, for every eigenvalue `λ`, the spectral projectors
-`E_λ` of `P.symmQuotient` send the standard basis vectors `E_i, E_j` to
-**parallel** vectors: the cross projector entry `(E_λ)_{i,j}` is a
-unit-modulus phase times the geometric mean of the diagonal entries
-`(E_λ)_{i,i}, (E_λ)_{j,j}`.
-
-This is the chiral (`‖ε‖ = 1`) Tower-1 strong-cospectrality predicate
-(`Graphplay.PST.IsStronglyCospectral`), specialised to the Hermitian quotient
-via `HermProj.IsStronglyCospectral`.  We use the **chiral** unit-circle phase
-rather than the real-symmetric `±1`: `P.symmQuotient` is genuinely
-complex-Hermitian (its entries `√μ_i · Q_{ij} / √μ_j` inherit the complex
-graphon kernel `Q`), so the `±1` constraint is false in general; `‖ε‖ = 1`
-is what PST actually delivers and matches the finite Tower-1 definition.
-
-We call this the **cell-strong-cospectrality** of cells `i, j`. -/
+/-- Cells `i, j` of an equitable partition `P` are **strongly cospectral**:
+the basis vectors `e_i, e_j` are cospectral and parallel for the Hermitian
+symmetric quotient `P.symmQuotient`. -/
 def IsCellStronglyCospectral
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i j : I) : Prop :=
   HermProj.IsStronglyCospectral P.symmQuotient_isHermitian i j
 
-/-- **Graphon strong cospectrality** of cells `i, j` of an equitable
-partition `P`.  Equivalent (by the headline lifting theorem) to strong
-cospectrality of the standard basis vectors of the quotient matrix. -/
-def IsGraphonStronglyCospectral
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i j : I) : Prop :=
-  IsCellStronglyCospectral P i j
-
-/-- **Tower-4 strong-cospectrality theorem.**  The graphon-level
-strong-cospectrality of cells `i, j` for `(W, P)` agrees with finite
-strong-cospectrality of `E_i, E_j` for the quotient matrix `P.quotient`.
-
-(This is the equitable-partition lift, stated using the headline lifting
-identification of `W.op|_{cellUniform}` with `P.quotient`.) -/
-theorem isGraphonStronglyCospectral_iff_quotient
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i j : I) :
-    IsGraphonStronglyCospectral P i j ↔ IsCellStronglyCospectral P i j := by
-  rfl
-
-/-- **Strong cospectrality is necessary for cell-uniform PST.**  If
-cell-uniform PST holds between `i` and `j` at some time `τ`, then `i, j`
-are graphon-strongly-cospectral.
-
-This is the graphon lift of Coutinho–Godsil's necessary condition. -/
+/-- **Strong cospectrality is necessary for cell-uniform PST** (the graphon
+form of Godsil's necessary condition): if cell-uniform PST holds between cells
+`i` and `j` at some time `τ`, then `i, j` are strongly cospectral. -/
 theorem cellUniformPST_implies_stronglyCospectral
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (i j : I) (τ : ℝ)
     (h : IsCellUniformPST W P i j τ) :
-    IsGraphonStronglyCospectral P i j := by
-  -- Step 1: cell-uniform PST reduces to finite PST on the Hermitian quotient
-  -- `P.symmQuotient`: `IsPST_finite P.symmQuotient i j τ`, i.e. the `(j,i)` entry
-  -- of `exp(-(iτ)·symmQuotient)` has modulus 1.
+    IsCellStronglyCospectral P i j := by
   have hfin : IsPST_finite P.symmQuotient i j τ :=
     (Graphon.cellUniformPST_iff_quotientPST P i j τ).mp h
-  -- This is exactly `‖HermProj.evolve symmQuotient_isHermitian τ j i‖ = 1`.
   have hpst : ‖HermProj.evolve P.symmQuotient_isHermitian τ j i‖ = 1 := hfin
-  -- Step 2: apply the matrix-level forward Godsil extraction to get
-  -- `HermProj.IsStronglyCospectral` of basis vectors `j, i`.
-  have hsc_ji : HermProj.IsStronglyCospectral P.symmQuotient_isHermitian j i :=
-    HermProj.pst_imp_stronglyCospectral P.symmQuotient_isHermitian τ j i hpst
-  -- Step 3: strong cospectrality is symmetric, so we obtain it for `i, j`.
-  rw [isGraphonStronglyCospectral_iff_quotient, IsCellStronglyCospectral]
-  intro lam hlam
-  obtain ⟨ε, hε, heq⟩ := hsc_ji lam hlam
-  -- `(E_λ)_{i,j} = star ((E_λ)_{j,i})`; `star ε` is still a phase; the geometric
-  -- mean is symmetric in `i, j`.
-  refine ⟨star ε, by rw [norm_star, hε], ?_⟩
-  have hconj := HermProj.proj_conjTranspose_apply P.symmQuotient_isHermitian lam j i
-  -- `proj _ lam i j = star (proj _ lam j i) = star (ε * sqrt(d_j d_i))`.
-  rw [hconj, heq, star_mul']
-  refine congrArg (star ε * ·) ?_
-  rw [Complex.star_def, Complex.conj_ofReal, mul_comm (HermProj.projDiag _ lam j)]
-
-/-! ## 8. Tower-4 closing remarks
-
-This file closes the Tower-4 loop by clarifying:
-
-* The **cell-uniform sector is always finite-dimensional**, hence has
-  pure point spectrum.  Cell-uniform PST is therefore a finite-spectral
-  statement (Section 4).
-* The **continuous part of the spectrum is invisible** to cell-uniform
-  PST.  This is what makes the Tower-1 → Tower-4 lift work despite the
-  apparent infinite-dimensionality of `L²(μ)`.
-* Honest infinite-dimensional PST is captured by **wave-packet
-  transfer** (Section 5), which is the right setting for proving
-  impossibility results about graphons with purely continuous spectrum
-  (Section 6).
-* The **Tower-4 strong cospectrality** definition reduces, by the
-  headline lifting theorem, to finite-matrix strong cospectrality on
-  the quotient (Section 7).
-
-In other words: Tower-4 PST is "finite PST with extra L² hygiene"
-because the cell-uniform subspace is finite-dimensional.  This is the
-honest answer to "what happens to PST under continuous spectrum". -/
+  exact (HermProj.pst_imp_stronglyCospectral P.symmQuotient_isHermitian τ j i hpst).symm
 
 end Graphon
 

@@ -89,7 +89,7 @@ section Monogamy
 variable {V : Type u} [Fintype V] [DecidableEq V]
 
 private theorem int_even_or_odd_of_unit_signs (θ : ℝ) (s t : ℝ)
-    (_hs : s = 1 ∨ s = -1) (ht : t = 1 ∨ t = -1)
+    (ht : t = 1 ∨ t = -1)
     (hratio : (s : ℂ) * (t : ℂ) = Complex.exp (Complex.I * (θ : ℂ))) :
     (s = t → ∃ a : ℤ, θ = Real.pi * (2 * (a : ℝ))) ∧
     (s = -t → ∃ b : ℤ, θ = Real.pi * (2 * (b : ℝ) + 1)) := by
@@ -340,16 +340,16 @@ theorem isPST_monogamous_of_isSymm (G : WeightedGraph V) (hsymm : G.adj.IsSymm)
             rw [hγ₂_unit, one_mul, ← Complex.exp_add]
             congr 1; push_cast; ring
   obtain ⟨a₁, ha₁⟩ :=
-    (int_even_or_odd_of_unit_signs _ _ _ (hs_pm lam01 h01_mem).1 (hs_pm lam00 h00_mem).1
+    (int_even_or_odd_of_unit_signs _ _ _ (hs_pm lam00 h00_mem).1
       (hσ_ratio lam01 h01_mem)).1 (by linarith)
   obtain ⟨b₁, hb₁⟩ :=
-    (int_even_or_odd_of_unit_signs _ _ _ (hr_pm lam01 h01_mem).1 (hr_pm lam00 h00_mem).1
+    (int_even_or_odd_of_unit_signs _ _ _ (hr_pm lam00 h00_mem).1
       (hρ_ratio lam01 h01_mem)).2 (by linarith)
   obtain ⟨a₂, ha₂⟩ :=
-    (int_even_or_odd_of_unit_signs _ _ _ (hs_pm lam10 h10_mem).1 (hs_pm lam00 h00_mem).1
+    (int_even_or_odd_of_unit_signs _ _ _ (hs_pm lam00 h00_mem).1
       (hσ_ratio lam10 h10_mem)).2 (by linarith)
   obtain ⟨b₂, hb₂⟩ :=
-    (int_even_or_odd_of_unit_signs _ _ _ (hr_pm lam10 h10_mem).1 (hr_pm lam00 h00_mem).1
+    (int_even_or_odd_of_unit_signs _ _ _ (hr_pm lam00 h00_mem).1
       (hρ_ratio lam10 h10_mem)).1 (by linarith)
   have hcross_eq :
       (τ₁ * (lam01 - lam00)) * (τ₂ * (lam10 - lam00)) =

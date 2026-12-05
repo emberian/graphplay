@@ -1,8 +1,8 @@
 /-
 # Graphplay.PST.Universal
 
-**Universal state transfer, multiple state transfer, switching automorphisms,
-and the K-fractional-revival subset framework.**
+**Universal state transfer, multiple state transfer, and the
+K-fractional-revival subset framework.**
 
 Ordinary perfect state transfer (PST, `Graphplay.PST.IsPST`) routes a single
 excitation from one vertex `u` to *one* target `v` at *one* time `τ`.  This file
@@ -15,17 +15,8 @@ models three stronger / richer transfer phenomena studied in the literature:
    universal state transfer is essentially trivial (a single edge `K₂`, or a
    tightly constrained product).
 
-2. **Multiple state transfer** and **switching maps**
-   (Kay, arXiv:1310.3885): a single time `τ` and an *automorphism-like*
-   involution that simultaneously transfers several pairs.  At the transfer
-   time the PST unitary carries each source state, up to a global phase, to its
-   target state — the operator-level *switching map* (`T = E₊ − E₋`).  Its
-   upgrade to a 0/1 vertex-permutation automorphism (the *switching
-   automorphism* proper) holds only under the integer/simple-spectrum
-   hypotheses of Kay 1310.3885 — PST hosts need not be vertex-transitive — so
-   this file proves the unconditional *operator-level* content and keeps the
-   permutation upgrade as a (separately-hypothesised) structure, never as a
-   theorem from bare PST.
+2. **Multiple state transfer** (Kay, arXiv:1310.3885): a single time `τ` at
+   which several source/target pairs are transferred simultaneously.
 
 3. **K-fractional revival** (Chan–Coutinho–Tamon–et al., arXiv:2004.01129):
    the generalization where the excitation, initially on a *subset* `K ⊆ V`,
@@ -36,16 +27,6 @@ models three stronger / richer transfer phenomena studied in the literature:
 
 Concrete content:
 * `IsUniversalStateTransfer G u`, `IsMultipleStateTransfer G pairs τ`;
-* `SwitchingUnitary G u v τ` — the *operator-level* switching map PST
-  supplies (a unitary carrying the `u`-state to a unit-phase multiple of the
-  `v`-state), with `switchingUnitary_of_isPST` proving its existence
-  unconditionally;
-* `SwitchingAutomorphism G u v` — the vertex-permutation upgrade, kept
-  as a *hypothesis-bearing structure* (it is **not** produced from bare PST: in
-  the complex-Hermitian generality of `WeightedGraph` a PST host need not be
-  vertex-transitive — see the caveat on the structure, and the canonical
-  sibling treatment `Graphplay.PST.Periodicity.{SwitchingUnitary,
-  switchingUnitary_of_isPST}`);
 * `periodicityBlock G K τ` (the `D_K` block), `IsKFractionalRevival G K τ`,
   and `IsKRatioCondition G K` (the ratio condition).
 
@@ -110,27 +91,6 @@ theorem isUniversalStateTransfer_of_global (G : WeightedGraph V)
     (h : IsGloballyUniversalStateTransfer G) (u : V) :
     IsUniversalStateTransfer G u :=
   fun v hv => h u v hv
-
-/-- **Universal transfer forces pairwise strong cospectrality.**  If `G` admits
-universal state transfer from `u`, then `u` is strongly cospectral with every
-other vertex — an immediate consequence of `isPST_imp_isStronglyCospectral`
-applied to each target.  This is the spectral spine of the classification.
-
-Reference: Cameron et al. (arXiv:1701.04145), §3; Godsil 2012 (necessity of
-strong cospectrality). -/
-theorem isStronglyCospectral_of_universal (G : WeightedGraph V) {u : V}
-    (h : IsUniversalStateTransfer G u) (v : V) (hv : v ≠ u) :
-    IsStronglyCospectral G u v := by
-  obtain ⟨τ, hτ⟩ := h v hv
-  exact isPST_imp_isStronglyCospectral G τ u v hτ
-
-/-- **Globally universal ⇒ pairwise strong cospectrality.**  Under global
-universal state transfer, *every* ordered pair of distinct vertices is strongly
-cospectral.  (Reachable consequence of `isPST_imp_isStronglyCospectral`.) -/
-theorem isStronglyCospectral_of_globallyUniversal (G : WeightedGraph V)
-    (h : IsGloballyUniversalStateTransfer G) (u v : V) (hv : v ≠ u) :
-    IsStronglyCospectral G u v :=
-  isStronglyCospectral_of_universal G (isUniversalStateTransfer_of_global G h u) v hv
 
 /-- **Universal PST equalizes eigenvector-entry moduli (simple spectrum).**
 For a graph with simple spectrum (`G.herm.eigenvalues` injective), global
@@ -561,7 +521,7 @@ theorem globallyUniversal_classification (G : WeightedGraph V)
       exact (Odd.sub_odd hB hA).mul_right _
     exact hcardC ((hone (fun i => p i - m i) heven).symm.trans B3)
 
-/-! ## §2 Multiple state transfer and switching automorphisms (Kay 1310.3885) -/
+/-! ## §2 Multiple state transfer (Kay 1310.3885) -/
 
 /-- **Multiple state transfer at a single time.**  Given a list of source/target
 `pairs : List (V × V)`, `G` exhibits multiple state transfer at the common time
@@ -617,135 +577,6 @@ theorem isMultipleStateTransfer_cons (G : WeightedGraph V) (p : V × V)
     rcases List.mem_cons.mp hq with hq | hq
     · rw [hq]; exact hhead
     · exact htail q hq
-
-/-- A **switching automorphism** of `G` exchanging `u` and `v`: a vertex
-permutation `σ` that (i) swaps `u ↔ v` and (ii) is a graph automorphism
-(preserves the weighted adjacency).  This is the *combinatorial* upgrade of
-Kay's switching map — an `Equiv.Perm V` adjacency automorphism.
-
-**Caveat — this is a hypothesis, not a consequence of PST.**  Kay's switching
-map `T = E₊ − E₋` (spectral idempotents split by the parity of `e^{−iτ θ_r}`)
-is an *orthogonal involution commuting with `A`* sending the `u`-state to the
-`v`-state, but it is a 0/1 *permutation* matrix only under the
-integer/simple-spectrum hypotheses of Kay 1310.3885.  In the complex-Hermitian
-generality of `WeightedGraph` a PST host need **not** be vertex-transitive, so
-no `SwitchingAutomorphism` (vertex permutation) need exist.  The
-unconditional content PST *does* supply is the *operator-level*
-`SwitchingUnitary` below (`switchingUnitary_of_isPST`); there is deliberately no
-theorem deriving a `SwitchingAutomorphism` from bare PST.
-
-Defined self-containedly here (deliberately *not* importing
-`Graphplay.PST.Periodicity`) so this module
-never couples to that file.  That module carries an identical treatment
-(`Graphplay.PST.Periodicity.{SwitchingAutomorphism, SwitchingUnitary,
-switchingUnitary_of_isPST}`).
-
-Reference: Kay, arXiv:1310.3885; Godsil's automorphism characterization of
-PST. -/
-structure SwitchingAutomorphism (G : WeightedGraph V) (u v : V) where
-  /-- The underlying vertex permutation. -/
-  perm : Equiv.Perm V
-  /-- It swaps the two transfer endpoints. -/
-  swaps_uv : perm u = v
-  /-- And back. -/
-  swaps_vu : perm v = u
-  /-- It preserves the (Hermitian) adjacency matrix entrywise. -/
-  preserves_adj : ∀ x y, G.adj (perm x) (perm y) = G.adj x y
-
-namespace SwitchingAutomorphism
-
-variable {G : WeightedGraph V} {u v : V}
-
-/-- A switching automorphism is an involution on the endpoints: applying `perm`
-twice to `u` returns `u`. -/
-theorem perm_perm_left (φ : SwitchingAutomorphism G u v) :
-    φ.perm (φ.perm u) = u := by
-  rw [φ.swaps_uv, φ.swaps_vu]
-
-/-- The **permutation matrix** of the switching automorphism on the vertex
-space: `P_{x,y} = 1` iff `y = σ x`. -/
-noncomputable def permMatrix (φ : SwitchingAutomorphism G u v) :
-    Matrix V V ℂ :=
-  fun x y => if y = φ.perm x then 1 else 0
-
-end SwitchingAutomorphism
-
-/-- A **switching unitary** of `G` at the pair `(u, v)` and time `τ`: the
-*operator-level* content of Kay's switching map that PST supplies.  It
-is a *unitary* `W` on the vertex Hilbert space that carries the `u`-basis state
-to a unit-modulus phase multiple of the `v`-basis state — i.e. it swaps the two
-endpoints *as states* (up to a global phase), the modulus-1 amplitude witnessing
-perfect transfer.
-
-This is exactly what `T = E₊ − E₋` does at the spectral level, *minus* the
-upgrade (unprovable in this Hermitian generality) to a 0/1 permutation matrix.
-The witness in `switchingUnitary_of_isPST` is the evolution `U(τ)` itself.
-
-Mirrors `Graphplay.PST.Periodicity.SwitchingUnitary` (kept local
-to avoid coupling to that module). -/
-structure SwitchingUnitary (G : WeightedGraph V) (u v : V) (τ : ℝ) where
-  /-- The underlying unitary on the vertex space. -/
-  mat : Matrix V V ℂ
-  /-- It is unitary: `Wᴴ W = 1`. -/
-  unitary : mat.conjTranspose * mat = 1
-  /-- The transfer phase (the `(u,v)` amplitude). -/
-  phase : ℂ
-  /-- The phase has unit modulus (perfect transfer). -/
-  phase_unit : ‖phase‖ = 1
-  /-- `W` sends the `u`-basis state to `phase · e_v`: the `u`-row of `W` is
-  concentrated at `v` with amplitude `phase`. -/
-  swaps_state : ∀ w : V, mat u w = if w = v then phase else 0
-
-/-- **Kay's switching map, operator level.**  If `G` has PST between `u`
-and `v` at time `τ`, then the evolution unitary `U(τ)` is a *switching unitary*:
-a unitary on the vertex space carrying the `u`-state to a unit-modulus phase
-multiple of the `v`-state.  This is the hypothesis-free content of Kay's
-switching map `T = E₊ − E₋` at the operator level.
-
-Unitarity is `WeightedGraph.evolve_unitary`, and the
-state-swap is `evolve_eq_zero_of_isPST` (the `u`-row vanishes off `v`, the
-surviving `(u,v)` entry having modulus 1) packaged as the explicit `u`-row of
-`U(τ)`.
-
-The stronger conclusion `Nonempty (SwitchingAutomorphism G u v)` — an
-`Equiv.Perm V` adjacency automorphism — is *false in this Hermitian
-generality*: PST hosts need not be vertex-transitive,
-so `T = E₊ − E₋` need not be a 0/1 permutation matrix (it is only under the
-integer/simple-spectrum hypotheses of Kay 1310.3885).  See the caveat on
-`SwitchingAutomorphism` and
-`Graphplay.PST.Periodicity.switchingUnitary_of_isPST`.
-
-Reference: Kay, *The perfect state transfer graph limbo* (arXiv:1310.3885);
-Godsil's automorphism characterization of PST. -/
-theorem switchingUnitary_of_isPST (G : WeightedGraph V) {u v : V} {τ : ℝ}
-    (h : IsPST G u v τ) : Nonempty (SwitchingUnitary G u v τ) :=
-  ⟨{ mat := G.evolve τ
-     unitary := G.evolve_unitary τ
-     phase := G.evolve τ u v
-     phase_unit := h
-     swaps_state := fun w => by
-       by_cases hw : w = v
-       · subst hw; simp
-       · rw [ite_eq_right hw]
-         exact evolve_eq_zero_of_isPST G τ u v h w hw }⟩
-
-/-- **Multiple state transfer ⇒ a common switching unitary.**  If `G` exhibits
-multiple state transfer at a single time `τ` for a list of pairs, then the single
-PST unitary `U(τ)` is, simultaneously, a switching unitary for *every* listed
-pair (they all share the one `U(τ)`).  We package the witness for an arbitrary
-member of the list.
-
-This is the operator-level content of Kay's "multiple transfer" map.  (It is
-*not* upgraded to a combinatorial graph automorphism: that upgrade needs the
-integer/simple-spectrum hypotheses of Kay 1310.3885 — see the caveat on
-`SwitchingAutomorphism`.)
-
-Reference: Kay, arXiv:1310.3885, §IV (the "multiple transfer" map). -/
-theorem switchingUnitary_of_multiple (G : WeightedGraph V)
-    {pairs : List (V × V)} {τ : ℝ} {p : V × V}
-    (hmem : p ∈ pairs) (h : IsMultipleStateTransfer G pairs τ) :
-    Nonempty (SwitchingUnitary G p.1 p.2 τ) :=
-  switchingUnitary_of_isPST G (h p hmem)
 
 /-! ## §3 The K-fractional-revival subset framework (Chan–Coutinho–Tamon
 et al., 2004.01129)
@@ -931,7 +762,7 @@ uses symmetry: `‖U(τ)_{v,u}‖ = ‖U(τ)_{u,v}‖ = 1`, so the `u`-column co
 at `v`.  (The fully-general Hermitian statement is false
 without symmetry: `‖U(τ)_{·,u}‖ = 1` requires target-side `v → u`.) -/
 theorem isKFractionalRevival_pair_of_isPST_of_isSymm (G : WeightedGraph V)
-    (hsymm : G.adj.IsSymm) {u v : V} {τ : ℝ} (_huv : u ≠ v) (h : IsPST G u v τ) :
+    (hsymm : G.adj.IsSymm) {u v : V} {τ : ℝ} (h : IsPST G u v τ) :
     IsKFractionalRevival G {u, v} τ := by
   have hUV : ‖G.evolve τ u v‖ = 1 := h
   -- `‖U(τ)_{v,u}‖ = 1` from symmetry.
@@ -948,23 +779,6 @@ theorem isKFractionalRevival_pair_of_isPST_of_isSymm (G : WeightedGraph V)
     rw [hk]
     exact evolve_col_eq_zero_of_isPST G τ u v hUV j hju
 
-/-- **PST is `K`-fractional revival on an antipodal pair (`|K| = 2`), for a
-real-symmetric graph.**  For `G` with `Aᵀ = A`, perfect state transfer `u → v` at
-time `τ` implies fractional revival on `K = {u, v}` at time `τ`: the only nonzero
-amplitudes out of `{u, v}` stay within `{u, v}`.
-
-The `IsSymm` hypothesis is essential: for general non-symmetric
-Hermitian `A` the `k = u` leak is possible — a directed triangle
-`u → v → w → u` realizes `‖U_{u,v}‖ = 1` yet leaks `‖U_{w,u}‖ = 1` with
-`w ∉ {u, v}`.  Delegates to
-`isKFractionalRevival_pair_of_isPST_of_isSymm`.
-
-Reference: Chan et al., arXiv:2004.01129 (PST as fractional revival). -/
-theorem isKFractionalRevival_pair_of_isPST (G : WeightedGraph V)
-    (hsymm : G.adj.IsSymm) {u v : V} {τ : ℝ} (huv : u ≠ v) (h : IsPST G u v τ) :
-    IsKFractionalRevival G {u, v} τ :=
-  isKFractionalRevival_pair_of_isPST_of_isSymm G hsymm huv h
-
 /-- **Pair fractional revival from Godsil's PST-ready alignment (sufficiency),
 explicit time `π/a`.**  On a real-symmetric graph, if the
 pair `(u, v)` carries Godsil's PST-ready spectral data — arithmetic alignment of
@@ -976,7 +790,7 @@ This is the *backward* (existence) content of the
 exact-period bridge: the alignment yields PST `u → v` at `τ = π/a`
 (`isPST_of_aligned_paritySigned`, no Diophantine approximation), and PST on a
 symmetric graph is fractional revival on the pair
-(`isKFractionalRevival_pair_of_isPST`).  Together with the necessity direction
+(`isKFractionalRevival_pair_of_isPST_of_isSymm`).  Together with the necessity direction
 (`Graphplay.PST.UniversalRatio.isKRatioClassCondition_of_fractionalRevival`)
 this closes the *sufficiency* half of the CCTVZ `|K| = 2` revival/ratio circle.
 
@@ -987,7 +801,7 @@ the bundled existential-time form is the corollary below.
 
 Reference: Chan–Coutinho–Tamon–Vinet–Zhan, arXiv:2004.01129; Godsil 2012. -/
 theorem isKFractionalRevival_pair_of_aligned_paritySigned (G : WeightedGraph V)
-    (hsymm : G.adj.IsSymm) {u v : V} (huv : u ≠ v)
+    (hsymm : G.adj.IsSymm) {u v : V}
     (a b : ℝ) (ha : 0 < a) (kof : ℝ → ℤ)
     (halign : ∀ lam ∈ Finset.univ.image G.herm.eigenvalues,
         lam = b + a * (kof lam : ℝ))
@@ -995,7 +809,7 @@ theorem isKFractionalRevival_pair_of_aligned_paritySigned (G : WeightedGraph V)
         eigenProjEntryLocal G lam u v
           = ((-1 : ℂ) ^ (kof lam)) * (eigenProjDiagLocal G lam u : ℂ)) :
     IsKFractionalRevival G {u, v} (Real.pi / a) :=
-  isKFractionalRevival_pair_of_isPST G hsymm huv
+  isKFractionalRevival_pair_of_isPST_of_isSymm G hsymm
     (isPST_of_aligned_paritySigned G u v a b ha kof halign hsign)
 
 /-- **Pair fractional revival from Godsil's PST-ready data (sufficiency, bundled
@@ -1006,12 +820,12 @@ the bundled-hypothesis companion of
 `isKFractionalRevival_pair_of_aligned_paritySigned`; the witnessing time is the
 `π/a` of the alignment gap.  Reference: CCTVZ arXiv:2004.01129; Godsil 2012. -/
 theorem isKFractionalRevival_pair_of_isGodsilPSTReady (G : WeightedGraph V)
-    (hsymm : G.adj.IsSymm) {u v : V} (huv : u ≠ v)
+    (hsymm : G.adj.IsSymm) {u v : V}
     (h : IsGodsilPSTReady G u v) :
     ∃ τ : ℝ, 0 < τ ∧ IsKFractionalRevival G {u, v} τ := by
   obtain ⟨a, b, kof, ha, halign, hsign⟩ := h
   exact ⟨Real.pi / a, by positivity,
-    isKFractionalRevival_pair_of_aligned_paritySigned G hsymm huv a b ha kof halign hsign⟩
+    isKFractionalRevival_pair_of_aligned_paritySigned G hsymm a b ha kof halign hsign⟩
 
 end PST
 end Graphplay

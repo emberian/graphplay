@@ -1,53 +1,43 @@
 /-
 # Graphplay.PST.Cospectrality
 
-**Strong cospectrality** of vertex pairs in a Hermitian-weighted graph: the
-spectral-linear-algebra prerequisite for the existence of perfect state
-transfer (PST) between two vertices.
+Cospectral, parallel and strongly cospectral vertex pairs of a
+Hermitian-weighted graph (Godsil–Smith, *Strongly cospectral vertices*), the
+spectral prerequisites for perfect state transfer.
 
-Two vertices `u, v` of a weighted graph `G` are **strongly cospectral** iff
-for every eigenspace `E_λ` of `G.adj`, the projections `π_λ |u⟩` and
-`π_λ |v⟩` are parallel.  In the real (orthogonal) case, parallel means equal
-up to a sign `±1`; in the complex / chiral case, parallel means equal up to a
-unit-modulus complex phase.
+For the spectral projectors `E_λ` of `G.adj`:
 
-The classical algebraic-graph-theoretic source for this notion is
+* `IsCospectral G u v`: `(E_λ)_{uu} = (E_λ)_{vv}` for every eigenvalue `λ`;
+* `IsParallel G u v`: `E_λ e_u` and `E_λ e_v` are parallel for every `λ`,
+  i.e. `(E_λ)_{uv} = ε_λ √((E_λ)_{uu} (E_λ)_{vv})` with `‖ε_λ‖ = 1`;
+* `IsStronglyCospectral G u v`: both, i.e. `E_λ e_u = ε_λ E_λ e_v`.
 
-* Godsil, Royle, *Algebraic Graph Theory* (Springer GTM 207, 2001), Chap. 8;
-* Coutinho, Godsil, *Perfect State Transfer on Graphs*, 2016 (graduate
-  monograph, see esp. Chapters 3-4);
-* Bachman, Tamon, et al., "Perfect state transfer on quotient graphs"
-  (arXiv:1108.0339);
-* Christandl, Datta, Ekert, Landahl, "Perfect state transfer in quantum
-  spin networks" (Phys. Rev. Lett. 92 187902, 2004), where strong
-  cospectrality for endpoints of `P_n` is implicit in the Chebyshev
-  eigenstructure.
+The two halves are independent: in a graph with simple spectrum every pair is
+parallel (`isParallel_of_simple_spectrum`), while an automorphism `σ u = v`
+gives cospectrality (`isCospectral_of_aut`) but not parallelism.
 
-The deliverables of this file are:
+Contents:
 
-1. `IsStronglyCospectral`: parallelism of all eigenspace projections.
-2. `isStronglyCospectral_iff_of_cospectral`: under cospectrality, the
-   equivalence with the textbook "matched off-diagonal entry" characterization
-   familiar from Godsil-Royle / Coutinho-Godsil.
-3. `IsStronglyCospectral.isPST_iff_godsilPSTReady`: the PST-existence
-   characterization (real-symmetric + full-support) over
-   `IsGodsilPSTReady` — arithmetic alignment + parity-matched signs:
-   backward by the exact half-period construction, forward by transporting
-   the `GodsilRatio` sign-pinning bridge
-   `isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport`.  Both hypotheses
-   are necessary: bare strong cospectrality leaves the cross-phase free of
-   the eigenvalue parity (so `… ↔ IsStronglyCospectral ∧
-   GodsilRatioCondition` fails backward), and without full support PST does
-   not constrain unsupported eigenvalues (the `K₂ ⊔ H` obstruction).
-4. Concrete examples: the endpoint pair of a path graph `P_n` is strongly
-   cospectral (Chebyshev / Christandl-Datta-Ekert-Landahl).
-5. `IsPhantomSymmetric`: strong cospectrality without an underlying graph
-   automorphism witnessing it; phantom-symmetric PST pairs exist
-   (Bachman–Tamon arXiv:1108.0339; `exists_phantomSymmetric_isPST`, witnessed by
-   the signed double cone `SignedDoubleCone.DC4`).
+1. the three predicates, their symmetry and reflexivity, and
+   `isStronglyCospectral_iff_matched` (the "matched off-diagonal entry" form
+   `(E_λ)_{uv} = ε_λ (E_λ)_{uu}`);
+2. `isStronglyCospectral_of_isPST`: perfect state transfer forces strong
+   cospectrality (Godsil 2012, Thm 2.1);
+3. the path `P_n`: simple spectrum via the Chebyshev characteristic
+   polynomial, strongly cospectral endpoints
+   (`isStronglyCospectral_pathEndpoints`), and for `n ≥ 3` an endpoint and its
+   neighbour that are parallel but not cospectral
+   (`StdLib.path_P3_isParallel_not_isCospectral`);
+4. `IsPhantomSymmetric`: strong cospectrality with no automorphism mapping
+   `u` to `v`, realized with PST by the signed double cone
+   `SignedDoubleCone.DC4` (`exists_phantomSymmetric_isPST`).
 
-(Equitable-partition functoriality of strong cospectrality is proven in the
-sibling `Graphplay.PST.QuotientIff`, not here, to avoid an import cycle.)
+The equitable-partition functoriality of these predicates is in
+`Graphplay.PST.QuotientIff`.
+
+References: Godsil–Royle, *Algebraic Graph Theory*, Ch. 8; Coutinho–Godsil,
+*Graph Spectra and Continuous Quantum Walks*; Godsil–Smith, *Strongly
+cospectral vertices* (arXiv:1709.07975); Bachman et al. (arXiv:1108.0339).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -161,33 +151,22 @@ theorem eigenProjDiag_nonneg (G : WeightedGraph V) (lam : ℝ) (u : V) :
     exact Complex.normSq_nonneg _
   · simp only [h, ite_false, Complex.zero_re, le_refl]
 
-/-! ## Strong cospectrality
+/-! ## Parallel vertices
 
-The clean definition is "the two projected rays coincide as one-dimensional
-complex subspaces, for every eigenspace".  Equivalently, the vectors
-`(P_λ u, P_λ v)` are linearly dependent for every `λ`.  Equivalently
-(by Cauchy-Schwarz / equality in `|⟨a, b⟩|^2 ≤ ⟨a, a⟩ ⟨b, b⟩`), there exists a
-unit-modulus complex scalar `ε_λ` such that the off-diagonal projector entry
-`⟨u, P_λ v⟩` equals `ε_λ √(⟨u, P_λ u⟩ ⟨v, P_λ v⟩)`.
-
-In the real / orthogonal case the phase `ε_λ` is constrained to `±1`; in the
-complex / chiral case it ranges over the unit circle.  We give both the
-abstract "parallelism" definition and the explicit diagonal-and-phase
-characterization.
+`u` and `v` are parallel when, for every eigenspace, the projected vectors
+`E_λ e_u` and `E_λ e_v` are linearly dependent.  By the equality case of
+Cauchy–Schwarz this says that the cross entry `(E_λ)_{uv}` is a unit-modulus
+phase `ε_λ` times the geometric mean of the two diagonal entries.  For a real
+symmetric `G.adj` the phase is `±1`; for a Hermitian one it ranges over the
+unit circle.
 -/
 
-/-- `u` and `v` are **strongly cospectral** in `G` if, for every eigenvalue
-`λ` of `G.adj` (real, since `G.adj` is Hermitian), the projections of `|u⟩`
-and `|v⟩` onto the `λ`-eigenspace are parallel as complex vectors:
-the cross entry `⟨u, P_λ v⟩` is, up to a unit-modulus phase, the geometric
-mean of the diagonal entries `⟨u, P_λ u⟩` and `⟨v, P_λ v⟩`.
-
-This is the spectral characterization underlying *all* PST-existence
-theorems for continuous-time quantum walks on Hermitian-weighted graphs:
-see Godsil-Royle (Algebraic Graph Theory) Chap. 8 and Coutinho-Godsil
-(*PST on graphs*, 2016) for the real-symmetric version, and the chiral
-extension in Bachman-Tamon (arXiv:1108.0339). -/
-def IsStronglyCospectral (G : WeightedGraph V) (u v : V) : Prop :=
+/-- `u` and `v` are **parallel** in `G` (Godsil–Smith): for every eigenvalue
+`λ` of `G.adj`, the cross entry `(E_λ)_{uv}` of the spectral projector is a
+unit-modulus phase times the geometric mean of `(E_λ)_{uu}` and `(E_λ)_{vv}`,
+i.e. `E_λ e_u` and `E_λ e_v` are linearly dependent.  Parallelism does not
+imply cospectrality; the conjunction is `IsStronglyCospectral`. -/
+def IsParallel (G : WeightedGraph V) (u v : V) : Prop :=
   ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
     ∃ ε : ℂ, ‖ε‖ = 1 ∧
       eigenProjEntry G lam u v
@@ -217,49 +196,22 @@ theorem eigenProjDiag_eq_local (G : WeightedGraph V) (lam : ℝ) (u : V) :
   unfold eigenProjDiag
   rw [eigenProjEntry_eq_local, Graphplay.PST.eigenProjEntryLocal_self, Complex.ofReal_re]
 
-/-- This module's `IsStronglyCospectral` is propositionally equal to the
-`GodsilRatio` one (the definitions differ only by the bridged projector
-entries). -/
-theorem isStronglyCospectral_iff_local (G : WeightedGraph V) (u v : V) :
-    IsStronglyCospectral G u v ↔ Graphplay.PST.IsStronglyCospectral G u v := by
-  unfold IsStronglyCospectral Graphplay.PST.IsStronglyCospectral
+/-- `IsParallel` agrees with `Graphplay.PST.IsParallel` of `GodsilRatio`
+(the two are stated with bridged projector entries). -/
+theorem isParallel_iff_local (G : WeightedGraph V) (u v : V) :
+    IsParallel G u v ↔ Graphplay.PST.IsParallel G u v := by
+  unfold IsParallel Graphplay.PST.IsParallel
   refine forall_congr' (fun lam => imp_congr_right (fun _ => ?_))
   rw [eigenProjEntry_eq_local, eigenProjDiag_eq_local, eigenProjDiag_eq_local]
 
-/-- **PST implies strong cospectrality** (necessary condition, Godsil 2012,
-Thm 2.1; here in this module's projector language).  Proven unconditionally
-by transporting the `GodsilRatio` extraction
-`Graphplay.PST.isPST_imp_isStronglyCospectral` through the projector bridge. -/
-theorem isStronglyCospectral_of_isPST (G : WeightedGraph V) (u v : V) (τ : ℝ)
-    (h : IsPST G u v τ) : IsStronglyCospectral G u v :=
-  (isStronglyCospectral_iff_local G u v).mpr
-    (Graphplay.PST.isPST_imp_isStronglyCospectral G τ u v h)
+/-- **PST implies parallelism**: if `‖U(τ)_{uv}‖ = 1` then `E_λ e_u` and
+`E_λ e_v` are parallel for every eigenvalue `λ`. -/
+theorem isParallel_of_isPST (G : WeightedGraph V) (u v : V) (τ : ℝ)
+    (h : IsPST G u v τ) : IsParallel G u v :=
+  (isParallel_iff_local G u v).mpr
+    (Graphplay.PST.isPST_imp_isParallel G τ u v h)
 
-/-- The **real (orthogonal) variant**: strong cospectrality with phases
-restricted to `±1`.  This is the original Godsil-Royle definition for
-ordinary (real, symmetric) adjacency matrices.  The chiral version above
-relaxes the phase constraint to the unit circle.
-
-For real-weighted graphs (`G.adj` with real entries), the two definitions
-coincide because the projector entries `⟨u, P_λ v⟩` are real. -/
-def IsRealStronglyCospectral (G : WeightedGraph V) (u v : V) : Prop :=
-  ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
-    ∃ ε : ℤ, (ε = 1 ∨ ε = -1) ∧
-      eigenProjEntry G lam u v
-        = (ε : ℂ) * Complex.ofReal
-            (Real.sqrt (eigenProjDiag G lam u * eigenProjDiag G lam v))
-
-/-! ## The classical "diagonal + matched off-diagonal" characterization
-
-The textbook way to state strong cospectrality (Godsil-Royle Chap. 8,
-Coutinho-Godsil 2016) is:
-
-* `u, v` are **cospectral** iff for every `λ`, `⟨u, P_λ u⟩ = ⟨v, P_λ v⟩`,
-* and **strongly cospectral** iff additionally for every `λ` there exists a
-  sign / unit phase `ε_λ` with `⟨u, P_λ v⟩ = ε_λ ⟨u, P_λ u⟩`.
-
-The two definitions are equivalent (modulo the geometric-mean substitution,
-which is automatic once the diagonal entries are equal). -/
+/-! ## Cospectral and strongly cospectral vertices -/
 
 /-- Vertices are **cospectral** iff every eigenspace projector has the same
 diagonal entry at `u` and `v`.  (Equivalently, all spectral moments
@@ -268,20 +220,39 @@ def IsCospectral (G : WeightedGraph V) (u v : V) : Prop :=
   ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
     eigenProjDiag G lam u = eigenProjDiag G lam v
 
-/-- **A graph automorphism gives cospectrality** (Godsil-Royle Lemma 8.2.1,
-the cospectral half).  If `σ` is an automorphism of `G` with `σ u = v`, then
-`u` and `v` are cospectral: every spectral projector has equal diagonal entries
-`(E_λ)_{u,u} = (E_λ)_{v,v}`.
+/-- `u` and `v` are **strongly cospectral** in `G` (Godsil–Smith): they are
+cospectral and parallel, i.e. `E_λ e_u = ε_λ E_λ e_v` with `‖ε_λ‖ = 1` for
+every eigenvalue `λ`.  This is the necessary spectral condition for perfect
+and pretty good state transfer between `u` and `v`. -/
+def IsStronglyCospectral (G : WeightedGraph V) (u v : V) : Prop :=
+  IsCospectral G u v ∧ IsParallel G u v
 
-Proven via `eigenProj_aut_invariant`: an automorphism's
-permutation matrix commutes with `G.adj`, hence with the (unique) spectral
-projectors, so `(E_λ)_{σ u, σ u} = (E_λ)_{u,u}`.
+theorem IsStronglyCospectral.isCospectral {G : WeightedGraph V} {u v : V}
+    (h : IsStronglyCospectral G u v) : IsCospectral G u v := h.1
 
-NOTE.  Cospectrality is *all* that a bare automorphism `σ u = v` yields: full
-strong cospectrality (parallelism of the projected rays) does **not** follow
-from the swap alone — in a vertex-transitive graph every pair admits such a `σ`
-yet most pairs are not strongly cospectral.  The extra input is that `σ` act as
-a scalar `±1` on each `λ`-eigenspace (as the path-flip does). -/
+theorem IsStronglyCospectral.isParallel {G : WeightedGraph V} {u v : V}
+    (h : IsStronglyCospectral G u v) : IsParallel G u v := h.2
+
+/-- **PST implies cospectrality**: if `‖U(τ)_{uv}‖ = 1` then
+`(E_λ)_{uu} = (E_λ)_{vv}` for every eigenvalue `λ`. -/
+theorem isCospectral_of_isPST (G : WeightedGraph V) (u v : V) (τ : ℝ)
+    (h : IsPST G u v τ) : IsCospectral G u v := by
+  intro lam hlam
+  rw [eigenProjDiag_eq_local, eigenProjDiag_eq_local]
+  exact Graphplay.PST.isPST_imp_cospectral G τ u v h lam hlam
+
+/-- **PST implies strong cospectrality** (Godsil 2012, Thm 2.1): if perfect
+state transfer occurs from `u` to `v` at some time, then `u` and `v` are
+cospectral and parallel. -/
+theorem isStronglyCospectral_of_isPST (G : WeightedGraph V) (u v : V) (τ : ℝ)
+    (h : IsPST G u v τ) : IsStronglyCospectral G u v :=
+  ⟨isCospectral_of_isPST G u v τ h, isParallel_of_isPST G u v τ h⟩
+
+/-- **A graph automorphism gives cospectrality** (Godsil–Royle Lemma 8.2.1).
+If `σ` is an automorphism of `G` with `σ u = v`, then every spectral projector
+has equal diagonal entries at `u` and `v`: the permutation matrix of `σ`
+commutes with `G.adj`, hence with each `E_λ`.  Parallelism does not follow
+from the automorphism alone. -/
 theorem isCospectral_of_aut (G : WeightedGraph V) (u v : V)
     (σ : V ≃ V) (hσ : ∀ x y, G.adj (σ x) (σ y) = G.adj x y) (huv : σ u = v) :
     IsCospectral G u v := by
@@ -298,104 +269,52 @@ theorem isCospectral_of_aut (G : WeightedGraph V) (u v : V)
   rw [hu, hv] at hinv
   exact_mod_cast hinv.symm
 
-/-- **Reverse direction of the classical equivalence (Coutinho Cor. 2.5.2,
-`←`).** If `u, v` are cospectral and the off-diagonal projector entry matches
-a unit phase times the common diagonal entry, then `u, v` are strongly
-cospectral in the geometric-mean sense.
-
-This half is unconditional: once `(E_λ)_{u,u} = (E_λ)_{v,v} =: d`
-with `d ≥ 0`, the geometric mean collapses, `√(d·d) = d`, so the matched form
-`(E_λ)_{u,v} = ε d` is literally the geometric-mean form. -/
-theorem isStronglyCospectral_of_cospectral_matched (G : WeightedGraph V)
+/-- For cospectral `u, v`, a matched cross entry `(E_λ)_{uv} = ε_λ (E_λ)_{uu}`
+with `‖ε_λ‖ = 1` gives parallelism: the geometric mean `√(d·d)` collapses to
+the common diagonal value `d ≥ 0`. -/
+theorem isParallel_of_cospectral_matched (G : WeightedGraph V)
     (u v : V) (hcosp : IsCospectral G u v)
     (hmatch : ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
       ∃ ε : ℂ, ‖ε‖ = 1 ∧
         eigenProjEntry G lam u v = ε * Complex.ofReal (eigenProjDiag G lam u)) :
-    IsStronglyCospectral G u v := by
+    IsParallel G u v := by
   intro lam hlam
   obtain ⟨ε, hε, heq⟩ := hmatch lam hlam
   refine ⟨ε, hε, ?_⟩
   rw [heq]
   congr 2
-  -- `diag u = √(diag u * diag v)`: use cospectrality `diag u = diag v`
-  -- and `√(d * d) = d` for `d = diag u ≥ 0`.
   rw [← hcosp lam hlam, Real.sqrt_mul_self (eigenProjDiag_nonneg G lam u)]
 
-/-- **Classical equivalence (Godsil-Royle / Coutinho-Godsil 2016), under
-cospectrality.**  *Given* that `u, v` are cospectral, the geometric-mean
-form of strong cospectrality is equivalent to the textbook "matched off-diagonal"
-form: for every eigenvalue `λ` the off-diagonal projector entry `⟨u, P_λ v⟩`
-equals a unit-modulus phase `ε_λ` times the common diagonal entry
-`⟨u, P_λ u⟩ = ⟨v, P_λ v⟩`.
-
-The cospectrality hypothesis is *necessary*: without it the `→`
-direction is false for the geometric-mean encoding used here.  Indeed
-a simple-spectrum graph makes *every* pair strongly cospectral
-(`isStronglyCospectral_of_simple_spectrum`) — the cross entry
-`(E_λ)_{u,v} = (eigU)_{u,i}\overline{(eigU)_{v,i}}` always saturates
-`|(E_λ)_{u,v}| = √((E_λ)_{u,u}(E_λ)_{v,v})` (parallelism) — yet the diagonals
-`(E_λ)_{u,u} = ‖(eigU)_{u,i}‖²` and `(E_λ)_{v,v} = ‖(eigU)_{v,i}‖²` differ for
-most pairs.  Parallelism does **not** imply cospectrality (Coutinho 2.5.2 lists
-them as independent hypotheses), so the equivalence is *conditional* on
-cospectrality, under which `√(d·d) = d` collapses both forms onto each other.
-
-This is the form used in the proof of the PST existence criterion
-(Coutinho-Godsil §2-3, Bachman-Tamon arXiv:1108.0339). -/
-theorem isStronglyCospectral_iff_of_cospectral (G : WeightedGraph V) (u v : V)
+/-- For cospectral `u, v`, parallelism is equivalent to the matched form
+`(E_λ)_{uv} = ε_λ (E_λ)_{uu}` with `‖ε_λ‖ = 1`. -/
+theorem isParallel_iff_of_cospectral (G : WeightedGraph V) (u v : V)
     (hcosp : IsCospectral G u v) :
-    IsStronglyCospectral G u v ↔
+    IsParallel G u v ↔
         ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
           ∃ ε : ℂ, ‖ε‖ = 1 ∧
             eigenProjEntry G lam u v
               = ε * Complex.ofReal (eigenProjDiag G lam u) := by
   constructor
-  · -- `→`: under cospectrality `d_u = d_v`, the geometric mean `√(d_u d_v)`
-    -- collapses to `d_u`, so the geometric-mean form *is* the matched form.
-    intro hsc lam hlam
+  · intro hsc lam hlam
     obtain ⟨ε, hε, heq⟩ := hsc lam hlam
     refine ⟨ε, hε, ?_⟩
     rw [heq]
     congr 2
-    -- `√(d_u * d_v) = d_u` via `d_u = d_v` (cospectrality) and `√(d·d) = d`.
     rw [← hcosp lam hlam, Real.sqrt_mul_self (eigenProjDiag_nonneg G lam u)]
-  · -- `←`: cospectral + matched off-diagonal ⇒ geometric-mean form.
-    intro hmatch
-    exact isStronglyCospectral_of_cospectral_matched G u v hcosp hmatch
+  · intro hmatch
+    exact isParallel_of_cospectral_matched G u v hcosp hmatch
 
-/-! ## The PST existence criterion (Godsil ratio condition)
-
-The full PST existence criterion combines strong cospectrality with a
-number-theoretic condition on the eigenvalues called the **Godsil ratio
-condition**: for every two eigenvalues `λ, μ` in the **eigenvalue support** of
-`u` (i.e. those `λ` with `⟨u, P_λ u⟩ ≠ 0`), the ratio `(λ - μ_0)/(μ - μ_0)`
-is rational with respect to a fixed reference eigenvalue `μ_0`.
-
-The full theorem (Coutinho-Godsil 2016 Theorem 4.1.1, packaging Godsil's
-1990s lemmas): *PST exists between `u` and `v` at some time `τ > 0` if and
-only if `u, v` are strongly cospectral and the Godsil ratio condition holds
-on their common eigenvalue support.* -/
-
-/-- The **eigenvalue support** of `u` in `G`: the eigenvalues `λ` such that
-the projection of `|u⟩` onto `E_λ` is nonzero.  Equivalently, the support of
-the spectral measure of `|u⟩` under `G.adj`. -/
-def eigenSupport (G : WeightedGraph V) (u : V) : Set ℝ :=
-  {lam : ℝ | lam ∈ Set.range G.herm.eigenvalues ∧ eigenProjDiag G lam u ≠ 0}
-
-/-- The eigenvalue support is contained in the (real) eigenvalue range,
-hence in `spectrum ℝ G.adj`: every eigenvalue in the support is, in
-particular, an eigenvalue.  This is the elementary half of Mathlib's
-`Matrix.IsHermitian.spectrum_real_eq_range_eigenvalues`. -/
-theorem eigenSupport_subset_range (G : WeightedGraph V) (u : V) :
-    eigenSupport G u ⊆ Set.range G.herm.eigenvalues :=
-  fun _ h => h.1
-
-/-- Every eigenvalue in the support of `u` lies in the real spectrum of
-`G.adj`.  Reduces `eigenSupport` to Mathlib's Hermitian spectral API
-(`eigenvalues_mem_spectrum_real`). -/
-theorem eigenSupport_subset_spectrum (G : WeightedGraph V) (u : V) :
-    eigenSupport G u ⊆ spectrum ℝ G.adj := by
-  rintro lam ⟨⟨i, rfl⟩, _⟩
-  exact G.herm.eigenvalues_mem_spectrum_real i
+/-- **Strong cospectrality in matched form** (Godsil–Royle, Coutinho–Godsil):
+`u, v` are strongly cospectral iff they are cospectral and, for every
+eigenvalue `λ`, `(E_λ)_{uv} = ε_λ (E_λ)_{uu}` for a unit-modulus `ε_λ`. -/
+theorem isStronglyCospectral_iff_matched (G : WeightedGraph V) (u v : V) :
+    IsStronglyCospectral G u v ↔
+      IsCospectral G u v ∧
+        ∀ lam : ℝ, lam ∈ Set.range G.herm.eigenvalues →
+          ∃ ε : ℂ, ‖ε‖ = 1 ∧
+            eigenProjEntry G lam u v
+              = ε * Complex.ofReal (eigenProjDiag G lam u) :=
+  and_congr_right (fun hcosp => isParallel_iff_of_cospectral G u v hcosp)
 
 /-- A point off the eigenvalue range carries trivial spectral mass:
 `eigenProjDiag G lam u = 0` whenever `lam` is not an eigenvalue, because the
@@ -411,173 +330,22 @@ theorem eigenProjDiag_eq_zero_of_not_mem_range (G : WeightedGraph V) (lam : ℝ)
     intro he; exact h ⟨i, he⟩
   simp only [this, ite_false, Complex.zero_re]
 
-/-- **Support spellings agree.**  This module's `eigenSupport` (defined via the
-`eigenvectorBasis` projector mass `eigenProjDiag G lam u ≠ 0`) coincides
-pointwise with the sibling `GodsilRatio.EigenvalueSupport` (defined via the
-`eigU`-coordinate witness `∃ i, eigenvalues i = lam ∧ eigU G u i ≠ 0`).  Both
-record exactly "`λ` is an eigenvalue carrying nonzero `u`-spectral mass".  The
-bridge is `eigenProjDiag_eq_local` (the two projector diagonals agree) plus the
-elementary fact that a finite sum of squared norms is nonzero iff one summand
-is. -/
-theorem eigenSupport_eq_eigenvalueSupport (G : WeightedGraph V) (u : V) :
-    eigenSupport G u = Graphplay.PST.EigenvalueSupport G u := by
-  ext lam
-  unfold eigenSupport Graphplay.PST.EigenvalueSupport
-  simp only [Set.mem_ofPred_eq]
-  rw [eigenProjDiag_eq_local]
-  unfold Graphplay.PST.eigenProjDiagLocal
-  constructor
-  · rintro ⟨_, hne⟩
-    -- nonzero sum of nonneg terms ⇒ some term nonzero
-    by_contra hcon
-    push Not at hcon
-    apply hne
-    apply Finset.sum_eq_zero
-    intro i _
-    by_cases h : G.herm.eigenvalues i = lam
-    · simp only [h, ite_true]
-      have := hcon i h
-      rw [this]; simp
-    · simp only [h, ite_false]
-  · rintro ⟨i, hi, hui⟩
-    refine ⟨⟨i, hi⟩, ?_⟩
-    -- the `i`-th term is strictly positive, all terms nonneg ⇒ sum ≠ 0
-    intro hsum
-    have hnn : ∀ j ∈ Finset.univ, 0 ≤ (if G.herm.eigenvalues j = lam then ‖Graphplay.PST.eigU G u j‖ ^ 2 else 0) := by
-      intro j _; by_cases h : G.herm.eigenvalues j = lam
-      · simp only [h, ite_true]; positivity
-      · simp only [h, ite_false, le_refl]
-    have hpos : 0 < (if G.herm.eigenvalues i = lam then ‖Graphplay.PST.eigU G u i‖ ^ 2 else 0) := by
-      simp only [hi, ite_true]; positivity
-    have hlt := (Finset.sum_pos' hnn ⟨i, Finset.mem_univ i, hpos⟩)
-    rw [hsum] at hlt
-    exact lt_irrefl 0 hlt
-
-/-- The **Godsil ratio condition** on the eigenvalue support of a pair
-`(u, v)`: pick any reference eigenvalue `μ_0` in the support; then every
-ratio `(λ - μ_0)/(μ - μ_0)` over `λ, μ` in the joint support is rational.
-This is the Galois/Kronecker-style obstruction to recurrence on the unit
-circle for the phases `exp(-i τ λ)`. -/
-def GodsilRatioCondition (G : WeightedGraph V) (u v : V) : Prop :=
-  ∀ lam mu mu0 : ℝ,
-    lam ∈ eigenSupport G u → mu ∈ eigenSupport G u → mu0 ∈ eigenSupport G u →
-    lam ∈ eigenSupport G v → mu ∈ eigenSupport G v → mu0 ∈ eigenSupport G v →
-    mu ≠ mu0 →
-    ∃ q : ℚ, (lam - mu0) = (q : ℝ) * (mu - mu0)
-
-/-- **Godsil's PST-ready spectral data** for the pair `(u, v)`, in this module's
-projector language: an arithmetic alignment of the eigenvalue support
-(`λ = b + a·(kof λ)`, `a > 0`) together with the **parity-signed** cross-projector
-structure `(E_λ)_{u,v} = (-1)^{kof λ} (E_λ)_{u,u}`.  This is the RHS of
-Godsil's existence theorem; see `Graphplay.PST.IsGodsilPSTReady` in the sibling
-`GodsilRatio` module, to which it is definitionally equal via the projector
-bridge.  It is **strictly stronger** than
-`IsStronglyCospectral ∧ GodsilRatioCondition`: the latter leaves the cross-entry
-phase free on the whole unit circle, whereas PST requires it to be the *parity
-sign* matched to the eigenvalue arithmetic. -/
-def IsGodsilPSTReady (G : WeightedGraph V) (u v : V) : Prop :=
-  ∃ (a b : ℝ) (kof : ℝ → ℤ), 0 < a ∧
-    (∀ lam ∈ Finset.univ.image G.herm.eigenvalues, lam = b + a * (kof lam : ℝ)) ∧
-    (∀ lam ∈ Finset.univ.image G.herm.eigenvalues,
-        eigenProjEntry G lam u v
-          = ((-1 : ℂ) ^ (kof lam)) * (eigenProjDiag G lam u : ℂ))
-
-/-- This module's PST-ready predicate coincides with the sibling `GodsilRatio`
-one (the projector entries are bridged by `eigenProjEntry_eq_local` /
-`eigenProjDiag_eq_local`). -/
-theorem isGodsilPSTReady_iff_local (G : WeightedGraph V) (u v : V) :
-    IsGodsilPSTReady G u v ↔ Graphplay.PST.IsGodsilPSTReady G u v := by
-  unfold IsGodsilPSTReady Graphplay.PST.IsGodsilPSTReady
-  refine exists_congr (fun a => exists_congr (fun b => exists_congr (fun kof => ?_)))
-  refine and_congr_right (fun _ => and_congr_right (fun _ => ?_))
-  refine forall_congr' (fun lam => imp_congr_right (fun _ => ?_))
-  rw [eigenProjEntry_eq_local, eigenProjDiag_eq_local]
-
-/-- **Godsil's PST-existence criterion (this module's projector language).**
-On a real-symmetric graph (`Aᵀ = A`) with `u` of full
-eigenvalue support, PST between `u` and `v` occurs at some positive time iff the
-pair carries Godsil's PST-ready spectral data `IsGodsilPSTReady` (arithmetic
-alignment of the support *together with* the parity-matched sign structure).
-
-* The **backward** direction (⇐) is the *exact* half-period construction of the
-  sibling module (`Graphplay.PST.isPST_of_aligned_paritySigned`, time `τ = π/a >
-  0`): no Diophantine approximation.  Unconditional in `hsymm`/`hfull`.
-* The **forward** direction (⇒) — PST forces the parity-signed alignment — is
-  proven by transporting the sign-pinning bridge
-  `Graphplay.PST.isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport` (proven
-  in `GodsilRatio` from the projector algebra) through the projector
-  bridge `isGodsilPSTReady_iff_local`.
-
-**Why `hsymm` + `hfull`.**  The forward direction is false without
-them: `IsGodsilPSTReady` aligns the *whole* spectrum, while PST constrains only the
-*supported* eigenvalues (the `K₂ ⊔ H` counterexample).  Real symmetry pins the
-cross phase to a real `±1`; full support extends the alignment to every spectral
-eigenvalue.  The unconditional form
-`(∃τ>0, IsPST) ↔ IsGodsilPSTReady` is therefore false forward (and
-`… ↔ IsStronglyCospectral ∧ GodsilRatioCondition` fails *backward* —
-a simple-spectrum graph makes every pair strongly cospectral with
-generic non-`±1` phases).
-
-Reference: Coutinho-Godsil 2016, Thm 4.1.1; Godsil, arXiv:0806.2074, Thm 2.2;
-Bachman-Tamon arXiv:1108.0339. -/
-theorem IsStronglyCospectral.isPST_iff_godsilPSTReady
-    (G : WeightedGraph V) (hsymm : G.adj.IsSymm) {u v : V}
-    (hfull : ∀ lam ∈ Finset.univ.image G.herm.eigenvalues,
-        lam ∈ Graphplay.PST.EigenvalueSupport G u) :
-    (∃ τ : ℝ, 0 < τ ∧ IsPST G u v τ) ↔ IsGodsilPSTReady G u v := by
-  rw [isGodsilPSTReady_iff_local]
-  constructor
-  · -- Forward: PST ⇒ parity-signed alignment, via the `GodsilRatio`
-    -- sign-pinning bridge.
-    rintro ⟨τ, hτ, hpst⟩
-    exact Graphplay.PST.isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport
-      G hsymm hτ hfull hpst
-  · -- Backward: the exact half-period construction at the positive time
-    -- `τ = π/a`.
-    intro hready
-    obtain ⟨a, b, kof, ha, halign, hsign⟩ := hready
-    exact ⟨Real.pi / a, by positivity,
-      Graphplay.PST.isPST_of_aligned_paritySigned G u v a b ha kof halign hsign⟩
-
-/-! ## Functoriality under equitable partitions
-
-The functoriality content — strong cospectrality of the *cell-uniform
-vectors* `|C_i⟩, |C_j⟩` upstairs is equivalent to strong cospectrality of the
-vertices `e_i, e_j` of the symmetric quotient — is proven in the
-sibling module `Graphplay.PST.QuotientIff` as
-`EquitablePartition.stronglyCospectral_cellUniform_iff_quotient` (and its
-corollary `cellUniform_stronglyCospectral_of_quotient`), via the
-`cellInflate` eigenbasis-transport `Bᴴ · hostProj · B = quotProj`.
-
-(A *vertex*-level descent `IsStronglyCospectral G u v ⇒` cell cospectrality is
-**false** in general — in a vertex-transitive graph every pair admits a cell
-swap yet most are not strongly cospectral — so no such theorem is stated here;
-the correct statement is the cell-uniform-vector one carried in `QuotientIff`.)
--/
-
-/-- **Simple spectrum ⟹ strong cospectrality of every pair** (Coutinho–Godsil
-2021, Cor. 8.2).  If the eigenvalues of `G.adj` are pairwise distinct (each
-eigenspace is one-dimensional), then *any* two vertices are strongly cospectral,
-since each `λ`-eigenspace is a single ray and the two projected vectors are
-automatically parallel.  This is the structural mechanism behind path-endpoint
-strong cospectrality (the path `P_n` has the simple spectrum `2cos(kπ/(n+1))`).
-
-Proven by transporting
-`Graphplay.PST.isStronglyCospectral_of_injective_eigenvalues` through the
-projector bridge `isStronglyCospectral_iff_local`. -/
-theorem isStronglyCospectral_of_simple_spectrum (G : WeightedGraph V)
+/-- **Simple spectrum ⟹ every pair is parallel** (Coutinho–Godsil, Cor. 8.2).
+If the eigenvalues of `G.adj` are pairwise distinct, each eigenspace is a single
+ray, so the projections `E_λ e_u`, `E_λ e_v` of any two vertices are parallel.
+The pair need not be cospectral (`StdLib.path_P3_isParallel_not_isCospectral`). -/
+theorem isParallel_of_simple_spectrum (G : WeightedGraph V)
     (hinj : Function.Injective G.herm.eigenvalues) (u v : V) :
-    IsStronglyCospectral G u v :=
-  (isStronglyCospectral_iff_local G u v).mpr
-    (Graphplay.PST.isStronglyCospectral_of_injective_eigenvalues G hinj u v)
+    IsParallel G u v :=
+  (isParallel_iff_local G u v).mpr
+    (Graphplay.PST.isParallel_of_injective_eigenvalues G hinj u v)
 
 /-! ## Path eigenvalue distinctness (Chebyshev / Niven)
 
 The eigenvalues of the path adjacency matrix `A(P_n)` are
 `2cos(kπ/(n+1))` for `k = 1, …, n` (Christandl-Datta-Ekert-Landahl 2004; the
 characteristic polynomial is the Chebyshev `U_n`).  The **distinctness** of
-these eigenvalues — the sole missing input to path-endpoint strong
-cospectrality — is a self-contained real-analysis fact: the angles
+these eigenvalues is a self-contained real-analysis fact: the angles
 `kπ/(n+1)` for `k = 1, …, n` all lie in the open interval `(0, π)`, on which
 `Real.cos` is strictly anti-monotone (`Real.strictAntiOn_cos`,
 `Real.injOn_cos`).  We prove it here as a reusable helper. -/
@@ -696,10 +464,10 @@ theorem irrational_cos_pi_div (N : ℕ) (hN : 4 ≤ N) :
 
 /-- **Three-term recurrence on the path eigenvalues.**  Writing
 `θ_k = 2cos((k+1)π/(n+1))`, the Chebyshev recurrence reads
-`θ_{k+1} + θ_{k-1} = 2cos(π/(n+1)) · θ_k` for `k ≥ 1`.  (Indices over `ℕ`; the
+`θ_{k+1} + θ_{k-1} = 2cos(π/(n+1)) · θ_k`.  (Indices over `ℕ`; the
 `pathEigenvalue` indices `k+1` are shifted by one.)  Pure trig:
 `cos(α+β) + cos(α-β) = 2cosα cosβ`. -/
-theorem pathEigenvalue_rec (n : ℕ) (k : ℕ) (_hk : 1 ≤ k) :
+theorem pathEigenvalue_rec (n : ℕ) (k : ℕ) :
     2 * Real.cos (((k : ℝ)+1+1) * Real.pi / ((n:ℝ)+1))
       + 2 * Real.cos (((k : ℝ)-1+1) * Real.pi / ((n:ℝ)+1))
       = 2 * Real.cos (Real.pi / ((n:ℝ)+1))
@@ -746,13 +514,13 @@ theorem pathEigenvalue_not_arithmeticProgression (n : ℕ) (hn : 4 ≤ n) :
   have r1 : pathEigenvalue n i2 + pathEigenvalue n i0
       = 2 * c * pathEigenvalue n i1 := by
     rw [hpev, hpev, hpev, hc]
-    have := pathEigenvalue_rec n 1 (by omega)
+    have := pathEigenvalue_rec n 1
     simp only [Nat.cast_one] at this ⊢
     convert this using 3 <;> norm_num
   have r2 : pathEigenvalue n i3 + pathEigenvalue n i1
       = 2 * c * pathEigenvalue n i2 := by
     rw [hpev, hpev, hpev, hc]
-    have := pathEigenvalue_rec n 2 (by omega)
+    have := pathEigenvalue_rec n 2
     simp only [Nat.cast_ofNat] at this ⊢
     convert this using 3 <;> norm_num
   -- AP witnesses.
@@ -1211,55 +979,46 @@ theorem pathWeightedGraph_eigenvalues_injective (n : ℕ) :
   rw [pathWeightedGraph_adj]
   exact PathChebyshev.charpoly_pathGraph_roots_nodup n
 
-/-- **Endpoints of `P_n` are strongly cospectral** (real / orthogonal sense).
+/-- The reflection `i ↦ n - 1 - i` is an automorphism of the path `P_n`. -/
+theorem pathWeightedGraph_adj_rev (n : ℕ) (x y : Fin n) :
+    (pathWeightedGraph n).adj (Fin.rev x) (Fin.rev y) = (pathWeightedGraph n).adj x y := by
+  classical
+  rw [pathWeightedGraph_adj, SimpleGraph.adjMatrix_apply, SimpleGraph.adjMatrix_apply]
+  have h : (SimpleGraph.pathGraph n).Adj (Fin.rev x) (Fin.rev y)
+      ↔ (SimpleGraph.pathGraph n).Adj x y := by
+    rw [SimpleGraph.pathGraph_adj, SimpleGraph.pathGraph_adj, Fin.val_rev, Fin.val_rev]
+    have hx := x.isLt
+    have hy := y.isLt
+    omega
+  by_cases hxy : (SimpleGraph.pathGraph n).Adj x y
+  · rw [ite_eq_left (h.mpr hxy), ite_eq_left hxy]
+  · rw [ite_eq_right (fun hc => hxy (h.mp hc)), ite_eq_right hxy]
 
-This is the Chebyshev-eigenstructure observation: in the eigenvector basis
-`ψ_k(j) = √(2/(n+1)) sin(jkπ/(n+1))`, one has `ψ_k(n) = (-1)^(k-1) ψ_k(1)`,
-so every off-diagonal projector entry between endpoints `1` and `n` is
-`±` the diagonal entry.
-
-Reference: Christandl, Datta, Ekert, Landahl, *Perfect state transfer in
-quantum spin networks*, Phys. Rev. Lett. 92 187902 (2004), §III; restated
-in Coutinho-Godsil 2016, Example 3.4.6. -/
+/-- **The endpoints of `P_n` are strongly cospectral.**  They are cospectral
+because the reflection `i ↦ n - 1 - i` is an automorphism exchanging them, and
+parallel because the spectrum of `P_n` is simple (its characteristic
+polynomial is the Chebyshev polynomial `U_n(X/2)`). -/
 theorem isStronglyCospectral_pathEndpoints (n : ℕ) (hn : 2 ≤ n) :
     IsStronglyCospectral (pathWeightedGraph n)
-      ⟨0, by omega⟩ ⟨n - 1, by omega⟩ :=
-  -- The path `P_n` has *simple spectrum*: its characteristic polynomial
-  -- is the scaled Chebyshev polynomial `U_n(X/2)` (proven above via the
-  -- tridiagonal-determinant three-term recurrence, `PathChebyshev`), whose `n`
-  -- roots `2cos((k+1)π/(n+1))` are pairwise distinct.  Hence
-  -- `pathWeightedGraph_eigenvalues_injective`, and every pair — in particular the
-  -- endpoints — is strongly cospectral in the chiral (unit-phase) sense by
-  -- `isStronglyCospectral_of_simple_spectrum`.
-  isStronglyCospectral_of_simple_spectrum (pathWeightedGraph n)
-    (pathWeightedGraph_eigenvalues_injective n) _ _
+      ⟨0, by omega⟩ ⟨n - 1, by omega⟩ := by
+  refine ⟨isCospectral_of_aut (pathWeightedGraph n) _ _ Fin.revPerm
+      (pathWeightedGraph_adj_rev n) ?_,
+    isParallel_of_simple_spectrum (pathWeightedGraph n)
+      (pathWeightedGraph_eigenvalues_injective n) _ _⟩
+  apply Fin.ext
+  simp [Fin.revPerm, Fin.val_rev]
 
--- NOTE.  The endpoint-PST classification for the path — `P_n` has endpoint PST
--- iff `n ∈ {2,3}` — is proven (both directions) in
--- `Graphplay.StdLib.Path` as `path_PST_endpoint_endpoint` (backward, explicit
--- `K₂`/`P₃` exponentials) and `path_no_PST_endpoint_endpoint`/`path_P4_no_PST`
--- (forward, the Godsil-ratio / Niven obstruction `path_no_PST_of_ge_three`).
--- That module is downstream of this one (it imports `Cospectrality`), so the
--- biconditional cannot be restated here without a cycle.  The forward
--- number-theoretic kernel is `pathEigenvalue_not_arithmeticProgression` above.
+/-! ## Phantom symmetry (Bachman–Tamon 1108.0339)
 
-/-! ## Phantom symmetry (Bachman-Tamon 1108.0339)
-
-A pair `(u, v)` is **phantom symmetric** if it is strongly cospectral but
-*not* witnessed by any graph automorphism.  When a non-trivial automorphism
-swapping `u ↔ v` exists, strong cospectrality is automatic by the
-representation-theoretic argument (the swap is in the centralizer of the
-adjacency action).  Phantom-symmetric pairs are the new PST
-candidates: their existence shows that PST cannot be detected by symmetry
-alone, and is the central observation of Bachman-Tamon (arXiv:1108.0339).
+An automorphism mapping `u` to `v` makes the pair cospectral.  A pair is
+*phantom symmetric* when it is strongly cospectral although no automorphism
+maps `u` to `v`: its spectral symmetry is not induced by a symmetry of the
+graph.  Such pairs can carry perfect state transfer
+(`exists_phantomSymmetric_isPST`).
 -/
 
 /-- A pair `(u, v)` is **phantom symmetric** in `G` if it is strongly
-cospectral but no graph automorphism of `G` swaps `u` and `v`.
-
-In particular phantom-symmetric pairs cannot be detected by group-theoretic
-methods; their existence is the algebraic-graph-theoretic content of
-Bachman-Tamon (arXiv:1108.0339). -/
+cospectral but no automorphism of `G` maps `u` to `v`. -/
 def IsPhantomSymmetric (G : WeightedGraph V) (u v : V) : Prop :=
   IsStronglyCospectral G u v ∧
     ¬ ∃ σ : V ≃ V,
@@ -1293,7 +1052,7 @@ the smallest vertex-level realization of the Bachman–Tamon / GKSS phenomenon.
   send `0` to `1`.  (The `0 ↔ 1` reflection that swaps the eigenvalue signs is a
   *spectral* symmetry, not a vertex permutation of `A` — exactly a *phantom*
   symmetry.)
-* **Strong cospectrality** of `(0,1)` then follows for free from PST via
+* **Strong cospectrality** of `(0,1)` follows from PST via
   `isStronglyCospectral_of_isPST`.
 
 So `(0, 1)` is a phantom-symmetric PST pair (`exists_phantomSymmetric_isPST`).
@@ -1556,8 +1315,8 @@ theorem DC4_isPST : IsPST DC4 0 1 Real.pi := by
   rw [DC4_adj, Amat_entry01_at_time, norm_neg, norm_one]
 
 /-- **The pair `(0, 1)` of `DC₄` is phantom symmetric.**  Strong cospectrality
-comes for free from the PST `DC4_isPST` (via `isStronglyCospectral_of_isPST`);
-the no-automorphism clause is the weighted-degree certificate `no_aut_zero_to_one`. -/
+follows from the PST `DC4_isPST`; the no-automorphism clause is the
+weighted-degree certificate `no_aut_zero_to_one`. -/
 theorem DC4_isPhantomSymmetric : IsPhantomSymmetric DC4 0 1 :=
   ⟨isStronglyCospectral_of_isPST DC4 0 1 Real.pi DC4_isPST, no_aut_zero_to_one⟩
 
@@ -1568,7 +1327,7 @@ end SignedDoubleCone
 that is strongly cospectral but not related by any automorphism, so an automorphism is not
 necessary for PST.  The witness is the `4`-vertex signed double cone `SignedDoubleCone.DC4`, with
 PST `0 ⇝ 1` at `τ = π`, integer spectrum `{-2, -1, 1, 2}` and no automorphism sending `0` to `1`.
-(The cell-level analogue is `Graphplay.PST.QuotientIff.phantom_symmetry_PST_exists`.) -/
+(The cell-level analogue is `EquitablePartition.phantom_symmetry_PST_exists`.) -/
 theorem exists_phantomSymmetric_isPST :
     ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
       (G : WeightedGraph V) (u v : V) (τ : ℝ),
@@ -1576,11 +1335,11 @@ theorem exists_phantomSymmetric_isPST :
   ⟨Fin 4, inferInstance, inferInstance, SignedDoubleCone.DC4, 0, 1, Real.pi,
     Real.pi_pos, SignedDoubleCone.DC4_isPhantomSymmetric, SignedDoubleCone.DC4_isPST⟩
 
-/-! ## Convenience consequences -/
+/-! ## Symmetry, reflexivity and automorphisms -/
 
-/-- Strong cospectrality is symmetric in `u, v`. -/
-theorem IsStronglyCospectral.symm {G : WeightedGraph V} {u v : V}
-    (h : IsStronglyCospectral G u v) : IsStronglyCospectral G v u := by
+/-- Parallelism is symmetric in `u, v`. -/
+theorem IsParallel.symm {G : WeightedGraph V} {u v : V}
+    (h : IsParallel G u v) : IsParallel G v u := by
   intro lam hlam
   obtain ⟨ε, hε, heq⟩ := h lam hlam
   refine ⟨star ε, ?_, ?_⟩
@@ -1597,10 +1356,9 @@ theorem IsStronglyCospectral.symm {G : WeightedGraph V} {u v : V}
     rw [mul_comm (eigenProjDiag G lam v) (eigenProjDiag G lam u)]
     rw [Complex.star_def, Complex.conj_ofReal]
 
-/-- Strong cospectrality is reflexive: every vertex is strongly cospectral
-with itself (with trivial phase). -/
-theorem IsStronglyCospectral.refl (G : WeightedGraph V) (u : V) :
-    IsStronglyCospectral G u u := by
+/-- Parallelism is reflexive. -/
+theorem IsParallel.refl (G : WeightedGraph V) (u : V) :
+    IsParallel G u u := by
   intro lam _
   refine ⟨1, by simp, ?_⟩
   -- `eigenProjEntry G lam u u = diag G lam u` and `√(diag · diag) = diag`.
@@ -1609,30 +1367,47 @@ theorem IsStronglyCospectral.refl (G : WeightedGraph V) (u : V) :
   -- `diag = √(diag * diag)` because `diag ≥ 0`
   rw [Real.sqrt_mul_self (eigenProjDiag_nonneg G lam u)]
 
-/-- A graph automorphism swapping `u, v`, **together with a simple spectrum**,
-implies strong cospectrality.
+theorem IsCospectral.symm {G : WeightedGraph V} {u v : V}
+    (h : IsCospectral G u v) : IsCospectral G v u :=
+  fun lam hlam => (h lam hlam).symm
 
-The simple-spectrum hypothesis is necessary: a bare automorphism `σ u = v`
-does **not** suffice for strong
-cospectrality (in a vertex-transitive graph every pair admits such a `σ`, yet
-strong cospectrality is rare); the swap alone yields only *cospectrality*
-(`isCospectral_of_aut`).  The extra input that makes
-the conclusion true is that each eigenspace be one-dimensional, so that the
-automorphism — which commutes with every spectral projector — acts as a scalar
-on it (the path-flip is exactly this case).  Under `hinj`, the conclusion is
-*independent* of the automorphism (simple spectrum already forces every pair to
-be strongly cospectral, `isStronglyCospectral_of_simple_spectrum`); we keep the
-automorphism hypothesis for the Godsil-Royle 8.2.1 reading.
+theorem IsCospectral.refl (G : WeightedGraph V) (u : V) : IsCospectral G u u :=
+  fun _ _ => rfl
 
-Proven via the spectral-projector uniqueness developed in
-`GodsilRatio` (`eigenProj_aut_invariant`,
-`isStronglyCospectral_of_injective_eigenvalues`). -/
+/-- Strong cospectrality is symmetric in `u, v`. -/
+theorem IsStronglyCospectral.symm {G : WeightedGraph V} {u v : V}
+    (h : IsStronglyCospectral G u v) : IsStronglyCospectral G v u :=
+  ⟨h.1.symm, h.2.symm⟩
+
+/-- Strong cospectrality is reflexive. -/
+theorem IsStronglyCospectral.refl (G : WeightedGraph V) (u : V) :
+    IsStronglyCospectral G u u :=
+  ⟨IsCospectral.refl G u, IsParallel.refl G u⟩
+
+/-- **Cospectral vertices have equal return amplitudes**: if `u, v` are
+cospectral then `U(τ)_{uu} = U(τ)_{vv}` for every time `τ`, since
+`U(τ)_{ww} = ∑_λ e^{-iτλ} (E_λ)_{ww}`. -/
+theorem IsCospectral.evolve_diag_eq {G : WeightedGraph V} {u v : V}
+    (h : IsCospectral G u v) (τ : ℝ) : G.evolve τ u u = G.evolve τ v v := by
+  rw [Graphplay.PST.evolve_eq_projSum G τ u u, Graphplay.PST.evolve_eq_projSum G τ v v]
+  refine Finset.sum_congr rfl (fun lam hlam => ?_)
+  have hlam' : lam ∈ Set.range G.herm.eigenvalues := by
+    obtain ⟨i, _, hi⟩ := Finset.mem_image.mp hlam
+    exact ⟨i, hi⟩
+  rw [← eigenProjEntry_eq_local, ← eigenProjEntry_eq_local,
+    eigenProjEntry_diag_eq_ofReal, eigenProjEntry_diag_eq_ofReal, h lam hlam']
+
+/-- **An automorphism exchanging `u` and `v` in a graph with simple spectrum
+makes them strongly cospectral** (Godsil–Royle Lemma 8.2.1).  The automorphism
+gives cospectrality (`isCospectral_of_aut`); simplicity of the spectrum gives
+parallelism (`isParallel_of_simple_spectrum`).  Neither hypothesis suffices
+alone: in a vertex-transitive graph every pair is related by an automorphism,
+and in a graph with simple spectrum every pair is parallel. -/
 theorem IsStronglyCospectral.of_aut
     (G : WeightedGraph V) (u v : V)
-    (σ : V ≃ V) (_hσ : ∀ x y, G.adj (σ x) (σ y) = G.adj x y) (_huv : σ u = v)
+    (σ : V ≃ V) (hσ : ∀ x y, G.adj (σ x) (σ y) = G.adj x y) (huv : σ u = v)
     (hinj : Function.Injective G.herm.eigenvalues) :
     IsStronglyCospectral G u v :=
-  isStronglyCospectral_of_simple_spectrum G hinj u v
+  ⟨isCospectral_of_aut G u v σ hσ huv, isParallel_of_simple_spectrum G hinj u v⟩
 
 end Graphplay
-

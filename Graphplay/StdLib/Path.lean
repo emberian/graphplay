@@ -30,20 +30,20 @@ Two pre-designed quotient families live here:
 
 Main results:
 
-* `P₂ = K₂` endpoint PST (`path_P2_PST_residual`) is proved by an
+* `P₂ = K₂` endpoint PST (`path_P2_isPST`) is proved by an
   explicit `2×2` diagonalize-and-exponentiate (`X = U·diag(1,-1)·U⁻¹`,
   `Matrix.exp_conj` + `Matrix.exp_diagonal`, then the `(0,1)` entry evaluates to
   `-i` at `τ = π/2`).  This is the smallest unweighted-path endpoint PST and the
   `n = 1` case of the classification; it is also the Godsil-backward-bridge case
   (spectrum `{+1,-1}` on `λ = 1 + 2k`, recorded as `path_P2_isPST_exists`).
-* `P₃` endpoint PST (`path_P3_PST_residual`) is proved by an
+* `P₃` endpoint PST (`path_P3_isPST`) is proved by an
   explicit `3×3` diagonalize-and-exponentiate (`A = U·diag(√2,0,-√2)·U⁻¹`,
   `Matrix.exp_conj` + `Matrix.exp_diagonal`, then the `(0,2)` entry evaluates
   to `-1` at `τ = π/√2`).
 * `cos_path_angle_irrational` is the Niven number-theoretic core of the negative
   side.
 * **Negative direction:** `P₄` no-PST
-  (`path_P4_no_PST`) and the long-path no-PST (`path_long_no_PST_residual`,
+  (`path_P4_no_PST`) and the long-path no-PST (`path_no_PST_endpoint_endpoint`,
   `n ≥ 4`) follow from the Godsil bridge — see the section
   "The Godsil-bridge no-PST classification" below.  The two exact spectral
   inputs are:
@@ -62,8 +62,7 @@ Main results:
   `n ∈ {1,2}`.  For instance `P₆` (`Path 5`) has no endpoint PST; its `2cos(kπ/7)`
   spectrum generates the cubic field of `2cos(π/7)`, giving only *pretty good*
   transfer with max endpoint amplitude `≈ 0.9997 < 1`.)
-* The Christandl–Landahl–Werner *engineered weighted-path* PST (`isPST_CLWPath`,
-  `weightedPath_PST`, `weightedPath_PST_modulus_eq_one`) is obtained from the
+* The Christandl–Landahl–Werner *engineered weighted-path* PST (`isPST_CLWPath`) is obtained from the
   Hamming-weight equitable partition `hammingPartition n` of `Hypercube n`: its
   symmetric quotient `(hammingPartition n).symmQuotient` equals `(CLWPath n).adj`
   by the handshake identity, and antipodal hypercube PST
@@ -121,10 +120,9 @@ noncomputable def Path (n : ℕ) : WeightedGraph (Fin (n + 1)) where
 /-- The PST time `τ_n` for the unweighted path `Path n` between its two
 endpoints, when PST is possible.  The unweighted-path endpoint-PST cases are
 `P₂ = K₂` (`n = 1`, the single edge), at the textbook time `τ₁ = π / 2`, and
-`P₃` (`n = 2`), at the Christandl–Datta–Ekert–Landahl time `τ₂ = π / √2`.  (For
-all other `n` we set the value to `0` as a placeholder; no PST claim is attached.
-In particular `P₄`, `n = 3`, has **no** endpoint PST, so no genuine time exists
-there — see `path_P4_no_PST`.) -/
+`P₃` (`n = 2`), at the Christandl–Datta–Ekert–Landahl time `τ₂ = π / √2`.  The
+value is `0` for every other `n`, where there is no endpoint PST
+(`path_P4_no_PST`, `path_no_PST_endpoint_endpoint`). -/
 noncomputable def pathPSTTime : ℕ → ℝ
   | 1 => Real.pi / 2
   | 2 => Real.pi / Real.sqrt 2
@@ -265,6 +263,68 @@ private theorem path2_entry02_at_time :
   rw [he1, he2]
   norm_num
 
+/-- The `(0,0)` entry of `exp(s • A(P₃))` is `(exp(s√2) + exp(-s√2))/4 + 1/2`. -/
+private theorem exp_smul_path2_entry00 (s : ℂ) :
+    NormedSpace.exp (s • (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 0 0
+      = (NormedSpace.exp (s * r2) + NormedSpace.exp (-(s * r2))) / 4 + 1/2 := by
+  rw [exp_smul_path2, Matrix.mul_apply, Fin.sum_univ_three]
+  simp [Matrix.mul_diagonal, UP3, UP3inv, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, NormedSpace.exp_zero]
+  ring
+
+/-- The `(1,1)` entry of `exp(s • A(P₃))` is `(exp(s√2) + exp(-s√2))/2`. -/
+private theorem exp_smul_path2_entry11 (s : ℂ) :
+    NormedSpace.exp (s • (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 1 1
+      = (NormedSpace.exp (s * r2) + NormedSpace.exp (-(s * r2))) / 2 := by
+  have h2 : r2 * r2 = 2 := r2_sq
+  rw [exp_smul_path2, Matrix.mul_apply, Fin.sum_univ_three]
+  simp [Matrix.mul_diagonal, UP3, UP3inv, Matrix.cons_val_zero, Matrix.cons_val_one,
+    Matrix.cons_val_two, Matrix.head_cons, Matrix.tail_cons, NormedSpace.exp_zero]
+  linear_combination
+    ((NormedSpace.exp (s * r2) + NormedSpace.exp (-(s * r2))) / 4) * h2
+
+/-- The return amplitudes of `P₃` at an endpoint and at the centre differ at
+time `π/√2`: they are `0` and `-1`. -/
+private theorem path2_diag_at_time :
+    NormedSpace.exp (-(Complex.I * ((Real.pi / Real.sqrt 2 : ℝ) : ℂ))
+        • (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 0 0 = 0 ∧
+    NormedSpace.exp (-(Complex.I * ((Real.pi / Real.sqrt 2 : ℝ) : ℂ))
+        • (!![0, 1, 0; 1, 0, 1; 0, 1, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 1 1 = -1 := by
+  set s : ℂ := -(Complex.I * ((Real.pi / Real.sqrt 2 : ℝ) : ℂ)) with hs
+  rw [exp_smul_path2_entry00, exp_smul_path2_entry11]
+  have hsr2 : s * r2 = -(Complex.I * (Real.pi : ℂ)) := by
+    rw [hs]
+    unfold r2
+    rw [show ((Real.pi / Real.sqrt 2 : ℝ) : ℂ) = (Real.pi : ℂ) / (Real.sqrt 2 : ℂ) by
+      push_cast; ring]
+    have hsqrt_ne : (Real.sqrt 2 : ℂ) ≠ 0 := by
+      rw [Ne, Complex.ofReal_eq_zero]; positivity
+    field_simp
+  rw [hsr2]
+  have he1 : NormedSpace.exp (-(Complex.I * (Real.pi : ℂ))) = -1 := by
+    rw [← Complex.exp_eq_exp_ℂ,
+      show -(Complex.I * (Real.pi : ℂ)) = (-Real.pi : ℝ) * Complex.I by push_cast; ring,
+      Complex.exp_ofReal_mul_I, Real.cos_neg, Real.sin_neg, Real.cos_pi, Real.sin_pi]
+    push_cast; ring
+  have he2 : NormedSpace.exp (-(-(Complex.I * (Real.pi : ℂ)))) = -1 := by
+    rw [neg_neg, ← Complex.exp_eq_exp_ℂ,
+      show Complex.I * (Real.pi : ℂ) = (Real.pi : ℝ) * Complex.I by ring,
+      Complex.exp_ofReal_mul_I, Real.cos_pi, Real.sin_pi]
+    push_cast; ring
+  rw [he1, he2]
+  constructor <;> norm_num
+
+/-- At time `π/√2` the walk on `P₃` returns to an endpoint with amplitude `0`
+and to the centre with amplitude `-1`. -/
+theorem path_P3_evolve_diag :
+    (Path 2).evolve (Real.pi / Real.sqrt 2) 0 0 = 0 ∧
+    (Path 2).evolve (Real.pi / Real.sqrt 2) 1 1 = -1 := by
+  unfold WeightedGraph.evolve
+  rw [show (Path 2).adj = !![0, 1, 0; 1, 0, 1; 0, 1, 0] by
+    ext i j; fin_cases i <;> fin_cases j <;>
+      simp [Path, Matrix.cons_val_zero, Matrix.cons_val_one]]
+  exact path2_diag_at_time
+
 end P3Diag
 
 /-- **`P₃` endpoint PST.**  `‖exp(-i(π/√2)·A(P₃))₀₂‖ = 1`.
@@ -276,7 +336,7 @@ The `3×3` path Hamiltonian has spectrum `{√2, 0, -√2}`; diagonalizing
 of modulus `1` (`path2_entry02_at_time`).
 
 Reference: Christandl, Datta, Ekert, Landahl, arXiv:quant-ph/0309131, Thm 1. -/
-theorem path_P3_PST_residual :
+theorem path_P3_isPST :
     IsPST (Path 2) (0 : Fin 3) (Fin.last 2) (pathPSTTime 2) := by
   rw [show pathPSTTime 2 = π / √2 from rfl]
   unfold IsPST WeightedGraph.evolve
@@ -299,7 +359,7 @@ with orthonormal eigenvectors `(1,1)/√2`, `(1,-1)/√2`; diagonalizing
 
 This is the `n = 1` endpoint case of the Christandl et al. classification (path
 on `n + 1 = 2` vertices), the smallest unweighted-path endpoint PST.  It is the
-companion to `path_P3_PST_residual` (`n = 2`).  The result is *also* an instance
+companion to `path_P3_isPST` (`n = 2`).  The result is *also* an instance
 of the Godsil backward bridge `isPST_exists_of_isGodsilPSTReady`
 (`Graphplay.PST.GodsilRatio`): the spectrum `{+1, -1}` sits on the arithmetic
 progression `λ = 1 + 2·k` (`a = 2`, `b = 1`, `kof(+1) = 0`, `kof(-1) = -1`) with
@@ -426,7 +486,7 @@ classification).
 
 Reference: Christandl, Datta, Ekert, Landahl, arXiv:quant-ph/0309131; the
 one-edge PST at `τ = π/2`. -/
-theorem path_P2_PST_residual :
+theorem path_P2_isPST :
     IsPST (Path 1) (0 : Fin 2) (Fin.last 1) (pathPSTTime 1) := by
   rw [show pathPSTTime 1 = π / 2 from rfl]
   unfold IsPST WeightedGraph.evolve
@@ -445,11 +505,11 @@ sits on the arithmetic progression `λ = 1 + 2·k` (`a = 2`, `b = 1`,
 structure `(E_λ)_{0,1} = (-1)^{kof λ}(E_λ)_{0,0}`, so `IsGodsilPSTReady (Path 1)
 0 1` holds and PST follows at `τ = π/a = π/2`.
 
-The proof uses the explicit finite computation `path_P2_PST_residual`, which
+The proof uses the explicit finite computation `path_P2_isPST`, which
 pins the time to `τ = π/2` and the amplitude to exactly `-i`. -/
 theorem path_P2_isPST_exists :
     ∃ τ : ℝ, IsPST (Path 1) (0 : Fin 2) (Fin.last 1) τ :=
-  ⟨pathPSTTime 1, path_P2_PST_residual⟩
+  ⟨pathPSTTime 1, path_P2_isPST⟩
 
 
 /-- **Christandl–Datta–Ekert–Landahl (2004), positive side.**  The unweighted
@@ -459,8 +519,8 @@ for `n ∈ {1, 2}` — i.e. for `P₂ = K₂` (`n = 1`, at `τ = π/2`) and `P�
 
 The full CDEL classification is that uniformly coupled endpoint PST holds for
 chains of exactly `2` or `3` vertices — `P₂ = K₂` (`n = 1`, here as
-`path_P2_PST_residual`; also `Graphplay.StdLib.HypercubeProduct.isPST_K2`) and
-`P₃` (`n = 2`, `path_P3_PST_residual`).  `P₄` (`n = 3`) and all longer chains
+`path_P2_isPST`; also `Graphplay.StdLib.HypercubeProduct.isPST_K2`) and
+`P₃` (`n = 2`, `path_P3_isPST`).  `P₄` (`n = 3`) and all longer chains
 have **no** endpoint PST (`path_P4_no_PST`, `path_no_PST_endpoint_endpoint`).
 
 Reference: arXiv:quant-ph/0309131, Theorem 1. -/
@@ -468,8 +528,8 @@ theorem path_PST_endpoint_endpoint
     (n : ℕ) (hn : n = 1 ∨ n = 2) :
     IsPST (Path n) (0 : Fin (n + 1)) (Fin.last n) (pathPSTTime n) := by
   rcases hn with hn | hn <;> subst hn
-  · exact path_P2_PST_residual
-  · exact path_P3_PST_residual
+  · exact path_P2_isPST
+  · exact path_P3_isPST
 
 /-! ### The Niven obstruction behind the negative path case
 
@@ -570,6 +630,30 @@ theorem Path_roots_eq_eigenvalues (n : ℕ) :
     (Path n).adj.charpoly.roots
       = Multiset.map (RCLike.ofReal ∘ (Path n).herm.eigenvalues) Finset.univ.val :=
   (Path n).herm.roots_charpoly_eq_eigenvalues
+
+/-- The path `Path n` has simple spectrum. -/
+theorem Path_eigenvalues_injective (n : ℕ) :
+    Function.Injective (Path n).herm.eigenvalues := by
+  apply injective_eigenvalues_of_charpoly_roots_nodup
+  rw [Path_charpoly_eq_cheby]
+  exact PathChebyshev.chebyScaled_roots_nodup (n + 1)
+
+/-- **Parallel vertices need not be cospectral.**  In `P₃` an endpoint and the
+centre are parallel (the spectrum is simple) but not cospectral: their return
+amplitudes at time `π/√2` are `0` and `-1`.  In particular they are not
+strongly cospectral. -/
+theorem path_P3_isParallel_not_isCospectral :
+    IsParallel (Path 2) 0 1 ∧ ¬ IsCospectral (Path 2) 0 1 := by
+  refine ⟨isParallel_of_simple_spectrum (Path 2) (Path_eigenvalues_injective 2) 0 1, ?_⟩
+  intro hcosp
+  have h := hcosp.evolve_diag_eq (Real.pi / Real.sqrt 2)
+  rw [path_P3_evolve_diag.1, path_P3_evolve_diag.2] at h
+  norm_num at h
+
+/-- An endpoint and the centre of `P₃` are not strongly cospectral. -/
+theorem path_P3_not_isStronglyCospectral :
+    ¬ IsStronglyCospectral (Path 2) 0 1 :=
+  fun h => path_P3_isParallel_not_isCospectral.2 h.1
 
 /-- Each explicit cosine value `pathEigenvalue (n+1) k` (k : Fin (n+1)) is a
 genuine eigenvalue of `Path n`: it lies in the range of `eigenvalues`. -/
@@ -909,25 +993,6 @@ theorem path_P4_no_PST :
     ∀ τ : ℝ, ¬ IsPST (Path 3) (0 : Fin 4) (Fin.last 3) τ :=
   path_no_PST_of_ge_three 3 (by norm_num)
 
-/-- **Long-path no-PST (the Godsil PST⇒ratio obstruction).**
-For `n ≥ 4` the path eigenvalues `2 cos((k+1)π/(n+2))` are *not* rationally
-commensurable (the number-theoretic core, proved in
-`Graphplay.PST.Cospectrality.pathEigenvalue_not_arithmeticProgression` via Niven),
-so the Godsil ratio condition fails and no PST occurs at any time.
-
-Via `path_no_PST_of_ge_three` (`n ≥ 3 ⊇ n ≥ 4`): PST at any
-`τ`, together with real symmetry (`Path_adj_isSymm`) and endpoint full support
-(`path_endpoint_fullSupport`, obtained spectrum-free from the controllability/Krylov
-bridge), forces `IsGodsilPSTReady` via the downstream
-`Graphplay.PST.isGodsilPSTReady_of_isPST_of_isSymm_of_fullSupport`; the resulting
-arithmetic progression of all eigenvalues contradicts the Niven obstruction.  The
-`τ = 0` case is the off-diagonal `(I)₀ₙ = 0`, and `τ < 0` reduces to `-τ > 0` by
-time-reversal (`path_isPST_neg_iff`). -/
-theorem path_long_no_PST_residual
-    (n : ℕ) (hn : 4 ≤ n) :
-    ∀ τ : ℝ, ¬ IsPST (Path n) (0 : Fin (n + 1)) (Fin.last n) τ :=
-  path_no_PST_of_ge_three n (by omega)
-
 /-- **Negative side of Christandl–Datta–Ekert–Landahl (2004).**  For `n ≥ 4`
 (the path `P_{n+1}` on at least five vertices) there is *no* endpoint-to-
 endpoint PST at any time `τ`.
@@ -938,21 +1003,21 @@ Reference: arXiv:quant-ph/0309131; Godsil–Kirkland–Severini–Smith
 The CDEL classification is that *uniformly coupled* endpoint PST holds for chains of exactly `2` or `3`
 vertices — i.e. for `n ∈ {1, 2}` (`P₂ = K₂` at `τ = π/2`, proven as
 `Graphplay.StdLib.HypercubeProduct.isPST_K2`; and `P₃` at `τ = π/√2`, proven
-here as `path_P3_PST_residual`).  **`P₄` (`n = 3`) has no endpoint PST** — its
+here as `path_P3_isPST`).  **`P₄` (`n = 3`) has no endpoint PST** — its
 golden-ratio spectrum `{±φ, ±1/φ}` is not rationally commensurable
 (`path_P4_no_PST`).  Hence the no-PST regime is `n ≥ 3`.
 
 This theorem covers the `n ≥ 4` part of that regime; the `n = 3` (`P₄`) endpoint
 is handled separately by `path_P4_no_PST`.
 
-The proof is `path_long_no_PST_residual`, via the Godsil bridge: endpoint full
+The proof is `path_no_PST_of_ge_three`, via the Godsil bridge: endpoint full
 support (controllability/Krylov) +
 the Godsil forward direction + the Niven no-arithmetic-progression obstruction.
 -/
 theorem path_no_PST_endpoint_endpoint
     (n : ℕ) (hn : 4 ≤ n) :
     ∀ τ : ℝ, ¬ IsPST (Path n) (0 : Fin (n + 1)) (Fin.last n) τ :=
-  path_long_no_PST_residual n hn
+  path_no_PST_of_ge_three n (by omega)
 
 /-! ## The full unweighted-path endpoint-PST biconditional (assembled here)
 
@@ -1597,20 +1662,6 @@ theorem isPST_CLWPath (n : ℕ) :
   rwa [evolve_symm_of_isSymm (CLWPath n) (WeightedPath_adj_isSymm n (CLWCouplings n))
     (Real.pi / 2) 0 (Fin.last n)] at hrev
 
-/-- **Christandl–Landahl–Werner (2005).**  The engineered weighted path with
-couplings `J_k = √(k(n - k + 1))` exhibits PST between the two endpoints `0` and
-`n` at time `τ = π / 2`, for every `n ≥ 1` (see `isPST_CLWPath`, which also
-covers `n = 0`). -/
-theorem weightedPath_PST (n : ℕ) (_hn : 1 ≤ n) :
-    IsPST (CLWPath n) (0 : Fin (n + 1)) (Fin.last n) (Real.pi / 2) :=
-  isPST_CLWPath n
-
-/-- The endpoint amplitude of the CLW engineered path reaches modulus `1` at
-`τ = π/2` (modulus form of `isPST_CLWPath`). -/
-theorem weightedPath_PST_modulus_eq_one (n : ℕ) (hn : 1 ≤ n) :
-    ‖(CLWPath n).evolve (Real.pi / 2) 0 (Fin.last n)‖ = 1 :=
-  weightedPath_PST n hn
-
 /-! ## Convenience aliases -/
 
 /-! ## Computable rational companions
@@ -1662,7 +1713,7 @@ noncomputable def P4 : WeightedGraph (Fin 4) := Path 3
 
 /-- **PST on `P_2 = K_2`** at `τ = π/2`. -/
 theorem P2_PST : IsPST P2 (0 : Fin 2) (Fin.last 1) (Real.pi / 2) :=
-  path_P2_PST_residual
+  path_P2_isPST
 
 /-- PST on `P_3` at `τ = π / √2`. -/
 theorem P3_PST : IsPST P3 (0 : Fin 3) (Fin.last 2) (Real.pi / Real.sqrt 2) :=

@@ -144,7 +144,7 @@ graphons built from measurable refinements of `P.cells` coupled to a
 kernel is the matrix entry `Q (c x) (c y)`.  `c : Ω → I` is a measurable cell map
 and `Q` a Hermitian step matrix with **zero diagonal** (`Q i i = 0`, the loopless
 finite-graph convention); the result is constant on each `(c)`-block-pair, i.e. it
-is exactly a *step function* in the sense of `IsStepGraphon`, and is loopless
+is a step function, and is loopless
 because within a block `kernel x x = Q (c x) (c x) = 0`.  This is the concrete
 output of the BCLSV stepping operator at one stage. -/
 noncomputable def stepGraphonOfCells
