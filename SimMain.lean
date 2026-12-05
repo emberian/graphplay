@@ -188,29 +188,7 @@ def runLindblad : IO Unit := do
   IO.println s!"  observed: purity 1.0 → {roundTo 4 lastPur} (decohering); Tr(ρ) ≈ 1 (CPTP)"
   IO.println s!"  → coherence lost, populations spread: decoherence confirmed"
 
-/-! ## 7. Closing the design→simulate loop: synthesized PST host -/
-
-def runSynthHost (m : Nat) : IO Unit := do
-  IO.println ""
-  IO.println s!"=== 7. Synthesized PST host K₂ □ (edgeless Fin {m}) ==="
-  IO.println s!"    Product.cartesian builds {2*m} vertices, vertex i ↔ i+{m}"
-  IO.println s!"    (m disjoint edges); CERTIFIED IsPST (0,0)→(1,0) at π/2 upstream."
-  IO.println s!"    Here we NUMERICALLY confirm: ψ(0)=|0⟩, measure |⟨{m}|ψ(t)⟩|²"
-  let H := synthPSTHostH m
-  let n := 2 * m
-  let psi0 := basisState n 0
-  let tMax := pi
-  let steps := 16
-  let dt := tMax / Float.ofNat steps
-  let rows := traceTargetProb H psi0 m steps dt
-  printTable rows
-  let psiStar := evolveState H (pi/2.0) psi0
-  let pStar := cnormSq psiStar[m]!
-  IO.println s!"  predicted PST time t = π/2 = {roundTo 4 (pi/2.0)}"
-  IO.println s!"  observed at t=π/2: |⟨{m}|ψ⟩|² = {roundTo 6 pStar}  (→ 1)"
-  IO.println s!"  → the *synthesized* Hamiltonian transfers: engineered certificate verified numerically"
-
-/-! ## 8. 2D grid (torus) spatial search — Childs–Goldstone d=2 critical case -/
+/-! ## 7. 2D grid (torus) spatial search — Childs–Goldstone d=2 critical case -/
 
 def runGridSearch (L : Nat) : IO Unit := do
   let n := L * L
@@ -218,7 +196,7 @@ def runGridSearch (L : Nat) : IO Unit := do
   let cr := L / 2
   let w := cr * L + cr
   IO.println ""
-  IO.println s!"=== 8. 2D grid (torus) spatial search — Childs–Goldstone ({L}×{L} = {n} vertices) ==="
+  IO.println s!"=== 7. 2D grid (torus) spatial search — Childs–Goldstone ({L}×{L} = {n} vertices) ==="
   IO.println s!"    H = γ·A(torus) + |w⟩⟨w|,  marked vertex w = centre = {w}"
   IO.println s!"    A = 4-regular periodic 2D lattice; ψ(0) = uniform superposition"
   IO.println s!"    γ = 1/deg = 1/4 (optimal hopping for a 4-regular graph)"
@@ -241,12 +219,12 @@ def runGridSearch (L : Nat) : IO Unit := do
   IO.println s!"  observed peak: prob {roundTo 6 pBest} at t = {roundTo 4 tBest}"
   IO.println s!"  → clear peak well above uniform baseline 1/N = {roundTo 6 (1.0/Float.ofNat n)}, but bounded < 1: d=2 confirmed"
 
-/-! ## 9. Synthesized host — fuller transfer animation (K₂ □ K_m) -/
+/-! ## 8. Product state transfer on K₂ □ K_m -/
 
 /-- Adjacency of `K₂ □ K_m`: `2m` vertices, vertex `v=(c,f)` (cell `c∈{0,1}`,
 fibre `f∈{0,…,m-1}`) indexed `v=c·m+f`.  Edges: same cell different fibre
 (the `K_m` fibre, connected), and same fibre different cell (the `K₂` rung).
-This is a *richer, connected-fibre* synthesized host than `m` disjoint edges. -/
+-/
 def k2BoxKmH (m : Nat) : CMat :=
   let n := 2 * m
   Array.ofFn (n := n) fun i =>
@@ -255,12 +233,13 @@ def k2BoxKmH (m : Nat) : CMat :=
       let cj := j.val / m; let fj := j.val % m
       if (ci == cj && fi ≠ fj) || (fi == fj && ci ≠ cj) then cone else czero
 
-def runSynthAnim (m : Nat) : IO Unit := do
+def runProductPST (m : Nat) : IO Unit := do
   IO.println ""
-  IO.println s!"=== 9. Synthesized host K₂ □ K_{m} — fine transfer animation ({2*m} vertices) ==="
-  IO.println s!"    Engineered Cartesian-product host: K₂ rung × connected K_{m} fibre."
-  IO.println s!"    The K₂ factor gives antipodal PST across the rung at t = π/2,"
-  IO.println s!"    unaffected by the K_{m} fibre (product PST). ψ(0)=|0⟩ → target |{m}⟩."
+  IO.println s!"=== 8. Cartesian product K₂ □ K_{m} — transfer across the rung ({2*m} vertices) ==="
+  IO.println s!"    Cartesian product: K₂ rung × K_{m} fibre."
+  IO.println s!"    The walk factors as U_K₂(t) ⊗ U_K_m(t): the rung amplitude is sin t and the"
+  IO.println s!"    fibre returns with modulus |1 + (m-1)·e^(i·m·t)|/m, which is 1 at t = π/2 iff 4 | m."
+  IO.println s!"    ψ(0)=|0⟩ → target |{m}⟩."
   let H := k2BoxKmH m
   let n := 2 * m
   let psi0 := basisState n 0          -- (cell 0, fibre 0)
@@ -275,14 +254,14 @@ def runSynthAnim (m : Nat) : IO Unit := do
   let fid := cnormSq psiStar[target]!
   IO.println s!"  predicted PST time t = π/2 = {roundTo 4 tStar}"
   IO.println s!"  observed fidelity at t=π/2: |⟨{m}|ψ⟩|² = {roundTo 6 fid}  (→ 1)"
-  IO.println s!"  → engineered Hamiltonian performs PST on demand: synthesis verified"
+  IO.println s!"  → product PST across the K₂ rung confirmed"
 
-/-! ## 10. Attention-graph CTQW — equitable-partition quotient match (ML bridge) -/
+/-! ## 9. Attention-graph CTQW — equitable-partition quotient match (ML bridge) -/
 
 def runAttention (b : Nat) : IO Unit := do
   let n := 2 * b
   IO.println ""
-  IO.println s!"=== 10. Attention-graph CTQW — equitable quotient reduction (ML bridge, n={n}) ==="
+  IO.println s!"=== 9. Attention-graph CTQW — equitable quotient reduction (ML bridge, n={n}) ==="
   IO.println s!"    Toy 2-block attention: {n} tokens, cell0 = [0,{b}), cell1 = [{b},{n})."
   IO.println s!"    score(same cell)=2.0, score(cross cell)=0.5 → softmax row-stochastic A."
   IO.println s!"    H = symmetrise(A); ψ(0)=|0⟩ (a localized query)."
@@ -344,9 +323,8 @@ def main : IO Unit := do
   runChiral
   runFractionalRevival
   runLindblad
-  runSynthHost 3
   runGridSearch 5
-  runSynthAnim 4
+  runProductPST 4
   runAttention 4
   IO.println ""
   IO.println "done."

@@ -48,8 +48,7 @@ Main results:
    and module-cell Lidar–Chuang–Whaley DFS decoupling under arbitrary
    cell-diagonal dephasing (`arXiv:2504.11585`).
 
-The cell projector `cellProjMatrix P` is `Graphplay.cellProjector P` of
-`Graphplay.Toolkit.Noise`.  The GKLS semigroup `exp (t • 𝓛)` built on these
+The GKLS semigroup `exp (t • 𝓛)` built on these
 dissipators, its exact reduction to the unitary walk on the dark sectors for all
 `t : ℝ`, and a three-site dephasing-assisted transport witness are developed in
 `Graphplay.Information.GKLSSemigroup`.
@@ -68,7 +67,6 @@ import Graphplay.Equitable
 import Graphplay.PST
 import Graphplay.Spectral
 import Graphplay.Frontier.FractionalRevivalNC
-import Graphplay.Toolkit.Noise
 import Graphplay.Information.Entropy
 
 open scoped Matrix ComplexOrder
@@ -1029,16 +1027,20 @@ section CellProjectorAndRegularFiber
 
 attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
 
-/-- Orthogonal projector `P_sym` onto the cell-uniform subspace: the cell-averaging
-matrix `Graphplay.cellProjector P`, equal to `B * Bᴴ` for `B = P.cellEmbed`
+/-- Orthogonal projector `P_sym` onto the cell-uniform subspace, the cell-averaging
+matrix: `(cellProjMatrix P) x y = 1/|cell x|` when `x` and `y` lie in the same cell
+and `0` otherwise.  It equals `B * Bᴴ` for `B = P.cellEmbed`
 (`cellProjMatrix_eq_cellEmbed_mul_conjTranspose`). -/
-noncomputable abbrev cellProjMatrix {V : Type u} [Fintype V] [DecidableEq V]
+noncomputable def cellProjMatrix {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) : Matrix V V ℂ :=
-  cellProjector P
+  fun x y =>
+    if P.cells x = P.cells y then
+      (1 : ℂ) / ((Finset.univ.filter (fun w : V => P.cells w = P.cells x)).card : ℂ)
+    else 0
 
 /-- The cell-averaging projector factors through the cell embedding:
-`cellProjector P = B * Bᴴ`. -/
+`cellProjMatrix P = B * Bᴴ`. -/
 theorem cellProjMatrix_eq_cellEmbed_mul_conjTranspose {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I] {G : WeightedGraph V}
     (P : EquitablePartition G I) :
@@ -1052,13 +1054,13 @@ theorem cellProjMatrix_eq_cellEmbed_mul_conjTranspose {V : Type u} [Fintype V] [
       rw [← Complex.ofReal_mul, Real.mul_self_sqrt hpos.le, EquitablePartition.cellCard,
         Complex.ofReal_natCast]
     by_cases hxy : P.cells x = P.cells y
-    · simp only [cellProjector, hxy, ↓reduceIte, Matrix.conjTranspose_apply,
+    · simp only [cellProjMatrix, hxy, ↓reduceIte, Matrix.conjTranspose_apply,
         EquitablePartition.cellEmbed, EquitablePartition.cellUniformVec, star_div₀, star_one,
         Complex.star_def, Complex.conj_ofReal]
       rw [hxy] at hsq
       rw [div_mul_div_comm, one_mul, hsq]
     · have hyx : ¬ P.cells y = P.cells x := fun h => hxy h.symm
-      simp [cellProjector, hxy, hyx, Matrix.conjTranspose_apply,
+      simp [cellProjMatrix, hxy, hyx, Matrix.conjTranspose_apply,
         EquitablePartition.cellEmbed, EquitablePartition.cellUniformVec]
   · intro i _ hi
     have hxi : ¬ P.cells x = i := fun h => hi h.symm

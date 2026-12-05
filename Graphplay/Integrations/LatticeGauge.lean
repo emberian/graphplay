@@ -59,7 +59,6 @@ import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.Chiral
 import Graphplay.Bundle
-import Graphplay.Toolkit.Scheduler
 
 universe u v w
 
@@ -766,12 +765,7 @@ theorem clock_wilsonCycle_pow_eq_one
    a root of unity of order divisible by `q` (Osterloh et al. 2005, Goldman et
    al. 2014), and is there a matrix-valued equitable quotient?
 
-2. **Adiabatic flux pumping.**  The `magneticFluxSchedule` of
-   `Toolkit/Scheduler.lean` is a time-dependent gauge field; the Thouless pump
-   (1983) transports an integer charge per slow cycle in flux space.  Prove
-   the corresponding statement for a chiral bundle and its quotient.
-
-3. **Other gauge groups and matter.**  Continuous gauge groups and their
+2. **Other gauge groups and matter.**  Continuous gauge groups and their
    continuum limits; chiral fermions on a graph and Nielsen–Ninomiya
    obstructions; `ℚ_p / ℤ_p`-valued fields on trees.
 -/

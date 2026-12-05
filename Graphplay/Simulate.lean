@@ -278,24 +278,6 @@ def traceChirality (H : CMat) (n : Nat) (steps : Nat) (dt : Float) :
     let ccw := (List.range half).foldl (fun s d => s + probs[(n - 1 - d) % n]!) 0.0
     (t, cw, ccw)
 
-/-! ## Synthesized PST host (`K₂ □ edgeless_m`)
-
-The inverse-design toolkit (`Graphplay.Toolkit.InverseDesign.synthesizePST m w₀ τ`)
-builds the host `K₂ □ (edgeless Fin m)` on `2m` vertices and *proves* PST between
-`(0, w₀)` and `(1, w₀)` at `τ = π/2`.  Combinatorially the host is `m` disjoint
-edges: in row-major order (cell bit `b` major, fiber index `w` minor) vertex
-`i ∈ {0,…,m-1}` (cell 0) is joined only to vertex `i + m` (cell 1).  Here we build
-exactly that adjacency as a `CMat` so we can *numerically confirm* the engineered
-certificate: evolving `|i⟩` reaches `|i+m⟩` with fidelity → 1 at `t = π/2`. -/
-
-/-- Adjacency `CMat` of the synthesized PST host `K₂ □ (edgeless Fin m)`:
-`2m` vertices, vertex `i` ↔ `i + m` for each `i < m` (m disjoint edges). -/
-def synthPSTHostH (m : Nat) : CMat :=
-  let n := 2 * m
-  Array.ofFn (n := n) fun i =>
-    Array.ofFn (n := n) fun j =>
-      if (i.val + m == j.val) || (j.val + m == i.val) then cone else czero
-
 /-! ## 2D periodic grid (torus) adjacency — Childs–Goldstone spatial search
 
 The canonical CTQW spatial-search testbed.  On the `L × L` periodic square

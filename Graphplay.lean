@@ -12,7 +12,6 @@ import Graphplay.Algorithm.ParityWL
 import Graphplay.Algorithm.RefinementDeductionDuality
 import Graphplay.Algorithm.WLOrbit
 import Graphplay.Algorithm.WLRefinement
-import Graphplay.Applications.IBMHeavyHex
 import Graphplay.Applications.SparseSearch
 import Graphplay.Basic
 import Graphplay.Bisimulation
@@ -69,9 +68,7 @@ import Graphplay.Integrations.LatticeDeduction
 import Graphplay.Integrations.LatticeGauge
 import Graphplay.Integrations.MeanFieldGames
 import Graphplay.Integrations.MetastableSinkAttention
-import Graphplay.Integrations.OptimalTransport
 import Graphplay.Integrations.QuantumAdvantage
-import Graphplay.Integrations.TQFT
 import Graphplay.Loopy
 import Graphplay.Loopy.Laplacian
 import Graphplay.Loopy.Search
@@ -138,11 +135,4 @@ import Graphplay.StdLib.Star
 import Graphplay.StdLib.Tree
 import Graphplay.Tactics
 import Graphplay.TacticsInit
-import Graphplay.Toolkit
-import Graphplay.Toolkit.Bundle
-import Graphplay.Toolkit.Hardware
-import Graphplay.Toolkit.Noise
-import Graphplay.Toolkit.Report
-import Graphplay.Toolkit.Scheduler
-import Graphplay.Toolkit.Spec
 import Graphplay.Weighted
