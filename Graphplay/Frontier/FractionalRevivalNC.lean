@@ -1,51 +1,25 @@
 /-
-# Graphplay.Frontier.FractionalRevivalNC
+# Fractional revival
 
-**Fractional revival on (non-commutative) coherent algebras.**
+Fractional revival (FR) for continuous-time quantum walks, after Chan, Coutinho,
+Tamon, Vinet, Zhan, *Fractional Revival and Association Schemes*
+(arXiv:1907.04729).
 
-Chan, Coutinho, Tamon, Vinet, Zhan ("Fractional Revival and Association
-Schemes", arXiv:1907.04729) characterize fractional revival (FR) on graphs
-whose adjacency matrix lies in the Bose-Mesner algebra of an association
-scheme, i.e. in the **commutative** Tower-3 case.
-
-This file lays out the FR theory in three increasingly non-classical settings:
-
-1. **Tower 2 (classical commutative)**: FR on a `WeightedGraph`, FR systems,
-   cell-uniform FR through an equitable partition, the lifting theorem
-   (continuous-time avatar of the Bachman-Tamon discrete result,
-   arXiv:1108.0339).
-
-2. **Tower 3 (non-commutative)**: FR between "cell-uniform states" of a
-   non-commutative `coherentAlgebra` / `QuantumGraph`.  We define what
-   non-commutative fractional revival *means* between two distinguished
-   projectors and state the corresponding spectral characterization.
-
-3. **Tower 4 (graphon limits)**: FR for graphons.  We define FR between two
-   bump-state classes on a measure space and state the limit theorem
-   bridging finite FR sequences to their graphon limits.
-
-We also collect three explicit families: FR on Cartesian products of cycles
-(Tamon-clique example), FR on the Hamming scheme `H(n, 2)` (the hypercube
-`Q_n`), and a fresh conjectural statement about FR on the *chirally-signed*
-complete graph `K_n^σ`.
-
-For the hypercube the file proves the **propagator product formula**
-(`hammingGraph_two_evolve_apply`: the `(x, y)` amplitude is
-`(cos τ)^(n−d) (−i sin τ)^d` for `d` the Hamming distance) and from it the
-**FR rigidity theorem** (`hammingGraph_two_no_nontrivial_fr`): for `n ≥ 2`
-the unweighted `Q_n` admits *no* fractional revival with both coefficients
-nonzero — annihilation off `{u, v}` forces `sin τ · cos τ = 0`, which kills
-one coefficient.  The boundary `n = 1` has balanced FR
-(`hammingGraph_one_balanced_fr`), and the full `q = 2` closed-form
-characterization is `hammingGraph_fr_iff`.  For general association schemes the
-closed-form-to-FR direction of CCTVZ Theorem 3.1 is `bose_mesner_fr_of_closed_form`.
-
-References:
-  - Chan-Coutinho-Tamon-Vinet-Zhan, arXiv:1907.04729 (FR + Bose-Mesner).
-  - Bachman, Chan, Cheng, Tamon, "PST on quotient graphs", arXiv:1108.0339
-    (the PST lifting theorem we adapt to FR; cf. `Graphplay.PST.pst_lift`).
-  - Levine, Mesapam, Mustico, Tamon, Tucker, Zhan, arXiv:2605.04414
-    (chiral / unitary signings of `K_n`).
+1. `IsFR G u v τ α β`: `U(τ)|u⟩ = α|u⟩ + β|v⟩`.  Cell-uniform FR for an
+   equitable partition and its lift from the symmetric quotient
+   (`EquitablePartition.fr_lift`); the closed-form-to-FR direction of CCTVZ
+   Theorem 3.1 for association schemes (`bose_mesner_fr_of_closed_form`).
+2. FR between two arbitrary orthonormal states, as an identity between
+   projectors (`IsStateFR`), implied by the vector identity
+   (`isStateFR_of_evolveOp_mulVec`) and realised on `K₂` at `τ = π/4`
+   (`K2_isStateFR_pi_div_four`).
+3. The hypercube `Q_n = H(n, 2)`: the propagator product formula
+   (`hammingGraph_two_evolve_apply`), balanced FR for `n = 1`
+   (`hammingGraph_one_balanced_fr`), no FR with both coefficients nonzero for
+   `n ≥ 2` (`hammingGraph_two_no_nontrivial_fr`), and the closed-form
+   characterisation `hammingGraph_fr_iff`.
+4. The chiral `K₄` admits no FR from vertex `0` with `β ≠ 0`
+   (`unitaryHammingChiralK4_no_nontrivial_fr`).
 -/
 
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
@@ -69,7 +43,7 @@ universe u v w
 
 namespace Graphplay
 
-/-! ## 1.  Tower 2: fractional revival on weighted graphs
+/-! ## 1.  Fractional revival on weighted graphs
 
 We follow the Chan-Coutinho-Tamon-Vinet-Zhan definition (1907.04729, eq. (2)):
 the graph `G` admits **`(α, β)`-fractional revival** from vertex `u` to
@@ -111,7 +85,7 @@ constrains the `(v,u)` entry of `U(τ)` (`= β`) while `IsPST` is about the
 two coincide; for a general complex-Hermitian (chiral) adjacency the evolution
 is unitary-but-not-symmetric, and the two entries can differ in modulus. -/
 theorem isPST_of_isFR_pst {G : WeightedGraph V} {u v : V} {τ : ℝ} {β : ℂ}
-    (h : IsFR G u v τ 0 β) (_huv : u ≠ v)
+    (h : IsFR G u v τ 0 β)
     (hsymm : G.evolve τ u v = G.evolve τ v u) : IsPST G u v τ := by
   obtain ⟨hnorm, _, hβ, _⟩ := h
   -- `normSq 0 + normSq β = 1` ⇒ `normSq β = 1` ⇒ `‖β‖ = 1`.
@@ -213,25 +187,6 @@ def IsCellUniformFR {V : Type u} [Fintype V] [DecidableEq V]
                 then G.evolve τ x y /
                      ((Real.sqrt (P.cellCard k) * Real.sqrt (P.cellCard i) : ℝ) : ℂ)
                 else 0) = 0)
-
-/-- A **fractional-revival system** between a family of vertex pairs.  This
-is the "rainbow" version: a single time `τ` realises FR simultaneously on
-every pair `(uₐ, vₐ)` of an indexing family, with possibly distinct mixing
-coefficients `(αₐ, βₐ)`.  Equivalently, `U(τ) = Σₐ (αₐ |uₐ⟩⟨uₐ| + βₐ |vₐ⟩⟨uₐ|)`
-once we also fix the back-action on `|vₐ⟩`.
-
-In Chan-Coutinho-Tamon-Vinet-Zhan this appears as the consequence
-`U(τ) = α I + β A_q` of FR in association schemes, where `A_q` is the
-swap-pair permutation matrix. -/
-structure IsFRSystem {V : Type u} [Fintype V] [DecidableEq V]
-    (G : WeightedGraph V) (A : Type*) (uPair vPair : A → V) (τ : ℝ)
-    (αCoef βCoef : A → ℂ) : Prop where
-  /-- Pairs are disjoint: `{uₐ, vₐ}` partition (a subset of) `V`. -/
-  pair_disjoint : ∀ a a' : A, a ≠ a' → uPair a ≠ uPair a' ∧ vPair a ≠ vPair a'
-  /-- Normalisation per pair. -/
-  normSq : ∀ a : A, Complex.normSq (αCoef a) + Complex.normSq (βCoef a) = 1
-  /-- FR holds on every pair at the common time `τ`. -/
-  is_fr : ∀ a : A, IsFR G (uPair a) (vPair a) τ (αCoef a) (βCoef a)
 
 /-! ### 1.2 Bose-Mesner / association-scheme FR theorem
 
@@ -379,7 +334,7 @@ theorem bose_mesner_fr_of_closed_form
     rw [hentry w hwu] at hwzero
     exact hwzero
 
-/-! ### 1.3 The FR lifting theorem (Tower-2 headline)
+/-! ### 1.3 The FR lifting theorem
 
 This is the continuous-time / FR analogue of Bachman-Chan-Cheng-Tamon
 (arXiv:1108.0339, Theorem 2): cell-uniform FR on the host equals FR on the
@@ -480,48 +435,19 @@ theorem EquitablePartition.fr_lift
 
 end FRLift
 
-/-- **FR system lifting**: a symmetric-quotient FR system lifts to a
-cell-uniform FR system on the host.  Mirrors `fr_lift` over an indexing family:
-each pair `(iPair a, jPair a)` on which `exp(-(iτ) Q̃)` exhibits FR lifts to
-cell-uniform FR on the host, simultaneously and at the common time `τ`. -/
-theorem EquitablePartition.fr_system_lift
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {G : WeightedGraph V} (P : EquitablePartition G I)
-    (hne : ∀ k, P.cellCard k ≠ 0)
-    (A : Type*) (iPair jPair : A → I) (τ : ℝ) (αCoef βCoef : A → ℂ)
-    (hnorm : ∀ a : A, Complex.normSq (αCoef a) + Complex.normSq (βCoef a) = 1)
-    (hα : ∀ a : A,
-      (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • P.symmQuotient)) (iPair a) (iPair a)
-        = αCoef a)
-    (hβ : ∀ a : A,
-      (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • P.symmQuotient)) (jPair a) (iPair a)
-        = βCoef a)
-    (hrest : ∀ a : A, ∀ k : I, k ≠ iPair a → k ≠ jPair a →
-      (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • P.symmQuotient)) k (iPair a) = 0) :
-    -- the host satisfies cell-uniform FR on every pair simultaneously
-    ∀ a : A, IsCellUniformFR G P (iPair a) (jPair a) τ (αCoef a) (βCoef a) := by
-  -- Apply `fr_lift` pointwise.
-  intro a
-  exact P.fr_lift (iPair a) (jPair a) τ (αCoef a) (βCoef a) hne
-    (hnorm a) (hα a) (hβ a) (hrest a)
+/-! ## 2.  Fractional revival between orthonormal states
 
-/-! ## 2.  Tower 3: non-commutative fractional revival
-
-In the non-commutative setting the two vertex states are replaced by a pair of
-orthonormal vectors `|u⟩, |v⟩` whose rank-one projectors `Π_u, Π_v` lie in a
-`QuantumGraph` (operator system).  FR between them at time `τ` with
-coefficients `(α, β)`, `|α|² + |β|² = 1`, is the projector identity
+For orthonormal vectors `|u⟩, |v⟩` with rank-one projectors `Π_u, Π_v` and a
+Hamiltonian `H`, FR at time `τ` with coefficients `(α, β)`, `|α|² + |β|² = 1`,
+is the projector identity
 
   `U(τ) Π_u U(τ)*  =  |ψ⟩⟨ψ|`,   `ψ = α |u⟩ + β |v⟩`,
 
-i.e. `U(τ) Π_u U(τ)* = |α|² Π_u + |β|² Π_v + α β̄ |u⟩⟨v| + ᾱ β |v⟩⟨u|`: the
-coherent cross terms are part of the definition.  Being a projector identity it
-is insensitive to a global phase of `U(τ) |u⟩`. -/
+i.e. `U(τ) Π_u U(τ)* = |α|² Π_u + |β|² Π_v + α β̄ |u⟩⟨v| + ᾱ β |v⟩⟨u|`.  Being a
+projector identity it is insensitive to a global phase of `U(τ) |u⟩`. -/
 
-/-- A **distinguished pair** in a quantum graph `S`: two orthonormal vectors
-whose rank-one projectors `|u⟩⟨u|`, `|v⟩⟨v|` lie in `S`. -/
-structure DistinguishedPair {n : ℕ} (S : QuantumGraph n) where
+/-- An **orthonormal pair** of vectors in `ℂⁿ`. -/
+structure OrthonormalPair (n : ℕ) where
   /-- The two state vectors. -/
   vecU : Fin n → ℂ
   vecV : Fin n → ℂ
@@ -530,43 +456,38 @@ structure DistinguishedPair {n : ℕ} (S : QuantumGraph n) where
   vecV_norm : star vecV ⬝ᵥ vecV = 1
   /-- Orthogonality `⟨u|v⟩ = 0`. -/
   ortho : star vecU ⬝ᵥ vecV = 0
-  /-- Both projectors lie in the operator system. -/
-  projU_mem : Matrix.vecMulVec vecU (star vecU) ∈ S
-  projV_mem : Matrix.vecMulVec vecV (star vecV) ∈ S
 
-namespace DistinguishedPair
+namespace OrthonormalPair
 
-variable {n : ℕ} {S : QuantumGraph n}
+variable {n : ℕ}
 
 /-- The projector `Π_u = |u⟩⟨u|`. -/
-def projU (D : DistinguishedPair S) : Matrix (Fin n) (Fin n) ℂ :=
+def projU (D : OrthonormalPair n) : Matrix (Fin n) (Fin n) ℂ :=
   Matrix.vecMulVec D.vecU (star D.vecU)
 
 /-- The projector `Π_v = |v⟩⟨v|`. -/
-def projV (D : DistinguishedPair S) : Matrix (Fin n) (Fin n) ℂ :=
+def projV (D : OrthonormalPair n) : Matrix (Fin n) (Fin n) ℂ :=
   Matrix.vecMulVec D.vecV (star D.vecV)
 
 /-- Orthogonality in the other order, `⟨v|u⟩ = 0`. -/
-theorem ortho' (D : DistinguishedPair S) : star D.vecV ⬝ᵥ D.vecU = 0 := by
+theorem ortho' (D : OrthonormalPair n) : star D.vecV ⬝ᵥ D.vecU = 0 := by
   have h := congrArg star D.ortho
   rw [star_zero] at h
   rw [← h]
   simp [dotProduct, star_sum, mul_comm]
 
-end DistinguishedPair
+end OrthonormalPair
 
-/-- The continuous-time evolution of an operator-system / coherent-algebra
-**Hamiltonian** `H`: `U(τ) = exp(-i τ H)`.  The Hamiltonian is data; in
-practice it is an element of `S` (e.g. a non-commutative adjacency operator). -/
-noncomputable def QuantumGraph.evolveOp {n : ℕ} (_S : QuantumGraph n)
+/-- The evolution `U(τ) = exp(-i τ H)` of a Hamiltonian `H`. -/
+noncomputable def evolveOp {n : ℕ}
     (H : Matrix (Fin n) (Fin n) ℂ) (τ : ℝ) : Matrix (Fin n) (Fin n) ℂ :=
   NormedSpace.exp (-(Complex.I * (τ : ℂ)) • H)
 
 /-- For a Hermitian Hamiltonian, `U(τ)ᴴ = U(-τ)`. -/
-theorem QuantumGraph.evolveOp_conjTranspose {n : ℕ} (S : QuantumGraph n)
+theorem evolveOp_conjTranspose {n : ℕ}
     {H : Matrix (Fin n) (Fin n) ℂ} (hH : H.IsHermitian) (τ : ℝ) :
-    (S.evolveOp H τ)ᴴ = S.evolveOp H (-τ) := by
-  unfold QuantumGraph.evolveOp
+    (evolveOp H τ)ᴴ = evolveOp H (-τ) := by
+  unfold evolveOp
   rw [← Matrix.exp_conjTranspose]
   congr 1
   rw [Matrix.conjTranspose_smul, hH.eq]
@@ -578,35 +499,34 @@ theorem QuantumGraph.evolveOp_conjTranspose {n : ℕ} (S : QuantumGraph n)
   simp only [starRingEnd_apply] at this ⊢
   rw [this]
 
-/-- **Non-commutative fractional revival** from `|u⟩` to `|v⟩` at time `τ`:
-`|α|² + |β|² = 1` and the evolved projector `U(τ) Π_u U(-τ)` is the pure-state
-projector `|ψ⟩⟨ψ|` onto `ψ = α |u⟩ + β |v⟩`, coherent cross terms included. -/
-def IsNCFR {n : ℕ} (S : QuantumGraph n) (H : Matrix (Fin n) (Fin n) ℂ)
-    (D : DistinguishedPair S) (τ : ℝ) (α β : ℂ) : Prop :=
+/-- **Fractional revival between orthonormal states** `|u⟩`, `|v⟩` at time `τ`:
+`|α|² + |β|² = 1` and the evolved projector `U(τ) Π_u U(-τ)` is the projector
+onto `ψ = α |u⟩ + β |v⟩`. -/
+def IsStateFR {n : ℕ} (H : Matrix (Fin n) (Fin n) ℂ)
+    (D : OrthonormalPair n) (τ : ℝ) (α β : ℂ) : Prop :=
   Complex.normSq α + Complex.normSq β = 1 ∧
-  S.evolveOp H τ * D.projU * S.evolveOp H (-τ)
+  evolveOp H τ * D.projU * evolveOp H (-τ)
     = Matrix.vecMulVec (α • D.vecU + β • D.vecV) (star (α • D.vecU + β • D.vecV))
 
-/-- **State-level FR implies NCFR.**  For Hermitian `H`, if
-`U(τ) |u⟩ = α |u⟩ + β |v⟩` with `|α|² + |β|² = 1`, then NCFR holds. -/
-theorem isNCFR_of_evolveOp_mulVec {n : ℕ} (S : QuantumGraph n)
-    {H : Matrix (Fin n) (Fin n) ℂ} (hH : H.IsHermitian) (D : DistinguishedPair S)
+/-- For Hermitian `H`, if `U(τ) |u⟩ = α |u⟩ + β |v⟩` with `|α|² + |β|² = 1`
+then `IsStateFR` holds. -/
+theorem isStateFR_of_evolveOp_mulVec {n : ℕ}
+    {H : Matrix (Fin n) (Fin n) ℂ} (hH : H.IsHermitian) (D : OrthonormalPair n)
     {τ : ℝ} {α β : ℂ} (hnorm : Complex.normSq α + Complex.normSq β = 1)
-    (hev : S.evolveOp H τ *ᵥ D.vecU = α • D.vecU + β • D.vecV) :
-    IsNCFR S H D τ α β := by
+    (hev : evolveOp H τ *ᵥ D.vecU = α • D.vecU + β • D.vecV) :
+    IsStateFR H D τ α β := by
   refine ⟨hnorm, ?_⟩
-  rw [← S.evolveOp_conjTranspose hH, DistinguishedPair.projU, Matrix.mul_vecMulVec,
+  rw [← evolveOp_conjTranspose hH, OrthonormalPair.projU, Matrix.mul_vecMulVec,
     Matrix.vecMulVec_mul, ← Matrix.star_mulVec, hev]
 
-/-- **Revival probabilities.**  Under NCFR the evolved projector has overlap
-`|β|²` with `Π_v` and `|α|²` with `Π_u`:
-`tr(U Π_u U⁻¹ Π_v) = |β|²` and `tr(U Π_u U⁻¹ Π_u) = |α|²`. -/
-theorem IsNCFR.trace_mul_proj {n : ℕ} {S : QuantumGraph n}
-    {H : Matrix (Fin n) (Fin n) ℂ} {D : DistinguishedPair S} {τ : ℝ} {α β : ℂ}
-    (h : IsNCFR S H D τ α β) :
-    (S.evolveOp H τ * D.projU * S.evolveOp H (-τ) * D.projV).trace
+/-- **Revival probabilities.**  Under `IsStateFR` the evolved projector has
+overlap `|β|²` with `Π_v` and `|α|²` with `Π_u`. -/
+theorem IsStateFR.trace_mul_proj {n : ℕ}
+    {H : Matrix (Fin n) (Fin n) ℂ} {D : OrthonormalPair n} {τ : ℝ} {α β : ℂ}
+    (h : IsStateFR H D τ α β) :
+    (evolveOp H τ * D.projU * evolveOp H (-τ) * D.projV).trace
         = (Complex.normSq β : ℂ) ∧
-      (S.evolveOp H τ * D.projU * S.evolveOp H (-τ) * D.projU).trace
+      (evolveOp H τ * D.projU * evolveOp H (-τ) * D.projU).trace
         = (Complex.normSq α : ℂ) := by
   have h1 := D.ortho
   have h2 := D.ortho'
@@ -616,7 +536,7 @@ theorem IsNCFR.trace_mul_proj {n : ℕ} {S : QuantumGraph n}
   have hv' : D.vecV ⬝ᵥ star D.vecV = 1 := by rw [dotProduct_comm]; exact hv
   have h1' : D.vecV ⬝ᵥ star D.vecU = 0 := by rw [dotProduct_comm]; exact h1
   have h2' : D.vecU ⬝ᵥ star D.vecV = 0 := by rw [dotProduct_comm]; exact h2
-  rw [h.2, DistinguishedPair.projV, DistinguishedPair.projU,
+  rw [h.2, OrthonormalPair.projV, OrthonormalPair.projU,
     Matrix.vecMulVec_mul_vecMulVec, Matrix.vecMulVec_mul_vecMulVec,
     Matrix.trace_vecMulVec, Matrix.trace_vecMulVec]
   simp only [star_add, star_smul, dotProduct_smul, smul_dotProduct,
@@ -624,119 +544,7 @@ theorem IsNCFR.trace_mul_proj {n : ℕ} {S : QuantumGraph n}
     add_zero, zero_add, Complex.star_def]
   exact ⟨by rw [Complex.normSq_eq_conj_mul_self], by rw [Complex.normSq_eq_conj_mul_self]⟩
 
-/-! ## 3.  Tower 4: fractional revival on graphons
-
-For a graphon `W` on a finite measure space `(Ω, μ)`, "vertex states" are
-replaced by **bump states** `|A⟩ := μ(A)^{-1/2} · 1_A ∈ L²(μ)` for measurable
-`A ⊆ Ω` of positive finite measure, and the walk is the unitary
-`W.evolve τ = exp(-i τ W.op)` on `L²(μ)`.  Graphon FR is the finite definition
-verbatim: `W.evolve τ |A⟩ = α |A⟩ + β |B⟩`. -/
-
-/-- A **bump state** on a measure space `(Ω, μ)`: the normalised indicator
-`μ(A)^{-1/2} · 1_A ∈ L²(μ)` of a positive finite-measure set `A`. -/
-noncomputable def Graphon.bumpState {Ω : Type u} [MeasurableSpace Ω]
-    (μ : Measure Ω) (A : Set Ω) (hA : MeasurableSet A) (_hμA : μ A ≠ 0)
-    (hμAfin : μ A ≠ ∞) : Lp ℂ 2 μ :=
-  indicatorConstLp 2 hA hμAfin ((1 : ℂ) / (Real.sqrt (μ A).toReal : ℂ))
-
-/-- **Graphon fractional revival**: the graphon walk `W.evolve τ` maps the bump
-state `|A⟩` to `α |A⟩ + β |B⟩` in `L²(μ)`, with `|α|² + |β|² = 1` (`A, B`
-disjoint, of positive finite measure). -/
-def Graphon.IsFR {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
-    (W : Graphon Ω μ) (A B : Set Ω)
-    (hA : MeasurableSet A) (hB : MeasurableSet B)
-    (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞)
-    (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
-    (_disjoint : Disjoint A B)
-    (τ : ℝ) (α β : ℂ) : Prop :=
-  Complex.normSq α + Complex.normSq β = 1 ∧
-  W.evolve τ (Graphon.bumpState μ A hA hAμ hAfin)
-    = α • Graphon.bumpState μ A hA hAμ hAfin + β • Graphon.bumpState μ B hB hBμ hBfin
-
-/-- At `τ = 0` every graphon has the trivial `(1, 0)`-revival. -/
-theorem Graphon.isFR_zero {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    [IsFiniteMeasure μ] (W : Graphon Ω μ) (A B : Set Ω)
-    (hA : MeasurableSet A) (hB : MeasurableSet B)
-    (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞) (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
-    (hdisj : Disjoint A B) :
-    Graphon.IsFR W A B hA hB hAμ hAfin hBμ hBfin hdisj 0 1 0 := by
-  refine ⟨by simp, ?_⟩
-  rw [W.evolve_zero]
-  simp
-
-/-! ## 4.  Explicit families
-
-We collect three concrete classes of weighted graphs and record their FR
-status as statement-level conjectures/theorems.  The first two are well
-known (Chan-Coutinho-Tamon-Vinet-Zhan, Cheng-Godsil); the third is the new
-chiral conjecture this file flags. -/
-
-/-! ### 4.1 Cartesian products of cycles
-
-The Cartesian product `Cₙ □ Cₘ` famously admits balanced FR between
-"antipodal" pairs when `n` and `m` are both even (specialising the
-Chan et al. results to the Hamming-2 / cycle case). -/
-
-/-- The cycle graph `C_n` as a `WeightedGraph` on `Fin n`: the usual
-`i ↔ i ± 1 (mod n)` adjacency, with self-loops explicitly excluded (the `i ≠ j`
-guard makes the graph loopless for every `n`, including the degenerate `n ≤ 2`
-cases where `i+1 ≡ i`). -/
-def cycleGraph (n : ℕ) : WeightedGraph (Fin n) where
-  adj := fun i j =>
-    if i ≠ j ∧ ((i.val + 1) % n = j.val ∨ (j.val + 1) % n = i.val) then 1 else 0
-  herm := by
-    -- The 0/1 adjacency is symmetric: the guard is symmetric in `i, j`.
-    refine Matrix.IsHermitian.ext ?_
-    intro i j
-    show star (if j ≠ i ∧ ((j.val + 1) % n = i.val ∨ (i.val + 1) % n = j.val) then (1:ℂ) else 0)
-      = if i ≠ j ∧ ((i.val + 1) % n = j.val ∨ (j.val + 1) % n = i.val) then (1:ℂ) else 0
-    have hguard : (j ≠ i ∧ ((j.val + 1) % n = i.val ∨ (i.val + 1) % n = j.val))
-        ↔ (i ≠ j ∧ ((i.val + 1) % n = j.val ∨ (j.val + 1) % n = i.val)) := by
-      constructor
-      · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, Or.symm hd⟩
-      · rintro ⟨hne, hd⟩; exact ⟨fun e => hne e.symm, Or.symm hd⟩
-    by_cases h : j ≠ i ∧ ((j.val + 1) % n = i.val ∨ (i.val + 1) % n = j.val)
-    · rw [ite_eq_left h, ite_eq_left (hguard.mp h), star_one]
-    · rw [ite_eq_right h, ite_eq_right (fun c => h (hguard.mpr c)), star_zero]
-  loopless := by
-    intro v
-    -- The `i ≠ j` guard fails on the diagonal, so every diagonal entry is `0`.
-    show (if v ≠ v ∧ _ then (1:ℂ) else 0) = 0
-    rw [ite_eq_right]
-    rintro ⟨hne, _⟩
-    exact hne rfl
-
-/-- The Cartesian product of two cycles, viewed as a `WeightedGraph` on
-`Fin n × Fin m`, via the first-class `WeightedGraph.cartesianProduct`
-(Kronecker sum `A ⊗ I + I ⊗ B`) from `Graphplay.Product`. -/
-def cycleProduct (n m : ℕ) : WeightedGraph (Fin n × Fin m) :=
-  WeightedGraph.cartesianProduct (cycleGraph n) (cycleGraph m)
-
-/-- **The `Cₙ □ Cₘ` product-walk amplitude factorizes**: the `((a,b),(a',b'))`
-amplitude of `Cₙ □ Cₘ` is the product of the two single-cycle amplitudes (the
-entrywise Kronecker-sum factorization of `cartesianProduct`).
-
-This factorization is what governs — and at a universal time obstructs —
-product FR.  The naive claim that `cycleProduct n m` admits balanced FR
-`(1/√2, i/√2)` between every antipodal pair at the fixed time `τ = π/4` for
-all even `n, m ≥ 2` fails already at `n = m = 2` (where `C₂ □ C₂ = C₄`):
-
-  1.  *Wrong diagonal amplitude.*  By the factorization, the diagonal `(u,u)`
-      amplitude is `(evolve C₂ (π/4))₀₀² = cos²(π/4) = 1/2`, not `1/√2`.
-
-  2.  *Off-support leakage.*  The `u`-column of a Kronecker product is
-      supported on the full product of the factor column supports, not on
-      `{u, v}`: the `((1,0),(0,0))` amplitude is
-      `(-i/√2)(1/√2) = -i/2 ≠ 0`, with `(1,0) ∉ {(0,0), (1,1)}`, so the FR
-      annihilation condition fails.  (Balanced FR on even cycles occurs, but
-      at cycle-length-dependent times with cycle-dependent coefficients.) -/
-theorem cycleProduct_evolve_factor (n m : ℕ) (τ : ℝ)
-    (a a' : Fin n) (b b' : Fin m) :
-    (cycleProduct n m).evolve τ (a, b) (a', b')
-      = (cycleGraph n).evolve τ a a' * (cycleGraph m).evolve τ b b' :=
-  WeightedGraph.evolve_cartesianProduct_apply (cycleGraph n) (cycleGraph m) τ a b a' b'
-
-/-! ### 4.2 The Hamming scheme `H(n, q)` -/
+/-! ## 3.  The Hamming graphs `H(n, q)` -/
 
 /-- The Hamming distance between two strings `x, y : Fin n → Fin q`: the number
 of coordinates at which they differ. -/
@@ -1088,38 +896,35 @@ theorem hammingGraph_two_evolve_apply :
 
 end HammingTwoPropagator
 
-/-! #### A nontrivial NCFR witness: the single edge at `τ = π/4`
+/-! #### The single edge at `τ = π/4`
 
-`K₂.evolve (π/4) |0⟩ = (|0⟩ − i|1⟩)/√2`, so the basis pair `|0⟩, |1⟩` of the
-complete operator system on `ℂ²` exhibits balanced non-commutative FR with both
-coefficients nonzero. -/
+`K₂.evolve (π/4) |0⟩ = (|0⟩ − i|1⟩)/√2`, so the basis pair `|0⟩, |1⟩` exhibits
+balanced FR with both coefficients nonzero. -/
 
-/-- The basis pair `|0⟩, |1⟩` in the complete quantum graph on `ℂ²`. -/
-noncomputable def basisPairTwo : DistinguishedPair (QuantumGraph.complete 2) where
+/-- The basis pair `|0⟩, |1⟩` of `ℂ²`. -/
+noncomputable def basisPairTwo : OrthonormalPair 2 where
   vecU := ![1, 0]
   vecV := ![0, 1]
   vecU_norm := by simp [dotProduct, Fin.sum_univ_two]
   vecV_norm := by simp [dotProduct, Fin.sum_univ_two]
   ortho := by simp [dotProduct, Fin.sum_univ_two]
-  projU_mem := Submodule.mem_top
-  projV_mem := Submodule.mem_top
 
-/-- **Balanced NCFR on `K₂`.**  At `τ = π/4` the single edge realises
-non-commutative FR from `|0⟩` to `|1⟩` with `α = √2/2`, `β = −i·√2/2`. -/
-theorem K2_isNCFR_pi_div_four :
-    IsNCFR (QuantumGraph.complete 2) StdLib.HypercubeProduct.K2.adj basisPairTwo
+/-- **Balanced FR on `K₂`.**  At `τ = π/4` the single edge realises FR from
+`|0⟩` to `|1⟩` with `α = √2/2`, `β = −i·√2/2`. -/
+theorem K2_isStateFR_pi_div_four :
+    IsStateFR StdLib.HypercubeProduct.K2.adj basisPairTwo
       (Real.pi / 4) ((Real.sqrt 2 / 2 : ℝ) : ℂ)
       (-Complex.I * ((Real.sqrt 2 / 2 : ℝ) : ℂ)) ∧
     ((Real.sqrt 2 / 2 : ℝ) : ℂ) ≠ 0 ∧ -Complex.I * ((Real.sqrt 2 / 2 : ℝ) : ℂ) ≠ 0 := by
   have hs : (Real.sqrt 2 / 2 : ℝ) ≠ 0 := by positivity
   refine ⟨?_, by exact_mod_cast hs, mul_ne_zero (neg_ne_zero.mpr Complex.I_ne_zero)
     (by exact_mod_cast hs)⟩
-  apply isNCFR_of_evolveOp_mulVec _ StdLib.HypercubeProduct.K2.herm
+  apply isStateFR_of_evolveOp_mulVec StdLib.HypercubeProduct.K2.herm
   · have h2 : Real.sqrt 2 * Real.sqrt 2 = 2 := Real.mul_self_sqrt (by norm_num)
     simp only [Complex.normSq_ofReal, Complex.normSq_mul, Complex.normSq_neg,
       Complex.normSq_I]
     nlinarith [h2]
-  · have hU : (QuantumGraph.complete 2).evolveOp StdLib.HypercubeProduct.K2.adj (Real.pi / 4)
+  · have hU : evolveOp StdLib.HypercubeProduct.K2.adj (Real.pi / 4)
         = StdLib.HypercubeProduct.K2.evolve (Real.pi / 4) := rfl
     rw [hU]
     funext i
@@ -1229,20 +1034,17 @@ theorem hammingGraph_two_no_nontrivial_fr (n : ℕ) (hn : 2 ≤ n) :
     · exact Complex.I_ne_zero (neg_eq_zero.mp h')
     · exact hsin (Complex.ofReal_eq_zero.mp h')
 
-/-- **The `q = 2` Hamming-scheme FR characterization, in closed form (proved
-outright; no scheme axioms, no cited interface).**  For `n ≥ 2` and `u ≠ v`,
-`H(n, 2)` exhibits `(α, β)`-FR from `u` to `v` at `τ` **iff** the propagator is
-*globally* the scheme element `α·1 + β·A_{d(u,v)}` (with the normalisation).
-The product formula makes both sides extremely rigid: they hold exactly in the
-two degenerate regimes `sin τ = 0` (scalar walk `U = (cos τ)ⁿ·1`, `β = 0`) and
-`cos τ = 0` (antipodal permutation `U = (−i sin τ)ⁿ·A_n`, `α = 0`, `v = ū`) —
-the `q = 2` instance of CCTVZ Theorem 3.1 where the congruence conditions on
-the Krawtchouk eigenvalues `θ_r = n − 2r` collapse to `sin τ cos τ = 0`.
+/-- **FR on the hypercube in closed form.**  For `n ≥ 2` and `u ≠ v`,
+`H(n, 2)` exhibits `(α, β)`-FR from `u` to `v` at `τ` iff the propagator is
+globally the scheme element `α·1 + β·A_{d(u,v)}` (with the normalisation).  Both
+sides hold exactly in the two regimes `sin τ = 0` (scalar walk
+`U = (cos τ)ⁿ·1`, `β = 0`) and `cos τ = 0` (antipodal permutation
+`U = (−i sin τ)ⁿ·A_n`, `α = 0`, `v = ū`): the `q = 2` instance of CCTVZ
+Theorem 3.1, where the congruence conditions on the Krawtchouk eigenvalues
+`θ_r = n − 2r` collapse to `sin τ cos τ = 0`.
 
-The hypothesis `u ≠ v` is necessary: at `u = v` the right-hand side is
-satisfiable (`τ = 0`, `α = 1`, `β = 0`) while `IsFR G u u τ 1 0` forces the
-contradictory `α = β`.  For general alphabet `q ≥ 3` see
-`hammingGraph_fr_iff_conjecture`. -/
+At `u = v` the equivalence fails: the right-hand side holds at `τ = 0`,
+`α = 1`, `β = 0`, while `IsFR G u u τ 1 0` would force `α = β`. -/
 theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
     (huv : u ≠ v) (τ : ℝ) (α β : ℂ) :
     IsFR (hammingGraph n 2) u v τ α β ↔
@@ -1420,68 +1222,7 @@ theorem hammingGraph_fr_iff (n : ℕ) (hn : 2 ≤ n) (u v : Fin n → Fin 2)
             exact hvant.symm
           rw [ite_eq_right hnot]
 
-/-- **Conjecture (CCTVZ §4–5, general alphabet `q ≥ 3`).**  The closed-form FR
-characterization proved above for `q = 2` (`hammingGraph_fr_iff`), conjectured
-verbatim for `H(n, q)`: FR between distinct vertices holds iff the propagator
-is globally the scheme element `α·1 + β·A_{d(u,v)}`.  This is the formal shadow
-of Chan–Coutinho–Tamon–Vinet–Zhan 1907.04729 §4–5, where the `K_q` coordinate
-factor `exp(-iτ(J−I))` has entries `a(τ) = (e^{-iτ(q-1)} + (q-1)e^{iτ})/q`
-(diagonal) and `b(τ) = (e^{-iτ(q-1)} - e^{iτ})/q` (off-diagonal), and the
-congruence conditions live on the Krawtchouk eigenvalues `θ_r = n(q-1) - qr`.
-Recorded as a `Prop`-valued definition (never asserted); the machine-checked
-`q = 2` case is the evidence. -/
-def hammingGraph_fr_iff_conjecture : Prop :=
-  ∀ (n q : ℕ), 2 ≤ n → 3 ≤ q →
-    ∀ (u v : Fin n → Fin q), u ≠ v →
-      ∀ (τ : ℝ) (α β : ℂ),
-        IsFR (hammingGraph n q) u v τ α β ↔
-          (Complex.normSq α + Complex.normSq β = 1 ∧
-            (hammingGraph n q).evolve τ
-              = α • (1 : Matrix (Fin n → Fin q) (Fin n → Fin q) ℂ)
-              + β • (Matrix.of fun x y : Fin n → Fin q =>
-                  if hammingDist x y = hammingDist u v then (1 : ℂ) else 0))
-
-/-! ### 4.3 Fractional revival on the chiral `K_n^σ` — open conjecture
-
-The complete graph `K_n` is famously *too symmetric* to admit non-PST
-fractional revival (its association scheme has no non-trivial swap class),
-but the **chirally-signed** `K_n^σ` introduced by Levine-Mesapam-Mustico-
-Tamon-Tucker-Zhan (2605.04414) breaks this symmetry by sprinkling
-unit-modulus phases.  The natural question — currently open at the time
-of writing — is whether such signings yield non-trivial FR coefficients.
-
-We record both the definition of `K_n^σ` FR (specialising `IsFR`) and the
-conjecture itself. -/
-
-/-- The chirally-signed `K_n^σ` viewed as a weighted graph: the complete graph
-`K_n = (⊤ : SimpleGraph (Fin n))` promoted to a `WeightedGraph` via
-`SimpleGraph.toWeighted`, then signed entrywise by the `ChiralSigning s`
-(`WeightedGraph.signedBy` from `Graphplay.Chiral`). -/
-noncomputable def chiralKn (n : ℕ) (s : ChiralSigning (Fin n)) :
-    WeightedGraph (Fin n) :=
-  (SimpleGraph.toWeighted (⊤ : SimpleGraph (Fin n))).signedBy s
-
-/-- **Conjecture (chiral FR).**  For every `n ≥ 3` there exists a chiral
-signing `s : ChiralSigning (Fin n)` such that `chiralKn n s` admits
-non-trivial (α, β)-fractional revival for some pair of vertices, with
-`α, β ≠ 0` and `α² + β² = 1`.  Equivalently, the *chirally-signed*
-complete graph admits FR for a tuned phase pattern even though the
-unsigned `K_n` does not.
-
-A plausible witness candidate is the `unitaryHammingChiralK4` of
-`Graphplay.Chiral`: that signing makes `K_4` switching-equivalent to
-`K_1 + K̄_3`, which carries an obvious antipodal involution.  If FR
-between `0` and the antipodal vertex of that involution can be shown to
-have a non-zero α-component at the uniform-mixing time `π / (3√3)`, the
-conjecture follows for `n = 4`.
-
-This statement is the natural sibling of the Levine et al. result and to
-our knowledge is open. -/
-def chiralKn_fr_conjecture (n : ℕ) : Prop :=
-  3 ≤ n →
-  ∃ (s : ChiralSigning (Fin n)) (u v : Fin n) (τ : ℝ) (α β : ℂ),
-    u ≠ v ∧ α ≠ 0 ∧ β ≠ 0 ∧
-    IsFR (chiralKn n s) u v τ α β
+/-! ## 4.  The chiral `K₄` -/
 
 /-- The `0`-column of the chiral-`K_4` walk closed form: off the diagonal every
 entry is the common scalar `(-i·sin(√3 τ)/√3)·B_{w,0}`, which by
@@ -1499,106 +1240,28 @@ private theorem chiralK4Matrix_col0_eq_I (w : Fin 4) (hw : w ≠ 0) :
     chiralK4Matrix w 0 = Complex.I := by
   fin_cases w <;> simp_all [chiralK4Matrix]
 
-/-- **No non-trivial fractional revival on the chiral `K_4` from vertex `0`.**
-
-The `unitaryHammingChiralK4` of `Graphplay.Chiral` admits *uniform mixing* at
-`π/(3√3)` (`unitaryHammingChiralK4_uniformMixing`), and it is exactly this
-uniformity that **forbids** fractional revival between vertex `0` and any single
-other vertex: the entire off-diagonal of the `0`-column of `U(τ)` is the *same*
-scalar `(-i sin(√3 τ)/√3)·i` (`chiralK4_evolve_col0` + `chiralK4Matrix_col0_eq_I`),
-so requiring it to vanish off `{0, v}` forces that scalar to be `0`, which kills
-the `(v,0)` amplitude `β` as well.
-
-Hence any `(α, β)`-FR from `0` to `2` necessarily has `β = 0`: the chiral
-`K_4` is a uniform mixer, not an FR graph, from vertex `0`.
-
-(The closed form is `chiralK4_evolve` from `Graphplay.Chiral`; the spectral
-facts `chiralK4Matrix_sq` / `chiralK4Involution` feed it.) -/
-theorem unitaryHammingChiralK4_no_nontrivial_fr_from_zero
-    (τ : ℝ) (α β : ℂ) (h : IsFR unitaryHammingChiralK4 (0 : Fin 4) (2 : Fin 4) τ α β) :
+/-- **No fractional revival with `β ≠ 0` on the chiral `K₄` from vertex `0`.**
+The off-diagonal of the `0`-column of `U(τ)` is the single scalar
+`(-i sin(√3 τ)/√3)·i`, so if it vanishes at one vertex outside `{0, v}` it
+vanishes at `v` as well. -/
+theorem unitaryHammingChiralK4_no_nontrivial_fr
+    (v : Fin 4) (hv : v ≠ 0) (τ : ℝ) (α β : ℂ)
+    (h : IsFR unitaryHammingChiralK4 (0 : Fin 4) v τ α β) :
     β = 0 := by
   obtain ⟨_, _, hβ, hrest⟩ := h
-  -- the `(1,0)` entry is annihilated (1 ∉ {0,2})
-  have h10 : unitaryHammingChiralK4.evolve τ 1 0 = 0 :=
-    hrest 1 (by decide) (by decide)
-  -- but `(1,0)` and `(2,0)` are the *same* scalar `c·i`
-  have e10 : unitaryHammingChiralK4.evolve τ 1 0
+  have hex : ∀ v : Fin 4, v ≠ 0 → ∃ w : Fin 4, w ≠ 0 ∧ w ≠ v := by decide
+  obtain ⟨w, hw0, hwv⟩ := hex v hv
+  have hw : unitaryHammingChiralK4.evolve τ w 0 = 0 := hrest w hw0 hwv
+  have ew : unitaryHammingChiralK4.evolve τ w 0
       = (-(Complex.I) * (Real.sin (Real.sqrt 3 * τ) : ℂ) / (Real.sqrt 3 : ℂ)) * Complex.I := by
-    rw [chiralK4_evolve_col0 τ 1 (by decide), chiralK4Matrix_col0_eq_I 1 (by decide)]
-  have e20 : unitaryHammingChiralK4.evolve τ 2 0
+    rw [chiralK4_evolve_col0 τ w hw0, chiralK4Matrix_col0_eq_I w hw0]
+  have ev : unitaryHammingChiralK4.evolve τ v 0
       = (-(Complex.I) * (Real.sin (Real.sqrt 3 * τ) : ℂ) / (Real.sqrt 3 : ℂ)) * Complex.I := by
-    rw [chiralK4_evolve_col0 τ 2 (by decide), chiralK4Matrix_col0_eq_I 2 (by decide)]
-  -- so `c·i = 0`, hence `β = evolve τ 2 0 = c·i = 0`
-  rw [e10] at h10
-  rw [← hβ, e20, h10]
+    rw [chiralK4_evolve_col0 τ v hv, chiralK4Matrix_col0_eq_I v hv]
+  rw [ew] at hw
+  rw [← hβ, ev, hw]
 
-/-! ## 5.  Open directions
-
-Three open directions we explicitly flag for follow-up:
--/
-
-/-- **Open Direction 1 — Chiral FR.**  Prove or refute
-`chiralKn_fr_conjecture` for general `n`.  A natural test bed is
-the `K_4` signing of `Graphplay.Chiral.unitaryHammingChiralK4`.  Beyond
-`K_n`, a finer question: which chiral signings of an association-scheme
-graph preserve the scheme's Bose-Mesner algebra (so the classical
-closed form `bose_mesner_fr_of_closed_form` still applies) versus break it (and
-require the non-commutative `IsNCFR`)? -/
-def openDirection_chiralFR : Prop :=
-  -- The chiral FR conjecture for *every* order `n ≥ 3`.
-  ∀ n : ℕ, chiralKn_fr_conjecture n
-
-/-- **Open Direction 2 — FR-rate maximization as an engineering primitive.**
-Define the FR-rate at a pair `(u, v)` as `λ_FR(G, u, v) := inf { τ > 0 :
-∃ α β, IsFR G u v τ α β }`.  The lifting theorem `fr_lift` shows that
-quotient FR-rates dominate host FR-rates; the engineering problem is to
-*construct* equitable partitions minimising `λ_FR` on the quotient.
-
-When the host is an instance of `Bundle` (as in `Graphplay.Chiral`), the
-optimisation reduces to a small finite-dimensional optimisation on the
-quotient, and the chiral phasing of the quotient is a continuous-parameter
-optimisation surface.
-
-This is the precise FR analogue of the `chiral_mixing_optimization`
-theorem (statement-level) in `Graphplay.Chiral`. -/
-def openDirection_FRRateMax : Prop :=
-  -- For every weighted graph `G` and vertex
-  -- pair `(u, v)` admitting fractional revival at *some* time, there is a
-  -- minimal such time `τ₀` (the FR-rate `λ_FR(G,u,v)`), i.e. the set of FR
-  -- times is bounded below by an attained infimum.
-  ∀ (V : Type) [Fintype V] [DecidableEq V] (G : WeightedGraph V) (u v : V),
-    (∃ τ : ℝ, 0 < τ ∧ ∃ α β : ℂ, IsFR G u v τ α β) →
-    ∃ τ₀ : ℝ, 0 < τ₀ ∧ (∃ α β : ℂ, IsFR G u v τ₀ α β) ∧
-      ∀ τ : ℝ, 0 < τ → (∃ α β : ℂ, IsFR G u v τ α β) → τ₀ ≤ τ
-
-/-- **Open Direction 3 — FR in graphon limits of association-scheme
-families.**  The Hamming and Johnson schemes admit natural graphon limits
-(the "Hamming-cube graphon" and "Johnson graphon").  Do sequences of
-finite FR examples have graphon-FR limits, and conversely, does graphon-FR
-imply that sufficiently large finite samplings of the graphon admit FR?  This would be the FR avatar of
-the standard sample-vs-limit equivalence for graphon properties (cf.
-1003.5588). -/
-def openDirection_graphonFR : Prop :=
-  -- The sampling direction: whenever a graphon `W` admits
-  -- graphon fractional revival between two bump-state classes at time `τ` with
-  -- coefficients `(α, β)`, *some* finite weighted graph admits ordinary FR with
-  -- the same coefficients at the same time (the "finite sampling realises FR"
-  -- direction of the sample-vs-limit equivalence).
-  ∀ (Ω : Type) [MeasurableSpace Ω] (μ : MeasureTheory.Measure Ω) [IsFiniteMeasure μ]
-    (W : Graphon Ω μ) (A B : Set Ω)
-    (hA : MeasurableSet A) (hB : MeasurableSet B)
-    (hAμ : μ A ≠ 0) (hAfin : μ A ≠ ∞) (hBμ : μ B ≠ 0) (hBfin : μ B ≠ ∞)
-    (hdisj : Disjoint A B) (τ : ℝ) (α β : ℂ),
-    Graphon.IsFR W A B hA hB hAμ hAfin hBμ hBfin hdisj τ α β →
-    ∃ (V : Type) (_ : Fintype V) (_ : DecidableEq V)
-      (G : WeightedGraph V) (u v : V), IsFR G u v τ α β
-
-/-! ### Final sanity statement
-
-The trivial graphs (empty + complete) are degenerate FR examples: every
-vertex `u` admits trivial `(1, 0)`-FR to any vertex at `τ = 0` (the walk
-is at the identity).  This is the boundary case `α = 1`, `β = 0`. -/
-
+/-- Every graph has the `(1, 0)`-revival at `τ = 0`. -/
 theorem isFR_trivial {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) (u v : V) (huv : u ≠ v) :
     IsFR G u v 0 1 0 := by
