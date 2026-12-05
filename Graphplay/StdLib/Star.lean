@@ -1,47 +1,18 @@
 /-
 # Graphplay.StdLib.Star
 
-Standard-library entry for the **star graph** `K_{1,n}` (a single *hub*
-vertex joined to `n` pendant *leaves*), viewed as a continuous-time-quantum-
-walk host.
+The **star graph** `K_{1,n}` on `Fin (n + 1)`: vertex `0` is the hub and
+`1, …, n` are the leaves; the hub is adjacent to every leaf and leaves are
+pairwise non-adjacent.
 
-We use the vertex set `Fin (n + 1)`: vertex `0` is the **hub**, and the
-remaining `n` vertices `1, …, n` are the **leaves**.  The hub is adjacent to
-every leaf (weight `1`); leaves are pairwise non-adjacent.  Equivalently,
-`K_{1,n} = K₁ + \overline{K_n}` is the **join** of the one-vertex graph with
-the edgeless graph on `n` vertices, the rank-1 cone studied in
-`Graphplay.StdLib.Join`.  We give a *direct* construction here (so the hub
-sits canonically at `0` and the spectral / rank facts unfold cleanly) and
-record the join identity in the docstring.
-
-Reachable structural facts proved here with real proofs:
-
-* the **hub `0` has degree `n`** (it sees every leaf),
-* every **leaf has degree `1`** (it sees only the hub),
-* the graph is **bipartite** with colour classes `{hub}` and `{leaves}`
-  (every edge joins the hub to a leaf), and
-* the **rank-2 / `A²` structure**: `A²` is *diagonal*, with the hub diagonal
-  entry equal to `n` (number of leaves) and each leaf diagonal entry equal to
-  `1`.  This is the algebraic shadow of the well-known spectrum
-  `{+√n, −√n, 0^{(n−1)}}`: `A²` has eigenvalues `n` (twice) and `0`
-  (`n − 1` times), so `A` has eigenvalues `±√n` and `0`.
-
-## Walkformer atom (the "sink atom" / attention-sink primitive)
-
-The CTQW `U(t) = exp(−i t A)` on the star is the verified semantics of the
-**attention-sink atom**: a single hub that *absorbs and redistributes*
-amplitude to/from an entire leaf frontier in one hop.  Because the
-single-excitation dynamics live in the `2`-dimensional hub/uniform-leaf
-subspace spanned by `e_hub` and the uniform leaf vector `(1/√n)∑ e_leaf`,
-the walk is exactly a two-level Rabi oscillation at frequency `√n`: the hub
-swaps amplitude with the *uniform* superposition over leaves, and the
-`(n − 1)`-dimensional orthogonal complement of leaf vectors is **frozen**
-(eigenvalue `0`, no dynamics).  This is the genuine CTQW behind the
-"attention sink" — a sink that pools the whole context and re-emits it —
-and connects to the circuit-atlas **bos-sink** atom.  The relevant deep
-fact, the closed-form eigenvalue `√n`, is now **proved** below
-(`Star.exists_sqrt_eigenvalue`) by exhibiting the explicit hub/uniform-leaf
-eigenvector; the rank-2 `A²` decomposition that frames it is also proved.
+* `Star.hub_degree`, `Star.leaf_degree`: the hub has degree `n`, each leaf
+  degree `1`.
+* `Star.adj_hub_leaf`: every edge joins the hub to a leaf, so the graph is
+  bipartite.
+* `Star.adjSq_diag_hub`, `Star.adjSq_diag_leaf`: the diagonal of `A²` is `n` at
+  the hub and `1` at each leaf.
+* `Star.exists_sqrt_eigenvalue`: for `n ≥ 1`, `√n` is an adjacency eigenvalue,
+  with eigenvector `√n` on the hub and `1` on each leaf.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -83,23 +54,11 @@ instance (n : ℕ) : DecidableRel (Star n).Adj := by
 
 /-! ## The CTQW weighted-graph host -/
 
-/-- The star graph as a `WeightedGraph` (the 0/1 adjacency Hamiltonian of the
-CTQW), via the standard `SimpleGraph` bridge.  Its evolution operator is
-`(Star.weighted n).evolve t = exp(−i t A)`. -/
+/-- The star graph as a `WeightedGraph` with 0/1 adjacency. -/
 noncomputable def Star.weighted (n : ℕ) : WeightedGraph (Fin (n + 1)) :=
   SimpleGraph.toWeighted (Star n)
 
-/-- Computable companion: the 0/1 adjacency matrix of `Star n` on
-`Fin (n + 1)`, valued in `ℚ`.  Entry `(i, j)` is `1` iff `i ≠ j` and one of
-`i, j` is the hub `0`. -/
-def Star.adjMatrixℚ (n : ℕ) : Matrix (Fin (n + 1)) (Fin (n + 1)) ℚ :=
-  fun i j => if i ≠ j ∧ (i.val = 0 ∨ j.val = 0) then (1 : ℚ) else 0
-
-/-! ## Reachable structural facts -/
-
-/-- `K_{1,n}` is **loopless**: no vertex is adjacent to itself. -/
-theorem Star.loopless (n : ℕ) (i : Fin (n + 1)) : ¬ (Star n).Adj i i :=
-  fun h => h.1 rfl
+/-! ## Degrees and bipartiteness -/
 
 /-- The **hub sees every leaf**: vertex `0` is adjacent to every other
 vertex. -/
@@ -338,18 +297,6 @@ theorem Star.exists_sqrt_eigenvalue (n : ℕ) (hn : 1 ≤ n) :
       simpa using hr_eq
     exact_mod_cast hr
   rw [← this]; exact hr_range
-
-/-! ## Smoke tests -/
-
-example : (Star.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨1, by decide⟩ = 1 := by decide
-example : (Star.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨3, by decide⟩ = 1 := by decide
--- leaf 1 and leaf 2 are not adjacent
-example : (Star.adjMatrixℚ 3) ⟨1, by decide⟩ ⟨2, by decide⟩ = 0 := by decide
--- loopless diagonal
-example : (Star.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨0, by decide⟩ = 0 := by decide
-example : (Star.adjMatrixℚ 3) ⟨1, by decide⟩ ⟨1, by decide⟩ = 0 := by decide
-
--- hub row sum of the rational companion = 3 (degree of the hub in K_{1,3})
 
 end StdLib
 end Graphplay

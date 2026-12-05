@@ -1,46 +1,18 @@
 /-
 # Graphplay.StdLib.Tree
 
-Standard-library entry for the **rooted complete binary tree** `T_d` on
-`2^d − 1` vertices, viewed as a continuous-time-quantum-walk host.
+The **rooted complete binary tree** `T_d` on `2^d − 1` vertices as a
+continuous-time-quantum-walk host.
 
-We use the standard *heap / array* indexing of a complete binary tree:
-vertices are `Fin (2^d − 1)`, the root is `0`, and the children of vertex
-`i` are `2i + 1` and `2i + 2` (so the parent of `i ≥ 1` is `(i − 1) / 2`).
-This is exactly the breadth-first numbering of the complete binary tree of
-depth `d` (`d` levels, `2^d − 1` nodes).
+Vertices are heap-indexed: `Fin (2^d − 1)`, the root is `0`, and the children of
+vertex `i` are `2i + 1` and `2i + 2`.
 
-The adjacency is the symmetric parent ↔ child relation, so the resulting
-`WeightedGraph` is a genuine (loopless, Hermitian) tree:
-
-* the root `0` has degree `2` (its two children),
-* every internal non-root vertex has degree `3` (a parent and two children),
-* every leaf has degree `1` (just its parent),
-* the number of edges is exactly `(2^d − 1) − 1 = 2^d − 2` (a tree on `n`
-  vertices has `n − 1` edges), and
-* the graph is **bipartite by depth parity**: an edge always joins a vertex
-  at depth `k` to a vertex at depth `k ± 1`, so the two colour classes are
-  the even- and odd-depth vertices.
-
-## Walkformer atom (the "tree atom" / hierarchical-reach primitive)
-
-The CTQW `U(t) = exp(−i t A)` on the complete binary tree is the verified
-semantics of the **tree attention atom**: a single head whose receptive
-field grows *logarithmically* (depth `d = ⌈log₂ n⌉`) in the number of
-leaves, routing amplitude between the root and the `2^{d−1}` leaves through
-`d` hops.  This is the walk primitive behind hierarchical / log-depth
-aggregation (the binary-tree welch of a reduction tree, glued
-spectrally): the column-distance from root to a leaf is `d − 1`, so the
-walk reaches the entire leaf frontier in `O(log n)` time.  The Childs–
-Cleve–Deotto–Farhi–Gutmann–Spielman "glued-trees" speedup
-(STOC 2003, quant-ph/0209131) is the canonical instance: a CTQW traverses
-a tree exponentially faster than any classical walk.
-
-Reachable structural facts are proved here with real proofs.  The *non-vacuity*
-of the spectrum — a real adjacency eigenvalue of magnitude `≥ √2` for depth
-`d ≥ 2` — is now **fully proved** (`Tree.exists_large_eigenvalue`, axiom-clean)
-via the Rayleigh / Courant–Fischer lower bound applied to the embedded depth-1
-star `K_{1,2}`; the full closed-form Chebyshev spectrum is not needed for it.
+* `Tree.adj_depth_succ`: every edge joins consecutive depths, so `T_d` is
+  bipartite by depth parity.
+* `Tree.exists_eigenvalue_ge_sqrt_two`: for `d ≥ 2` the adjacency matrix has an
+  eigenvalue `≥ √2`, by the Rayleigh bound on the embedded star `K_{1,2}`.
+* `Tree.leaf_PST_T2`: the two leaves of `T₂ ≅ P₃` have perfect state transfer at
+  time `π/√2`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -51,6 +23,7 @@ import Mathlib.Combinatorics.SimpleGraph.Basic
 import Graphplay.Weighted
 import Graphplay.PST
 import Graphplay.ForMathlib.CourantFischer
+import Graphplay.StdLib.Path
 
 open scoped Matrix Real
 open NormedSpace
@@ -103,36 +76,20 @@ instance (d : ℕ) : DecidableRel (Tree d).Adj := by
 
 /-! ## The CTQW weighted-graph host -/
 
-/-- The complete binary tree as a `WeightedGraph` (the 0/1 adjacency
-Hamiltonian of the CTQW), obtained from the `SimpleGraph` via the standard
-bridge.  Its evolution operator is `(Tree.weighted d).evolve t = exp(−i t A)`. -/
+/-- The complete binary tree as a `WeightedGraph` with 0/1 adjacency. -/
 noncomputable def Tree.weighted (d : ℕ) :
     WeightedGraph (Fin (Tree.numVertices d)) :=
   SimpleGraph.toWeighted (Tree d)
 
-/-! ## Reachable structural facts -/
-
-/-- `T_d` is **loopless**: no vertex is adjacent to itself. -/
-theorem Tree.loopless (d : ℕ) (i : Fin (Tree.numVertices d)) :
-    ¬ (Tree d).Adj i i :=
-  Tree.adjNat_irrefl i.val
-
-/-- `T_d` is **symmetric** (it is a `SimpleGraph`, so adjacency is
-symmetric). -/
-theorem Tree.symm (d : ℕ) {i j : Fin (Tree.numVertices d)}
-    (h : (Tree d).Adj i j) : (Tree d).Adj j i :=
-  h.symm
+/-! ## Depth and bipartiteness -/
 
 /-- The **depth (level)** of heap-index `i`: the unique `k` with
 `2^k − 1 ≤ i < 2^{k+1} − 1`, equivalently `⌊log₂ (i + 1)⌋`. -/
 def Tree.depth (i : ℕ) : ℕ := Nat.log 2 (i + 1)
 
-/-- **Bipartiteness by depth parity (edge half).**  Every edge of `T_d`
-joins a vertex at depth `k` to a vertex at depth `k + 1`: a parent and its
-child differ in depth by exactly one, hence have opposite depth parity.
-
-This is the structural core of bipartiteness; the colour classes are the
-even- and odd-depth vertices. -/
+/-- Every edge of `T_d` joins a vertex at depth `k` to a vertex at depth
+`k + 1`, so `T_d` is bipartite with the even- and odd-depth vertices as colour
+classes. -/
 theorem Tree.adj_depth_succ {i j : ℕ} (h : Tree.AdjNat i j) :
     Tree.depth j = Tree.depth i + 1 ∨ Tree.depth i = Tree.depth j + 1 := by
   -- `depth k = Nat.log 2 (k+1)`; a child `2i+1` or `2i+2` satisfies
@@ -163,48 +120,14 @@ theorem Tree.adj_depth_succ {i j : ℕ} (h : Tree.AdjNat i j) :
   · exact Or.inr (key j i (Or.inl h))
   · exact Or.inr (key j i (Or.inr h))
 
-/-- **Edge count = `n − 1` (tree fact).**  The complete binary tree of
-depth `d` (`n = 2^d − 1` vertices) has exactly `2^d − 2 = n − 1` edges.
-Stated for the computable vertex count. -/
-def Tree.numEdges (d : ℕ) : ℕ := 2 ^ d - 2
-
-/-- For `d ≥ 1`, `numEdges = numVertices − 1`, the defining tree identity. -/
-theorem Tree.numEdges_eq (d : ℕ) (_hd : 1 ≤ d) :
-    Tree.numEdges d = Tree.numVertices d - 1 := by
-  unfold Tree.numEdges Tree.numVertices
-  have : 1 ≤ 2 ^ d := Nat.one_le_two_pow
-  omega
-
-/-! ## Degree structure (root 2, internal 3, leaf 1) -/
-
-/-- The closed-form degree of a vertex of `T_d` by its role.  The root
-(`i = 0`) has degree `2`; a leaf (no children, i.e. `2i + 1 ≥ n`) has
-degree `1`; every other internal vertex has degree `3`. -/
-def Tree.roleDegree (d : ℕ) (i : ℕ) : ℕ :=
-  if i = 0 then 2
-  else if 2 * i + 1 ≥ Tree.numVertices d then 1
-  else 3
-
-/-- Smoke value: in `T_3` (7 vertices) the root has role-degree `2`. -/
-example : Tree.roleDegree 3 0 = 2 := by decide
-
-/-- Smoke value: in `T_3` (7 vertices) vertex `1` is internal, role-degree `3`. -/
-example : Tree.roleDegree 3 1 = 3 := by decide
-
-/-- Smoke value: in `T_3` (7 vertices) vertex `4` is a leaf, role-degree `1`. -/
-example : Tree.roleDegree 3 4 = 1 := by decide
 
 /-! ## Spectrum: a √2 eigenvalue via the Rayleigh / Courant–Fischer bound
 
-The closed-form *spectrum* of `T_d` (the deep Rojo–Robbiano Chebyshev recursion)
-is not needed for the headline non-vacuity claim — a real eigenvalue of
-magnitude `≥ √2`.  That follows from the **Rayleigh / Courant–Fischer lower
-bound**: any test vector `x ≠ 0` with `⟨x, A x⟩ ≥ √2 · ‖x‖²` forces some
-eigenvalue `≥ √2`.  We exhibit the explicit witness supported on the root `0`
-and its two children `1, 2` (the embedded `K_{1,2}` star whose top eigenvalue is
-exactly `√2`): `x₀ = √2, x₁ = x₂ = 1`, all other coordinates `0`.  A direct
-computation gives `⟨x, A x⟩ = 4√2` and `‖x‖² = 4`, so the Rayleigh quotient is
-exactly `√2`.
+Any test vector `x ≠ 0` with `⟨x, A x⟩ ≥ √2 · ‖x‖²` forces an eigenvalue
+`≥ √2`.  The witness is supported on the root `0` and its two children `1, 2`
+(the embedded star `K_{1,2}`, whose top eigenvalue is `√2`): `x₀ = √2`,
+`x₁ = x₂ = 1`, all other coordinates `0`.  Then `⟨x, A x⟩ = 4√2` and
+`‖x‖² = 4`.
 -/
 
 open scoped Matrix in
@@ -400,67 +323,26 @@ private theorem treeWitness_ne_zero (d : ℕ) (hd : 2 ≤ d) : treeWitness d ≠
   rw [treeWitness_v1 d hd] at this
   exact one_ne_zero this
 
-/-- **A real eigenvalue of magnitude `≥ √2` exists for `d ≥ 2`** (the structural
-non-vacuity of the tree spectrum).  Proved by the Rayleigh / Courant–Fischer
-lower bound applied to the embedded-star witness `treeWitness`: the quotient is
-`(4√2)/4 = √2`, so some eigenvalue is `≥ √2`, hence has `|λ| ≥ √2`.
-
-This is the genuine reachable content behind the closed-form spectrum of the
-complete binary tree (Rojo–Robbiano, *On the spectra of some weighted rooted
-trees*, Linear Algebra Appl. 420 (2007) 310–328): the depth-1 star `K_{1,2}`
-sits as an induced subgraph and interlaces the spectrum from below by `√2`. -/
-theorem Tree.exists_large_eigenvalue (d : ℕ) (hd : 2 ≤ d) :
-    ∃ lam : ℝ, lam ∈ Set.range (Tree.weighted d).herm.eigenvalues ∧
-      Real.sqrt 2 ≤ |lam| := by
+/-- For `d ≥ 2` the adjacency matrix of `T_d` has an eigenvalue `≥ √2`: the
+Rayleigh quotient of `treeWitness` is `(4√2)/4 = √2`. -/
+theorem Tree.exists_eigenvalue_ge_sqrt_two (d : ℕ) (hd : 2 ≤ d) :
+    ∃ i, Real.sqrt 2 ≤ (Tree.weighted d).herm.eigenvalues i := by
   have hray : Real.sqrt 2 * (∑ u, ‖treeWitness d u‖ ^ 2)
       ≤ (star (treeWitness d) ⬝ᵥ ((Tree.weighted d).adj *ᵥ treeWitness d)).re := by
     rw [tree_numerator d hd, tree_denominator d hd, mul_comm]
-  obtain ⟨i, hi⟩ := Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh
+  exact Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh
     (Tree.weighted d).adj (Tree.weighted d).herm (Real.sqrt 2) (treeWitness d)
     (treeWitness_ne_zero d hd) hray
-  exact ⟨(Tree.weighted d).herm.eigenvalues i, ⟨i, rfl⟩, le_trans hi (le_abs_self _)⟩
 
 end TreeRayleigh
 
-/-! ## Leaf-to-leaf PST on the smallest tree `T₂ = K_{1,2}`
+/-! ## Leaf-to-leaf PST on `T₂ ≅ P₃`
 
-The depth-2 complete binary tree `T₂` has `2² − 1 = 3` vertices: the root `0`
-and its two leaves `1, 2`, with edges `0—1` and `0—2` (and `1 ̸~ 2`).  As an
-abstract graph this is the star `K_{1,2}`, i.e. the path `1—0—2` with the root
-at the centre — so it is isomorphic to `P₃`, and exhibits **leaf-to-leaf**
-perfect state transfer between the two leaves `1` and `2`.
+`T₂` has the root `0` and two leaves `1, 2`, with edges `0—1` and `0—2`: it is
+the path `1—0—2`.  Swapping the labels `0` and `1` identifies it with
+`Path 2`, whose endpoints have perfect state transfer at `π/√2`. -/
 
-Concretely `A(T₂) = !![0,1,1; 1,0,0; 1,0,0]`, with spectrum `{√2, 0, -√2}`
-(eigenvectors `(√2,1,1)`, `(0,-1,1)`, `(-√2,1,1)`).  Diagonalizing
-`A = U·diag(√2,0,-√2)·U⁻¹` and exponentiating (`Matrix.exp_conj` +
-`Matrix.exp_diagonal`), the leaf-to-leaf `(1,2)` amplitude of `exp(s·A)` is
-`(e^{s√2}+e^{-s√2})/4 − 1/2`, which at `s = -i(π/√2)` equals `-1`, of modulus
-`1`.  This is the tree avatar of `P₃` endpoint PST: the hierarchical-reach atom
-routes a state perfectly between the two depth-1 leaves through the root in time
-`τ = π/√2`.
-
-It is *also* an instance of Godsil's backward bridge
-`Graphplay.PST.isPST_exists_of_isGodsilPSTReady`: the spectrum `{√2, 0, -√2}`
-sits on the arithmetic progression `λ = 0 + √2·k` (`a = √2`, `b = 0`,
-`kof(√2)=1`, `kof(0)=0`, `kof(-√2)=-1`) with the parity-signed cross-projector
-structure, giving PST at `τ = π/a = π/√2` — exactly the time computed here
-directly.  We give the *explicit* finite exponential (a concrete time), the
-strictly-stronger form. -/
-
-section Tree2PST
-
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- `√2` as a complex scalar; the nonzero eigenvalue of `A(T₂)`. -/
-private noncomputable def tr2 : ℂ := (Real.sqrt 2 : ℝ)
-
-private theorem tr2_sq : tr2 * tr2 = 2 := by
-  unfold tr2
-  rw [← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
-  norm_num
-
-/-- The adjacency matrix of `T₂` is `!![0,1,1; 1,0,0; 1,0,0]` (star `K_{1,2}`,
-the path `1—0—2` rooted at the centre). -/
+/-- The adjacency matrix of `T₂` is `!![0,1,1; 1,0,0; 1,0,0]`. -/
 private theorem tree2_adj :
     (Tree.weighted 2).adj = !![0, 1, 1; 1, 0, 0; 1, 0, 0] := by
   have hval : ∀ i j : Fin (Tree.numVertices 2),
@@ -471,193 +353,29 @@ private theorem tree2_adj :
   ext i j
   fin_cases i <;> fin_cases j <;> (rw [hval]; rfl)
 
-/-- Eigenvector matrix of `A(T₂)`: columns `(√2,1,1)`, `(0,-1,1)`, `(-√2,1,1)`
-(for eigenvalues `√2, 0, -√2`). -/
-private noncomputable def UT2 : Matrix (Fin 3) (Fin 3) ℂ :=
-  !![tr2, 0, -tr2; 1, -1, 1; 1, 1, 1]
+/-- The relabelling of `T₂` exchanging the root `0` with the leaf `1`. -/
+private def tree2Equiv : Fin (Tree.numVertices 2) ≃ Fin 3 :=
+  show Fin 3 ≃ Fin 3 from Equiv.swap 0 1
 
-/-- The explicit inverse `U⁻¹ = !![√2/4,1/4,1/4; 0,-1/2,1/2; -√2/4,1/4,1/4]`. -/
-private noncomputable def UT2inv : Matrix (Fin 3) (Fin 3) ℂ :=
-  !![tr2/4, 1/4, 1/4; 0, -1/2, 1/2; -tr2/4, 1/4, 1/4]
+/-- `T₂` is `Path 2` with the labels `0` and `1` exchanged. -/
+private theorem tree2_adj_eq_path (a b : Fin (Tree.numVertices 2)) :
+    (Tree.weighted 2).adj a b = (Path 2).adj (tree2Equiv a) (tree2Equiv b) := by
+  rw [tree2_adj]
+  have key : ∀ a b : Fin 3, (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ) a b
+      = (Path 2).adj (Equiv.swap (0 : Fin 3) 1 a) (Equiv.swap (0 : Fin 3) 1 b) := by
+    intro a b
+    fin_cases a <;> fin_cases b <;> simp [Path, Equiv.swap_apply_def]
+  exact key a b
 
-set_option maxHeartbeats 1000000 in
-private theorem UT2_mul_inv : UT2 * UT2inv = 1 := by
-  unfold UT2 UT2inv
-  rw [Matrix.mul_fin_three]
-  have h2 : tr2 * tr2 = 2 := tr2_sq
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-    first | linear_combination (1/2 : ℂ) * h2 | linear_combination (-1/2 : ℂ) * h2
-          | ring
-
-set_option maxHeartbeats 1000000 in
-private theorem UT2_isUnit : IsUnit UT2 :=
-  ⟨⟨UT2, UT2inv, UT2_mul_inv, by
-    unfold UT2 UT2inv
-    rw [Matrix.mul_fin_three]
-    have h2 : tr2 * tr2 = 2 := tr2_sq
-    ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-      first | linear_combination (1/4 : ℂ) * h2 | linear_combination (-1/4 : ℂ) * h2
-            | ring⟩, rfl⟩
-
-private theorem UT2inv_eq : UT2⁻¹ = UT2inv :=
-  Matrix.inv_eq_right_inv UT2_mul_inv
-
-set_option maxHeartbeats 1000000 in
-/-- `A(T₂) = U·diag(√2,0,-√2)·U⁻¹`. -/
-private theorem tree2_eq_conj_diag :
-    (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ)
-      = UT2 * (Matrix.diagonal ![tr2, 0, -tr2]) * UT2inv := by
-  have h2 : tr2 * tr2 = 2 := tr2_sq
-  unfold UT2 UT2inv
-  rw [show (Matrix.diagonal ![tr2, 0, -tr2] : Matrix (Fin 3) (Fin 3) ℂ)
-        = !![tr2, 0, 0; 0, 0, 0; 0, 0, -tr2] by
-    ext i j; fin_cases i <;> fin_cases j <;>
-      simp [Matrix.diagonal, Matrix.cons_val_zero, Matrix.cons_val_one]]
-  rw [Matrix.mul_fin_three, Matrix.mul_fin_three]
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;>
-    first | linear_combination (1/2 : ℂ) * h2 | linear_combination (-1/2 : ℂ) * h2
-          | ring
-
-/-- Scaled diagonalization: `s • A = U·diag(s√2, 0, -s√2)·U⁻¹`. -/
-private theorem smul_tree2_eq_conj_diag (s : ℂ) :
-    s • (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ)
-      = UT2 * (Matrix.diagonal ![s * tr2, 0, -(s * tr2)]) * UT2inv := by
-  have hd : (Matrix.diagonal ![s * tr2, 0, -(s * tr2)] : Matrix (Fin 3) (Fin 3) ℂ)
-      = s • Matrix.diagonal ![tr2, 0, -tr2] := by
-    rw [← Matrix.diagonal_smul]
-    congr 1
-    funext k
-    fin_cases k <;> simp
-  rw [tree2_eq_conj_diag, hd, mul_smul_comm, smul_mul_assoc]
-
-/-- `exp(s • A) = U·diag(exp(s√2), exp 0, exp(-s√2))·U⁻¹`. -/
-private theorem exp_smul_tree2 (s : ℂ) :
-    NormedSpace.exp (s • (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ))
-      = UT2 * (Matrix.diagonal
-          ![NormedSpace.exp (s * tr2), NormedSpace.exp 0, NormedSpace.exp (-(s * tr2))])
-          * UT2inv := by
-  rw [smul_tree2_eq_conj_diag, ← UT2inv_eq, Matrix.exp_conj _ _ UT2_isUnit,
-    Matrix.exp_diagonal]
-  have hvec : (fun i => NormedSpace.exp (![s * tr2, 0, -(s * tr2)] i))
-      = (![NormedSpace.exp (s * tr2), NormedSpace.exp 0, NormedSpace.exp (-(s * tr2))]
-          : Fin 3 → ℂ) := by
-    funext k; fin_cases k <;> simp
-  rw [Pi.exp_def, hvec]
-
-set_option maxHeartbeats 1000000 in
-/-- The `(1,2)` (leaf-to-leaf) entry of `exp(s • A(T₂))` is
-`(exp(s√2) + exp(-s√2))/4 − 1/2`. -/
-private theorem exp_smul_tree2_entry12 (s : ℂ) :
-    NormedSpace.exp (s • (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 1 2
-      = (NormedSpace.exp (s * tr2) + NormedSpace.exp (-(s * tr2))) / 4 - 1/2 := by
-  rw [exp_smul_tree2]
-  unfold UT2 UT2inv
-  rw [show (Matrix.diagonal
-        ![NormedSpace.exp (s * tr2), NormedSpace.exp 0, NormedSpace.exp (-(s * tr2))]
-        : Matrix (Fin 3) (Fin 3) ℂ)
-      = !![NormedSpace.exp (s*tr2), 0, 0; 0, NormedSpace.exp 0, 0;
-           0, 0, NormedSpace.exp (-(s*tr2))] by
-    ext i j; fin_cases i <;> fin_cases j <;>
-      simp [Matrix.diagonal, Matrix.cons_val_zero, Matrix.cons_val_one]]
-  rw [Matrix.mul_fin_three, Matrix.mul_fin_three]
-  simp [Matrix.cons_val_zero, Matrix.cons_val_one, NormedSpace.exp_zero]
-  ring
-
-/-- At `s = -i(π/√2)` the `(1,2)` entry of `exp(s•A(T₂))` equals `-1`. -/
-private theorem tree2_entry12_at_time :
-    NormedSpace.exp (-(Complex.I * ((Real.pi / Real.sqrt 2 : ℝ) : ℂ))
-        • (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 1 2
-      = -1 := by
-  set s : ℂ := -(Complex.I * ((Real.pi / Real.sqrt 2 : ℝ) : ℂ)) with hs
-  rw [exp_smul_tree2_entry12]
-  have hsr2 : s * tr2 = -(Complex.I * (Real.pi : ℂ)) := by
-    rw [hs]
-    unfold tr2
-    rw [show ((Real.pi / Real.sqrt 2 : ℝ) : ℂ) = (Real.pi : ℂ) / (Real.sqrt 2 : ℂ) by
-      push_cast; ring]
-    have hsqrt_ne : (Real.sqrt 2 : ℂ) ≠ 0 := by
-      rw [Ne, Complex.ofReal_eq_zero]; positivity
-    field_simp
-  rw [hsr2]
-  have he1 : NormedSpace.exp (-(Complex.I * (Real.pi : ℂ))) = -1 := by
-    rw [← Complex.exp_eq_exp_ℂ,
-      show -(Complex.I * (Real.pi : ℂ)) = (-Real.pi : ℝ) * Complex.I by push_cast; ring,
-      Complex.exp_ofReal_mul_I, Real.cos_neg, Real.sin_neg, Real.cos_pi, Real.sin_pi]
-    push_cast; ring
-  have he2 : NormedSpace.exp (-(-(Complex.I * (Real.pi : ℂ)))) = -1 := by
-    rw [neg_neg, ← Complex.exp_eq_exp_ℂ,
-      show Complex.I * (Real.pi : ℂ) = (Real.pi : ℝ) * Complex.I by ring,
-      Complex.exp_ofReal_mul_I, Real.cos_pi, Real.sin_pi]
-    push_cast; ring
-  rw [he1, he2]
-  norm_num
-
-end Tree2PST
-
-/-- **`T₂ = K_{1,2}` leaf-to-leaf PST.**
-`‖exp(-i(π/√2)·A(T₂))₁₂‖ = 1`.
-
-The depth-2 complete binary tree `T₂` (root `0`, leaves `1, 2`,
-`A = !![0,1,1; 1,0,0; 1,0,0]`) is the star `K_{1,2}` = path `1—0—2`; diagonalizing
-`A = U·diag(√2,0,-√2)·U⁻¹` and exponentiating, its leaf-to-leaf `(1,2)` amplitude
-is `(e^{s√2}+e^{-s√2})/4 − 1/2`, which at `s = -i(π/√2)` equals `-1`, of modulus
-`1`.  True and non-vacuous (the amplitude is *exactly* `-1`): the two leaves of
-the smallest tree are connected by perfect state transfer through the root.
-
-Genuine finite diagonalize-and-exponentiate (`tree2_entry12_at_time`); no
-`sorry`.  This is the tree analogue of `Graphplay.StdLib.path_P3_PST_residual`
-(`T₂ ≅ P₃`).
-
-Reference: Christandl–Datta–Ekert–Landahl, arXiv:quant-ph/0309131 (`P₃` PST);
-Childs et al., quant-ph/0209131 (tree walks). -/
+/-- The two leaves of `T₂` have perfect state transfer at time `π/√2`. -/
 theorem Tree.leaf_PST_T2 :
     IsPST (Tree.weighted 2) (1 : Fin 3) (2 : Fin 3) (Real.pi / Real.sqrt 2) := by
-  unfold IsPST WeightedGraph.evolve
-  rw [tree2_adj]
-  change ‖NormedSpace.exp (-(Complex.I * ((Real.pi / Real.sqrt 2 : ℝ) : ℂ))
-      • (!![0, 1, 1; 1, 0, 0; 1, 0, 0] : Matrix (Fin 3) (Fin 3) ℂ)) 1 2‖ = 1
-  rw [tree2_entry12_at_time, norm_neg, norm_one]
-
-/-- **`T₂ = K_{1,2}` leaf-to-leaf PST exists (Godsil-bridge form).**  There is a
-time `τ` at which the smallest complete binary tree has leaf-to-leaf PST between
-its two leaves.  This is the existence form delivered by Godsil's backward bridge
-`Graphplay.PST.isPST_exists_of_isGodsilPSTReady` (spectrum `{√2,0,-√2}` on the
-progression `λ = √2·k`, giving `τ = π/a = π/√2`); we discharge it from the
-explicit finite computation `Tree.leaf_PST_T2`, axiom-clean. -/
-theorem Tree.leaf_isPST_exists_T2 :
-    ∃ τ : ℝ, IsPST (Tree.weighted 2) (1 : Fin 3) (2 : Fin 3) τ :=
-  ⟨Real.pi / Real.sqrt 2, Tree.leaf_PST_T2⟩
-
-/-! ## Computable rational companion -/
-
-/-- Computable companion: the 0/1 adjacency matrix of `T_d` on
-`Fin (2^d − 1)`, valued in `ℚ`. -/
-def Tree.adjMatrixℚ (d : ℕ) :
-    Matrix (Fin (Tree.numVertices d)) (Fin (Tree.numVertices d)) ℚ :=
-  fun i j => if Tree.AdjNat i.val j.val then (1 : ℚ) else 0
-
-/-! ## Smoke tests -/
-
-example : Tree.numVertices 3 = 7 := by decide
-example : Tree.numEdges 3 = 6 := by decide
-example : Tree.numEdges 3 = Tree.numVertices 3 - 1 := by decide
--- root 0 ~ child 1
-example : (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨1, by decide⟩ = 1 := by decide
--- root 0 ~ child 2
-example : (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨2, by decide⟩ = 1 := by decide
--- internal 1 ~ child 3
-example : (Tree.adjMatrixℚ 3) ⟨1, by decide⟩ ⟨3, by decide⟩ = 1 := by decide
--- 0 and 3 are not adjacent (grandparent/grandchild)
-example : (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨3, by decide⟩ = 0 := by decide
--- loopless diagonal
-example : (Tree.adjMatrixℚ 3) ⟨0, by decide⟩ ⟨0, by decide⟩ = 0 := by decide
-
+  have h1 : tree2Equiv (1 : Fin 3) = (0 : Fin 3) := by decide
+  have h2 : tree2Equiv (2 : Fin 3) = Fin.last 2 := by decide
+  have h := (isPST_transfer_equiv (Path 2) (Tree.weighted 2) tree2Equiv tree2_adj_eq_path
+    (1 : Fin 3) (2 : Fin 3) (Real.pi / Real.sqrt 2)).mpr
+  rw [h1, h2] at h
+  exact h P3_PST
 
 end StdLib
 end Graphplay

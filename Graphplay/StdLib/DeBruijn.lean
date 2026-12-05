@@ -19,31 +19,15 @@ being the length-`(n+1)` context window and each step sliding the window by
 one.  De Bruijn graphs are `k`-regular (as digraphs), Eulerian, and their
 Eulerian circuits are exactly the de Bruijn sequences.
 
-Reachable structural facts proved here with real proofs:
+The **symmetrized** de Bruijn graph, with `adj w w' = 1` whenever `w → w'` or
+`w' → w` and `w ≠ w'`, is a `WeightedGraph` and so hosts a quantum walk.
 
-* **out-degree `= k`**: from any window `w`, the `k` successors are obtained by
-  choosing the appended symbol (a bijection `Fin k ≃ successors`), and
-* **in-degree `= k`**: dually, the `k` predecessors are obtained by choosing
-  the dropped (prepended) symbol.
-
-Because a quantum-walk Hamiltonian must be Hermitian, we additionally build
-the **symmetrized** de Bruijn graph as a `WeightedGraph`: `adj w w' = 1`
-whenever `w → w'` *or* `w' → w` (and `w ≠ w'`).  This is the standard
-directed→Hermitian symmetrization (`A_sym = (A + Aᵀ)` thresholded to `0/1`)
-used to run a CTQW on a digraph.
-
-## Walkformer atom (the "de Bruijn / n-gram atom" / induction primitive)
-
-The CTQW `U(t) = exp(−i t A_sym)` on the symmetrized de Bruijn graph is the
-verified semantics of the **n-gram / induction attention atom**: a single
-head whose state is a length-`(n+1)` context window and whose hop is the
-sliding-window shift.  The directed shift structure is exactly the
-*induction-head* primitive — "given the current `(n+1)`-gram, attend to the
-continuations that share the length-`n` suffix" — and the `k`-regularity is
-the branching factor of the next-symbol distribution.  Proved here: the
-regularity (out/in-degree `= k`), the uniform path count `Adir^(n+1) = J`,
-and the degree-eigenvalue bound (some eigenvalue of the symmetrized graph is
-`≥ k`, for `2 ≤ k`, `1 ≤ n`).
+* `DeBruijn.outDegree`, `DeBruijn.inDegree`: every window has `k` successors and
+  `k` predecessors.
+* `DeBruijn.Adir_pow_eq_J`: the directed adjacency satisfies `Aᵈⁱʳ^(n+1) = J`;
+  between any two windows there is exactly one directed walk of length `n + 1`.
+* `DeBruijn.exists_degree_eigenvalue`: for `2 ≤ k`, `1 ≤ n` the symmetrized
+  graph has an eigenvalue `≥ k`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -273,16 +257,9 @@ theorem DeBruijn.symm (k n : ℕ) {w w' : DeBruijn.Window k n}
 
 /-! ## Eulerian local balance -/
 
-/-- **Local balance of the directed de Bruijn graph.**
-`B(k, n+1)` has, at every vertex, equal in- and out-degree (`= k`), which is
-the local balance condition for an Eulerian circuit; together with
-connectivity this yields an Eulerian circuit, whose edge sequence is a **de
-Bruijn sequence** `B(k, n+1)` of length `k^{n+1}` containing every
-length-`(n+1)` `k`-ary string exactly once (van Aardenne-Ehrenfest – de
-Bruijn, 1951).
-
-We prove the local balance; the global Eulerian-circuit existence, which
-needs connectivity of `B(k, n+1)`, is not formalized here. -/
+/-- **Local balance of the directed de Bruijn graph.**  At every vertex the
+in-degree equals the out-degree (both are `k`), the local condition for an
+Eulerian circuit. -/
 theorem DeBruijn.in_eq_out_degree (k n : ℕ) (w : DeBruijn.Window k n) :
     (DeBruijn.inNeighbors w).card = (DeBruijn.outNeighbors w).card := by
   rw [DeBruijn.inDegree, DeBruijn.outDegree]
@@ -453,9 +430,7 @@ open WithLp in
 /-- **Rayleigh lower bound for the largest eigenvalue.**  If a Hermitian matrix
 `A` admits a test vector `x ≠ 0` whose Rayleigh numerator dominates `B · ‖x‖²`,
 then some eigenvalue is `≥ B`.  Pure Courant–Fischer (spectral expansion of the
-quadratic form), proved from the `Graphplay.CourantFischer` hinges.  (Stated here
-so the de Bruijn degree-eigenvalue statement reduces to a single combinatorial
-input.) -/
+quadratic form). -/
 theorem _root_.Graphplay.CourantFischer.exists_eigenvalue_ge_of_rayleigh'
     {W : Type*} [Fintype W] [DecidableEq W]
     (A : Matrix W W ℂ) (hA : A.IsHermitian) (B : ℝ) (x : W → ℂ) (hx : x ≠ 0)
@@ -623,21 +598,6 @@ theorem DeBruijn.exists_degree_eigenvalue (k n : ℕ) (hk : 2 ≤ k) (hn : 1 ≤
       (k : ℝ) ≤ |lam| := by
   obtain ⟨i, hi⟩ := DeBruijn.spectralRadius_ge_degree k n hk hn
   exact ⟨(DeBruijn.weighted k n).herm.eigenvalues i, ⟨i, rfl⟩, le_trans hi (le_abs_self _)⟩
-
-/-! ## Smoke tests -/
-
--- `B(2, 2)`: windows are length-2 binary strings; `appendSym` of `00` with `1`
--- shifts to `01`.
-example : DeBruijn.appendSym (k := 2) (n := 1) (fun _ => 0) 1 (Fin.last 1) = 1 :=
-  DeBruijn.appendSym_last (fun _ => 0) 1
-
--- out-degree of any window in `B(2,2)` is `2`.
-example : (DeBruijn.outNeighbors (k := 2) (n := 1) (fun _ => 0)).card = 2 :=
-  DeBruijn.outDegree 2 1 _
-
--- in-degree of any window in `B(3,2)` is `3`.
-example : (DeBruijn.inNeighbors (k := 3) (n := 1) (fun _ => 0)).card = 3 :=
-  DeBruijn.inDegree 3 1 _
 
 end StdLib
 end Graphplay

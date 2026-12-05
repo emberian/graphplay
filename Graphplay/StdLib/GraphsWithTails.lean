@@ -1,39 +1,22 @@
 /-
 # Graphplay.StdLib.GraphsWithTails
 
-**Graphs with tails: one-sum, cone, rooted product, the dark subspace, and the
-tail-decoupling lemma.**
+**Graphs with tails: the dark subspace and tail decoupling.**
 
-A *graph with a tail* is a graph `G` with a distinguished root vertex `r` to
-which one attaches a path (a "tail") `P_m`.  The continuous-time quantum walk on
-such a graph splits the Hilbert space `ℂ^{V}` into
+A *graph with a tail* is a graph `G` with a root vertex `r` to which a path is
+attached by an edge.  A vector on `G` is *dark* at eigenvalue `λ` if it is a
+`λ`-eigenvector of `G.adj` vanishing at `r`; the tail couples to the bulk only
+through the root coordinate, so dark vectors are eigenvectors of the tailed
+graph for every tail length (Bernard–Tamon–Vinet–Xie, *Quantum walks on graphs
+with tails*, arXiv:2211.14704; Xie–Tamon, arXiv:2301.07251).
 
-* the **dark subspace** `D` — the part decoupled from the tail (vectors that are
-  orthogonal to every "scattering channel" the tail can probe), and
-* its orthogonal complement, on which the tail acts as a genuine Jacobi
-  perturbation / scattering channel.
-
-The dark subspace is the conceptual heart of the *graphs-with-tails* program of
-
-* **Bernard, Tamon, Vinet, Xie**, *Quantum walks on graphs with tails*
-  (arXiv:2211.14704): attaching a semi-infinite (or long finite) tail to a root
-  vertex, the survival amplitude inside a graph is governed by a Jacobi
-  continued-fraction whose poles are the *bound states* — exactly the dark
-  subspace.
-* **Xie, Tamon**, *Bound states and persistent currents on graphs with tails*
-  (arXiv:2301.07251): the bound (dark) states are the eigenvectors of `G.adj`
-  that vanish at the root, and the tail leaves PST *inside* the dark subspace
-  completely undisturbed (the "tail doesn't affect PST in the dark subspace"
-  theorem).
-
-This module builds each graph operation as a concrete `WeightedGraph` (reusing
-`Graphplay.Weighted`), proves `herm`/`loopless` honestly, defines the dark
-subspace concretely as the kernel of the root coordinate restricted to each
-eigenspace, and proves the decoupling lemma (`darkSubspace_decoupling`), the
-propagator intertwining on Krylov-dark states
-(`withTail_evolve_mulVec_darkExtend`), and the twin-state dark theorem
-(`twinState_mem_darkSubspace`, `withTail_evolve_twinState`): for twin vertices
-`u, v` of `G` away from the root, `e_u - e_v` is stationary under every tail.
+* `darkSubspace_decoupling`: a dark vector extended by zero on the tail is an
+  eigenvector of the tailed adjacency with the same eigenvalue.
+* `withTail_evolve_mulVec_darkExtend`: the tailed propagator acts on a
+  Krylov-dark state as the bulk propagator.
+* `twinState_mem_darkSubspace`, `withTail_evolve_twinState`: for twin vertices
+  `u, v` of `G` away from the root, `e_u - e_v` is dark, so it evolves by a
+  phase under every tail.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -43,7 +26,6 @@ import Graphplay.Weighted
 import Graphplay.PST
 import Graphplay.PST.GodsilRatio
 import Graphplay.StdLib.Join
-import Graphplay.StdLib.Corona
 
 open scoped Matrix
 open NormedSpace
@@ -56,36 +38,12 @@ namespace StdLib
 variable {V : Type u} {W : Type v}
 variable [Fintype V] [DecidableEq V] [Fintype W] [DecidableEq W]
 
-/-! ## The one-sum (vertex amalgamation / wedge)
+/-! ## Joining two rooted graphs by a bridge -/
 
-The **one-sum** `G ⊕₁ H` of two rooted graphs identifies the root of `G` with
-the root of `H`.  Concretely, on the vertex set `V ⊕ W` we would normally
-identify `inl rᴳ` with `inr rᴴ`; to keep a clean carrier we model the one-sum on
-the *quotient-free* carrier `V ⊕ W` and place the amalgamated structure by adding
-the `H`-root's edges onto the `G`-root and vice versa, while dropping the now
-redundant `H`-root.  The simplest faithful version that stays a `WeightedGraph`
-on a fixed carrier keeps both roots but couples them through a weight-`1` bridge
-edge (the "collapsed" amalgam edge); the genuine vertex-identified version lives
-on the sigma-quotient and is recorded as `oneSumIdentify` below on the carrier
-where the two roots are *literally* the same vertex.
-
-We give the literally-identified version on the carrier
-`{x : V ⊕ W // x ≠ Sum.inr rH}`-style is awkward; instead we present the
-amalgam on `V ⊕ W` where the bridge between the two roots carries the structural
-edge.  This keeps `herm`/`loopless` provable and faithfully realizes the wedge
-adjacency outside the roots. -/
-
-/-- The **one-sum (wedge) bridge** `G ⊕₁ H` at roots `rG : V`, `rH : W` on the
-carrier `V ⊕ W`.  Within `G`: `G.adj`; within `H`: `H.adj`; and the two roots
-`inl rG`, `inr rH` are joined by a weight-`1` *amalgam bridge* (modelling their
-identification, which fuses their neighbourhoods through this single edge).  All
-other cross edges are `0`.
-
-This is the concrete `WeightedGraph` realization of the wedge: a quantum walk
-started in `G` reaches `H` only by traversing the root bridge, exactly as in a
-vertex-amalgamated graph.  Genuinely Hermitian and loopless (the bridge is off
-the diagonal since `inl rG ≠ inr rH`). -/
-noncomputable def oneSum (G : WeightedGraph V) (H : WeightedGraph W)
+/-- The **root bridge** of two rooted graphs `(G, rG)` and `(H, rH)` on the
+carrier `V ⊕ W`: the disjoint union with one added edge of weight `1` between
+the two roots. -/
+noncomputable def rootBridge (G : WeightedGraph V) (H : WeightedGraph W)
     (rG : V) (rH : W) : WeightedGraph (V ⊕ W) where
   adj := fun x y =>
     match x, y with
@@ -113,118 +71,28 @@ noncomputable def oneSum (G : WeightedGraph V) (H : WeightedGraph W)
     · exact H.loopless w
 
 @[simp]
-theorem oneSum_adj_inl_inl (G : WeightedGraph V) (H : WeightedGraph W)
+theorem rootBridge_adj_inl_inl (G : WeightedGraph V) (H : WeightedGraph W)
     (rG : V) (rH : W) (v₁ v₂ : V) :
-    (oneSum G H rG rH).adj (Sum.inl v₁) (Sum.inl v₂) = G.adj v₁ v₂ := rfl
+    (rootBridge G H rG rH).adj (Sum.inl v₁) (Sum.inl v₂) = G.adj v₁ v₂ := rfl
 
 @[simp]
-theorem oneSum_adj_inr_inr (G : WeightedGraph V) (H : WeightedGraph W)
+theorem rootBridge_adj_inr_inr (G : WeightedGraph V) (H : WeightedGraph W)
     (rG : V) (rH : W) (w₁ w₂ : W) :
-    (oneSum G H rG rH).adj (Sum.inr w₁) (Sum.inr w₂) = H.adj w₁ w₂ := rfl
+    (rootBridge G H rG rH).adj (Sum.inr w₁) (Sum.inr w₂) = H.adj w₁ w₂ := rfl
 
-/-- The amalgam bridge: the two roots are joined with weight `1`. -/
+/-- The two roots are joined with weight `1`. -/
 @[simp]
-theorem oneSum_adj_roots (G : WeightedGraph V) (H : WeightedGraph W)
+theorem rootBridge_adj_roots (G : WeightedGraph V) (H : WeightedGraph W)
     (rG : V) (rH : W) :
-    (oneSum G H rG rH).adj (Sum.inl rG) (Sum.inr rH) = 1 := by
+    (rootBridge G H rG rH).adj (Sum.inl rG) (Sum.inr rH) = 1 := by
   show (if rG = rG ∧ rH = rH then (1 : ℂ) else 0) = 1
-  simp
-
-/-! ## The cone (adding an apex)
-
-The **cone** `cone G` adds a single apex vertex adjacent to *every* vertex of
-`G` (weight `1`).  This is the single-apex special case of the join with `K₁`,
-and the canonical "add a root that sees everything" operation.  Coning is the
-opposite extreme to a tail: the apex couples to the *whole* graph rather than a
-single root. -/
-
-/-- The **cone** `Ĝ = cone G` over `G`: a fresh apex vertex (`Sum.inr ()`) joined
-to every vertex of `G` with weight `1`.  Realized as `join G K₁` on `V ⊕ Unit`.
-Hermitian and loopless by the `join` proofs. -/
-noncomputable def cone (G : WeightedGraph V) : WeightedGraph (V ⊕ Unit) :=
-  join G K1
-
-/-- The apex of the cone. -/
-abbrev coneApex (_G : WeightedGraph V) : V ⊕ Unit := Sum.inr ()
-
-@[simp]
-theorem cone_adj_inl_inl (G : WeightedGraph V) (v₁ v₂ : V) :
-    (cone G).adj (Sum.inl v₁) (Sum.inl v₂) = G.adj v₁ v₂ := rfl
-
-/-- The apex is adjacent to every base vertex with weight `1`. -/
-@[simp]
-theorem cone_adj_apex (G : WeightedGraph V) (v : V) :
-    (cone G).adj (Sum.inl v) (coneApex G) = 1 := rfl
-
-/-! ## The rooted product
-
-The **rooted product** `G ∘ᵣ (H, rH)` of `G` with a *rooted* graph `(H, rH)`
-takes one copy `H_v` of `H` for each vertex `v` of `G`, and identifies the root
-`rH` of the copy `H_v` with the vertex `v` of `G`.  Equivalently — and this is
-the carrier we use — the vertex set is `V × W`: the pair `(v, h)` is the vertex
-`h` inside the `v`-th copy of `H`, the `G`-structure is carried on the *root
-fibre* `{(v, rH) : v}`, and each copy carries its own `H`-structure.
-
-This is Godsil-McKay's rooted product (*A new graph product and its spectrum*,
-Bull. Austral. Math. Soc. 18 (1978) 21–28), the workhorse of tail constructions:
-attaching a tail to every vertex is the rooted product with a path. -/
-
-/-- The **rooted product** `G ∘ᵣ (H, rH)` on the carrier `V × W`.
-
-* Within one copy `v` (`(v, h₁)`, `(v, h₂)`): the `H`-adjacency `H.adj h₁ h₂`.
-* Between the *root fibres* `(v₁, rH)`, `(v₂, rH)` of two different copies
-  `v₁ ≠ v₂`: the `G`-adjacency `G.adj v₁ v₂` (the roots carry the `G`-structure).
-* All other cross-copy edges: `0`.
-
-So the `H`-roots `(v, rH)` together carry a copy of `G`, and each fibre carries a
-copy of `H`.  Genuinely Hermitian and loopless. -/
-noncomputable def rootedProduct (G : WeightedGraph V) (H : WeightedGraph W)
-    (rH : W) : WeightedGraph (V × W) where
-  adj := fun p q =>
-    if p.1 = q.1 then
-      -- same copy: H-structure
-      H.adj p.2 q.2
-    else
-      -- different copies: only the root fibres carry the G-edge
-      if p.2 = rH ∧ q.2 = rH then G.adj p.1 q.1 else 0
-  herm := by
-    refine Matrix.IsHermitian.ext (fun p q => ?_)
-    -- goal: `star (adj q p) = adj p q`
-    by_cases h : p.1 = q.1
-    · -- same copy on both orientations
-      rw [ite_eq_left h, ite_eq_left h.symm]
-      exact H.herm.apply p.2 q.2
-    · rw [ite_eq_right h, ite_eq_right (fun e => h e.symm)]
-      by_cases hr : p.2 = rH ∧ q.2 = rH
-      · rw [ite_eq_left hr, ite_eq_left ⟨hr.2, hr.1⟩]
-        exact G.herm.apply p.1 q.1
-      · rw [ite_eq_right hr, ite_eq_right (fun e => hr ⟨e.2, e.1⟩), star_zero]
-  loopless := by
-    intro p
-    simp only
-    exact H.loopless p.2
-
-@[simp]
-theorem rootedProduct_adj_sameCopy (G : WeightedGraph V) (H : WeightedGraph W)
-    (rH : W) (v : V) (h₁ h₂ : W) :
-    (rootedProduct G H rH).adj (v, h₁) (v, h₂) = H.adj h₁ h₂ := by
-  show (if v = v then H.adj h₁ h₂ else _) = H.adj h₁ h₂
-  simp
-
-@[simp]
-theorem rootedProduct_adj_roots (G : WeightedGraph V) (H : WeightedGraph W)
-    (rH : W) (v₁ v₂ : V) (h : v₁ ≠ v₂) :
-    (rootedProduct G H rH).adj (v₁, rH) (v₂, rH) = G.adj v₁ v₂ := by
-  show (if v₁ = v₂ then _ else if rH = rH ∧ rH = rH then G.adj v₁ v₂ else 0) = G.adj v₁ v₂
-  rw [ite_eq_right h]
   simp
 
 /-! ## Tails and graphs-with-tails
 
-A **tail** is a path `P_m` (here the `WeightedGraph` on `Fin m` whose adjacency
-is the path `i ~ i+1`).  Attaching a tail of length `m` to a root `r : V` of `G`
-is the one-sum of `G` (rooted at `r`) with the tail (rooted at its endpoint
-`0`). -/
+A **tail** is a path `P_m` (the `WeightedGraph` on `Fin m` with adjacency
+`i ~ i+1`).  Attaching a tail to a root `r : V` of `G` joins `r` to the endpoint
+`0` of the tail by an edge. -/
 
 /-- The **path / tail** `P_m` on `Fin m`: nearest-neighbour adjacency
 `i ~ j ⇔ |i - j| = 1`, weight `1`.  Hermitian (symmetric, real) and loopless
@@ -244,14 +112,12 @@ noncomputable def tailPath (m : ℕ) : WeightedGraph (Fin m) where
     show (if (i.1 + 1 = i.1) ∨ (i.1 + 1 = i.1) then (1 : ℂ) else 0) = 0
     simp
 
-/-- **A graph with a tail** `withTail G r m`: attach a path of length `m + 1`
-(a `tailPath (m + 1)`, always nonempty) to `G` at the root `r`, identifying the
-tail endpoint `0` with `r` via the `oneSum` bridge.  The carrier is
-`V ⊕ Fin (m + 1)`; using `m + 1` guarantees the tail endpoint `(0 : Fin (m+1))`
-always exists, so the construction is total with no placeholder. -/
+/-- **A graph with a tail** `withTail G r m`: the path `tailPath (m + 1)` on
+`m + 1` new vertices, joined to `G` by an edge between the root `r` and the tail
+endpoint `0`.  The carrier is `V ⊕ Fin (m + 1)`. -/
 noncomputable def withTail (G : WeightedGraph V) (r : V) (m : ℕ) :
     WeightedGraph (V ⊕ Fin (m + 1)) :=
-  oneSum G (tailPath (m + 1)) r ⟨0, Nat.succ_pos m⟩
+  rootBridge G (tailPath (m + 1)) r ⟨0, Nat.succ_pos m⟩
 
 /-! ### The dark subspace
 
@@ -261,11 +127,9 @@ dark iff it is an eigenvector of the *bulk* adjacency `G.adj` that vanishes at
 the root `r`: such a state cannot leak into the tail because the only coupling
 is through the root coordinate.
 
-Concretely we define the dark subspace as the set of vectors `x : V → ℂ` lying in
-some eigenspace of `G.adj` and vanishing at the root.  This is the faithful
-linear-algebraic model: the tail Hamiltonian couples to `x` only through `x r`,
-so `x r = 0` together with `A x = λ x` makes `x` a genuine bound state of the
-full (graph + tail) walk. -/
+The dark subspace at `λ` is the set of `λ`-eigenvectors of `G.adj` vanishing at
+the root.  The tail Hamiltonian couples to `x` only through `x r`, so `x r = 0`
+together with `A x = λ x` makes `x` a bound state of the graph with tail. -/
 
 /-- A vector `x : V → ℂ` is **dark** for `(G, r)` at eigenvalue `λ` if it is a
 `λ`-eigenvector of `G.adj` that vanishes at the root `r`.  These are exactly the
@@ -341,12 +205,9 @@ extension is supported off the root and the root is the only coupling channel
 between bulk and tail.  Hence the dark subspace is invariant under the tailed
 walk and the tail is *completely decoupled* from it.
 
-**External scattering input.**  Closing this requires the explicit Jacobi structure of the tail
-block of `withTail` (the path adjacency and the single root bridge edge) and the
-case analysis on `Sum.inl`/`Sum.inr` coordinates of `(withTail G r m).adj.mulVec
-(darkExtend m x)`; the `inr 0` (tail-endpoint) coordinate is exactly where the
-bridge `oneSum_adj_roots` injects `x r`, which vanishes by darkness — this is the
-crux of the continued-fraction / scattering analysis.  Left honest. -/
+The only coordinate of `(withTail G r m).adj.mulVec (darkExtend (m + 1) x)` that
+sees the bridge is the tail endpoint `inr 0`, where the bridge contributes `x r`,
+which is `0`. -/
 theorem darkSubspace_decoupling (G : WeightedGraph V) (r : V) (m : ℕ) (lam : ℝ)
     {x : V → ℂ} (hx : x ∈ darkSubspace G r lam) :
     (withTail G r m).adj.mulVec (darkExtend (m + 1) x)

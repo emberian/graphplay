@@ -71,22 +71,21 @@ noncomputable def CompleteMultipartite' (parts : Multiset ℕ) :
 /-! ## Laplacian spectrum (Laplacian-integral) -/
 
 /-- The **Laplacian matrix** of a `WeightedGraph`: `L = D - A` where
-`D` is the diagonal of row sums.  (Restated locally for self-containment.) -/
+`D` is the diagonal of row sums. -/
 noncomputable def laplacian {V : Type u} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) : Matrix V V ℂ :=
   Matrix.diagonal (fun v => ∑ u, G.adj v u) - G.adj
 
 
-/-! ## Explicit Laplacian eigen-computation (proven, non-vacuous)
+/-! ## Explicit Laplacian eigenvectors
 
 We diagonalise the complete-multipartite Laplacian block-by-block.  Writing
 `n = parts.sum` and `p_i = parts.get i`, the diagonal of `L` at a vertex in part
 `i` is `n - p_i`, and `(A f)` at that vertex is `S - P_i` where `S = ∑ f` and
 `P_i` is the part-`i` partial sum.  From this `L`-action formula we exhibit
-genuine eigenvectors for `0` (all-ones), `n` (a part-constant vector with
+eigenvectors for `0` (all-ones), `n` (a part-constant vector with
 `∑ p_i c_i = 0`, needing `≥ 2` parts), and `n - p_{i0}` (a within-part-`i0`
-zero-sum vector, needing `p_{i0} ≥ 2`).  Each carries an explicit nonzero
-witness, so every membership below is non-vacuous. -/
+zero-sum vector, needing `p_{i0} ≥ 2`). -/
 
 /-- Bridge: a nonzero vector `v` with `A v = (μ:ℂ) • v` puts `μ ∈ spectrum ℝ A`. -/
 theorem cm_mem_spectrum_of_mulVec {V : Type*} [Fintype V] [DecidableEq V]
@@ -393,7 +392,7 @@ theorem cm_total_mem_spectrum (parts : List ℕ) (hk : 2 ≤ parts.length)
         = (parts.sum : ℂ) * g i
     ring
 
-/-! ### Assembled explicit spectrum (proven). -/
+/-! ### The explicit eigenvalues -/
 
 theorem cm_spectrum_assembled (parts : List ℕ) (hk : 2 ≤ parts.length)
     (hpos : ∀ ni ∈ parts, 1 ≤ ni) :
@@ -430,40 +429,29 @@ theorem cm_spectrum_assembled (parts : List ℕ) (hk : 2 ≤ parts.length)
     exact Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi0⟩
 
 
-/-- **Laplacian spectrum of complete multipartite graphs.**
+/-- **Laplacian eigenvalues of complete multipartite graphs.**
 For `parts = [n_1, …, n_k]` with `k ≥ 2` parts each of size `≥ 1`, and
-`n = n_1 + ⋯ + n_k`, the explicit eigenvalues
+`n = n_1 + ⋯ + n_k`, the values `0`, `n`, and `n - n_{i_0}` for every part `i_0`
+with `n_{i_0} ≥ 2` are Laplacian eigenvalues of `K_{n_1, …, n_k}`.
 
-  `0`,  `n`,  and  `n - n_{i_0}` (for every part `i_0` with `n_{i_0} ≥ 2`)
-
-are *genuinely* Laplacian eigenvalues of `K_{n_1, …, n_k}`.  We package the
-existence of a `Finset ℝ` of *real* eigenvalues containing exactly these values
-and contained in the spectrum.
-
-The preconditions `2 ≤ parts.length` and `1 ≤ n_i` are TRUE-making and not
-cosmetic: with a single part (`k = 1`) the graph is edgeless and `n` is *not* an
-eigenvalue, and the `n - n_{i_0}` eigenvalue genuinely requires `n_{i_0} ≥ 2`
-(e.g. `K_{1,1} = K_2` has spectrum `{0, 2}`, and `n - n_i = 1` is *not* an
-eigenvalue).  Each membership is witnessed by an explicit nonzero eigenvector
-(`cm_zero_mem_spectrum`, `cm_total_mem_spectrum`, `cm_partEig_mem_spectrum`).
+With a single part the graph is edgeless and `n` is not an eigenvalue; and
+`n - n_{i_0}` requires `n_{i_0} ≥ 2` (`K_{1,1} = K_2` has spectrum `{0, 2}`).
 
 Reference: Brouwer–Haemers, *Spectra of Graphs*, §1.4.3; Mohar, *The Laplacian
 spectrum of graphs* (1991). -/
 theorem completeMultipartite_laplacian_spectrum (parts : List ℕ)
     (hk : 2 ≤ parts.length) (hpos : ∀ ni ∈ parts, 1 ≤ ni) :
-    ∃ μ : Finset ℝ,
-      (μ : Set ℝ) ⊆ spectrum ℝ (laplacian (CompleteMultipartite parts)) ∧
-      (0 : ℝ) ∈ μ ∧
-      (parts.sum : ℝ) ∈ μ ∧
-      ∀ i0 : Fin parts.length, 2 ≤ parts.get i0 →
-        ((parts.sum : ℝ) - (parts.get i0 : ℝ)) ∈ μ :=
-  cm_spectrum_assembled parts hk hpos
+    (0 : ℝ) ∈ spectrum ℝ (laplacian (CompleteMultipartite parts)) ∧
+    (parts.sum : ℝ) ∈ spectrum ℝ (laplacian (CompleteMultipartite parts)) ∧
+    ∀ i0 : Fin parts.length, 2 ≤ parts.get i0 →
+      ((parts.sum : ℝ) - (parts.get i0 : ℝ))
+        ∈ spectrum ℝ (laplacian (CompleteMultipartite parts)) := by
+  obtain ⟨μ, hsub, h0, hn, hi⟩ := cm_spectrum_assembled parts hk hpos
+  exact ⟨hsub h0, hsub hn, fun i0 h => hsub (hi i0 h)⟩
 
 /-- **Spectral completeness for complete multipartite Laplacians.**
 
-`completeMultipartite_laplacian_spectrum` exhibits `0`, `n`, and the
-`n - n_{i_0}` as genuine eigenvalues; this theorem shows they are *all* of them:
-every real Laplacian eigenvalue of `K_{n_1,…,n_k}` lies in the explicit integer
+Every real Laplacian eigenvalue of `K_{n_1,…,n_k}` lies in the explicit integer
 family `{0, n} ∪ {n - n_i : i}` (Brouwer–Haemers, *Spectra of Graphs*, §1.4.3). -/
 theorem completeMultipartite_spectrum_subset (parts : List ℕ) :
     spectrum ℝ (laplacian (CompleteMultipartite parts)) ⊆
@@ -561,9 +549,10 @@ theorem completeMultipartite_spectrum_subset (parts : List ℕ) :
           exact hμi.symm
         exact Or.inr (Or.inr ⟨i₀, hμiR⟩)
 
+/-- **Complete multipartite graphs are Laplacian integral**: every Laplacian
+eigenvalue is a natural number. -/
 theorem completeMultipartite_laplacian_integral
-    (parts : List ℕ)
-    (hni : ∀ i : Fin parts.length, parts.get i ≤ parts.sum) :
+    (parts : List ℕ) :
     ∀ μ ∈ spectrum ℝ (laplacian (CompleteMultipartite parts)),
       ∃ n : ℕ, μ = (n : ℝ) := by
   intro μ hμ
@@ -574,7 +563,7 @@ theorem completeMultipartite_laplacian_integral
   · exact ⟨parts.sum, by norm_num⟩
   · -- n - n_i is a natural number since n_i ≤ n
     refine ⟨parts.sum - parts.get i, ?_⟩
-    rw [Nat.cast_sub (hni i)]
+    rw [Nat.cast_sub (List.single_le_sum (fun _ _ => Nat.zero_le _) _ (List.get_mem parts i))]
 
 end StdLib
 end Graphplay
