@@ -332,11 +332,11 @@ theorem cellUniform_pointSpectrum
 
 /-! ### 3a′. Spectral convergence of the symmetric-quotient sequence
 
-The freshly-proven matrix+time continuity lemmas of `Graphon/Limit.lean`
+The matrix+time continuity lemmas of `Graphon/Limit.lean`
 (`IsPST_finite_of_tendsto`, …) pass *amplitude* conditions to a limit.  The
 companion **spectral** fact — that the eigenvalue set of a convergent matrix
-sequence is itself limit-closed — is pure finite-dimensional matrix analysis and
-is genuinely reachable here, because for an `n × n` matrix the spectrum is the
+sequence is itself limit-closed — is pure finite-dimensional matrix analysis:
+for an `n × n` matrix the spectrum is the
 **zero set of the characteristic determinant** `λ ↦ det(λ•1 − H)`, a polynomial
 in `(H, λ)` and hence jointly continuous.  Zeros of a continuous family pass to
 the limit, so the spectrum is closed under simultaneous matrix/eigenvalue
@@ -1086,8 +1086,7 @@ theorem constant_quotient_apply [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
 /-- **Constant graphon: the symmetric quotient is the rank-one outer product**
 `symmQuotient i j = c · √μ(C_i) · √μ(C_j)`.
 
-This is the genuine algebraic core of the constant-graphon spectral picture,
-now fully reachable from the proven slice integral `constant_quotient_apply`
+It follows from the slice integral `constant_quotient_apply`
 (`Q i j = c · μ(C_j)`) plus the definition `symmQuotient i j =
 √μ_i · Q i j / √μ_j`: the `μ_j / √μ_j = √μ_j` cancellation (cells have positive
 mass, `cellMass_pos`) leaves the **rank-one** outer product `c · √μ_i · √μ_j`.
@@ -1251,13 +1250,13 @@ theorem constant_isReal [NoAtoms μ] (W : Graphon Ω μ) (c : ℂ)
 /-- **Constant graphon: cell-uniform PST between distinct cells forces `i = j`,
 under a non-degeneracy hypothesis.**
 
-The bare claim "`PST ⟹ i = j`" is **FALSE** for the constant graphon: `K_2`
+Without a non-degeneracy hypothesis the statement fails for the constant graphon: `K_2`
 (two equal-mass cells, phase `π`) exhibits genuine PST between its two distinct
 cells.  The off-diagonal modulus of `exp(-iτ · symmQuotient)` is
 `|e^{-iτ c s} − 1| · √μ_j √μ_i / s ≤ 2 √μ_i √μ_j / s` (`s = Σ_k μ(C_k)`), which
 attains the bound `1` exactly at the degenerate equal-mass `K_2` configuration.
 
-The genuine theorem adds the **non-degeneracy hypothesis** `hnd : 2 √μ_i √μ_j < s`
+The theorem assumes the **non-degeneracy hypothesis** `hnd : 2 √μ_i √μ_j < s`
 (equivalently `√(μ_i μ_j) < s/2`, ruling out the equal-mass-`K_2` pair).  Then the
 off-diagonal modulus is *strictly* below `1`, so cell-uniform PST between distinct
 cells is impossible, forcing `i = j`.

@@ -208,9 +208,6 @@ condition.  Reason: applying `G.adj` to the (normalized) cell indicator
 result to lie in the cell-uniform subspace, that entry must depend only on
 `P.cells x`, which is the equitability condition.
 
-(Statement-only here; the proof needs `Submodule.span_induction` plus a
-linear-algebra disentangling of the branching coefficients.)
-
 This lemma is the *algebraic* reason the Bachman–Tamon iff holds: the
 forward and reverse directions are both manifestations of the cell-uniform
 subspace being invariant. -/

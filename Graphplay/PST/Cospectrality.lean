@@ -968,7 +968,7 @@ theorem pathWeightedGraph_adj (n : ℕ) :
     (pathWeightedGraph n).adj = (SimpleGraph.pathGraph n).adjMatrix ℂ := rfl
 
 /-- **Path characteristic polynomial has squarefree roots ⟹ the path eigenvalues
-are pairwise distinct (simple spectrum).**  Axiom-clean, via the
+are pairwise distinct (simple spectrum).**  Via the
 tridiagonal-determinant / Chebyshev identity
 `charpoly(A(P_n)) = U_n(X/2)` (`PathChebyshev.charpoly_pathGraph_roots_nodup`) fed
 through `injective_eigenvalues_of_charpoly_roots_nodup`. -/

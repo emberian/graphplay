@@ -30,9 +30,9 @@ Concrete content:
 * `periodicityBlock G K τ` (the `D_K` block), `IsKFractionalRevival G K τ`,
   and `IsKRatioCondition G K` (the ratio condition).
 
-The classification theorem `globallyUniversal_classification` is fully proven
-here (real-symmetric scope, where it is true — see its docstring for the chiral
-Hermitian counterexample forcing that scope).  The necessity of the spectral
+The classification theorem `globallyUniversal_classification` is proved for
+real-symmetric graphs (its docstring gives a chiral Hermitian counterexample
+to the unrestricted statement).  The necessity of the spectral
 ratio condition for K-fractional revival lives downstream in
 `Graphplay.PST.UniversalRatio` (it needs the periodicity extraction of
 `Graphplay.PST.Periodicity`, and its general form is a residue-class
