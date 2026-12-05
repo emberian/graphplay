@@ -18,7 +18,7 @@ vertex-transitive Cayley graph.  It exhibits:
 
 We expose the family `Hypercube n : WeightedGraph (Fin (2^n))` (with the
 identification `Fin (2^n) ≃ (ℤ/2)^n` left implicit).  Antipodal **PST** and
-**uniform mixing** are *proven* (axiom-clean) by transporting the
+**uniform mixing** are proved by transporting the
 unconditional theorems on the iterated-Cartesian model
 `HypercubeProduct.hypercubeP n` across the bit-decomposition graph isomorphism
 `HypercubeIso.hcEquiv` (see `HypercubeIso.hypercubeIso_adj` for the
@@ -533,8 +533,8 @@ end HypercubeIso
 
 /-- **Christandl–Datta–Ekert–Landahl (2004) / Bernasconi–Godsil–Severini
 (2008).**  The Boolean hypercube `Q_n` admits PST between the origin
-`0 = 00…0` and the antipode `1 = 11…1` at time `τ = π / 2`, for every
-`n ≥ 1`.
+`0 = 00…0` and the antipode `1 = 11…1` at time `τ = π / 2`.  (For `n = 0`
+the two vertices coincide.)
 
 References: arXiv:quant-ph/0309131 §III (the hypercube as the `n`-fold
 tensor product of `P_2` PST chains) and arXiv:0801.0686.
@@ -545,7 +545,7 @@ transports entrywise across the isomorphism (`HypercubeIso.evolve_intertwine`),
 and the antipodal PST holds on the product model unconditionally
 (`HypercubeProduct.isPST_hypercubeP_antipode`); the antipode notions agree under
 the isomorphism (`HypercubeIso.hcEquiv_origin_antipode`). -/
-theorem hypercube_PST_antipodal (n : ℕ) (_h : 1 ≤ n) :
+theorem hypercube_PST_antipodal (n : ℕ) :
     IsPST (Hypercube n)
       (hypercubeOrigin n) (hypercubeAntipode n) (Real.pi / 2) := by
   unfold IsPST
@@ -699,14 +699,14 @@ end HypercubeIso
 /-! ## Uniform mixing -/
 
 /-- **Moore–Russell (RANDOM 2002).**  The Boolean hypercube `Q_n` exhibits
-uniform mixing at time `τ = π / 4`, for every `n ≥ 1`.
+uniform mixing at time `τ = π / 4`.
 
 Reference: *Quantum walks on the hypercube*, Lemma 4.1; the proof passes
 to the character (Hadamard) basis, where `A` is diagonal with eigenvalues
 `n - 2·|S|` for `S ⊆ {1,…,n}`, and a direct computation gives
 `|U(π/4)_{x,y}|^2 = 1 / 2^n` for all `x, y`.
 
-PROVEN (axiom-clean).  Transport to the iterated-Cartesian model: every entry of
+Transport to the iterated-Cartesian model: every entry of
 `(hypercubeP n).evolve (π/4)` has modulus `(√2/2)ⁿ = 2^{-n/2}`
 (`HypercubeIso.hypercubeP_evolve_mod`, from the single-edge value
 `HypercubeIso.K2_evolve_mod : ‖K₂.evolve (π/4) a b‖ = √2/2` and the Kronecker
@@ -714,7 +714,7 @@ factorization `WeightedGraph.evolve_cartesianProduct_apply`).  Via the graph
 isomorphism `HypercubeIso.hcEquiv` and the entrywise evolution transport
 `HypercubeIso.evolve_intertwine`, every mixing entry of `Q_n` equals
 `(2^{-n/2})² = 2^{-n} = 1/|V|`, which is exactly uniform mixing. -/
-theorem hypercube_uniformMixing (n : ℕ) (_h : 1 ≤ n) :
+theorem hypercube_uniformMixing (n : ℕ) :
     IsUniformMixing (Hypercube n) (Real.pi / 4) := by
   intro u v
   -- mixing entry = ‖U(π/4) u v‖²; transport to the product model, where every
@@ -918,16 +918,20 @@ noncomputable def Q3 : WeightedGraph (Fin 8) := Hypercube 3
 /-- PST on `Q_1` between its two vertices at `τ = π / 2`. -/
 theorem Q1_PST :
     IsPST Q1 (hypercubeOrigin 1) (hypercubeAntipode 1) (Real.pi / 2) :=
-  hypercube_PST_antipodal 1 (by decide)
+  hypercube_PST_antipodal 1
 
 /-- PST on `Q_3` between antipodes at `τ = π / 2`. -/
 theorem Q3_PST :
     IsPST Q3 (hypercubeOrigin 3) (hypercubeAntipode 3) (Real.pi / 2) :=
-  hypercube_PST_antipodal 3 (by decide)
+  hypercube_PST_antipodal 3
 
 /-- Uniform mixing on `Q_2` at `τ = π / 4`. -/
 theorem Q2_uniformMixing : IsUniformMixing Q2 (Real.pi / 4) :=
-  hypercube_uniformMixing 2 (by decide)
+  hypercube_uniformMixing 2
+
+/-- `Q_2` mixes cell-uniformly at `τ = π / 4` for the discrete partition. -/
+example : IsCellUniformMixing Q2 (EquitablePartition.discrete Q2) (Real.pi / 4) :=
+  Q2_uniformMixing.isCellUniformMixing_discrete
 
 end StdLib
 end Graphplay
