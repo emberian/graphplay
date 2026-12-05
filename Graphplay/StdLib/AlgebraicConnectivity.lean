@@ -554,6 +554,69 @@ theorem laplacianQuotient_spectrum_subset
     Module.End.hasEigenvalue_iff_mem_spectrum.mp hev_a
   rwa [Matrix.spectrum_toLin'] at this
 
+/-! ### The star `K_{1,2}`
+
+Centre `0`, leaves `1, 2`, cells `{0}` and `{1, 2}`.  The raw quotient is
+`!![0, 2; 1, 0]` with row sums `2, 1`, the symmetric quotient is
+`!![0, √2; √2, 0]`, and the quotient Laplacian `!![2, -√2; -√2, 1]` has
+eigenvalues `0` and `3`, two of the three Laplacian eigenvalues `0, 1, 3`. -/
+
+/-- The star `K_{1,2}` with centre `0`. -/
+noncomputable def star12 : WeightedGraph (Fin 3) where
+  adj := Matrix.of fun x y => if (x = 0 ∧ y ≠ 0) ∨ (x ≠ 0 ∧ y = 0) then 1 else 0
+  herm := by
+    ext x y
+    rw [Matrix.conjTranspose_apply]
+    fin_cases x <;> fin_cases y <;> simp
+  loopless := by
+    intro v
+    fin_cases v <;> simp
+
+/-- The partition of `K_{1,2}` into its centre and its two leaves. -/
+noncomputable def star12Partition : EquitablePartition star12 (Fin 2) where
+  cells := ![0, 1, 1]
+  uniform := by
+    intro i j x y hx hy
+    fin_cases i <;> fin_cases j <;> fin_cases x <;> fin_cases y <;>
+      simp_all [star12, Fin.sum_univ_three]
+
+theorem laplacianQuotient_star12 :
+    laplacianQuotient star12Partition
+      = !![2, -(Real.sqrt 2 : ℂ); -(Real.sqrt 2 : ℂ), 1] := by
+  have hc0 : star12Partition.cellCard 0 = 1 := by
+    unfold EquitablePartition.cellCard
+    have h : (Finset.univ.filter (fun z : Fin 3 => star12Partition.cells z = 0)).card = 1 := by
+      decide
+    exact_mod_cast h
+  have hc1 : star12Partition.cellCard 1 = 2 := by
+    unfold EquitablePartition.cellCard
+    have h : (Finset.univ.filter (fun z : Fin 3 => star12Partition.cells z = 1)).card = 2 := by
+      decide
+    exact_mod_cast h
+  have h00 : star12Partition.quotient 0 0 = 0 := by
+    rw [EquitablePartition.quotient_apply star12Partition 0 0 0 rfl]
+    simp [EquitablePartition.branching, star12Partition, star12, Fin.sum_univ_three]
+  have h01 : star12Partition.quotient 0 1 = 2 := by
+    rw [EquitablePartition.quotient_apply star12Partition 0 1 0 rfl]
+    simp [EquitablePartition.branching, star12Partition, star12, Fin.sum_univ_three]
+    norm_num
+  have h10 : star12Partition.quotient 1 0 = 1 := by
+    rw [EquitablePartition.quotient_apply star12Partition 1 0 1 rfl]
+    simp [EquitablePartition.branching, star12Partition, star12, Fin.sum_univ_three]
+  have h11 : star12Partition.quotient 1 1 = 0 := by
+    rw [EquitablePartition.quotient_apply star12Partition 1 1 1 rfl]
+    simp [EquitablePartition.branching, star12Partition, star12, Fin.sum_univ_three]
+  have hs : (2 : ℂ) / (Real.sqrt 2 : ℂ) = (Real.sqrt 2 : ℂ) := by
+    have h2 : (Real.sqrt 2 : ℂ) ≠ 0 := by
+      rw [Ne, Complex.ofReal_eq_zero]
+      exact (Real.sqrt_pos.mpr (by norm_num)).ne'
+    rw [div_eq_iff h2, ← Complex.ofReal_mul, Real.mul_self_sqrt (by norm_num)]
+    norm_num
+  ext i j
+  fin_cases i <;> fin_cases j <;>
+    simp [laplacianQuotient, EquitablePartition.symmQuotient, Fin.sum_univ_two,
+      h00, h01, h10, h11, hc0, hc1, hs]
+
 /-- The row sums of the symmetric quotient equal the degrees.  This holds when
 all cells have the same size; under it `laplacianQuotient P` is
 `diagonal (∑_j Q̃_{ij}) − Q̃`. -/

@@ -43,7 +43,7 @@ statements; it depends on `Graphplay.Algorithm.WLRefinement` (the
    shows the construction inhabits it.  The pair has `(k + 2) * 2 ^ k` vertices, so
    the dimension bound obtained is logarithmic in the order; the linear bound
    needs a bounded-degree base of large treewidth and is not derived here.
-6. **Non-trivial rank-3 graphs have no phantom symmetry** (`babai_mathon_rank3_no_phantom`):
+6. **Non-trivial rank-3 graphs have no phantom symmetry** (`rank3_not_hasPhantomSymmetry`):
    Higman's 3-orbit argument forces vertex-transitivity whenever `G₀` is rank-3
    with both an edge and a distinct non-edge, ruling out phantom symmetry.
 7. The concrete `k = 1` instance `C₆` vs `2·K₃` (`cfi_1wl_indistinguishable`).
@@ -754,7 +754,7 @@ theorem rank3_vertexTransitive
 /-- **Non-trivial rank-3 graphs have no phantom symmetry.**  By
 `rank3_vertexTransitive` all vertices lie in one `Aut(G₀)`-orbit, so no
 partition can merge vertices of different orbits. -/
-theorem babai_mathon_rank3_no_phantom
+theorem rank3_not_hasPhantomSymmetry
     {V : Type u} [Fintype V] [DecidableEq V]
     (G₀ : Graphplay.SimpleGraph V)
     (G : Graphplay.WeightedGraph V)
@@ -765,6 +765,86 @@ theorem babai_mathon_rank3_no_phantom
     (P : EquitablePartition G I) :
     ¬ HasPhantomSymmetry G₀ G P := fun ⟨_, u, v, _, hno⟩ =>
   hno (rank3_vertexTransitive G₀ hRank3 hEdge hNonEdge u v)
+
+/-! ### The 5-cycle is rank 3
+
+`Aut(C₅)` is the dihedral group of order `10`; its orbits on ordered pairs are
+the diagonal, the ten edges and the ten distinct non-edges. -/
+
+/-- Adjacency of the 5-cycle on `Fin 5`. -/
+def c5Adj (i j : Fin 5) : Prop := i + 1 = j ∨ j + 1 = i
+
+instance (i j : Fin 5) : Decidable (c5Adj i j) := by unfold c5Adj; infer_instance
+
+/-- The 5-cycle `C₅`. -/
+def c5 : Graphplay.SimpleGraph (Fin 5) where
+  Adj := c5Adj
+  symm := by intro a b h; unfold c5Adj at *; tauto
+  irrefl := by intro a; show ¬ c5Adj a a; revert a; decide
+
+/-- The rotation `z ↦ z + a` of `C₅`. -/
+def c5Shift (a : Fin 5) : Equiv.Perm (Fin 5) where
+  toFun z := z + a
+  invFun z := z - a
+  left_inv z := (by decide : ∀ a z : Fin 5, z + a - a = z) a z
+  right_inv z := (by decide : ∀ a z : Fin 5, z - a + a = z) a z
+
+/-- The reflection `z ↦ a - z` of `C₅`. -/
+def c5Flip (a : Fin 5) : Equiv.Perm (Fin 5) where
+  toFun z := a - z
+  invFun z := a - z
+  left_inv z := (by decide : ∀ a z : Fin 5, a - (a - z) = z) a z
+  right_inv z := (by decide : ∀ a z : Fin 5, a - (a - z) = z) a z
+
+theorem c5Shift_isGraphAut (a : Fin 5) : IsGraphAut c5 (c5Shift a) := fun x y =>
+  (by decide : ∀ a x y : Fin 5, c5Adj (x + a) (y + a) ↔ c5Adj x y) a x y
+
+theorem c5Flip_isGraphAut (a : Fin 5) : IsGraphAut c5 (c5Flip a) := fun x y =>
+  (by decide : ∀ a x y : Fin 5, c5Adj (a - x) (a - y) ↔ c5Adj x y) a x y
+
+/-- **`C₅` is a rank-3 graph**: every ordered pair lies in the orbit of exactly
+one of `(0,0)`, `(0,1)`, `(0,2)`. -/
+theorem c5_isRank3 : IsRank3 c5 := by
+  have hdiag : ∀ {p q : Fin 5 × Fin 5}, samePairOrbit c5 p q →
+      (p.1 = p.2 ↔ q.1 = q.2) := by
+    rintro p q ⟨σ, _, h1, h2⟩
+    rw [← h1, ← h2, σ.injective.eq_iff]
+  have hadj : ∀ {p q : Fin 5 × Fin 5}, samePairOrbit c5 p q →
+      (c5Adj p.1 p.2 ↔ c5Adj q.1 q.2) := by
+    rintro p q ⟨σ, hσ, h1, h2⟩
+    rw [← h1, ← h2]
+    exact (hσ p.1 p.2).symm
+  have hcase : ∀ x y : Fin 5,
+      y = x ∨ y = x + 1 ∨ x = y + 1 ∨ y = x + 2 ∨ x = y + 2 := by decide
+  have s0 : ∀ x : Fin 5, x + -x = 0 := by decide
+  have s1 : ∀ x : Fin 5, x + 1 + -x = 1 := by decide
+  have s2 : ∀ x : Fin 5, x + 2 + -x = 2 := by decide
+  have f0 : ∀ x : Fin 5, x - x = 0 := by decide
+  have f1 : ∀ y : Fin 5, y + 1 - y = 1 := by decide
+  have f2 : ∀ y : Fin 5, y + 2 - y = 2 := by decide
+  refine ⟨(0, 0), (0, 1), (0, 2), ?_, ?_, ?_, ?_⟩
+  · intro h
+    exact absurd ((hdiag h).mp rfl) (by decide)
+  · intro h
+    exact absurd ((hdiag h).mp rfl) (by decide)
+  · intro h
+    exact absurd ((hadj h).mp (by decide)) (by decide)
+  · rintro ⟨x, y⟩
+    rcases hcase x y with h | h | h | h | h
+    · exact Or.inl ⟨c5Shift (-x), c5Shift_isGraphAut (-x), s0 x, by rw [h]; exact s0 x⟩
+    · exact Or.inr (Or.inl
+        ⟨c5Shift (-x), c5Shift_isGraphAut (-x), s0 x, by rw [h]; exact s1 x⟩)
+    · exact Or.inr (Or.inl
+        ⟨c5Flip x, c5Flip_isGraphAut x, f0 x, by rw [h]; exact f1 y⟩)
+    · exact Or.inr (Or.inr
+        ⟨c5Shift (-x), c5Shift_isGraphAut (-x), s0 x, by rw [h]; exact s2 x⟩)
+    · exact Or.inr (Or.inr
+        ⟨c5Flip x, c5Flip_isGraphAut x, f0 x, by rw [h]; exact f2 y⟩)
+
+/-- `C₅` satisfies the hypotheses of `rank3_vertexTransitive`. -/
+example (u v : Fin 5) : sameOrbit c5 u v :=
+  rank3_vertexTransitive c5 c5_isRank3 ⟨0, 1, show c5Adj 0 1 by decide⟩
+    ⟨0, 2, by decide, show ¬ c5Adj 0 2 by decide⟩ u v
 
 /-! ## §7. k-WL refinement and the k-arity orbit partition
 

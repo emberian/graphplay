@@ -717,6 +717,23 @@ theorem WGraphPObj.restrictCells_quotient (i j : X.I) (hi : i ∈ U) (hj : j ∈
     unfold EquitablePartition.quotient
     rw [dite_eq_right hexZ, dite_eq_right hex]
 
+/-- The inclusion of the restriction to the cells of `U` into `X`. -/
+noncomputable def WGraphPObj.restrictCellsHom : WGraphPHom (X.restrictCells U) X where
+  base :=
+    { toFun := Subtype.val
+      adj_preserving := fun _ _ => rfl }
+  cellMap := Subtype.val
+  cellMap_comm := fun _ => rfl
+
+/-- The inclusion of a union of whole cells is a quotient morphism.  Its cell
+map is the inclusion `U ↪ X.I`, which is not surjective when `U` is a proper
+subset, so quotient morphisms are not all isomorphisms. -/
+theorem WGraphPObj.restrictCellsHom_isQuotientMorphism :
+    Quotient.IsQuotientMorphism (X.restrictCellsHom U) where
+  cell_inj := Subtype.val_injective
+  card_pres := fun i => (X.restrictCells_cellCard U i.1 i.2).symm
+  branch_pres := fun i j => (X.restrictCells_quotient U i.1 j.1 i.2 j.2).symm
+
 end RestrictCells
 
 /-- Pointwise cell-map form of the cocone commutation law in `WGraphPQ`. -/

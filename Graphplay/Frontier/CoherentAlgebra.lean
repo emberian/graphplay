@@ -708,9 +708,9 @@ theorem blockAlgebra_mulCommutative_iff
 /-! ## 4. Coherent partitions
 
 A partition is *coherent* for `G` when `G.adj` lies in its block algebra.  This
-is stronger than equitability: the one-cell partition of the `4`-cycle is
-equitable (the graph is regular) but not coherent (the adjacency matrix is not
-constant). -/
+is stronger than equitability: the one-cell partition of the `4`-cycle
+`K_{2,2}` is equitable (the graph is regular) but not coherent (the adjacency
+matrix is not constant), while its bipartition is coherent. -/
 
 omit [DecidableEq V] in
 /-- Any **block-constant** matrix lies in the block algebra: it is the
@@ -788,13 +788,32 @@ def IsCoherentPartition.toEquitablePartition
       exact blockAlgebra_block_constant h x y z z (hx.trans hy.symm) rfl
     · rw [ite_eq_right hz, ite_eq_right hz]
 
-/-- The discrete partition is coherent for every graph. -/
-example (G : WeightedGraph V) : IsCoherentPartition G (id : V → V) :=
-  isCoherentPartition_iff.mpr (fun _ _ _ _ hx hz => by
-    have hx' : _ = _ := hx
-    have hz' : _ = _ := hz
-    simp only [id] at hx' hz'
-    rw [hx', hz'])
+/-- The complete bipartite graph `K_{2,2}` on `Bool × Bool`, with sides indexed
+by the first coordinate. -/
+def bipartiteK22 : WeightedGraph (Bool × Bool) where
+  adj := fun x y => if x.1 = y.1 then 0 else 1
+  herm := by
+    ext x y
+    show star (if y.1 = x.1 then (0 : ℂ) else 1) = if x.1 = y.1 then 0 else 1
+    by_cases h : x.1 = y.1
+    · rw [ite_eq_left h, ite_eq_left h.symm, star_zero]
+    · rw [ite_eq_right h, ite_eq_right (fun h' => h h'.symm), star_one]
+  loopless := fun v => by
+    show (if v.1 = v.1 then (0 : ℂ) else 1) = 0
+    exact ite_eq_left rfl
+
+/-- The bipartition of `K_{2,2}`, two cells of two vertices each, is coherent. -/
+example : IsCoherentPartition bipartiteK22 (Prod.fst : Bool × Bool → Bool) :=
+  isCoherentPartition_iff.mpr (fun x x' z z' hx hz => by
+    show (if x.1 = z.1 then (0 : ℂ) else 1) = if x'.1 = z'.1 then 0 else 1
+    rw [hx, hz])
+
+/-- The one-cell partition of `K_{2,2}` is equitable, since the graph is regular,
+but not coherent: the adjacency matrix is not constant. -/
+example : ¬ IsCoherentPartition bipartiteK22 (fun _ : Bool × Bool => ()) := fun h => by
+  have h01 := isCoherentPartition_iff.mp h (false, false) (false, false)
+    (false, false) (true, false) rfl rfl
+  simp [bipartiteK22] at h01
 
 /-! ## 5. Bose–Mesner algebras
 

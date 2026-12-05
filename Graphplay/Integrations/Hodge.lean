@@ -90,6 +90,21 @@ noncomputable def ofHypergraph
     exact ⟨e, he, fun m => hs _⟩⟩
   face_face j i l h s := Subtype.ext (removeNth_removeNth i l h s.1)
 
+/-- A vertex of a hyperedge gives a simplex of `ofHypergraph k H` in every
+dimension. -/
+example {V : Type u} [Fintype V] [DecidableEq V] (k : ℕ)
+    (H : Graphplay.Hypergraph.KUniform k V) (e : Fin k → V) (he : H.rel () e)
+    (i : Fin k) (j : ℕ) : Nonempty ((ofHypergraph k H).simplex j) :=
+  ⟨(⟨fun _ => e i, e, he, fun _ => ⟨i, rfl⟩⟩ :
+    {s : Fin (j + 1) → V // ∃ e : Fin k → V, H.rel () e ∧ ∀ i, s i ∈ Set.range e})⟩
+
+/-- A hypergraph without hyperedges has no simplices. -/
+example {V : Type u} [Fintype V] [DecidableEq V] (k : ℕ)
+    (H : Graphplay.Hypergraph.KUniform k V) (hH : ∀ e, ¬ H.rel () e) (j : ℕ) :
+    IsEmpty ((ofHypergraph k H).simplex j) :=
+  ⟨fun (s : {s : Fin (j + 1) → V // ∃ e : Fin k → V, H.rel () e ∧ ∀ i, s i ∈ Set.range e}) =>
+    s.2.elim fun e he => hH e he.1⟩
+
 /-- The **circle**: one vertex, one edge both of whose faces are the vertex, and
 no simplices of dimension `≥ 2`. -/
 def circle : SemiSimplicialSet.{0} where

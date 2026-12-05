@@ -20,7 +20,7 @@ records three consequences.
   (`Quantum.schrodinger_cellUniform_invariant_allTime`).
 * **Equilibria.**  A jointly continuous payoff that is quasiconcave in the
   response has an equilibrium on every nonempty compact convex set of
-  cell-uniform states (`MFGames.congestion_equilibrium_exists`), by the cubical
+  cell-uniform states (`MFGames.exists_isEquilibrium_cellUniform`), by the cubical
   Brouwer theorem of `Graphplay.ForMathlib.Brouwer`.
 
 ## References
@@ -494,7 +494,7 @@ variable {I : Type v} [Fintype I] [DecidableEq I]
 
 /-- `ψ` is an **equilibrium** of the payoff on the strategy set `K`: it lies in `K`
 and no response `φ ∈ K` to `ψ` pays more than `ψ` itself. -/
-def IsCongestionEquilibrium
+def IsEquilibrium
     (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ) (K : Set (Lp ℂ 2 μ)) (ψ : Lp ℂ 2 μ) :
     Prop :=
   ψ ∈ K ∧ ∀ φ ∈ K, (payoff ψ φ).re ≤ (payoff ψ ψ).re
@@ -737,7 +737,7 @@ self-map of `K` and has a fixed point `z*`
 (`exists_fixedPoint_of_compact_convex_cellUniform`).  Then `z*` is a convex
 combination of responses each paying strictly more than `z*`, and quasiconcavity
 makes `z*` pay at least their minimum against itself: a contradiction. -/
-theorem congestion_equilibrium_exists
+theorem exists_isEquilibrium_cellUniform
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ)
     (K : Set (Lp ℂ 2 μ))
@@ -745,7 +745,7 @@ theorem congestion_equilibrium_exists
     (hKne : K.Nonempty) (hKcompact : IsCompact K) (hKconvex : Convex ℝ K)
     (hcont : Continuous (Function.uncurry payoff))
     (hquasi : ∀ ψ ∈ K, ∀ c : ℝ, Convex ℝ {φ ∈ K | c ≤ (payoff ψ φ).re}) :
-    ∃ ψ : Lp ℂ 2 μ, IsCongestionEquilibrium payoff K ψ := by
+    ∃ ψ : Lp ℂ 2 μ, IsEquilibrium payoff K ψ := by
   classical
   by_contra hno
   have hex_better : ∀ ψ ∈ K, ∃ φ ∈ K, (payoff ψ ψ).re < (payoff ψ φ).re := by

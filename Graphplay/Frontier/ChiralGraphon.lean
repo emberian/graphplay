@@ -89,15 +89,6 @@ theorem imagPart_antisymm (W : Graphon Ω μ) (x y : Ω) :
   rw [h]
   simp [Complex.conj_im]
 
-/-- A graphon is **real** if its kernel is μ ⊗ μ-a.e. real-valued. -/
-def IsReal (W : Graphon Ω μ) : Prop :=
-  ∀ᵐ p ∂(μ.prod μ), W.imagPart p.1 p.2 = 0
-
-/-- A graphon is **chiral** if it is not real: its kernel has non-zero
-imaginary part on a set of positive `μ ⊗ μ`-measure. -/
-def IsChiral (W : Graphon Ω μ) : Prop :=
-  ¬ W.IsReal
-
 end Graphon
 
 /-! ## 2. Measurable chiral signings of a graphon

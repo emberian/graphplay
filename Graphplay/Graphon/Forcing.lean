@@ -27,6 +27,7 @@ of `W` on that square would be both below and above `p m²`.
 -/
 
 import Graphplay.Graphon.SidorenkoBridge
+import Graphplay.Graphon.Equitable
 
 open scoped MeasureTheory BigOperators
 open MeasureTheory
@@ -158,6 +159,30 @@ theorem unitIntervalMeasure_real_Ioc {a b : ℝ} (ha : 0 ≤ a) (hab : a ≤ b) 
     Set.inter_eq_left.mpr (Set.Ioc_subset_Ioc ha hb)
   rw [Measure.real, unitIntervalMeasure, Measure.restrict_apply measurableSet_Ioc, hsub,
     Real.volume_Ioc, ENNReal.toReal_ofReal (sub_nonneg.mpr hab)]
+
+/-- The one-cell partition of the constant graphon on the unit interval is
+equitable: singletons are null, so every point sends the same mass `p` into the
+cell.  The cell is the whole interval and the coupling is `p`. -/
+noncomputable def constGraphonPartition (p : ℝ) :
+    @GraphonEquitablePartition ℝ _ unitIntervalMeasure Unit _ _
+      (constGraphon unitIntervalMeasure p) where
+  cells := fun _ => ()
+  measurable_cells := measurable_const
+  cell_pos := fun i => by
+    have h : ((fun _ : ℝ => ()) ⁻¹' {i}) = Set.univ := by ext; simp
+    rw [h, measure_univ]
+    exact one_pos
+  cell_finite := fun _ => measure_lt_top _ _
+  uniform := by
+    intro i j x y _ _
+    have h : ∀ x : ℝ,
+        (∫ z, (if (() : Unit) = j then (constGraphon unitIntervalMeasure p).kernel x z else 0)
+          ∂unitIntervalMeasure) = ∫ _z, (p : ℂ) ∂unitIntervalMeasure := by
+      intro x
+      refine integral_congr_ae ?_
+      filter_upwards [ae_ne_unitIntervalMeasure x] with z hz
+      simp [constGraphon, Ne.symm hz]
+    exact (h x).trans (h y).symm
 
 end UnitIntervalMeasure
 

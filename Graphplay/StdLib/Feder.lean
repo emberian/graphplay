@@ -40,6 +40,7 @@ import Graphplay.PST
 import Graphplay.Equitable
 import Graphplay.Mixing
 import Graphplay.Product.PST
+import Graphplay.StdLib.HypercubeProduct
 import Mathlib.LinearAlgebra.Matrix.Reindex
 import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 
@@ -429,6 +430,26 @@ theorem feder_fermionic_pst_lift (G : WeightedGraph V) (k : ℕ) (x y : Config V
       exact evolve_eq_zero_of_isPST G (hPST i) (fun e => hij (hy e).symm)
   rw [hdiag, Matrix.det_diagonal, norm_prod]
   exact Finset.prod_eq_one (fun i _ => hPST i)
+
+/-- Two fermions on the single edge `K₂`: at `τ = π/2` the two particles swap
+ends, and the Slater determinant on `(0, 1)` is carried to the one on `(1, 0)`
+with amplitude of modulus one. -/
+example :
+    ‖∑ π : Equiv.Perm (Fin 2),
+        ((Equiv.Perm.sign π : ℤ) : ℂ)
+          * (bosonicWalk StdLib.HypercubeProduct.K2 2).evolve (Real.pi / 2)
+              (permConfig π ![0, 1]) ![1, 0]‖ = 1 := by
+  refine feder_fermionic_pst_lift StdLib.HypercubeProduct.K2 2 ![0, 1] ![1, 0]
+    (Real.pi / 2) (by decide) (fun i => ?_)
+  fin_cases i
+  · exact StdLib.HypercubeProduct.isPST_K2
+  · exact StdLib.HypercubeProduct.isPST_K2_symm
+
+/-- Three bosons on `K₂` move together from `0` to `1` at `τ = π/2`. -/
+example :
+    IsPST (bosonicWalk StdLib.HypercubeProduct.K2 3) (diagConfig 3 0) (diagConfig 3 1)
+      (Real.pi / 2) :=
+  feder_bosonic_pst_lift _ 3 0 1 _ StdLib.HypercubeProduct.isPST_K2
 
 /-! ## 5.  Product configurations: state transfer, uniform mixing, equitable partitions -/
 

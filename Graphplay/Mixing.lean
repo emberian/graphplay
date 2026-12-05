@@ -309,6 +309,57 @@ theorem isCellUniformMixing_iff_quotient
   · intro h
     rw [h]; ring
 
+/-- **One cell.**  For an equitable partition with a single cell (so `G` is
+regular) the uniform state is an eigenvector, and the walk mixes cell-uniformly
+at every time: the `1 × 1` quotient propagator is a phase. -/
+theorem isCellUniformMixing_of_unique
+    {V : Type u} [Fintype V] [DecidableEq V] [Nonempty V]
+    {I : Type v} [Fintype I] [DecidableEq I] [Unique I]
+    {G : WeightedGraph V} (P : EquitablePartition G I) (t : ℝ) :
+    IsCellUniformMixing G P t := by
+  have hcard : ∀ k : I, P.cellCard k = (Fintype.card V : ℝ) := by
+    intro k
+    unfold EquitablePartition.cellCard
+    rw [Finset.filter_true_of_mem (fun w _ => Subsingleton.elim _ _), Finset.card_univ]
+  have hV : (Fintype.card V : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+  have hne : ∀ k, P.cellCard k ≠ 0 := fun k => by rw [hcard k]; exact hV
+  rw [isCellUniformMixing_iff_quotient P hne t]
+  intro i j
+  rw [hcard i, div_self hV, Subsingleton.elim i default, Subsingleton.elim j default]
+  set A : Matrix I I ℂ := -(Complex.I * (t : ℂ)) • P.symmQuotient with hA
+  have hAH : Aᴴ = -A := by
+    rw [hA, Matrix.conjTranspose_smul, P.symmQuotient_isHermitian.eq]
+    simp
+  have hmul : NormedSpace.exp A * (NormedSpace.exp A)ᴴ = 1 := by
+    rw [← Matrix.exp_conjTranspose, hAH,
+      ← Matrix.exp_add_of_commute A (-A) (Commute.neg_right (Commute.refl A)),
+      add_neg_cancel, NormedSpace.exp_zero]
+  have hentry := congrFun (congrFun hmul default) default
+  rw [Matrix.mul_apply, Fintype.sum_unique, Matrix.conjTranspose_apply,
+    Matrix.one_apply_eq, mul_star_eq_norm_sq] at hentry
+  exact_mod_cast hentry
+
+/-- The single edge `K₂` with its one-cell partition: a two-vertex cell and a
+nonzero coupling, mixing cell-uniformly at every time. -/
+example (t : ℝ) :
+    ∃ (G : WeightedGraph (Fin 2)) (P : EquitablePartition G Unit),
+      G.adj 0 1 = 1 ∧ P.cellCard () = 2 ∧ IsCellUniformMixing G P t := by
+  let G : WeightedGraph (Fin 2) :=
+    { adj := Matrix.of fun x y => if x = y then 0 else 1
+      herm := by
+        ext x y
+        rw [Matrix.conjTranspose_apply]
+        fin_cases x <;> fin_cases y <;> simp
+      loopless := by intro v; simp }
+  let P : EquitablePartition G Unit :=
+    { cells := fun _ => ()
+      uniform := by
+        intro i j x y _ _
+        fin_cases x <;> fin_cases y <;> simp [G, Fin.sum_univ_two] }
+  refine ⟨G, P, by simp [G], ?_, isCellUniformMixing_of_unique P t⟩
+  unfold EquitablePartition.cellCard
+  simp
+
 /-- A chiral signing of the total bundle reduces to a chiral signing of the
 quotient if its `(x,y)` entries depend only on the cells of `x` and `y`. -/
 def ChiralMixingSigning.ReducesToQuotient {V : Type u} [Fintype V] [DecidableEq V]

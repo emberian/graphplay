@@ -68,6 +68,19 @@ theorem residual_eq_zero_iff_block (A : Matrix (Fin n) (Fin n) ℝ)
     simp only [Matrix.sub_apply, Matrix.zero_apply, sub_eq_zero]
     exact h i j
 
+/-- The residual of a symmetric matrix against a symmetric block matrix is
+symmetric, which is the hypothesis of `exists_lowRank_correction`. -/
+theorem residual_isHermitian {A : Matrix (Fin n) (Fin n) ℝ}
+    {B : Matrix (Fin r) (Fin r) ℝ} (hA : A.IsHermitian) (hB : B.IsHermitian)
+    (cell : Fin n → Fin r) : (residual A B cell).IsHermitian := by
+  refine Matrix.IsHermitian.ext fun i j => ?_
+  have h1 : A j i = A i j := by simpa using hA.apply i j
+  have h2 : B (cell j) (cell i) = B (cell i) (cell j) := by
+    simpa using hB.apply (cell i) (cell j)
+  show star (A j i - B (cell j) (cell i)) = A i j - B (cell i) (cell j)
+  rw [h1, h2]
+  exact star_trivial _
+
 /-! ## Squared Frobenius norm and diagonal truncation -/
 
 /-- The squared Frobenius norm `∑ᵢⱼ (R i j)²` of a real matrix. -/
