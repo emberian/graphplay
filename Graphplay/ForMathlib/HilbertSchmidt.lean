@@ -36,25 +36,25 @@ lemma is the only thing left to fill, and it is stated cleanly.
 
 * `kernelIntegralFun_memLp` — the `MemLp 2` closure (Cauchy–Schwarz + Fubini),
   explicit literature interface.
-* `kernelIntegralFun_aestronglyMeasurable` — genuine: `T_K f` is a.e. strongly
+* `kernelIntegralFun_aestronglyMeasurable` — `T_K f` is a.e. strongly
   measurable (from `AEStronglyMeasurable.integral_prod_right'`).
-* `kernelIntegralCLM_norm_le` — genuine: operator norm `≤ C` from the Schur bound.
-* `kernelIntegralCLM_isSelfAdjoint` — genuine reduction to a symmetry identity
+* `kernelIntegralCLM_norm_le` — operator norm `≤ C` from the Schur bound.
+* `kernelIntegralCLM_isSelfAdjoint` — reduction to a symmetry identity
   (Hermitian kernel ⟹ self-adjoint), via Tonelli/Fubini symmetry.
 
 ## Hilbert–Schmidt ⟹ compact (this file's headline)
 
-* `kernelIntegralFun_eLpNorm_le_hs` — **genuine**: the Hilbert–Schmidt operator
+* `kernelIntegralFun_eLpNorm_le_hs` — the Hilbert–Schmidt operator
   bound `‖T_K f‖₂ ≤ ‖K‖_{L²(μ⊗μ)} · ‖f‖₂` (pointwise Cauchy–Schwarz in `ℝ≥0∞`
   + Tonelli).  The quantitative engine of the compactness theorem.
-* `kernelIntegralCLM_opNorm_le_hs` — **genuine**: `‖T_K‖ ≤ ‖K‖_{L²(μ⊗μ)}`.
-* `kernelIntegralCLM_sub_opNorm_le` — **genuine**: `K ↦ T_K` is `1`-Lipschitz in the
+* `kernelIntegralCLM_opNorm_le_hs` — `‖T_K‖ ≤ ‖K‖_{L²(μ⊗μ)}`.
+* `kernelIntegralCLM_sub_opNorm_le` — `K ↦ T_K` is `1`-Lipschitz in the
   Hilbert–Schmidt norm, `‖T_{K₁} - T_{K₂}‖ ≤ ‖K₁ - K₂‖_{L²(μ⊗μ)}`.
-* `isCompactOperator_of_finiteDimensional_range` — **genuine**: finite-rank ⟹ compact.
-* `kernelIntegralCLM_isCompactOperator_of_finiteRank_approx` — **genuine**: a kernel
+* `isCompactOperator_of_finiteDimensional_range` — finite-rank ⟹ compact.
+* `kernelIntegralCLM_isCompactOperator_of_finiteRank_approx` — a kernel
   operator that is an operator-norm limit of finite-rank operators is compact.
-* `kernelIntegralCLM_isCompactOperator` — **HS ⟹ compact, fully closed (no `sorry`)** by
-  combining the above genuine facts with `exists_finiteRank_tendsto_kernelIntegralCLM`
+* `kernelIntegralCLM_isCompactOperator` — **HS ⟹ compact** by
+  combining the above facts with `exists_finiteRank_tendsto_kernelIntegralCLM`
   (finite-rank operators are operator-norm dense in the Hilbert–Schmidt class; Conway
   II.4.6 / Reed–Simon VI.22–23).  The classical density input
   `exists_separable_tendsto_kernel` (finite separable kernels are `L²(μ⊗μ)`-dense) is
@@ -134,14 +134,13 @@ theorem aestronglyMeasurable_kernel_mul [SFinite μ] {K : Ω → Ω → ℂ} {f 
     AEStronglyMeasurable (fun p : Ω × Ω => K p.1 p.2 * f p.2) (μ.prod μ) :=
   hK.mul (hf.comp_snd)
 
-/-! ## Integrability of a bounded kernel on the product (genuine)
+/-! ## Integrability of a bounded kernel on the product
 
 The foundational fact that unblocks every Fubini swap downstream: a bounded,
 a.e.-strongly-measurable kernel on a **finite** measure space is integrable on the
 product `μ ⊗ μ`.  The product of two finite measures is finite
 (`prod.instIsFiniteMeasure`), so domination by the constant bound `C` and
-`MeasureTheory.Integrable.of_bound` close it. This is what every `MemLp`/Fubini
-sorry was waiting on. -/
+`MeasureTheory.Integrable.of_bound` close it. -/
 
 /-- **Kernel integrability.**  A bounded, a.e.-strongly-measurable kernel
 `K : Ω → Ω → ℂ` on a finite measure space is integrable on the product `μ ⊗ μ`.
@@ -157,7 +156,7 @@ theorem kernel_integrable [IsFiniteMeasure μ] {K : Ω → Ω → ℂ} {C : ℝ}
 
 /-- The kernel-times-function integrand `(x,y) ↦ K x y · f y` is integrable on the
 product whenever the kernel is bounded and `f ∈ L²(μ)` (hence `L¹` on a finite
-measure space).  Genuine, via Hölder against the bounded kernel. -/
+measure space).  Via Hölder against the bounded kernel. -/
 theorem kernel_mul_integrable [IsFiniteMeasure μ] {K : Ω → Ω → ℂ} {C : ℝ}
     (hK : AEStronglyMeasurable (Function.uncurry K) (μ.prod μ))
     (hbdd : ∀ᵐ p ∂(μ.prod μ), ‖Function.uncurry K p‖ ≤ C) (f : Lp ℂ 2 μ) :
@@ -178,7 +177,7 @@ theorem kernel_mul_integrable [IsFiniteMeasure μ] {K : Ω → Ω → ℂ} {C : 
   rw [norm_mul]
   exact mul_le_mul_of_nonneg_right hKp (norm_nonneg _)
 
-/-! ## The `MemLp 2` closure — the analytic crux (Cauchy–Schwarz, genuine)
+/-! ## The `MemLp 2` closure — the analytic crux (Cauchy–Schwarz)
 
 This is the one hard lemma. The deep step is the **pointwise
 Cauchy–Schwarz bound**: for a kernel essentially bounded by `M`, the action is
@@ -291,12 +290,11 @@ theorem kernelIntegralFun_memLp [SFinite μ] (hμ : μ Set.univ ≠ ∞) {K : Ω
   -- bounded a.e. on a finite measure ⟹ `MemLp 2`.
   exact MemLp.of_bound hmeas (max M 0 * (μ Set.univ).toReal.sqrt * ‖f‖) hae
 
-/-- **Sharp `eLpNorm` (Schur / Hilbert–Schmidt) bound — fully genuine.**
+/-- **Sharp `eLpNorm` (Schur / Hilbert–Schmidt) bound.**
 
 `eLpNorm (T_K f) 2 μ ≤ (M · μ(univ)) · eLpNorm f 2 μ`.
 
-This is the universally-valid quantitative half of `kernelIntegralFun_memLp`, with
-**no `sorry`**.  By the pointwise Cauchy–Schwarz bound
+This is the quantitative half of `kernelIntegralFun_memLp`.  By the pointwise Cauchy–Schwarz bound
 (`kernelIntegralFun_ae_norm_le`), `T_K f` is a.e. bounded by the constant
 `M · √(μ univ).toReal · ‖f‖`; `eLpNorm_le_of_ae_bound` then gives
 `eLpNorm (T_K f) 2 μ ≤ (μ univ)^{1/2} · ofReal (M · √(μ univ).toReal · ‖f‖)`,
@@ -337,14 +335,14 @@ theorem kernelIntegralFun_eLpNorm_le_mul [SFinite μ] (hμ : μ Set.univ ≠ ∞
     _ = (μ Set.univ).toReal * (M * ‖f‖) := by rw [hsq]
     _ = M * (μ Set.univ).toReal * ‖f‖ := by ring
 
-/-! ## The linear map (genuine, given the `MemLp` closure)
+/-! ## The linear map (given the `MemLp` closure)
 
 We take the `MemLp 2` closure as an explicit hypothesis `hmem`.  Given it, the
 linear-map structure is proved from `MemLp.toLp_add` /
 `MemLp.toLp_const_smul` and the pointwise (a.e.) linearity of the action. -/
 
 /-- The kernel integral operator as a bare `ℂ`-linear map on `L²(μ)`, taking the
-`MemLp 2` closure `hmem` as a hypothesis.  Linearity is genuine. -/
+`MemLp 2` closure `hmem` as a hypothesis. -/
 noncomputable def kernelIntegralLM (K : Ω → Ω → ℂ)
     (hmem : ∀ f : Lp ℂ 2 μ, MemLp (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) 2 μ)
     (hadd : ∀ f g : Lp ℂ 2 μ,
@@ -371,7 +369,7 @@ noncomputable def kernelIntegralLM (K : Ω → Ω → ℂ)
     (kernelIntegralLM (μ := μ) K hmem hadd hsmul) f
       = (hmem f).toLp (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) := rfl
 
-/-! ## The bounded operator (genuine, given `MemLp` closure + `eLpNorm` bound)
+/-! ## The bounded operator (given `MemLp` closure + `eLpNorm` bound)
 
 The operator-norm bound is proved from the `eLpNorm` Schur bound
 `hSchur`, which is exactly what `kernelIntegralFun_eLpNorm_le_mul` supplies. -/
@@ -407,7 +405,7 @@ noncomputable def kernelIntegralCLM (K : Ω → Ω → ℂ) (C : ℝ) (hC : 0 �
     -- `(eLpNorm f 2 μ).toReal = ‖f‖`.
     rw [show (eLpNorm (f : Ω → ℂ) 2 μ).toReal = ‖f‖ from (Lp.norm_def f).symm]
 
-/-! ## Hilbert–Schmidt finite-rank truncation infrastructure (genuine, reusable)
+/-! ## Hilbert–Schmidt finite-rank truncation infrastructure (reusable)
 
 This block builds the analytic machinery for the
 Hilbert–Schmidt ⟹ compact theorem:
@@ -461,7 +459,7 @@ theorem ennreal_le_of_sq_le_mul_sq (a b c : ℝ≥0∞) (h : a ^ 2 ≤ b ^ 2 * c
 
 `(eLpNorm (T_K f) 2 μ)² ≤ (eLpNorm K 2 (μ⊗μ))² · (eLpNorm f 2 μ)²`.
 
-Genuine.  Pointwise, `‖(T_K f)(x)‖ₑ² ≤ (∫⁻_y ‖K x y‖ₑ²)·(∫⁻_y ‖f y‖ₑ²)` by the
+Pointwise, `‖(T_K f)(x)‖ₑ² ≤ (∫⁻_y ‖K x y‖ₑ²)·(∫⁻_y ‖f y‖ₑ²)` by the
 triangle inequality for the Bochner integral followed by `lintegral_enorm_mul_sq_le`;
 integrating in `x`, pulling out the `f`-factor (constant in `x`) and applying
 Tonelli (`lintegral_lintegral`) collapses `∫⁻_x ∫⁻_y ‖K x y‖ₑ²` to
@@ -501,7 +499,7 @@ theorem kernelIntegralFun_eLpNorm_sq_le_hs [SFinite μ] (K : Ω → Ω → ℂ) 
 
 `eLpNorm (T_K f) 2 μ ≤ ‖K‖_{L²(μ⊗μ)} · ‖f‖₂`.  The operator-norm of the kernel
 integral operator is dominated by the *Hilbert–Schmidt* (`L²`-of-the-kernel) norm.
-Genuine; the square root of `kernelIntegralFun_eLpNorm_sq_le_hs`. -/
+The square root of `kernelIntegralFun_eLpNorm_sq_le_hs`. -/
 theorem kernelIntegralFun_eLpNorm_le_hs [SFinite μ] (K : Ω → Ω → ℂ) (f : Ω → ℂ)
     (hK : AEStronglyMeasurable (Function.uncurry K) (μ.prod μ))
     (hf : AEStronglyMeasurable f μ) :
@@ -513,7 +511,7 @@ theorem kernelIntegralFun_eLpNorm_le_hs [SFinite μ] (K : Ω → Ω → ℂ) (f 
 between normed spaces over a proper field `𝕜` (e.g. `ℂ`) whose range is
 finite-dimensional is a compact operator.
 
-Genuine.  `T` factors as `R.subtypeL ∘ (T.codRestrict R)` through its range
+`T` factors as `R.subtypeL ∘ (T.codRestrict R)` through its range
 `R = LinearMap.range T`; `R` is finite-dimensional, hence proper, hence locally
 compact, so `T.codRestrict R` is compact (`isCompactOperator_of_locallyCompactSpace_dom`)
 and composing with the (continuous) inclusion preserves compactness. -/
@@ -532,7 +530,7 @@ theorem isCompactOperator_of_finiteDimensional_range
   rw [hcomp]
   exact hSc.clm_comp R.subtypeL
 
-/-! ## Tensor (separable) kernels and finite-rank operators (genuine, no `sorry`)
+/-! ## Tensor (separable) kernels and finite-rank operators
 
 This block carries out the reduction promised by the
 finite-rank truncation argument:
@@ -578,7 +576,7 @@ theorem tensorKernel_aestronglyMeasurable {g h : Ω → ℂ}
 the separable kernel `g ⊗ conj h` is square-integrable on the product, with
 `(‖g⊗conj h‖_{L²(μ⊗μ)})² = ‖g‖₂² · ‖h‖₂²`.
 
-Genuine: `(eLpNorm)²` of the uncurried kernel is `∫⁻_p ‖g p.1‖ₑ²·‖h p.2‖ₑ²`
+`(eLpNorm)²` of the uncurried kernel is `∫⁻_p ‖g p.1‖ₑ²·‖h p.2‖ₑ²`
 (`eLpNorm_two_sq` + `enorm_mul`/`RCLike.enorm_conj`), which Tonelli
 (`lintegral_lintegral_mul`) factors as `(∫⁻‖g‖ₑ²)(∫⁻‖h‖ₑ²) = ‖g‖₂²·‖h‖₂² < ∞`; a
 function whose squared `L²`-seminorm is finite is `MemLp 2`. -/
@@ -620,7 +618,7 @@ on a finite measure space, the kernel action of the rank-one tensor kernel
 `g ⊗ conj h` is, *for every* `x`, `g x · ⟪h, f⟫`:
 `(T_{g⊗conj h} f)(x) = g x · ∫ conj (h y) · f y ∂μ = g x · ⟪h, f⟫`.
 
-Genuine: the inner factor `∫ conj (h y) · f y ∂μ` is constant in `x`, so
+The inner factor `∫ conj (h y) · f y ∂μ` is constant in `x`, so
 `integral_const_mul` pulls `g x` out of the `y`-integral; the resulting integral is
 exactly the `L²` inner product `⟪h, f⟫` by `L2.inner_def` (`⟪a,b⟫_ℂ = conj a · b`). -/
 theorem kernelIntegralFun_tensor_eq [IsFiniteMeasure μ] (g : Ω → ℂ) (h f : Lp ℂ 2 μ) (x : Ω) :
@@ -641,7 +639,7 @@ on a finite measure space, the Mathlib rank-one operator `rankOne ℂ g h` acts 
 `f ∈ L²(μ)` exactly as the kernel action of the separable kernel `g ⊗ conj h`:
 `⇑(rankOne ℂ g h f) =ᵐ[μ] kernelIntegralFun (g ⊗ conj h) f`.
 
-Genuine, from the pointwise action identity `kernelIntegralFun_tensor_eq`
+From the pointwise action identity `kernelIntegralFun_tensor_eq`
 (`(T_{g⊗conj h} f)(x) = g x · ⟪h,f⟫`) and `rankOne ℂ g h f = ⟪h,f⟫ • g`
 (`rankOne_apply`), pushed through `Lp.coeFn_smul`. -/
 theorem rankOne_coeFn_eq_kernelIntegralFun [IsFiniteMeasure μ] (g h f : Lp ℂ 2 μ) :
@@ -673,7 +671,7 @@ omit [MeasurableSpace Ω] in
 
 /-- **A finite-tensor (separable) kernel is Hilbert–Schmidt (`L²(μ⊗μ)`).**  For finite
 families `g, h : ι → L²(μ)` and a `Finset S`, the separable kernel `K_S` is square-
-integrable on the product.  Genuine: it is the finite sum (`memLp_finsetSum`) of the
+integrable on the product.  It is the finite sum (`memLp_finsetSum`) of the
 rank-one tensor kernels `g_i ⊗ conj h_i`, each `L²(μ⊗μ)` by `tensorKernel_memLp`. -/
 theorem finsetTensorKernel_memLp {ι : Type*} (g h : ι → Lp ℂ 2 μ) (S : Finset ι) :
     MemLp (Function.uncurry
@@ -701,7 +699,7 @@ For families `g : ι → (Ω → ℂ)`, `h : ι → L²(μ)` on a finite measure
 `f ∈ L²(μ)`, the kernel action of the separable kernel `K_S` is, for *every* `x`,
 the finite sum `Σ_{i∈S} g_i x · ⟪h_i, f⟫`.
 
-Genuine: each summand's slice `conj (h_i ·) · f` is integrable (`L² · L² ⊆ L¹`), so
+Each summand's slice `conj (h_i ·) · f` is integrable (`L² · L² ⊆ L¹`), so
 `integral_finsetSum` splits the `y`-integral over the finite sum; each term is then
 the single-tensor identity `kernelIntegralFun_tensor_eq`. -/
 theorem kernelIntegralFun_finsetTensor_eq [IsFiniteMeasure μ] {ι : Type*}
@@ -737,7 +735,7 @@ For `g, h : ι → L²(μ)` on a finite measure space and `f ∈ L²(μ)`,
 `⇑((Σ_{i∈S} rankOne ℂ (g i) (h i)) f) =ᵐ[μ] kernelIntegralFun (K_S) f`,
 where `K_S` is the separable kernel `finsetTensorKernel g h S`.
 
-Genuine, by `Finset.induction` on `S`: the empty sum is `0` (coeFn `=ᵐ 0 =
+By `Finset.induction` on `S`: the empty sum is `0` (coeFn `=ᵐ 0 =
 kernelIntegralFun 0`), and the inductive step combines `Lp.coeFn_add` with the
 single rank-one identity `rankOne_coeFn_eq_kernelIntegralFun` and the additivity of
 the kernel action in the kernel. -/
@@ -772,7 +770,7 @@ space `E` over `ℂ`, families `g h : ι → E` and a `Finset S`, the operator
 `Σ_{i∈S} rankOne ℂ (g i) (h i)` has finite-dimensional range: its range lies in
 the (finite-dimensional) span of the finite image set `g '' S`.
 
-Genuine: each value `(Σ rankOne) v = Σ_{i∈S} ⟪h_i, v⟫ • g_i` lies in `span ℂ (g '' S)`
+Each value `(Σ rankOne) v = Σ_{i∈S} ⟪h_i, v⟫ • g_i` lies in `span ℂ (g '' S)`
 (`Submodule.sum_mem`/`smul_mem`/`subset_span`), so the range is `≤` that span, which
 is finite-dimensional by `FiniteDimensional.span_of_finite`. -/
 theorem finiteDimensional_range_finsetSumRankOne {ι : Type*}
@@ -1028,7 +1026,7 @@ For a measurable set `s ⊆ Ω × Ω` of finite `μ⊗μ`-measure, a scalar `c`,
 there is a finite **separable** kernel function `F` (a `finsetTensorKernel`) with
 `eLpNorm (F - s.indicator (fun _ => c)) 2 (μ⊗μ) ≤ ε`.
 
-This is the heart of the density theorem and the *only* place the genuine analytic input —
+This is the heart of the density theorem and the *only* place the analytic input —
 rectangle approximation in measure (`isSetSemiring_measurableRectangle` +
 `exists_measure_symmDiff_lt_of_generateFrom_isSetSemiring`) — is used.  The approximant is the
 sum of rank-one tensor indicators over the rectangle pieces of a finpartition of the
@@ -1163,7 +1161,7 @@ variable (K : Ω → Ω → ℂ) (C : ℝ) (hC : 0 ≤ C)
       = (hmem f).toLp (kernelIntegralFun (μ := μ) K (f : Ω → ℂ)) := rfl
 
 /-- **Operator-norm bound** for the kernel integral operator: `‖T_K‖ ≤ C`.
-Genuine — `LinearMap.mkContinuous_norm_le`. -/
+`LinearMap.mkContinuous_norm_le`. -/
 theorem kernelIntegralCLM_norm_le :
     ‖kernelIntegralCLM K C hC hmem hadd hsmul hSchur‖ ≤ C :=
   LinearMap.mkContinuous_norm_le _ hC _
@@ -1175,7 +1173,7 @@ kernel operator `T_K` is dominated by the **Hilbert–Schmidt** norm of the kern
 difference:
 `‖Σ rankOne - T_K‖ ≤ ‖K_S - K‖_{L²(μ⊗μ)}`,   `K_S := finsetTensorKernel g h S`.
 
-This is the genuine quantitative engine of the finite-rank truncation, fully
+This is the quantitative engine of the finite-rank truncation,
 Per `f`: the finite-rank operator acts a.e. as `kernelIntegralFun K_S f`
 (`finsetSumRankOne_coeFn_eq`) and `T_K` as `kernelIntegralFun K f`; their difference is
 `kernelIntegralFun (K_S - K) f` (slicewise `integral_sub`, licensed by integrability of
@@ -1260,14 +1258,14 @@ theorem norm_finsetSumRankOne_sub_kernelIntegralCLM_le [IsFiniteMeasure μ] {ι 
 
 A CLM on a Hilbert space is self-adjoint iff symmetric (`⟪A x, y⟫ = ⟪x, A y⟫`).
 For the kernel operator this reduces, via `L2.inner_def` and Fubini, to the
-Hermitian symmetry `K y x = conj (K x y)`.  We carry out the genuine reduction to
+Hermitian symmetry `K y x = conj (K x y)`.  We carry out the reduction to
 the symmetry identity and isolate the Fubini swap (the missing
 integrability/Fubini bookkeeping is the same Hilbert–Schmidt gap). -/
 
 /-- **Self-adjointness.**  If the kernel is Hermitian (`K y x = conj (K x y)`), the
 kernel integral operator is self-adjoint on `L²(μ)`.
 
-Now **genuine**: with `μ` finite and `K` bounded/jointly measurable, the
+With `μ` finite and `K` bounded/jointly measurable, the
 kernel-times-function integrand is integrable on `μ ⊗ μ` (`kernel_mul_integrable`),
 so the double-integral Fubini swap (`integral_integral_swap`) is licensed.  The
 symmetry `⟪T_K f, g⟫ = ⟪f, T_K g⟫` then follows by unfolding `L2.inner_def`,
@@ -1283,7 +1281,7 @@ theorem kernelIntegralCLM_isSelfAdjoint [IsFiniteMeasure μ] {D : ℝ}
     IsSelfAdjoint (kernelIntegralCLM K C hC hmem hadd hsmul hSchur) := by
   rw [ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric]
   intro f g
-  -- Abbreviations for the two genuine `L²` functions and their pointwise actions.
+  -- Abbreviations for the two `L²` functions and their pointwise actions.
   set Tf := kernelIntegralFun (μ := μ) K (f : Ω → ℂ) with hTf
   set Tg := kernelIntegralFun (μ := μ) K (g : Ω → ℂ) with hTg
   -- `coeFn` of the operator applied to `f`/`g` equals the pointwise action a.e.
@@ -1369,12 +1367,12 @@ theorem kernelIntegralCLM_isSelfAdjoint [IsFiniteMeasure μ] {D : ℝ}
 
 These are the theorems one wants downstream.  Real spectrum follows from
 self-adjointness once `kernelIntegralCLM_isSelfAdjoint` is closed; compactness
-holds when `K ∈ L²(μ ⊗ μ)` (genuine Hilbert–Schmidt).  Stated cleanly; deep
+holds when `K ∈ L²(μ ⊗ μ)` (Hilbert–Schmidt).  Stated cleanly; deep
 external spectral inputs isolated cleanly. -/
 
 /-- **Real spectrum** of a Hermitian-kernel operator: the spectrum is real.
 
-Now **genuine**.  With `μ` finite and `K` bounded/jointly measurable, the kernel
+With `μ` finite and `K` bounded/jointly measurable, the kernel
 operator is self-adjoint (`kernelIntegralCLM_isSelfAdjoint`), and `L²(μ)` is a
 complex Hilbert space, so `Lp ℂ 2 μ →L[ℂ] Lp ℂ 2 μ` is a C⋆-algebra
 (`Mathlib.Analysis.CStarAlgebra.ContinuousLinearMap`).  A self-adjoint element of
@@ -1389,7 +1387,7 @@ theorem kernelIntegralCLM_spectrum_real [IsFiniteMeasure μ] {D : ℝ}
   (kernelIntegralCLM_isSelfAdjoint K C hC hmem hadd hsmul hSchur
     hKmeas hbdd herm).im_eq_zero_of_mem_spectrum hz
 
-/-- **Hilbert–Schmidt operator-norm bound — fully genuine (no `sorry`).**
+/-- **Hilbert–Schmidt operator-norm bound.**
 
 `‖T_K‖ ≤ ‖K‖_{L²(μ⊗μ)}`: the operator norm of the kernel integral operator is
 dominated by the *Hilbert–Schmidt* norm of the kernel (its `L²` norm on the
@@ -1397,7 +1395,7 @@ product).  This is the bound that drives the finite-rank truncation: it shows
 `K ↦ T_K` is `1`-Lipschitz from `L²(μ⊗μ)` into the operators, so an `L²`-convergent
 sequence of kernels yields an operator-norm-convergent sequence of operators.
 
-Genuine, from `kernelIntegralFun_eLpNorm_le_hs` via `opNorm_le_bound`. -/
+From `kernelIntegralFun_eLpNorm_le_hs` via `opNorm_le_bound`. -/
 theorem kernelIntegralCLM_opNorm_le_hs [SFinite μ]
     (hKmeas : AEStronglyMeasurable (Function.uncurry K) (μ.prod μ))
     (hHSfin : eLpNorm (Function.uncurry K) 2 (μ.prod μ) ≠ ∞) :
@@ -1415,8 +1413,7 @@ theorem kernelIntegralCLM_opNorm_le_hs [SFinite μ]
         rw [ENNReal.toReal_mul,
           show (eLpNorm (f : Ω → ℂ) 2 μ).toReal = ‖f‖ from (Lp.norm_def f).symm]
 
-/-- **Compactness from a finite-rank operator-norm approximation — fully genuine
-(no `sorry`).**  If the bounded kernel integral operator `T_K` is the operator-norm
+/-- **Compactness from a finite-rank operator-norm approximation.**  If the bounded kernel integral operator `T_K` is the operator-norm
 limit of a sequence `T` of operators each of which has finite-dimensional range,
 then `T_K` is a compact operator.
 
@@ -1436,7 +1433,7 @@ theorem kernelIntegralCLM_isCompactOperator_of_finiteRank_approx
   exact isCompactOperator_of_finiteDimensional_range (T n) (hFR n)
 
 /-- **Separable (finite-tensor) kernels are `L²(μ⊗μ)`-dense in the Hilbert–Schmidt
-class** — the classical density core of HS ⟹ compact, now **proved (no `sorry`)**.
+class** — the classical density core of HS ⟹ compact.
 
 When `K ∈ L²(μ⊗μ)`, there is a sequence of **finite separable kernels**
 `K_n(x,y) = Σ_{i<r n} g_{n,i} x · conj (h_{n,i} y)` (each `g_{n,i}, h_{n,i} ∈ L²(μ)`)
@@ -1509,13 +1506,12 @@ theorem exists_separable_tendsto_kernel [IsFiniteMeasure μ]
   exact tendsto_of_tendsto_of_tendsto_of_le_of_le tendsto_const_nhds hzero
     (fun n => zero_le) hbound
 
-/-- **Finite-rank operator-norm approximation from separable `L²`-density — fully
-genuine (no `sorry`).**  Given a sequence of finite separable families whose kernels
+/-- **Finite-rank operator-norm approximation from separable `L²`-density.**  Given a sequence of finite separable families whose kernels
 converge to `K` in `L²(μ⊗μ)` (the conclusion of `exists_separable_tendsto_kernel`), the
 bounded kernel operator `T_K` is the operator-norm limit of the finite-rank operators
 `T_n := Σ_{i} rankOne ℂ (g_{n,i}) (h_{n,i})`.
 
-Genuine: each `T_n` is finite-rank (`finiteDimensional_range_finsetSumRankOne`), and
+Each `T_n` is finite-rank (`finiteDimensional_range_finsetSumRankOne`), and
 `‖T_n - T_K‖ ≤ ‖K_n - K‖_{L²(μ⊗μ)}` (`norm_finsetSumRankOne_sub_kernelIntegralCLM_le`,
 itself driven by the Hilbert–Schmidt dominance), whose right side tends to `0` by
 hypothesis; `squeeze_zero` + `tendsto_iff_norm_sub_tendsto_zero` upgrade this to
@@ -1556,12 +1552,12 @@ theorem exists_finiteRank_tendsto_of_separable_density [IsFiniteMeasure μ] {D :
     exact norm_finsetSumRankOne_sub_kernelIntegralCLM_le K C hC hmem hadd hsmul hSchur
       (g n) (h n) Finset.univ hKmeas hbdd (hHSn n)
 
-/-- **Finite-rank truncation of a Hilbert–Schmidt kernel operator — genuine modulo the
+/-- **Finite-rank truncation of a Hilbert–Schmidt kernel operator — modulo the
 single isolated `L²`-density core.**  For a *bounded* kernel `K ∈ L²(μ⊗μ)`, the operator
 `T_K` is the operator-norm limit of finite-rank operators.
 
-This is a **theorem, fully proved (no `sorry`)**: it combines the now-proved separable-
-density core `exists_separable_tendsto_kernel` with the fully-genuine reduction
+It combines the separable-
+density core `exists_separable_tendsto_kernel` with the reduction
 `exists_finiteRank_tendsto_of_separable_density` (which builds the explicit finite-rank
 approximants `Σ rankOne` and proves operator-norm convergence via the proven
 Hilbert–Schmidt distance bound). -/
@@ -1577,10 +1573,10 @@ theorem exists_finiteRank_tendsto_kernelIntegralCLM [IsFiniteMeasure μ] {D : �
     hKmeas hbdd r g h hconv
 
 /-- **Compactness (Hilbert–Schmidt).**  When the kernel `K` is bounded and
-square-integrable on `μ ⊗ μ` (genuine Hilbert–Schmidt class), the bounded kernel
+square-integrable on `μ ⊗ μ` (Hilbert–Schmidt class), the bounded kernel
 integral operator `T_K` is a compact operator.
 
-**Genuine modulo the single isolated `L²`-density core.**  By
+By
 `exists_finiteRank_tendsto_kernelIntegralCLM`, `T_K` is the operator-norm limit of a
 sequence of **finite-rank** operators `T n`; each `T n` is compact
 (`isCompactOperator_of_finiteDimensional_range`); the set of compact operators is closed
@@ -1608,7 +1604,7 @@ end Bundled
 /-! ## The kernel-to-operator map is Lipschitz in the Hilbert–Schmidt norm
 
 These two theorems make precise that `K ↦ T_K` is
-`1`-Lipschitz from `L²(μ⊗μ)` into the bounded operators.  This is the genuine
+`1`-Lipschitz from `L²(μ⊗μ)` into the bounded operators.  This is the
 bridge that turns an `L²`-convergent sequence of kernels into an
 operator-norm-convergent sequence of operators — exactly the convergence needed in
 the finite-rank truncation argument of `kernelIntegralCLM_isCompactOperator`. -/
@@ -1618,7 +1614,7 @@ section Lipschitz
 /-- **Pointwise linearity of the kernel action in the kernel** (for bounded
 kernels on a finite measure space).  `T_{K₁} f - T_{K₂} f =ᵃᵉ T_{K₁-K₂} f`.
 
-Genuine.  With `μ` finite and `K₁, K₂` bounded/jointly measurable, both slice
+With `μ` finite and `K₁, K₂` bounded/jointly measurable, both slice
 integrands `K_i x · · f` are integrable (`kernel_mul_integrable`), so the
 Bochner-integral subtraction `∫(K₁ - K₂) = ∫K₁ - ∫K₂` (`integral_sub`) is licensed
 slicewise. -/
@@ -1638,11 +1634,10 @@ theorem kernelIntegralFun_sub_ae [IsFiniteMeasure μ]
   rw [← integral_sub hx₁ hx₂]
   congr 1; ext y; ring
 
-/-- **Hilbert–Schmidt Lipschitz bound for the kernel-to-operator map** — fully
-genuine (no `sorry`).  For two bounded kernels `K₁, K₂` on a finite measure space,
+/-- **Hilbert–Schmidt Lipschitz bound for the kernel-to-operator map.**  For two bounded kernels `K₁, K₂` on a finite measure space,
 `‖T_{K₁} - T_{K₂}‖ ≤ ‖K₁ - K₂‖_{L²(μ⊗μ)}`.
 
-Genuine.  The CLM difference acts pointwise as `f ↦ T_{K₁} f - T_{K₂} f`, which
+The CLM difference acts pointwise as `f ↦ T_{K₁} f - T_{K₂} f`, which
 equals `T_{K₁-K₂} f` a.e. (`kernelIntegralFun_sub_ae`); the operator-norm estimate
 then follows from the Hilbert–Schmidt dominance `kernelIntegralFun_eLpNorm_le_hs`
 applied to the *difference* kernel `K₁ - K₂` (which is bounded by `D₁ + D₂`, hence

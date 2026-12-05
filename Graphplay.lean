@@ -121,7 +121,6 @@ import Graphplay.StdLib.Cayley
 import Graphplay.StdLib.Circulant
 import Graphplay.StdLib.CompleteMultipartite
 import Graphplay.StdLib.Corona
-import Graphplay.StdLib.Cycle
 import Graphplay.StdLib.DeBruijn
 import Graphplay.StdLib.Feder
 import Graphplay.StdLib.GraphsWithTails
@@ -133,6 +132,4 @@ import Graphplay.StdLib.Join
 import Graphplay.StdLib.Path
 import Graphplay.StdLib.Star
 import Graphplay.StdLib.Tree
-import Graphplay.Tactics
-import Graphplay.TacticsInit
 import Graphplay.Weighted

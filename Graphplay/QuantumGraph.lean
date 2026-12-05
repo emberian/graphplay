@@ -1,36 +1,16 @@
 /-
-Graphplay/QuantumGraph.lean
+# Operator systems, coherent algebras and Bose–Mesner algebras
 
-Tower 3 (non-commutative / operator-system) upgrade.
-
-A *quantum graph* in the operator-system sense is a unital, *-closed
-subspace of `Matrix n n ℂ`. This is the operator-algebraic abstraction
-that captures simultaneously:
-
-  • classical graphs (via the span of the adjacency together with I),
-  • equitable partitions (via the *coherent algebra* — the smallest
-    unital *-subalgebra closed under Schur product containing A),
-  • association schemes (via the *Bose-Mesner algebra* — see Chan,
-    Coutinho, Tamon, Vinet, Zhan, arXiv:1907.04729),
-  • quantum chromatic number and quantum graph isomorphism.
-
-The two Tower 3 statements that we expose here are:
-
-  1. **Tower 3 equitable-partition projector properties**
-     (`tower3_equitable_partition_projector`): for an equitable partition `P` of
-     `G`, the partition projector `Π_P` (onto the constant-on-cells subspace)
-     commutes with `G.adj`, is idempotent, and is Hermitian — the forward map's
-     image in the operator-algebraic correspondence.  The name now says exactly
-     what is proven: the *projector* half only.  The *full data-bijection* between
-     equitable partitions and unital *-subalgebras-with-a-rank-`|I|`-projector is
-     NOT proven here — see the scope note on the theorem, and
-     `Frontier/CoherentAlgebra.lean`.  (A deprecated alias `tower3_equitable_partition`
-     is kept so existing cross-references resolve.)
-
-  2. **Bose-Mesner = Tower 3 commutative case** (`BoseMesner.isCoherentAlgebra`,
-     `BoseMesner.comm`): the commutative coherent algebra of an association scheme is
-     exactly the Tower 3 specialization of the operator-system picture to a commutative
-     family of normal matrices (1907.04729, §3).
+* `QuantumGraph n`: a unital, `*`-closed subspace of `Matrix (Fin n) (Fin n) ℂ`
+  (an operator system; the non-commutative confusability graphs of
+  Duan–Severini–Winter).
+* `coherentAlgebra G`: the smallest subspace of `Matrix V V ℂ` containing `G.adj`,
+  `1` and the all-ones matrix, closed under conjugate transpose, matrix product and
+  Schur product.
+* `AssociationScheme`, `BoseMesner`: a commutative association scheme and the span
+  of its classes, which is a commutative coherent algebra
+  (`BoseMesner.isCoherentAlgebra`, `BoseMesner.comm`; Chan, Coutinho, Tamon, Vinet,
+  Zhan, arXiv:1907.04729, §3).
 
 The game-based quantum chromatic number is defined in `Graphplay.QuantumCSP`.
 -/
@@ -48,7 +28,7 @@ open scoped Matrix
 
 namespace Graphplay
 
-/-! ## Operator-system quantum graphs (Tower 3)
+/-! ## Operator-system quantum graphs
 
 We work with `n × n` complex matrices throughout. A **quantum graph** is a
 unital, conjugate-closed subspace. This captures the Duan-Severini-Winter
@@ -123,14 +103,6 @@ The **coherent algebra** of `G` is the smallest unital *-subalgebra of
 `Matrix V V ℂ` that contains the adjacency `G.adj` and is closed under
 Schur (Hadamard, entrywise) product.
 
-This is the algebraic refinement of an equitable partition: a partition
-of `V` is equitable iff its characteristic-projector commutes with `G.adj`,
-which is itself equivalent to membership of the partition-projector in
-the coherent algebra of `G`.
-
-This algebra is the commutative-case operator-system associated to a
-classical graph — i.e. the Tower 3 case of an association scheme is
-exactly when the coherent algebra is commutative (Bose-Mesner).
 -/
 
 /-- Schur (entrywise) product of two matrices. -/
@@ -215,201 +187,6 @@ theorem adj_mem_coherentAlgebra
   unfold coherentAlgebra
   exact Submodule.mem_sInf.mpr fun S hS => hS.2
 
-/-! ## Tower 3 equitable partition correspondence
-
-The bridge between Tower 1 (combinatorial partitions) and Tower 3
-(operator-algebraic data). The key object is the **partition projector**:
-the orthogonal projector `Π_P` onto the subspace of vectors that are
-constant on each cell. Equivalently, `Π_P = S S^T` for the normalized
-characteristic matrix `S` of Lemma 2 of Chan et al. (1907.04729, §3).
--/
-
-/-- The orthogonal projector onto the subspace of vectors constant on each
-cell of the partition `P`. -/
-noncomputable def EquitablePartition.projector
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {G : WeightedGraph V} (P : EquitablePartition G I) :
-    Matrix V V ℂ :=
-  fun x y =>
-    if P.cells x = P.cells y then
-      (1 : ℂ) / (Fintype.card {z : V // P.cells z = P.cells x} : ℂ)
-    else 0
-
-/-- The partition projector factors as `Π_P = B Bᴴ` for the cell-embedding
-matrix `B = P.cellEmbed` (columns the normalized cell-uniform vectors).  This
-is the Gram/outer-product form of Lemma 2 in Chan et al. (1907.04729). -/
-theorem EquitablePartition.projector_eq_cellEmbed_mul_conjTranspose
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {G : WeightedGraph V} (P : EquitablePartition G I) :
-    P.projector = P.cellEmbed * P.cellEmbedᴴ := by
-  ext x y
-  rw [Matrix.mul_apply]
-  simp only [EquitablePartition.cellEmbed, Matrix.conjTranspose_apply,
-    EquitablePartition.cellUniformVec]
-  unfold EquitablePartition.projector
-  -- Each summand over `i` is `[cells x = i]/√(cellCard i) · conj([cells y = i]/√(cellCard i))`,
-  -- nonzero only when `i = cells x = cells y`.
-  -- `c = cellCard (cells x) > 0`.
-  have hcpos : (0:ℝ) < P.cellCard (P.cells x) := by
-    simp only [EquitablePartition.cellCard]
-    have hx : x ∈ Finset.univ.filter (fun w : V => P.cells w = P.cells x) := by simp
-    have : 0 < (Finset.univ.filter (fun w : V => P.cells w = P.cells x)).card :=
-      Finset.card_pos.mpr ⟨x, hx⟩
-    exact_mod_cast this
-  have hne : (P.cellCard (P.cells x) : ℂ) ≠ 0 := by
-    rw [Ne, Complex.ofReal_eq_zero]; exact ne_of_gt hcpos
-  by_cases hxy : P.cells x = P.cells y
-  · rw [ite_eq_left hxy]
-    -- only the `i = cells x` term survives.
-    rw [Finset.sum_eq_single (P.cells x)]
-    · rw [ite_eq_left rfl, ite_eq_left hxy.symm]
-      rw [star_div₀, star_one, Complex.star_def, Complex.conj_ofReal]
-      -- `(1/√c) * (1/√c) = 1/c`, with `c = cellCard (cells x)`.
-      rw [div_mul_div_comm, one_mul,
-        ← Complex.ofReal_mul, Real.mul_self_sqrt (le_of_lt hcpos)]
-      -- LHS denominator `Fintype.card {z // cells z = cells x}` equals `cellCard (cells x)`.
-      have hcard : (Fintype.card {z : V // P.cells z = P.cells x} : ℂ)
-          = (P.cellCard (P.cells x) : ℂ) := by
-        unfold EquitablePartition.cellCard
-        rw [Fintype.card_subtype]
-        push_cast
-        rfl
-      rw [hcard]
-    · intro i _ hi
-      rw [ite_eq_right (fun e : P.cells x = i => hi e.symm), zero_mul]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  · rw [ite_eq_right hxy]
-    refine (Finset.sum_eq_zero ?_).symm
-    intro i _
-    by_cases hxi : P.cells x = i
-    · have hyi : P.cells y ≠ i := fun e => hxy (hxi.trans e.symm)
-      rw [ite_eq_right hyi, star_zero, mul_zero]
-    · rw [ite_eq_right hxi, zero_mul]
-
-/--
-**Tower 3 equitable-partition projector properties (the forward map's image,
-PROVEN).**
-
-Let `G` be a weighted graph on `V` and `P` an equitable partition into cells
-indexed by `I`.  Its partition projector `Π_P = P.projector`
-(`EquitablePartition.projector`, the orthogonal projector onto the
-constant-on-cells subspace) satisfies the three defining properties of "the
-operator-algebraic datum of an equitable partition":
-
-  (i)  **commutation** — `Π_P · G.adj = G.adj · Π_P`
-       (equitability ⇔ the cell-projector commutes with the adjacency);
-  (ii) **idempotency** — `Π_P · Π_P = Π_P`;
-  (iii) **self-adjointness** — `Π_P` is Hermitian.
-
-Together (ii)+(iii) say `Π_P` is an orthogonal projector and (i) is the genuine
-equitability content; this is exactly the projector half of Lemma 2 of Chan,
-Coutinho, Tamon, Vinet, Zhan (1907.04729, §3).  It is the forward direction
-`P ↦ Π_P` of the operator-algebraic correspondence: the partition data produces a
-commuting orthogonal projector, which is precisely the generator (alongside
-`G.adj`) of the unital *-subalgebra that case of the correspondence attaches to
-`P`.
-
-SCOPE (the full correspondence is a *bijection* between equitable
-partitions and unital *-subalgebras-with-a-rank-`|I|`-projector).  This theorem
-proves the three projector identities (i)–(iii) only — the forward map's image
-properties — **not** the bijection: the reverse map (recovering a partition from
-such an algebra) and injectivity/surjectivity (up to relabelling `I`) are not
-formalized here.  The rank-`|I|` characterization of `Π_P` and the full
-data-equivalence are deferred to `Graphplay.Frontier.CoherentAlgebra`.
--/
-theorem tower3_equitable_partition_projector
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (G : WeightedGraph V) (P : EquitablePartition G I) :
-    -- (i) The partition projector commutes with G.adj.
-    (P.projector * G.adj = G.adj * P.projector) ∧
-    -- (ii) Π_P is a self-adjoint idempotent.
-    (P.projector * P.projector = P.projector) ∧
-    P.projector.IsHermitian := by
-  -- This is Lemma 2 of Chan-Coutinho-Tamon-Vinet-Zhan (1907.04729).  All three
-  -- follow from the outer-product factorization `Π = B Bᴴ` together with the
-  -- intertwining `A B = B Q̃` (`adj_mul_cellEmbed`) and the Hermiticity of `A`
-  -- and `Q̃`.
-  have hfac := P.projector_eq_cellEmbed_mul_conjTranspose
-  set B := P.cellEmbed with hB
-  refine ⟨?_, ?_, ?_⟩
-  · -- Commutation: Π A = B Bᴴ A = B Q̃ Bᴴ = A B Bᴴ = A Π.
-    -- From `A B = B Q̃` (adj_mul_cellEmbed), conjugate-transpose & Hermiticity
-    -- give `Bᴴ A = Q̃ Bᴴ`.
-    have hAB : G.adj * B = B * P.symmQuotient := P.adj_mul_cellEmbed
-    have hBA : Bᴴ * G.adj = P.symmQuotient * Bᴴ := by
-      have h := congrArg Matrix.conjTranspose hAB
-      rw [Matrix.conjTranspose_mul, Matrix.conjTranspose_mul,
-        G.herm, P.symmQuotient_isHermitian] at h
-      exact h
-    rw [hfac, Matrix.mul_assoc, hBA, ← Matrix.mul_assoc, ← hAB, Matrix.mul_assoc]
-  · -- Idempotency: entrywise.  `(Π Π) x y = ∑_z Π x z Π z y`.
-    ext x y
-    rw [Matrix.mul_apply]
-    unfold EquitablePartition.projector
-    set c := fun w : V => (Fintype.card {z : V // P.cells z = P.cells w} : ℂ) with hc
-    -- `cx = |cell x| ≠ 0` since `x` lives in its own cell.
-    have hcx : c x ≠ 0 := by
-      rw [hc]
-      have hne : Nonempty {z : V // P.cells z = P.cells x} := ⟨⟨x, rfl⟩⟩
-      have hpos := Fintype.card_pos_iff.mpr hne
-      have : (Fintype.card {z : V // P.cells z = P.cells x} : ℂ) ≠ 0 := by
-        exact_mod_cast hpos.ne'
-      exact this
-    by_cases hxy : P.cells x = P.cells y
-    · rw [ite_eq_left hxy]
-      -- only `z` with `cells z = cells x` contribute; there are `|cell x|` of
-      -- them, each contributing `(1/cx)(1/cx)`.
-      have hsum : (∑ z : V, (if P.cells x = P.cells z then (1:ℂ)/c x else 0)
-              * (if P.cells z = P.cells y then (1:ℂ)/c z else 0))
-          = ∑ z : V, (if P.cells z = P.cells x then ((1:ℂ)/c x)*((1:ℂ)/c x) else 0) := by
-        apply Finset.sum_congr rfl
-        intro z _
-        by_cases hz : P.cells z = P.cells x
-        · rw [ite_eq_left hz.symm, ite_eq_left (hz.trans hxy)]
-          -- `c z = c x` since cells equal.
-          have hcz : c z = c x := by rw [hc]; simp only [hz]
-          rw [hcz, ite_eq_left hz]
-        · rw [ite_eq_right (fun e => hz e.symm), zero_mul, ite_eq_right hz]
-      rw [hsum, ← Finset.sum_filter, Finset.sum_const]
-      -- `|cell x|` copies of `(1/cx)^2`; card-of-subtype = c x.
-      have hcardeq : ((Finset.univ.filter (fun z : V => P.cells z = P.cells x)).card : ℂ)
-          = c x := by
-        rw [hc]
-        simp only
-        rw [Fintype.card_subtype]
-      rw [nsmul_eq_mul, hcardeq]
-      -- goal: `c x * (1/(c x * c x)) = 1 / c x`  (RHS denom is `c x` by def).
-      rw [show (Fintype.card {z : V // P.cells z = P.cells x} : ℂ) = c x from rfl]
-      field_simp
-    · rw [ite_eq_right hxy]
-      apply Finset.sum_eq_zero
-      intro z _
-      by_cases hz : P.cells z = P.cells y
-      · have hxz : P.cells x ≠ P.cells z := fun e => hxy (e.trans hz)
-        rw [ite_eq_right hxz, zero_mul]
-      · rw [ite_eq_right hz, mul_zero]
-  · -- Hermitian: `Π = B Bᴴ` and `(B Bᴴ)ᴴ = B Bᴴ`.
-    rw [hfac]
-    exact Matrix.isHermitian_mul_conjTranspose_self B
-
-/-- Deprecated alias for `tower3_equitable_partition_projector`.  The theorem was
-renamed so its identifier states exactly what it proves — the three *projector*
-identities (commutation with `G.adj`, idempotency, self-adjointness) — rather
-than the full (unproven) equitable-partition ↔ `*`-algebra data-bijection that
-the bare name `tower3_equitable_partition` could be read to advertise. -/
-@[deprecated tower3_equitable_partition_projector (since := "2026-06-03")]
-theorem tower3_equitable_partition
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (G : WeightedGraph V) (P : EquitablePartition G I) :
-    (P.projector * G.adj = G.adj * P.projector) ∧
-    (P.projector * P.projector = P.projector) ∧
-    P.projector.IsHermitian :=
-  tower3_equitable_partition_projector G P
-
 /-! ## Bose-Mesner algebras
 
 An association scheme is a finite family `{A₀, ..., A_d}` of symmetric
@@ -417,10 +194,6 @@ An association scheme is a finite family `{A₀, ..., A_d}` of symmetric
 under ordinary matrix product. The span is then automatically closed
 under Schur product as well — the `Aᵢ` are precisely the Schur-product
 minimal idempotents — and equals the **Bose-Mesner algebra**.
-
-In our Tower 3 vocabulary, the Bose-Mesner algebra is exactly the
-**commutative** specialization of `coherentAlgebra` for graphs coming from
-the scheme. See 1907.04729 §3 for full details.
 -/
 
 /-- A **(commutative) association scheme** on `V` with `d + 1` classes.
@@ -432,10 +205,8 @@ the all-ones matrix `J`, with `A 0 = I`.  We carry the consequences of the
 law `A i ∘ A j = δ_{ij} A i`) and we restrict to the **commutative** case via
 `comm` (the associate matrices pairwise commute under matrix multiplication).
 
-Commutativity is the standard Bose-Mesner setting (general association schemes
-can be non-commutative; the Bose-Mesner *algebra* theory and the §3 development
-of Chan-Coutinho-Tamon-Vinet-Zhan 1907.04729 are stated for the commutative
-case, which is the Tower 3 specialization we model). -/
+Commutativity is the standard Bose-Mesner setting; general association schemes
+can be non-commutative. -/
 structure AssociationScheme (V : Type u) [Fintype V] [DecidableEq V]
     (d : ℕ) where
   A : Fin (d + 1) → Matrix V V ℂ
@@ -458,9 +229,7 @@ noncomputable def BoseMesner {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
     (S : AssociationScheme V d) : Submodule ℂ (Matrix V V ℂ) :=
   Submodule.span ℂ (Set.range S.A)
 
-/-- The Bose-Mesner algebra is a coherent algebra and is commutative.
-This realizes it as the commutative Tower 3 case (Chan-Coutinho-Tamon-
-Vinet-Zhan, 1907.04729, §3). -/
+/-- The Bose-Mesner algebra is a coherent algebra. -/
 theorem BoseMesner.isCoherentAlgebra
     {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
     (S : AssociationScheme V d) :
@@ -513,9 +282,7 @@ theorem BoseMesner.isCoherentAlgebra
     | add x y _ _ hx hy => rw [schurProduct_add_right]; exact Submodule.add_mem _ hx hy
     | smul a x _ hx => rw [schurProduct_smul_right]; exact Submodule.smul_mem _ _ hx
 
-/-- The Bose-Mesner algebra is *commutative* under matrix multiplication.
-This is the defining feature that distinguishes Tower 3 association
-schemes from non-commutative quantum graphs. -/
+/-- The Bose-Mesner algebra is commutative under matrix multiplication. -/
 theorem BoseMesner.comm
     {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
     (S : AssociationScheme V d)

@@ -13,15 +13,13 @@ with an explicit eigenvector lift via `cellInflate`.  This is the spectral
 half of the Bachman–Tamon characterization (arXiv 1108.0339) of perfect state
 transfer on quotients; the corresponding "PST on the quotient ⇔ PST on the
 cell-uniform subspace of the original" statement is recorded below as
-`pst_on_quotient_iff` in its Tower-2 finite-dimensional form.
+`pst_on_quotient_iff`.
 
 In Lean / Mathlib terms we use:
 * `Matrix.IsHermitian.eigenvalues` (real spectrum of a Hermitian matrix),
 * `Matrix.spectrum_eq_image_range` / `spectrum_real_eq_range_eigenvalues`,
 * `Matrix.exp_neg`, `Matrix.exp_add_of_commute`,
 to translate between the eigenvalue lift and the unitary-evolution lift.
-
-The file is fully proven (no `sorry`).
 -/
 
 import Graphplay.Equitable
@@ -248,13 +246,12 @@ theorem geomMult_le (P : EquitablePartition G I) (μ : ℂ)
     exact Subtype.ext (P.cellInflateLin_injective hnonempty hcoe)
   exact f.finrank_le_finrank_of_injective hfinj
 
-/-! ### Tower 2: PST on the quotient is PST on the cell-uniform sector.
+/-! ### PST on the quotient is PST on the cell-uniform sector.
 
 For an equitable partition `P` and any cell-uniform vector `ψ`, the
 continuous-time evolution `e^{-itA} ψ` is again cell-uniform and its action
 agrees with `e^{-itQ}` on the quotient side.  This is the spectral-form
-statement of the Bachman–Tamon equivalence in the finite-dimensional (Tower
-2) regime.
+statement of the Bachman–Tamon equivalence for finite graphs.
 -/
 
 /-- **Cell-uniform evolution = quotient evolution.**
@@ -265,7 +262,7 @@ For any quotient-side vector `v : I → ℂ` and any time `t : ℝ`,
 
 where `evolve_G = exp(-i t A)` is the walk on the full graph and
 `evolve_Q = exp(-i t Q)` is the walk on the quotient.  This is the spectral
-form of the Tower-2 case of Bachman–Tamon (arXiv 1108.0339, Theorem 1):
+form of Bachman–Tamon (arXiv 1108.0339, Theorem 1):
 *PST on the quotient at time `t`* iff *PST between any pair of opposing
 cell-uniform vectors at time `t`*.
 

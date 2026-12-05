@@ -6,8 +6,8 @@ checker** over exact rational arithmetic, with a proved bridge into
 `Graphplay.Equitable` develops the spectral theory of equitable partitions
 (Godsil–Royle "Algebraic Graph Theory" ch. 9; Bachman–Tamon arXiv 1108.0339)
 for `WeightedGraph`s over ℂ — but ℂ is not decidable, so none of it can be
-*checked on data*.  This file closes that gap in the `LDTKindChecker` style
-(computable `Finset` checker + a proved iff bridge + verdicts by `decide`):
+*checked on data*.  This file provides a computable checker, a proof that it
+decides the equitability condition, and verdicts by `decide`:
 
 * **`isEquitable? A cell : Bool`** — for a rational matrix
   `A : Matrix (Fin n) (Fin n) ℚ` and a cell labelling `cell : Fin n → Fin r`,
@@ -17,9 +17,7 @@ for `WeightedGraph`s over ℂ — but ℂ is not decidable, so none of it can be
   each per-row-per-cell sum once instead of re-deriving it per comparison.
 
 * **`isEquitable?_iff`** — checker `true` **iff** the `Prop`-level branching
-  condition (the literal `uniform` field of `EquitablePartition`, read over ℚ).
-  This is the load-bearing theorem: the `Bool` the kernel computes *is* the
-  mathematical equitability condition, not a look-alike.
+  condition (the `uniform` field of `EquitablePartition`, read over ℚ).
 
 * **`certifiedPartition`** — the transport: from a checker-`true` verdict,
   an `EquitablePartition G (Fin r)` for any `WeightedGraph` whose adjacency is
@@ -32,15 +30,12 @@ for `WeightedGraph`s over ℂ — but ℂ is not decidable, so none of it can be
 * **The cube demonstration** — the 3-cube `Q₃` as an 8×8 two-block matrix:
   the antipodal-pair-free split into two 4-cycles linked by a perfect matching
   is equitable (`decide`), with quotient `!![2,1;1,2]`; breaking one in-block
-  edge flips the verdict to `false` (`decide`), so the checker discriminates —
-  the entries are load-bearing, not just the block shape.  The certified
+  edge flips the verdict to `false` (`decide`).  The certified
   partition feeds `restrict_eq_symmQuotient`: the adjacency action on the
   2-dimensional cell-uniform subspace collapses to the 2×2 symmetric quotient.
 
-Verdicts use `decide +kernel` (`Rat.add` is `@[irreducible]`, which blocks the
-elaborator-side evaluator but not the kernel); this is still plain kernel
-reduction — no `native_decide`, no new axioms.
-
+Verdicts use `decide +kernel`: `Rat.add` is `@[irreducible]`, which blocks the
+elaborator-side evaluator but not the kernel.
 -/
 
 import Graphplay.Equitable
@@ -235,37 +230,12 @@ def cubePartition : EquitablePartition cubeGraph (Fin 2) :=
 
 /-- **The instantiated collapse.**  On the 2-dimensional cell-uniform subspace
 of the certified partition, the 8×8 cube adjacency acts as its 2×2 symmetric
-quotient (`restrict_eq_symmQuotient`): an 8-fold dimension reduction whose
-hypothesis was established by kernel computation, not by hand. -/
+quotient (`restrict_eq_symmQuotient`). -/
 theorem cube_collapse (w : Fin 2 → ℂ) :
     cubeGraph.adj.mulVec (fun v => ∑ i, w i * cubePartition.cellUniformVec i v)
       = fun v => ∑ i,
           (cubePartition.symmQuotient.mulVec w) i * cubePartition.cellUniformVec i v :=
   cubePartition.restrict_eq_symmQuotient w
-
-/-! ## 5.  End-of-file inventory.
-
-**BUILT:**
-  * §1 — `cellRowSum`, `rowProfiles` (memoized `n × r` table), **`isEquitable?`**
-    (the `Bool` checker over exact ℚ arithmetic).
-  * §2 — `rowProfiles_getD`, **`isEquitable?_iff`** (checker ↔ the literal
-    `EquitablePartition.uniform` condition over ℚ).
-  * §3 — `ratWeightedGraph` (symmetric zero-diagonal ℚ matrix → `WeightedGraph`),
-    **`certifiedPartition`** / `certifiedPartitionOfRat` (checker-`true` →
-    `EquitablePartition` over ℂ), `matOfLists`.
-  * §4 — `cubeA`/`cubeCell` with **`cube_isEquitable`** (`decide`),
-    `cubeBroken_not_equitable` (negative control, `decide`), `cubeGraph`,
-    `cubePartition`, and **`cube_collapse`** (the spectral collapse applied to
-    the kernel-certified partition).
-
-**SCOPE:**
-  * The checker certifies the *branching condition*; spectral consequences
-    (quotient Hermiticity, subspace invariance, the collapse) are inherited
-    from `Graphplay.Equitable`, not re-proved.
-  * `decide +kernel` is used because core marks `Rat.add` `@[irreducible]`
-    (blocking the elaborator-side evaluator); the proof is still pure kernel
-    reduction with the standard axioms.
--/
 
 end EquitableCert
 end Integrations

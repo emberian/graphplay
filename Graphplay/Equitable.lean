@@ -20,10 +20,7 @@ The key features developed here:
 * the block-diagonal lift `cellInflate : Matrix I I ℂ → Matrix V V ℂ`,
 * invariance of the cell-uniform subspace under the adjacency action,
 * the statement that the restriction of the adjacency action to the
-  cell-uniform subspace equals the quotient (under the canonical isometry),
-  and
-* a `refine` operation showing that any refinement of an equitable partition
-  is again equitable.
+  cell-uniform subspace equals the quotient (under the canonical isometry).
 -/
 
 import Graphplay.Weighted

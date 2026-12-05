@@ -1,26 +1,18 @@
 /-
-Graphplay/Chiral.lean
+# Chiral (magnetic) signings of weighted graphs
 
-Tower 2 specialization: chiral / magnetic signings of weighted graphs.
+A chiral signing multiplies each entry of a Hermitian adjacency matrix by a unit
+phase, keeping it Hermitian (Levine, Mesapam, Mustico, Tamon, Tucker, Zhan,
+"Uniform Mixing in Chiral Quantum Walks", arXiv:2605.04414).
 
-The constructions and theorem statements in this file are motivated by
-
-  Levine, Mesapam, Mustico, Tamon, Tucker, Zhan,
-  "Uniform Mixing in Chiral Quantum Walks",
-  arXiv:2605.04414 (2026).
-
-In that paper the authors show that for any K_n there is a *unitary signing*
-σ so that K_n^σ admits (probabilistic) uniform mixing, and as a corollary
-exhibit a specific signing of K_4 whose conical reduction K_1 + K_3 mixes
-faster than any unoriented Hamming graph (an orientation of H(n, 4)).
-
-We package this here as the **chiral signing** of a Hermitian-weighted graph,
-record that signing preserves the fiber-equitable partition of a bundle
-(the cell row sums on |adj| are unchanged), and state the *chiral
-PST/mixing optimization theorem*: for a bundle B with regular fibers and
-biregular couplings, optimal cell-uniform chiral mixing/PST is determined
-by a chiral phasing of the *quotient*. This last statement is the new
-algebraic content motivated by Levine et al.
+* `ChiralSigning`, `WeightedGraph.signedBy`: signings and signed graphs.
+* `WeightedGraph.signedBy_preserves_equitable`: a signing whose phases depend only
+  on the pair of cells keeps an equitable partition equitable.
+* `unitaryHammingChiralK4`: the signing of `K_4` from Fig. 2 of that paper.  Its
+  adjacency `B` satisfies `B² = 3·I` (`chiralK4Matrix_sq`), so
+  `exp(-iτB) = cos(√3 τ)·I - i·(sin(√3 τ)/√3)·B` (`chiralK4_evolve`), and at
+  `τ = π/(3√3)` every entry of the walk has modulus `1/2`
+  (`unitaryHammingChiralK4_uniformMixing`).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -119,25 +111,12 @@ def signedBy (G : WeightedGraph V) (s : ChiralSigning V) : WeightedGraph V where
 
 end WeightedGraph
 
-/-! ## Bundles, fibers, and cross-couplings
+/-! ## Signings compatible with a partition
 
-A *bundle* over a quotient `I` is a weighted graph together with a fiber
-assignment `V → I`. Its **fiber-equitable partition** is the equitable
-partition induced by the fibers.
-
-A chiral signing is **fiber-trivial** if it is the constant 1 inside each
-fiber. The key lemma below shows that signing by a fiber-trivial signing
-preserves the fiber-equitable partition: rotating only cross-couplings
-leaves the row sum *into* each fiber unchanged at the level of magnitudes,
-and in fact at the level of the row sums themselves when the signing is
-constant on cross-fiber pairs.
+A signing is **cross-constant** for a cell map if its phase on `(x, y)` depends
+only on the cells of `x` and `y`.  Signing by a cross-constant signing preserves
+an equitable partition.
 -/
-
-/-- A chiral signing is *fiber-trivial* with respect to a cell map
-`cells : V → I` if it is the identity on every intra-fiber pair. -/
-def ChiralSigning.FiberTrivial {V : Type u} {I : Type v}
-    (s : ChiralSigning V) (cells : V → I) : Prop :=
-  ∀ x y : V, cells x = cells y → s.σ x y = 1
 
 /-- A chiral signing is *cross-constant* if its value on every pair (x, y)
 depends only on the cells of `x` and `y`. -/
@@ -191,108 +170,6 @@ def WeightedGraph.signedBy_preserves_equitable
     rw [hx, hy]
     exact congrArg _ (P.uniform i j x y hxi hyi)
 
-/-! ## Bundles and the chiral mixing/PST optimization theorem
-
-A *bundle* in our sense is a pair `(G, cells)` where the cells of `cells`
-have *regular fibers* (constant intra-fiber row sums) and the cross-cell
-couplings are *biregular* (constant row sums into each opposing cell).
-This is exactly the setting in which the cell partition is equitable.
-
-The continuous-time quantum walk on `G` then projects to a continuous-time
-walk on the quotient via the characteristic isometry of Lemma 2 of
-Levine et al., and **cell-uniform** behaviour upstairs is governed by the
-quotient walk downstairs (Lemma 3 of that paper).
--/
-
-/-- A bundle is a weighted graph together with a cell map. -/
-structure Bundle (V : Type u) [Fintype V] [DecidableEq V]
-    (I : Type v) [Fintype I] [DecidableEq I] where
-  graph : WeightedGraph V
-  partition : EquitablePartition graph I
-
-namespace Bundle
-
-variable {V : Type u} [Fintype V] [DecidableEq V]
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- Apply a cell-cross-constant chiral signing to a bundle. -/
-def signedBy (B : Bundle V I) (s : ChiralSigning V)
-    (h : s.CrossConstant B.partition.cells) : Bundle V I where
-  graph := B.graph.signedBy s
-  partition := B.graph.signedBy_preserves_equitable B.partition s h
-
-/-- The bundle is **cell-uniform** for the quantum walk at time `t` if every
-two vertices in the same cell have equal squared transition amplitudes to
-every target vertex. This is the appropriate "uniform mixing relative to a
-quotient" notion for fractional revival in the sense of Chan et al.
-(1907.04729) — see also Lemma 1 / Lemma 3 of Levine et al. (2605.04414).
-
-Concretely, for the continuous-time quantum walk `U(t) = exp(-i t A)` on the
-bundle's adjacency matrix, two vertices `x, x'` in the same cell are required
-to have equal transition modulus `‖U(t) y x‖ = ‖U(t) y x'‖` into every target
-vertex `y`.  This is exactly the condition that makes the cell-uniform
-superposition a well-defined dynamical object (the modulus profile only
-depends on the source cell). -/
-def CellUniformMixing (B : Bundle V I) (t : ℝ) : Prop :=
-  ∀ (x x' : V), B.partition.cells x = B.partition.cells x' →
-    ∀ y : V, ‖B.graph.evolve t y x‖ = ‖B.graph.evolve t y x'‖
-
-/--
-**Chiral mixing/PST optimization theorem (characteristic-isometry intertwining).**
-
-Let `B` be a bundle (regular fibers, biregular couplings) and let `s` be a
-chiral signing that is cross-constant on the cells of `B`, so its phases
-depend only on the quotient pair. By `signedBy_preserves_equitable` the cell
-partition stays equitable for the *signed* graph, so the signed bundle
-`B.signedBy s h` carries its own quotient and symmetric quotient
-`Q̃ = D^{1/2} Q D^{-1/2}`.
-
-The theorem is the **characteristic-isometry intertwining** `S^* U(t) S =
-U_{quot}(t)` of Lemma 2 of Levine et al. (2605.04414), realized at the level
-of cell-inflated vectors: for every quotient-side vector `v : I → ℂ` and time
-`t`, the *signed host* walk acting on the inflation of `v` equals the
-inflation of the *signed quotient* walk acting on `v`,
-
-  `U_host(t) · (Inflate v) = Inflate (exp(-i t Q̃) · v)`.
-
-Equivalently, the cell-uniform subspace is invariant under the signed host
-evolution, and the restricted dynamics is *exactly* the quotient walk driven by
-the chiral phasing on `Q̃`. Thus the **cell-uniform chiral mixing/PST behaviour
-of the bundle is determined entirely by a chiral phasing on the quotient** —
-the algebraic content motivated by Levine et al., whose `K_4 → K_1 + K_3`
-example is the optimal instance.
-
-Note the corresponding *iff* — between the per-vertex predicate
-`CellUniformMixing` (equal transition *modulus* `‖U(t) y x‖ = ‖U(t) y x'‖` for
-within-cell sources `x, x'`) and modulus-flat columns of the quotient
-evolution — is **false**: equitable partitions control the cell-uniform
-*subspace* (the inflated vectors below), not the individual per-vertex
-amplitudes. Witness the singleton (discrete) partition `I = V`: its
-`CellUniformMixing` is vacuously true (a within-cell pair forces `x = x'`),
-while its `symmQuotient` is the full host adjacency, whose evolution has
-non-flat column moduli at generic `t` (e.g. a `K_2` host has column moduli
-`cos t` vs `sin t`). The intertwining below is the unconditional statement
-that does hold. -/
-theorem chiral_mixing_optimization
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {I : Type v} [Fintype I] [DecidableEq I]
-    (B : Bundle V I) (s : ChiralSigning V)
-    (h : s.CrossConstant B.partition.cells) (t : ℝ) (v : I → ℂ) :
-    ((B.signedBy s h).graph.evolve t).mulVec
-        ((B.signedBy s h).partition.cellInflateVec v)
-      = (B.signedBy s h).partition.cellInflateVec
-          ((NormedSpace.exp (-(Complex.I * (t : ℂ)) •
-              (B.signedBy s h).partition.symmQuotient)).mulVec v) := by
-  -- The signed host evolution `exp(-i t A^σ)` and `evolve_cellInflateVec` of the
-  -- (equitable, by `signedBy_preserves_equitable`) signed partition coincide up
-  -- to the scalar identity `-(I·t) = -t·I`; this is the intertwining.
-  have hscal : -(Complex.I * (t : ℂ)) = -(t : ℂ) * Complex.I := by ring
-  unfold WeightedGraph.evolve
-  rw [hscal]
-  exact (B.signedBy s h).partition.evolve_cellInflateVec v t
-
-end Bundle
-
 /-! ## The specific K_4 unitary signing from Levine et al.
 
 From equation (in §2 of 2605.04414):
@@ -304,9 +181,8 @@ From equation (in §2 of 2605.04414):
       ⎣ i  -i   i   0 ⎦
 
 This is switching-equivalent to the conical reduction K_1 + K̄_3 (i.e. the
-star K_{1,3}), and is the canonical *chiral ghost* signing that gives K_4
-an orientation with uniform mixing time π / (3√3), faster than any
-unoriented Hamming graph.
+star K_{1,3}), and gives K_4 an orientation with uniform mixing at time
+π / (3√3).
 
 We expose the signing as `unitaryHammingChiralK4`; the unimodularity /
 Hermitian / loopless obligations are discharged by finite case checks on
@@ -341,8 +217,7 @@ def unitaryHammingChiralK4Signing : ChiralSigning (Fin 4) where
 
 /-- The chiral K_4 from Levine et al. (2605.04414, Fig. 2): the
 weighted graph on Fin 4 whose adjacency matrix is the unitary signing of
-K_4 admitting probabilistic uniform mixing at time π / (3√3). Optimally
-fast among Hamming-graph orientations. -/
+K_4 admitting uniform mixing at time π / (3√3). -/
 def unitaryHammingChiralK4 : WeightedGraph (Fin 4) where
   adj x y :=
     if x = y then (0 : ℂ)
@@ -367,7 +242,7 @@ We now formalize the headline analytic content of Levine, Mesapam, Mustico,
 Tamon, Tucker, Zhan (arXiv:2605.04414, Fig. 2): the chirally-signed `K_4`
 `unitaryHammingChiralK4` exhibits *probabilistic uniform mixing* —
 all entries `|U(τ)_{ij}|` equal `1/√4 = 1/2` — at the time
-`τ = π/(3√3)`, faster than any unoriented Hamming graph.
+`τ = π/(3√3)`.
 
 The mechanism is the explicit doubly-degenerate spectrum `±√3` of the signed
 adjacency `B`, encoded in the single algebraic relation `B² = 3·I`.  This
@@ -540,9 +415,7 @@ private theorem offdiag_coeff_norm :
 
 At the time `τ = π/(3√3)`, every entry of the continuous-time quantum-walk
 unitary `U(τ) = exp(-iτ A)` on the chirally-signed `K_4` has modulus exactly
-`1/2 = 1/√4`.  Thus `unitaryHammingChiralK4` exhibits **probabilistic uniform
-mixing** at the Levine–…–Tamon speedup time `π/(3√3)`, faster than any
-unoriented Hamming graph. -/
+`1/2 = 1/√4`: uniform mixing at `π/(3√3)`. -/
 theorem unitaryHammingChiralK4_uniformMixing (i j : Fin 4) :
     ‖unitaryHammingChiralK4.evolve (Real.pi / (3 * Real.sqrt 3)) i j‖ = 1 / 2 := by
   rw [chiralK4_evolve, sqrt3_mul_special, Real.cos_pi_div_three, Real.sin_pi_div_three]

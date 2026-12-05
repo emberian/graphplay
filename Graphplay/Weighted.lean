@@ -15,9 +15,6 @@ We provide:
 * properties of the continuous-time quantum walk `U(t) = exp(-it·A)`
   (unitarity, `U(0) = 1`, `U(s+t) = U(s) * U(t)`), and
 * a `SimpleGraph.toWeighted` bridge for ordinary unweighted graphs.
-
-The file is fully proven (no `sorry`), with Mathlib wired in via the
-lakefile.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian

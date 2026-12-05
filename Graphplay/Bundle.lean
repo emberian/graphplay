@@ -15,9 +15,6 @@ type `V i`, and, for each template edge `i ~ j`, a coupling matrix
 opposite coupling.  The total bundle is the block matrix assembling fibers on the
 diagonal and couplings off the diagonal; it is itself a Hermitian weighted graph
 on the sigma vertex type.
-
-Existing constructions (`TemplateJoin`, `ColorCompletion`, `CompleteJoin`,
-graph products) all arise as bundles by specializing fibers and couplings.
 -/
 
 /-- A bundle of weighted graphs over a `SimpleGraph` template `Q` on `I`. -/
@@ -93,9 +90,8 @@ noncomputable def ofTemplateJoin (Q : SimpleGraph I) (V : I → Type v)
     ext a b
     simp [Matrix.conjTranspose_apply]
 
-/-- The total bundle of `ofTemplateJoin` agrees with the existing
-`Graphplay/Basic.lean` `TemplateJoin` construction (viewed as a 0/1 weighted
-graph). -/
+/-- The total graph of `ofTemplateJoin` joins two vertices with weight `1` exactly
+when their fibers are adjacent in the template. -/
 theorem ofTemplateJoin_total_eq_templateJoin
     (Q : SimpleGraph I) (V : I → Type v)
     [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)] [DecidableRel Q.Adj] :
@@ -114,10 +110,7 @@ theorem ofTemplateJoin_total_eq_templateJoin
       simp [ofTemplateJoin]
     · rw [dite_eq_right hadj, ite_eq_right hadj]
 
-/-- Cartesian product `G □ H` as a bundle over the template graph that is the
-host graph `(SimpleGraph V).Cart H` (informally: index by vertices of `G`, each
-fiber a copy of `H`, couplings only between equal-`H`-vertex fibers along
-adjacent `G`-vertices, with coupling the identity). -/
+/-- Cartesian product `G □ H`, with adjacency `A_G ⊗ I + I ⊗ A_H`. -/
 noncomputable def cartesianProduct {V W : Type*}
     [Fintype V] [DecidableEq V] [Fintype W] [DecidableEq W]
     (G : WeightedGraph V) (H : WeightedGraph W) : WeightedGraph (V × W) where
@@ -139,9 +132,9 @@ noncomputable def cartesianProduct {V W : Type*}
       · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_zero]
   loopless := by intro v; simp [G.loopless, H.loopless]
 
-/-- Lexicographic (composition) product `G ∘ H`: index by `V`, each fiber a copy
-of `H`; on `G`-adjacent vertices the coupling is the all-ones matrix weighted by
-`G.adj`. -/
+/-- Lexicographic (composition) product `G ∘ H`: a copy of `H` over each vertex of
+`G`, and between the copies over `v₁ ≠ v₂` the all-ones matrix scaled by
+`G.adj v₁ v₂`. -/
 noncomputable def lexProduct {V W : Type*}
     [Fintype V] [DecidableEq V] [Fintype W] [DecidableEq W]
     (G : WeightedGraph V) (H : WeightedGraph W) : WeightedGraph (V × W) where
@@ -157,8 +150,8 @@ noncomputable def lexProduct {V W : Type*}
     · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm)]; exact G.herm.apply pv qv
   loopless := by intro v; simp [H.loopless]
 
-/-- Strong product `G ⊠ H`: index by `V`, fibers a copy of `H`, coupling on a
-`G`-edge is `(G.adj v₁ v₂) • (I + H.adj)`. -/
+/-- Strong product `G ⊠ H`: a copy of `H` over each vertex of `G`, and between the
+copies over `v₁ ≠ v₂` the matrix `(G.adj v₁ v₂) • (I + H.adj)`. -/
 noncomputable def strongProduct {V W : Type*}
     [Fintype V] [DecidableEq V] [Fintype W] [DecidableEq W]
     (G : WeightedGraph V) (H : WeightedGraph W) : WeightedGraph (V × W) where
@@ -183,8 +176,8 @@ noncomputable def strongProduct {V W : Type*}
       · rw [ite_eq_right hw, ite_eq_right (show ¬ pw = qw from fun hc => hw hc.symm), star_zero]
   loopless := by intro v; simp [H.loopless]
 
-/-- The complete-multipartite color completion of `color : V → I` as a bundle
-over the complete graph on `I` with empty fibers. -/
+/-- The complete multipartite graph of a coloring `color : V → I`: two vertices
+are joined exactly when their colors differ. -/
 noncomputable def colorCompletion {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
     (color : V → I) : WeightedGraph V where
@@ -199,10 +192,8 @@ noncomputable def colorCompletion {V : Type u} [Fintype V] [DecidableEq V]
     · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm), star_one]
   loopless := by intro v; simp [Matrix.of_apply]
 
-/-- The Heawood-type bound: for orientable genus `g`, the chromatic number of
-any embedded graph is at most `h(g) := ⌊(7 + √(1 + 48g))/2⌋`.  We package the
-complete-graph template `K_{h(g)}` as a bundle for use in the search/PST
-machinery on genus-bounded surfaces. -/
+/-- The Heawood number `h(g) := ⌊(7 + √(1 + 48g))/2⌋` of the orientable surface of
+genus `g`. -/
 noncomputable def Heawood (g : ℕ) : ℕ :=
   Nat.floor ((7 + Real.sqrt (1 + 48 * (g : ℝ))) / 2)
 
