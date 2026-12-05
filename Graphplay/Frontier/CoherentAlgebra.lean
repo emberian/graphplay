@@ -1,40 +1,33 @@
 /-
-# Graphplay.Frontier.CoherentAlgebra
+# Coherent algebras, block algebras of partitions, and Bose–Mesner algebras
 
-**Coherent algebra ↔ equitable partition (Tower 3, commutative case).**
+A *coherent algebra* (`Graphplay.IsCoherentAlgebra`) is a subspace of
+`Matrix V V ℂ` containing `1` and the all-ones matrix `J` and closed under
+conjugate transpose, matrix product and Schur (entrywise) product.
 
-This file expands the Tower-3 dictionary started in `Graphplay/QuantumGraph.lean`
-into a fully fledged statement-level theory of *coherent (sub-)algebras*. The
-guiding folklore equivalence — apparently never written down formally — is:
+* §1: algebra of the Schur product.
+* §2: `span {1, J}` and `⊤` are coherent; intersections of coherent algebras
+  are coherent.
+* §3: the block algebra of a partition `cells : V → I`, spanned by the block
+  indicators `1_{Cᵢ × Cⱼ}`.  It contains `J` and is closed under the three
+  operations (`blockAlgebra_isCoherentNoOne`), and it is commutative iff at most
+  one cell is occupied (`blockAlgebra_mulCommutative_iff`).
+* §4: a partition is *coherent* for `G` when `G.adj` lies in its block algebra,
+  i.e. when `G.adj` is block-constant (`isCoherentPartition_iff`); a coherent
+  partition is equitable (`IsCoherentPartition.toEquitablePartition`).
+* §5: a coherent algebra is the Bose–Mesner algebra of a commutative
+  association scheme iff it is commutative and has a Hermitian,
+  Schur-orthogonal basis summing to `J` (`boseMesner_characterization`).
+* §6: the coherent algebra of `G` is contained in the algebra of matrices
+  invariant under any set of automorphisms of `G`
+  (`coherentAlgebra_le_orbitAlgebra`).
 
-> An equitable partition of a graph `G` on `V` is the same data as a
-> *commutative* unital `*`-subalgebra of `Matrix V V ℂ` that contains the
-> adjacency matrix `G.adj` and is closed under the Schur (entrywise) product.
-
-We make every direction of this dictionary precise (completely proved without `sorry`), and we lay out the
-**Weisfeiler–Leman refinement chain** of coherent subalgebras as a tower
-connecting `coherentAlgebra G` to the orbit algebra of `Aut(G)`.
-
-The development sits inside the *commutative* boundary of the Tower 3 picture;
-the genuinely non-commutative coherent algebras (which appear for *quantum*
-graph isomorphism, quantum colourings and quantum permutation groups) are
-identified at the end as the natural successor object — developed in `Graphplay.Frontier.NonCommutativeCoherent`.
-
-References used:
+References:
 * Chan, Coutinho, Tamon, Vinet, Zhan, *Quantum fractional revival on graphs and
   the Bose-Mesner algebra of an association scheme*, arXiv:1907.04729.
-* Bachman, Fredon, Tamon, *Perfect state transfer on quotient graphs*,
-  arXiv:1108.0339 (equitable partitions / partition matrix / quotient graph).
-* Godsil, Royle, *Algebraic Graph Theory* — the cellular / coherent algebra
-  picture in the background.
-
-This file is **statement-only**: heavy proofs (commutativity of the partition
-algebra, recovery of cells from projectors, equivalence with Bose-Mesner) are
-stated via explicit typeclass interfaces. Everything is structured so that downstream files can `import
-Graphplay.Frontier.CoherentAlgebra` and use the API.
+* Godsil, Royle, *Algebraic Graph Theory*.
 -/
 
-import Mathlib.Algebra.Algebra.Basic
 import Mathlib.LinearAlgebra.Matrix.Hermitian
 import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.Combinatorics.SimpleGraph.Basic
@@ -49,18 +42,10 @@ universe u v w
 namespace Graphplay
 namespace Frontier
 
-/-! ## 1. Schur (Hadamard, entrywise) product structure
+/-! ## 1. The Schur (entrywise) product
 
-We re-export `Graphplay.schurProduct` from `Graphplay/QuantumGraph.lean` and
-record the algebraic properties: it is a commutative associative bilinear
-product whose two-sided unit is the **all-ones matrix** `Jₙ`. The Schur
-product gives `Matrix V V ℂ` a *second* compatible multiplication, distinct
-from ordinary matrix multiplication.
-
-Mathlib does not (currently) carry a `Mathlib.LinearAlgebra.Matrix.Schur`
-file, so we treat the Schur product purely combinatorially as a function
-into the underlying `V × V → ℂ`.
--/
+`schur` is `Graphplay.schurProduct`: a commutative associative bilinear product
+on `Matrix V V ℂ` with unit the all-ones matrix `J`. -/
 
 variable {V : Type u} [Fintype V] [DecidableEq V]
 variable {I : Type v} [Fintype I] [DecidableEq I]
@@ -130,84 +115,28 @@ theorem schur_conjTranspose (A B : Matrix V V ℂ) :
   -- and `(Aᴴ ∘ Bᴴ) x y = Aᴴ x y * Bᴴ x y = conj (A y x) * conj (B y x)`.
   simp [Matrix.conjTranspose_apply, star_mul']
 
-/-! ## 2. Coherent subalgebras
+/-! ## 2. Coherent algebras -/
 
-We package the property "this submodule is a coherent algebra" as a `Prop`.
-Note the `Submodule` viewpoint matches the rest of `QuantumGraph.lean`: we
-work with a ℂ-linear subspace `S ⊆ Matrix V V ℂ` and add closure axioms.
--/
-
-/-- A **coherent subalgebra** of `Matrix V V ℂ`: a ℂ-linear subspace that is
-unital (contains `1` and the all-ones matrix `J`), `*`-closed (conjugate
-transpose), closed under ordinary matrix multiplication, and closed under the
-Schur (entrywise) product. -/
-structure IsCoherent (S : Submodule ℂ (Matrix V V ℂ)) : Prop where
-  one_mem : (1 : Matrix V V ℂ) ∈ S
-  J_mem : matJ (V := V) ∈ S
-  star_mem : ∀ A ∈ S, Aᴴ ∈ S
-  mul_mem : ∀ A ∈ S, ∀ B ∈ S, A * B ∈ S
-  schur_mem : ∀ A ∈ S, ∀ B ∈ S, schur A B ∈ S
-
-/-- A **non-unital coherent algebra**: like `IsCoherent` but *without* the
-`1 ∈ S` axiom.  This is the genuinely-correct closure structure of the block
-algebra / partition algebra of an arbitrary partition: those contain `J` and
-are closed under `*`, Schur, and `*`, but contain the identity matrix `1` only
-when every cell is a singleton (see `blockAlgebra_isCoherent`).  Containing `1`
-is an *extra* hypothesis (`IsCoherent = IsCoherentNoOne + one_mem`). -/
+/-- A subspace containing `J` and closed under conjugate transpose, matrix
+product and Schur product, but not required to contain `1`.  The block algebra
+of a partition is of this kind (`blockAlgebra_isCoherentNoOne`); it contains `1`
+only when every cell is a singleton. -/
 structure IsCoherentNoOne (S : Submodule ℂ (Matrix V V ℂ)) : Prop where
   J_mem : matJ (V := V) ∈ S
   star_mem : ∀ A ∈ S, Aᴴ ∈ S
   mul_mem : ∀ A ∈ S, ∀ B ∈ S, A * B ∈ S
   schur_mem : ∀ A ∈ S, ∀ B ∈ S, schur A B ∈ S
 
-/-- Every (unital) coherent algebra is in particular non-unital coherent. -/
-theorem IsCoherent.toNoOne {S : Submodule ℂ (Matrix V V ℂ)} (h : IsCoherent S) :
-    IsCoherentNoOne S :=
+/-- A coherent algebra satisfies the closure axioms of `IsCoherentNoOne`. -/
+theorem IsCoherentNoOne.of_isCoherentAlgebra {S : Submodule ℂ (Matrix V V ℂ)}
+    (h : IsCoherentAlgebra S) : IsCoherentNoOne S :=
   ⟨h.J_mem, h.star_mem, h.mul_mem, h.schur_mem⟩
 
-/-- A coherent subalgebra is **commutative** if matrix multiplication is
-commutative on it. The classical / Bose-Mesner regime sits at exactly this
-boundary; non-commutative coherent algebras are the right setting for the
-quantum colouring / quantum permutation group story (`Graphplay.Frontier.NonCommutativeCoherent`). -/
-def IsCoherent.IsCommutative {S : Submodule ℂ (Matrix V V ℂ)}
-    (_h : IsCoherent S) : Prop :=
+/-- Matrix multiplication is commutative on the subspace `S`. -/
+def MulCommutative (S : Submodule ℂ (Matrix V V ℂ)) : Prop :=
   ∀ A ∈ S, ∀ B ∈ S, A * B = B * A
 
-/-- Commutativity of a non-unital coherent algebra. -/
-def IsCoherentNoOne.IsCommutative {S : Submodule ℂ (Matrix V V ℂ)}
-    (_h : IsCoherentNoOne S) : Prop :=
-  ∀ A ∈ S, ∀ B ∈ S, A * B = B * A
-
-/-- A coherent subalgebra is **projector-generated** if it is spanned (over
-`ℂ`) by a finite family of orthogonal projectors that pairwise commute and
-sum to the identity. This is exactly the data of the partition projectors of
-an equitable partition; cf. `partitionAlgebra` below. -/
-structure IsCoherent.ProjectorGenerated {S : Submodule ℂ (Matrix V V ℂ)}
-    (h : IsCoherent S) (J : Type v) [Fintype J] [DecidableEq J] where
-  /-- The generating projectors. -/
-  proj : J → Matrix V V ℂ
-  /-- Each projector lies in the algebra. -/
-  proj_mem : ∀ j, proj j ∈ S
-  /-- Self-adjointness. -/
-  proj_herm : ∀ j, (proj j).IsHermitian
-  /-- Idempotence. -/
-  proj_idem : ∀ j, proj j * proj j = proj j
-  /-- Pairwise orthogonality. -/
-  proj_ortho : ∀ j k, j ≠ k → proj j * proj k = 0
-  /-- Resolution of the identity. -/
-  proj_sum : (∑ j, proj j) = (1 : Matrix V V ℂ)
-  /-- The projectors *span* `S`. -/
-  spans : (Submodule.span ℂ (Set.range proj) : Submodule ℂ _) = S
-  -- Don't bundle `commutes_with_S` here: it follows from the existence of a
-  -- common diagonalizing basis once `S` is commutative.
-
-/-! ### 2a. The trivial coherent algebra and the full matrix algebra.
-
-The two extremes of the lattice of coherent subalgebras are the linear span
-of `{1, J}` (the *initial* coherent algebra; corresponds to the **indiscrete**
-partition into a single cell) and the full matrix algebra `Matrix V V ℂ` (the
-*terminal* coherent algebra; corresponds to the **discrete** partition into
-singletons). All other coherent algebras lie strictly in between. -/
+/-! ### 2a. The smallest and largest coherent algebras -/
 
 /-- The initial (smallest) coherent subalgebra: `span_ℂ {1, J}`. -/
 noncomputable def initialCoherent : Submodule ℂ (Matrix V V ℂ) :=
@@ -225,7 +154,7 @@ omit [Fintype V] [DecidableEq V] in
 theorem matJ_isHermitian : (matJ (V := V)).IsHermitian := by
   apply Matrix.IsHermitian.ext; intro i j; simp [matJ]
 
-theorem initialCoherent_isCoherent : IsCoherent (initialCoherent (V := V)) := by
+theorem initialCoherent_isCoherent : IsCoherentAlgebra (initialCoherent (V := V)) := by
   -- Both `1` and `J` are Hermitian; the products `1·1 = 1`, `1·J = J = J·1`,
   -- and `J·J = |V|·J` stay in the span. Similarly `1∘1 = 1`, `1∘J = 1`,
   -- `J∘J = J`.
@@ -299,9 +228,9 @@ theorem initialCoherent_isCoherent : IsCoherent (initialCoherent (V := V)) := by
 /-- The terminal (largest) coherent subalgebra: all of `Matrix V V ℂ`. -/
 noncomputable def fullCoherent : Submodule ℂ (Matrix V V ℂ) := ⊤
 
-theorem fullCoherent_isCoherent : IsCoherent (fullCoherent (V := V)) where
+theorem fullCoherent_isCoherent : IsCoherentAlgebra (fullCoherent (V := V)) where
   one_mem := Submodule.mem_top
-  J_mem := Submodule.mem_top
+  J_mem := show matJ (V := V) ∈ (⊤ : Submodule ℂ (Matrix V V ℂ)) from Submodule.mem_top
   star_mem := fun _ _ => Submodule.mem_top
   mul_mem := fun _ _ _ _ => Submodule.mem_top
   schur_mem := fun _ _ _ _ => Submodule.mem_top
@@ -313,13 +242,14 @@ This justifies the `sInf` definition of `coherentAlgebra` in
 
 theorem isCoherent_sInf
     (𝒮 : Set (Submodule ℂ (Matrix V V ℂ)))
-    (h : ∀ S ∈ 𝒮, IsCoherent S) :
-    IsCoherent (sInf 𝒮) := by
+    (h : ∀ S ∈ 𝒮, IsCoherentAlgebra S) :
+    IsCoherentAlgebra (sInf 𝒮) := by
   -- Every closure axiom is preserved by intersections of submodules:
   -- if every member contains `1`, the intersection does; etc.
   constructor
   · rw [Submodule.mem_sInf]; intro S hS; exact (h S hS).one_mem
-  · rw [Submodule.mem_sInf]; intro S hS; exact (h S hS).J_mem
+  · show matJ (V := V) ∈ sInf 𝒮
+    exact Submodule.mem_sInf.mpr fun S hS => (h S hS).J_mem
   · intro A hA
     rw [Submodule.mem_sInf] at hA ⊢
     intro S hS; exact (h S hS).star_mem A (hA S hS)
@@ -330,50 +260,25 @@ theorem isCoherent_sInf
     rw [Submodule.mem_sInf] at hA hB ⊢
     intro S hS; exact (h S hS).schur_mem A (hA S hS) B (hB S hS)
 
-/-! ## 3. The partition algebra of an equitable partition.
 
-Given a partition `cells : V → I` (not necessarily equitable!), there is a
-canonical commutative unital `*`-subalgebra of `Matrix V V ℂ`:
+/-! ## 3. The partition algebra and the block algebra of a partition
 
-* the (rank-1) projector `Πᵢ` onto the cell `Cᵢ = cells⁻¹{i}`, namely
-  `(Πᵢ) x y = [cells x = i ∧ cells y = i] / |Cᵢ|`;
-* the **block-constant matrices**: all `M` for which `M x y` depends only on
-  `(cells x, cells y)`.
+For `cells : V → I` (any function), the *partition algebra* is spanned by the
+diagonal block indicators `1_{Cᵢ × Cᵢ}` and the *block algebra* by all block
+indicators `1_{Cᵢ × Cⱼ}`; the latter is the space of block-constant matrices. -/
 
-These two viewpoints coincide. We expose both.
--/
-
-/-- The (rank-equal-to-|Cᵢ|) projector onto the span of the indicator of
-cell `i`. Beware: this is the **un-normalized** projector; the *orthogonal*
-projector with `Π² = Π` and `Π = Πᴴ` is obtained by dividing by `|Cᵢ|`. -/
+/-- The indicator matrix `1_{Cᵢ × Cᵢ}` of the diagonal block of cell `i`. -/
 def cellIndicatorMat (cells : V → I) (i : I) : Matrix V V ℂ :=
   fun x y => if cells x = i ∧ cells y = i then (1 : ℂ) else 0
 
-/-- The cardinality of cell `i` for the partition `cells`, as a complex number. -/
-def cellCardC (cells : V → I) (i : I) : ℂ :=
-  ((Finset.univ.filter (fun w : V => cells w = i)).card : ℂ)
-
-/-- The orthogonal projector onto the constant-on-cell-`i` subspace. -/
-noncomputable def cellProj (cells : V → I) (i : I) : Matrix V V ℂ :=
-  fun x y =>
-    if cells x = i ∧ cells y = i then
-      (1 : ℂ) / cellCardC cells i
-    else 0
-
-/-- The **partition algebra**: the ℂ-span of `{cellIndicatorMat cells i | i}`.
-This is the smallest unital `*`-subalgebra of `Matrix V V ℂ` containing all
-cell-indicator matrices. -/
+/-- The **partition algebra**: the ℂ-span of the diagonal block indicators
+`cellIndicatorMat cells i`. -/
 noncomputable def partitionAlgebra (cells : V → I) : Submodule ℂ (Matrix V V ℂ) :=
   Submodule.span ℂ (Set.range (cellIndicatorMat (V := V) (I := I) cells))
 
 omit [Fintype V] [DecidableEq V] in
-/-- The all-ones matrix `J` is in the partition algebra: it is the sum of all
-cell-indicator matrices for the **product** partition (cells indexed by
-`I × I`). For a one-sided cell-indicator family `cellIndicatorMat cells i`, the
-all-ones matrix equals the sum of the rank-`|Cᵢ|·|Cⱼ|` indicators `1_{Cᵢ×Cⱼ}`.
-We expose the analogous statement: the sum of `cellIndicatorMat cells i` over
-`i` is the **block-diagonal** matrix `[cells x = cells y]`; `J` requires the
-(I×I)-indexed family. -/
+/-- The diagonal block indicators sum to the block-diagonal matrix
+`[cells x = cells y]`. -/
 theorem sum_cellIndicatorMat (cells : V → I) :
     (∑ i, cellIndicatorMat (V := V) cells i)
       = fun x y => if cells x = cells y then (1 : ℂ) else 0 := by
@@ -397,23 +302,11 @@ theorem sum_cellIndicatorMat (cells : V → I) :
     rw [ite_eq_right]
     rintro ⟨hix, hiy⟩
     exact hxy (hix.trans hiy.symm)
-
 omit [Fintype I] in
-/-- **The partition algebra is closed under `*`, Schur, and conjugate
-transpose** (a *non-unital* coherent algebra).
-
-Formulation note: the original claim `IsCoherent (partitionAlgebra cells)` is
-FALSE for non-singleton cells.  `IsCoherent` requires `1 ∈ S` and `J ∈ S`, but
-every element of `partitionAlgebra cells` is supported on within-cell pairs
-(it is a span of the diagonal cell-indicators `cellIndicatorMat cells i`); the
-identity matrix `1 = [x = y]` is not block-constant on a diagonal block of
-size `> 1`, and the all-ones `J` couples distinct cells.  So `1, J ∈
-partitionAlgebra cells` iff every cell is a singleton.  We therefore restate to
-the genuinely-true conclusion: the three *non-unital* closure properties
-(matrix product, Schur product, conjugate transpose) that hold for *every*
-partition.  (The full unital coherent algebra of a partition is the **block
-algebra** `blockAlgebra`, spanned by `{1_{C_i × C_j}}` over `i, j : I`.) -/
-theorem partitionAlgebra_isCoherent (cells : V → I) :
+/-- The partition algebra is closed under matrix product, Schur product and
+conjugate transpose.  (It contains neither `1` nor `J` unless the partition is
+trivial.) -/
+theorem partitionAlgebra_closed (cells : V → I) :
     (∀ A ∈ partitionAlgebra (V := V) cells, ∀ B ∈ partitionAlgebra (V := V) cells,
         A * B ∈ partitionAlgebra (V := V) cells) ∧
     (∀ A ∈ partitionAlgebra (V := V) cells, ∀ B ∈ partitionAlgebra (V := V) cells,
@@ -522,12 +415,7 @@ theorem partitionAlgebra_isCoherent (cells : V → I) :
       rw [Matrix.conjTranspose_zero]; exact Submodule.zero_mem _
     · intro x y _ _ hx hy; rw [Matrix.conjTranspose_add]; exact Submodule.add_mem _ hx hy
     · intro c x _ hx; rw [Matrix.conjTranspose_smul]; exact Submodule.smul_mem _ _ hx
-
-/-- **The block algebra of a partition.** This is the algebra spanned by the
-characteristic matrices of cell-product blocks `Cᵢ × Cⱼ`. *This* is the
-coherent algebra associated to the partition; it contains `1`, `J`, and
-`G.adj` for every weighted graph `G` whose adjacency is `(cells, cells)`-block
-constant. -/
+/-- The indicator matrix `1_{Cᵢ × Cⱼ}` of the block `Cᵢ × Cⱼ`. -/
 def blockIndicatorMat (cells : V → I) (i j : I) : Matrix V V ℂ :=
   fun x y => if cells x = i ∧ cells y = j then (1 : ℂ) else 0
 
@@ -675,20 +563,9 @@ theorem blockAlgebra_schur_mem (cells : V → I)
               fun h2 => hik (h1.1.symm.trans h2.1)), mul_zero]
       · rw [ite_eq_right h1, zero_mul]
     rw [this]; exact Submodule.zero_mem _
-
-/-- **The block algebra contains `J` and is closed under `*`, Schur, and
-conjugate transpose** (a coherent algebra *without* the identity).
-
-Formulation note: the original claim `IsCoherent (blockAlgebra cells)` is FALSE
-for non-singleton cells.  `IsCoherent` requires `1 ∈ S`, but every element of
-`blockAlgebra cells` is block-constant (`blockAlgebra_block_constant`), whereas
-the identity matrix `1 = [x = y]` is *not* constant on a diagonal block
-`C_i × C_i` of size `> 1`.  Hence `1 ∈ blockAlgebra cells` iff every cell is a
-singleton.  We restate to the genuinely-true conclusion `IsCoherentNoOne (blockAlgebra
-cells)`: `J ∈ blockAlgebra` together with the three closure properties (matrix
-product, Schur product, conjugate transpose), all of which hold for *every*
-partition. -/
-theorem blockAlgebra_isCoherent (cells : V → I) :
+/-- The block algebra contains `J` and is closed under matrix product, Schur
+product and conjugate transpose. -/
+theorem blockAlgebra_isCoherentNoOne (cells : V → I) :
     IsCoherentNoOne (blockAlgebra (V := V) cells) := by
   refine ⟨?_, ?_, fun A hA B hB => blockAlgebra_mul_mem cells A B hA hB,
     fun A hA B hB => blockAlgebra_schur_mem cells A B hA hB⟩
@@ -737,19 +614,14 @@ theorem blockIndicatorMat_eq_zero_of_not_occupied (cells : V → I) {i j : I}
   · rw [ite_eq_right]; rintro ⟨hx, _⟩; exact h ⟨x, hx⟩
   · rw [ite_eq_right]; rintro ⟨_, hy⟩; exact h ⟨y, hy⟩
 
+omit [Fintype I] in
 /-- **Commutativity criterion for the block algebra.**  The block algebra of a
-partition is commutative *iff there is at most one occupied (non-empty) cell*.
-
-Under the isomorphism `blockAlgebra cells ≃ M_k(ℂ)` (with `k` the number of
-occupied cells, sending `1_{Cᵢ × Cⱼ} ↦ √(|Cᵢ||Cⱼ|)·Eᵢⱼ`), commutativity is
-exactly `k ≤ 1`: a full matrix algebra `M_k(ℂ)` is commutative iff `k ≤ 1`.
-
-Formulation note: the original RHS `∀ i j, |Cᵢ| = |Cⱼ|` is FALSE (it breaks on
-empty cells, and even with all cells equicardinal `M_k(ℂ)` for `k ≥ 2` is
-non-commutative).  The honest condition is "at most one occupied cell". -/
-theorem blockAlgebra_isCommutative_iff_cells_equicard
+partition is commutative iff at most one cell is occupied: it is isomorphic to
+`M_k(ℂ)` for `k` the number of occupied cells (via
+`1_{Cᵢ × Cⱼ} ↦ √(|Cᵢ||Cⱼ|)·Eᵢⱼ`), which is commutative iff `k ≤ 1`. -/
+theorem blockAlgebra_mulCommutative_iff
     (cells : V → I) :
-    (blockAlgebra_isCoherent (V := V) cells).IsCommutative
+    MulCommutative (blockAlgebra (V := V) cells)
       ↔ (∀ i j : I, CellOccupied cells i → CellOccupied cells j → i = j) := by
   constructor
   · -- commutative → at most one occupied cell.
@@ -832,26 +704,13 @@ theorem blockAlgebra_isCommutative_iff_cells_equicard
     · intro x y _ _ hx hy B hB; rw [add_mul, mul_add, hx B hB, hy B hB]
     · intro c x _ hx B hB; rw [smul_mul_assoc, mul_smul_comm, hx B hB]
 
-/-! ## 4. The headline equivalence (Tower 3, commutative).
 
-This is the formal version of the unproven `tower3_equitable_partition` in
-`Graphplay/QuantumGraph.lean`: equitable partitions of `G` are in (data-of-a-)
-bijection with **commutative** coherent subalgebras containing `G.adj` and
-generated by a finite resolution of the identity.
+/-! ## 4. Coherent partitions
 
-We state both implications. The forward direction (→) is *constructive* and
-boils down to "send `P` to `blockAlgebra P.cells`"; the backward direction
-(←) uses the projector decomposition to recover the cell map `V → I`.
-
-The non-commutative analogue lives in `Graphplay.Frontier.NonCommutativeCoherent`.
--/
-
-/-- The *forward* construction: every equitable partition produces a coherent
-subalgebra containing `G.adj`. -/
-noncomputable def _root_.Graphplay.EquitablePartition.toCoherent
-    {G : WeightedGraph V} (P : EquitablePartition G I) :
-    Submodule ℂ (Matrix V V ℂ) :=
-  blockAlgebra (V := V) P.cells
+A partition is *coherent* for `G` when `G.adj` lies in its block algebra.  This
+is stronger than equitability: the one-cell partition of the `4`-cycle is
+equitable (the graph is regular) but not coherent (the adjacency matrix is not
+constant). -/
 
 omit [DecidableEq V] in
 /-- Any **block-constant** matrix lies in the block algebra: it is the
@@ -886,126 +745,8 @@ theorem blockConstant_mem_blockAlgebra {cells : V → I} {M : Matrix V V ℂ}
   rw [hM_eq]
   exact Submodule.sum_mem _ (fun p _ => Submodule.smul_mem _ _ (Submodule.subset_span ⟨p, rfl⟩))
 
-/-- `G.adj` lies in the block algebra of an equitable partition for `G`
-**provided the partition is coherent** (i.e. `G.adj` is block-constant).
-
-Formulation note: the original unconditional claim `G.adj ∈ P.toCoherent` is
-FALSE for a merely (loosely) *equitable* partition.  Equitability only forces
-the *row-sums into each cell* to be cell-determined (the `branching` numbers),
-whereas membership in `blockAlgebra P.cells` requires `G.adj` itself to be
-**block-constant** (`blockAlgebra_block_constant`) — a strictly stronger
-condition ("coherently / strongly equitable").  E.g. a path `P₃` with the
-partition `{{ends}, {center}}` is equitable but its adjacency is not constant on
-the `ends × ends` block.  We add the genuinely-needed block-constancy hypothesis
-`hstrong` (equivalently `IsCoherentPartition G P.cells`) and prove containment
-via `blockConstant_mem_blockAlgebra`. -/
-theorem _root_.Graphplay.EquitablePartition.adj_mem_toCoherent
-    {G : WeightedGraph V} (P : EquitablePartition G I)
-    (hstrong : ∀ x x' z z' : V, P.cells x = P.cells x' → P.cells z = P.cells z' →
-        G.adj x z = G.adj x' z') :
-    G.adj ∈ P.toCoherent :=
-  blockConstant_mem_blockAlgebra hstrong
-
-/-- The forward direction of the headline equivalence: every equitable
-partition produces a non-unital coherent subalgebra (containing `J` and closed
-under `*`, Schur, `*`).
-
-Formulation note: restated from `IsCoherent` to `IsCoherentNoOne` — the block
-algebra contains the identity `1` only for singleton-cell partitions (see
-`blockAlgebra_isCoherent`). -/
-theorem _root_.Graphplay.EquitablePartition.toCoherent_isCoherent
-    {G : WeightedGraph V} (P : EquitablePartition G I) :
-    IsCoherentNoOne P.toCoherent :=
-  blockAlgebra_isCoherent (V := V) P.cells
-
-/-- The **concrete diagonal-idempotent cell function** of a projector-generated
-coherent subalgebra: vertex `x` is assigned (the choice of) a generating
-projector index `j` whose diagonal entry `proj j x x` is nonzero.
-
-Because the projectors are orthogonal and resolve the identity
-(`∑ j proj j = 1`), the diagonal value `1 = ∑ j (proj j) x x` is nonzero, so
-such a `j` always exists (used downstream); we pick one by choice.  Vertices
-with the same chosen projector lie in the same cell. -/
-noncomputable def CoherentSubalgebra.diagCells
-    {A : Submodule ℂ (Matrix V V ℂ)} {hA : IsCoherent A}
-    {J : Type v} [Fintype J] [DecidableEq J] [Nonempty J]
-    (hgen : hA.ProjectorGenerated J) : V → J :=
-  fun x => if h : ∃ j : J, hgen.proj j x x ≠ 0 then h.choose
-           else Classical.arbitrary J
-
-/-- The backward direction: a projector-generated commutative coherent
-subalgebra `A` containing `G.adj` produces an equitable partition. The cells
-are the support sets of the generating projectors, via the concrete
-diagonal-idempotent cell function `CoherentSubalgebra.diagCells`.
-
-Equitability of this concrete partition is *not* derivable from the bare
-coherent-algebra structure fields alone: it depends on how `G.adj`'s row sums
-distribute over the projector supports, which is exactly the (hard) content of
-the Tower-3 equivalence.  We therefore take that uniformity as an explicit
-hypothesis `huniform` — stated **verbatim** on `diagCells hgen` — so that the
-definition elaborates concretely and sorry-free.  (When `A` is the partition
-algebra of an honest equitable partition, `huniform` holds by construction; the
-forward direction `EquitablePartition.toCoherent` provides that algebra.) -/
-noncomputable def CoherentSubalgebra.toEquitablePartition
-    {G : WeightedGraph V} {A : Submodule ℂ (Matrix V V ℂ)}
-    (hA : IsCoherent A)
-    {J : Type v} [Fintype J] [DecidableEq J] [Nonempty J]
-    (hgen : hA.ProjectorGenerated J)
-    (_hadj : G.adj ∈ A)
-    (_hcomm : hA.IsCommutative)
-    (huniform : ∀ (i j : J) (x y : V),
-        CoherentSubalgebra.diagCells hgen x = i →
-        CoherentSubalgebra.diagCells hgen y = i →
-        (∑ z, (if CoherentSubalgebra.diagCells hgen z = j then G.adj x z else 0))
-        = (∑ z, (if CoherentSubalgebra.diagCells hgen z = j then G.adj y z else 0))) :
-    EquitablePartition G J where
-  cells := CoherentSubalgebra.diagCells hgen
-  uniform := huniform
-
-/-- **The headline equivalence theorem.** An equitable partition of `G` on
-`V` is the same data as a commutative coherent subalgebra of `Matrix V V ℂ`
-containing `G.adj` and presented as a resolution of the identity by
-orthogonal projectors.
-
-This is the *formal version* of the unproven
-`Graphplay.tower3_equitable_partition` from `QuantumGraph.lean`.  We state the
-**forward direction** as a genuine theorem: every equitable partition `P` of `G`
-yields a non-unital coherent subalgebra `P.toCoherent` that contains `G.adj`
-(the backward direction, recovering an equitable partition from a
-projector-generated commutative coherent subalgebra, is
-`CoherentSubalgebra.toEquitablePartition`).
-
-Formulation note: restated from `IsCoherent` to `IsCoherentNoOne` (the block
-algebra is unital only for singleton cells), and `G.adj ∈ P.toCoherent`
-requires the **block-constancy** hypothesis `hstrong` (coherent partition), not
-mere equitability — see `EquitablePartition.adj_mem_toCoherent`. -/
-theorem equitablePartition_iff_coherentSubalgebraContaining
-    (G : WeightedGraph V) :
-    ∀ P : EquitablePartition G I,
-      (∀ x x' z z' : V, P.cells x = P.cells x' → P.cells z = P.cells z' →
-          G.adj x z = G.adj x' z') →
-      IsCoherentNoOne (P.toCoherent (I := I)) ∧ G.adj ∈ P.toCoherent (I := I) :=
-  fun P hstrong => ⟨P.toCoherent_isCoherent, P.adj_mem_toCoherent hstrong⟩
-
-/-! ### 4a. Sharper "constructively equitable" headline.
-
-The headline above is the cleanest statement, but it conflates two notions
-that need distinguishing in further development:
-
-* **Equitable partition (loose):** row-sums into each cell are uniform.
-* **Coherent partition (strong):** the adjacency is block-constant under the
-  `(cells × cells)` product, i.e. `G.adj ∈ blockAlgebra cells` outright.
-
-A partition is coherent iff it is equitable AND each cell has uniform
-intra-cell adjacency profile (a substantially stronger condition). The map
-"equitable partition ↦ coherent algebra" goes via the smallest coherent
-algebra **containing the partition algebra and `G.adj`**, which is
-`coherentAlgebra G ⊓ partitionAlgebra cells` in general.
-
-We expose the distinction as a `Prop`. -/
-
-/-- A partition `cells : V → I` is **coherent** for `G` if `G.adj` already
-lies in the block algebra of the partition. -/
+/-- A partition `cells : V → I` is **coherent** for `G` if `G.adj` lies in the
+block algebra of the partition. -/
 def IsCoherentPartition (G : WeightedGraph V) (cells : V → I) : Prop :=
   G.adj ∈ blockAlgebra (V := V) cells
 
@@ -1026,371 +767,52 @@ theorem blockAlgebra_block_constant {cells : V → I} {M : Matrix V V ℂ}
   · intro r a _ ha
     simp only [Matrix.smul_apply, ha]
 
-omit [Fintype I] in
+/-- A partition is coherent for `G` iff `G.adj` is block-constant. -/
+theorem isCoherentPartition_iff {G : WeightedGraph V} {cells : V → I} :
+    IsCoherentPartition G cells ↔
+      ∀ x x' z z' : V, cells x = cells x' → cells z = cells z' →
+        G.adj x z = G.adj x' z' :=
+  ⟨fun h x x' z z' hx hz => blockAlgebra_block_constant h x x' z z' hx hz,
+    fun h => blockConstant_mem_blockAlgebra h⟩
+
 /-- Every coherent partition is equitable. -/
-theorem isCoherentPartition_to_uniform
+def IsCoherentPartition.toEquitablePartition
     {G : WeightedGraph V} {cells : V → I}
-    (h : IsCoherentPartition G cells) :
-    ∀ (i j : I) (x y : V), cells x = i → cells y = i →
-      (∑ z, (if cells z = j then G.adj x z else 0))
-      = (∑ z, (if cells z = j then G.adj y z else 0)) := by
-  -- A block-constant `G.adj` immediately gives uniform row-sums into each
-  -- cell.
-  intro i j x y hx hy
-  refine Finset.sum_congr rfl (fun z _ => ?_)
-  by_cases hz : cells z = j
-  · rw [ite_eq_left hz, ite_eq_left hz]
-    -- `G.adj x z = G.adj y z` since `cells x = cells y` and same `z`.
-    exact blockAlgebra_block_constant h x y z z (hx.trans hy.symm) rfl
-  · rw [ite_eq_right hz, ite_eq_right hz]
+    (h : IsCoherentPartition G cells) : EquitablePartition G I where
+  cells := cells
+  uniform := by
+    intro i j x y hx hy
+    refine Finset.sum_congr rfl (fun z _ => ?_)
+    by_cases hz : cells z = j
+    · rw [ite_eq_left hz, ite_eq_left hz]
+      exact blockAlgebra_block_constant h x y z z (hx.trans hy.symm) rfl
+    · rw [ite_eq_right hz, ite_eq_right hz]
 
-/-! ## 5. Bose-Mesner algebras as commutative coherent algebras.
+/-- The discrete partition is coherent for every graph. -/
+example (G : WeightedGraph V) : IsCoherentPartition G (id : V → V) :=
+  isCoherentPartition_iff.mpr (fun _ _ _ _ hx hz => by
+    have hx' : _ = _ := hx
+    have hz' : _ = _ := hz
+    simp only [id] at hx' hz'
+    rw [hx', hz'])
 
-Following Chan, Coutinho, Tamon, Vinet, Zhan (arXiv:1907.04729 §3): the
-**Bose-Mesner algebra** of an association scheme `{A₀, ..., A_d}` is exactly
-the (commutative) coherent subalgebra spanned by the `Aᵢ`. The closure under
-Schur product gives the *idempotents* of the Schur ring — these are precisely
-the `Aᵢ` — and the closure under ordinary product encodes the **structure
-constants** `Aᵢ · Aⱼ = ∑ₖ pᵢⱼᵏ · Aₖ`.
+/-! ## 5. Bose–Mesner algebras
 
-The picture is: an association scheme is the same data as a commutative
-coherent subalgebra that is *minimally generated by a Schur-idempotent basis*.
--/
+The Bose–Mesner algebra `Graphplay.BoseMesner S` of a commutative association
+scheme is a commutative coherent algebra (`BoseMesner.isCoherentAlgebra`,
+`BoseMesner.comm`).  Conversely, a commutative coherent algebra with a
+Hermitian, Schur-orthogonal basis summing to `J` is the Bose–Mesner algebra of a
+scheme: the basis matrices are `0/1`-valued, one of them is the identity, and
+their products have natural-number structure constants. -/
 
-/-- Re-export: an association scheme on `V` with `d + 1` classes. -/
-abbrev AssocScheme (V : Type u) [Fintype V] [DecidableEq V] (d : ℕ) :=
-  Graphplay.AssociationScheme V d
-
-/-- Re-export of `Graphplay.BoseMesner`, the linear span of the scheme. -/
-noncomputable def BMAlgebra {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssocScheme V d) : Submodule ℂ (Matrix V V ℂ) :=
-  Graphplay.BoseMesner S
-
-/-- The **Schur-idempotency** data of an association scheme: each class matrix
-`A i` is a 0/1 matrix and distinct classes have disjoint support, so the Schur
-(entrywise) product satisfies `A i ∘ A j = δ_{ij} • A i`.
-
-This is an axiom of an association scheme (the `A i` partition the entries of
-the all-ones matrix `J` into 0/1 blocks) that is *not* carried by the bundled
-`Graphplay.AssociationScheme` structure of `QuantumGraph.lean` (which records
-only `A₀ = 1`, `∑ A i = J`, Hermiticity, and ordinary-product closure).  We
-take it here as an explicit hypothesis (the genuinely-needed scheme datum)
-rather than leaving the conclusion as a `sorry`. -/
-def SchurIdempotent {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssocScheme V d) : Prop :=
-  ∀ i j : Fin (d + 1), schur (S.A i) (S.A j) = if i = j then S.A i else 0
-
-/-- The Bose-Mesner algebra is a coherent subalgebra, given the
-Schur-idempotency datum of the scheme. -/
-theorem BMAlgebra_isCoherent
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssocScheme V d) (hschur : SchurIdempotent S) :
-    IsCoherent (BMAlgebra S) := by
-  -- See Chan-Coutinho-Tamon-Vinet-Zhan, 1907.04729 §3: closure under matrix
-  -- product is property (iii) of an association scheme; `1 = A₀` and `J = ∑ Aᵢ`
-  -- (sum property (i)); star closure is via Hermiticity of each `Aᵢ`; Schur
-  -- closure is the Schur-idempotency datum `hschur`.
-  have hgen : ∀ i, S.A i ∈ BMAlgebra S := fun i =>
-    Submodule.subset_span ⟨i, rfl⟩
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- `1 = A 0`
-    rw [← S.zero_is_one]; exact hgen 0
-  · -- `J = ∑ A i`
-    show matJ (V := V) ∈ BMAlgebra S
-    have : matJ (V := V) = ∑ i, S.A i := by rw [S.sum_is_J]; rfl
-    rw [this]; exact Submodule.sum_mem _ (fun i _ => hgen i)
-  · -- star closure: each generator is Hermitian.
-    intro A hA
-    refine Submodule.span_induction
-      (p := fun A _ => Aᴴ ∈ BMAlgebra S) ?_ ?_ ?_ ?_ hA
-    · rintro b ⟨i, rfl⟩; rw [(S.symm i).eq]; exact hgen i
-    · show (0 : Matrix V V ℂ)ᴴ ∈ _
-      rw [Matrix.conjTranspose_zero]; exact Submodule.zero_mem _
-    · intro a b _ _ ha hb; rw [Matrix.conjTranspose_add]; exact Submodule.add_mem _ ha hb
-    · intro r a _ ha; rw [Matrix.conjTranspose_smul]; exact Submodule.smul_mem _ _ ha
-  · -- matrix-product closure via the structure constants (`closed`).
-    intro A hA B hB
-    refine Submodule.span_induction
-      (p := fun A _ => ∀ B ∈ BMAlgebra S, A * B ∈ BMAlgebra S) ?_ ?_ ?_ ?_ hA B hB
-    · rintro a ⟨i, rfl⟩ B hB
-      refine Submodule.span_induction
-        (p := fun B _ => S.A i * B ∈ BMAlgebra S) ?_ ?_ ?_ ?_ hB
-      · rintro b ⟨j, rfl⟩
-        obtain ⟨c, hc⟩ := S.closed i j
-        rw [hc]; exact Submodule.sum_mem _ (fun k _ => Submodule.smul_mem _ _ (hgen k))
-      · show S.A i * 0 ∈ _
-        rw [mul_zero]; exact Submodule.zero_mem _
-      · intro u v _ _ hu hv; rw [mul_add]; exact Submodule.add_mem _ hu hv
-      · intro r u _ hu; rw [mul_smul_comm]; exact Submodule.smul_mem _ _ hu
-    · intro B _; rw [zero_mul]; exact Submodule.zero_mem _
-    · intro x y _ _ hx hy B hB; rw [add_mul]; exact Submodule.add_mem _ (hx B hB) (hy B hB)
-    · intro r x _ hx B hB; rw [smul_mul_assoc]; exact Submodule.smul_mem _ _ (hx B hB)
-  · -- Schur-product closure: the `Aᵢ` are Schur-idempotent 0/1 matrices with
-    -- `Aᵢ ∘ Aⱼ = δᵢⱼ Aᵢ`, supplied by the `hschur` datum.
-    intro A hA B hB
-    refine Submodule.span_induction
-      (p := fun A _ => ∀ B ∈ BMAlgebra S, schur A B ∈ BMAlgebra S) ?_ ?_ ?_ ?_ hA B hB
-    · rintro a ⟨i, rfl⟩ B hB
-      refine Submodule.span_induction
-        (p := fun B _ => schur (S.A i) B ∈ BMAlgebra S) ?_ ?_ ?_ ?_ hB
-      · rintro b ⟨j, rfl⟩
-        rw [hschur i j]
-        split
-        · exact hgen i
-        · exact Submodule.zero_mem _
-      · show schur (S.A i) 0 ∈ _
-        rw [show schur (S.A i) 0 = 0 by ext x y; simp]; exact Submodule.zero_mem _
-      · intro u v _ _ hu hv; rw [schur_add_right]; exact Submodule.add_mem _ hu hv
-      · intro r u _ hu
-        rw [show schur (S.A i) (r • u) = r • schur (S.A i) u by
-          rw [schur_comm, schur_smul_left, schur_comm]]
-        exact Submodule.smul_mem _ _ hu
-    · intro B _; rw [show schur (0 : Matrix V V ℂ) B = 0 by ext x y; simp]
-      exact Submodule.zero_mem _
-    · intro x y _ _ hx hy B hB; rw [schur_add_left]; exact Submodule.add_mem _ (hx B hB) (hy B hB)
-    · intro r x _ hx B hB; rw [schur_smul_left]; exact Submodule.smul_mem _ _ (hx B hB)
-
-/-- The **commutativity** datum of an association scheme: the class matrices
-pairwise commute, `A i * A j = A j * A i`.  This is the defining axiom of a
-*commutative* association scheme (the Bose-Mesner regime); it is not carried by
-the bundled `Graphplay.AssociationScheme` structure of `QuantumGraph.lean`, so
-we take it here as an explicit hypothesis. -/
-def SchemeCommutative {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssocScheme V d) : Prop :=
-  ∀ i j : Fin (d + 1), S.A i * S.A j = S.A j * S.A i
-
-/-- The Bose-Mesner algebra is **commutative**, given the (commutative-scheme)
-generator-commutativity datum. -/
-theorem BMAlgebra_isCommutative
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (S : AssocScheme V d) (hschur : SchurIdempotent S)
-    (hcomm : SchemeCommutative S) :
-    (BMAlgebra_isCoherent S hschur).IsCommutative := by
-  -- Commutativity of the span reduces, by ℂ-bilinear span induction, to
-  -- commutativity of the generators `A i * A j = A j * A i` (the `hcomm` datum).
-  intro A hA B hB
-  refine Submodule.span_induction
-    (p := fun A _ => ∀ B ∈ BMAlgebra S, A * B = B * A) ?_ ?_ ?_ ?_ hA B hB
-  · rintro a ⟨i, rfl⟩ B hB
-    refine Submodule.span_induction
-      (p := fun B _ => S.A i * B = B * S.A i) ?_ ?_ ?_ ?_ hB
-    · rintro b ⟨j, rfl⟩; exact hcomm i j
-    · simp
-    · intro u v _ _ hu hv; rw [mul_add, add_mul, hu, hv]
-    · intro r u _ hu; rw [mul_smul_comm, smul_mul_assoc, hu]
-  · intro B _; simp
-  · intro x y _ _ hx hy B hB; rw [add_mul, mul_add, hx B hB, hy B hB]
-  · intro r x _ hx B hB; rw [smul_mul_assoc, mul_smul_comm, hx B hB]
-
-/-! ### Reachable fragments of the Bose-Mesner reconstruction.
-
-The reverse direction of `BMAlgebra_characterization` (reconstruct an honest
-association scheme from a Schur-orthogonal Hermitian basis summing to `J`) is
-deep: it needs the multiplicative structure constants and `basis 0 = 1`.  But
-several pieces of the reconstruction follow *directly* from the basis
-hypotheses, and we prove them here as standalone lemmas (real content, used to
-delimit exactly what is blocked).
--/
-
-/-- The span of a Schur-orthogonal Hermitian basis summing to `J` **contains
-`J`** (it is the sum of the basis elements). -/
-theorem matJ_mem_span_of_basis
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (basis : Fin (d + 1) → Matrix V V ℂ)
-    (hsum : (∑ i, basis i) = matJ (V := V)) :
-    matJ (V := V) ∈ Submodule.span ℂ (Set.range basis) := by
-  rw [← hsum]
-  exact Submodule.sum_mem _ (fun i _ => Submodule.subset_span ⟨i, rfl⟩)
-
-/-- The **range** of a Hermitian basis is closed under conjugate transpose:
-each `(basis i)ᴴ = basis i` lies back in the range.  (This is the adjoint-class
-involution of an association scheme, here trivial since the basis is
-self-adjoint.) -/
-theorem basis_conjTranspose_mem_range
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (basis : Fin (d + 1) → Matrix V V ℂ)
-    (hherm : ∀ i, (basis i).IsHermitian) (i : Fin (d + 1)) :
-    (basis i)ᴴ ∈ Set.range basis :=
-  ⟨i, (hherm i).eq.symm⟩
-
-/-- **Schur powers of a Schur-orthogonal basis stay in the span.**  For a
-Schur-orthogonal family, `schur (basis i) (basis j) = 0` whenever `i ≠ j`, so
-*every* Schur product of two basis elements is either `0` or `schur (basis i)
-(basis i)`; in particular each Schur product lies in the span together with the
-diagonal Schur squares.  This isolates the one genuinely missing datum for the
-reconstruction: closure of the span under Schur product reduces to the diagonal
-Schur-idempotency `schur (basis i) (basis i) ∈ span`. -/
-theorem basis_schur_offdiag_zero
-    {V : Type u} [Fintype V] [DecidableEq V] {d : ℕ}
-    (basis : Fin (d + 1) → Matrix V V ℂ)
-    (hortho : ∀ i j, i ≠ j → schur (basis i) (basis j) = 0)
-    {i j : Fin (d + 1)} (hij : i ≠ j) :
-    schur (basis i) (basis j) ∈ Submodule.span ℂ (Set.range basis) := by
-  rw [hortho i j hij]
-  exact Submodule.zero_mem _
-
-/-- **Association-scheme structure-constant reconstruction** (CCTVZ 2019 §3;
-Bannai–Ito, *Algebraic Combinatorics I*).  Any unital commutative `ℂ`-subalgebra
-`S ⊆ M_V(ℂ)` spanned by a Schur-orthogonal Hermitian basis summing to `J` contains
-`1` as one of its basis matrices and has non-negative integer structure constants
-`pᵢⱼᵏ` satisfying `basis i * basis j = ∑ k, pᵢⱼᵏ • basis k`. -/
-theorem reconstruct_structure_constants
-    {V : Type} [Fintype V] [DecidableEq V] (d : ℕ)
-    (basis : Fin (d + 1) → Matrix V V ℂ)
-    (S : Submodule ℂ (Matrix V V ℂ))
-    (hone : (1 : Matrix V V ℂ) ∈ S)
-    (hmul : ∀ i j, basis i * basis j ∈ S)
-    (hcomm : ∀ X ∈ S, ∀ Y ∈ S, X * Y = Y * X)
-    (_hherm : ∀ i, (basis i)ᴴ = basis i)
-    (horthoPt : ∀ i j, i ≠ j → ∀ x y, basis i x y * basis j x y = 0)
-    (hsum' : ∑ i, basis i = (fun _ _ => (1 : ℂ)))
-    (hspan : Submodule.span ℂ (Set.range basis) = S) :
-    (∃ i₀ : Fin (d + 1), basis i₀ = (1 : Matrix V V ℂ)) ∧
-    (∃ p : Fin (d + 1) → Fin (d + 1) → Fin (d + 1) → ℕ,
-      ∀ i j, basis i * basis j = ∑ k, (p i j k : ℂ) • basis k) ∧
-    (Submodule.span ℂ (Set.range basis) = S) := by
-  classical
-  have hmem : ∀ i, basis i ∈ S := fun i => hspan ▸ Submodule.subset_span ⟨i, rfl⟩
-  have hunique : ∀ k x y, basis k x y ≠ 0 → ∀ m, m ≠ k → basis m x y = 0 := by
-    intro k x y hk m hmk
-    rcases mul_eq_zero.mp (horthoPt k m (Ne.symm hmk) x y) with h | h
-    · exact absurd h hk
-    · exact h
-  have hzeroOne : ∀ i x y, basis i x y = 0 ∨ basis i x y = 1 := by
-    intro i x y
-    by_cases hbij : basis i x y = 0
-    · exact Or.inl hbij
-    · right
-      have hsumxy : (∑ j, basis j x y) = 1 := by
-        have := congrFun (congrFun hsum' x) y
-        rwa [Matrix.sum_apply] at this
-      have hcollapse : (∑ j, basis j x y) = basis i x y := by
-        rw [Finset.sum_eq_single i]
-        · intro j _ hji; exact hunique i x y hbij j hji
-        · intro h; exact absurd (Finset.mem_univ i) h
-      rwa [hcollapse] at hsumxy
-  have heval_combo : ∀ (α : Fin (d + 1) → ℂ) (k : Fin (d + 1)) (x y : V),
-      basis k x y = 1 → (∑ m, α m • basis m) x y = α k := by
-    intro α k x y hk
-    rw [Matrix.sum_apply, Finset.sum_eq_single k]
-    · simp [hk]
-    · intro m _ hmk
-      have hm0 : basis m x y = 0 := hunique k x y (by rw [hk]; exact one_ne_zero) m hmk
-      simp [hm0]
-    · intro h; exact absurd (Finset.mem_univ k) h
-  have hspan_fun : ∀ M ∈ Submodule.span ℂ (Set.range basis),
-      ∃ α : Fin (d + 1) → ℂ, (∑ k, α k • basis k) = M := by
-    intro M hM
-    refine Submodule.span_induction ?_ ?_ ?_ ?_ hM
-    · rintro _ ⟨k, rfl⟩
-      exact ⟨fun m => if m = k then 1 else 0, by simp⟩
-    · exact ⟨0, by simp⟩
-    · rintro _ _ _ _ ⟨α₁, rfl⟩ ⟨α₂, rfl⟩
-      exact ⟨α₁ + α₂, by simp [add_smul, Finset.sum_add_distrib]⟩
-    · rintro c _ _ ⟨α, rfl⟩
-      exact ⟨c • α, by simp [mul_smul, Finset.smul_sum]⟩
-  have hid : ∃ i₀ : Fin (d + 1), basis i₀ = (1 : Matrix V V ℂ) := by
-    by_cases hV : Nonempty V
-    · rcases hV with ⟨x₀⟩
-      have hex_i₀ : ∃ i₀ : Fin (d + 1), basis i₀ x₀ x₀ ≠ 0 := by
-        by_contra hall
-        push Not at hall
-        have hsum0 : (∑ j, basis j x₀ x₀) = 0 := Finset.sum_eq_zero fun j _ => hall j
-        have hsum1 : (∑ j, basis j x₀ x₀) = 1 := by
-          have := congrFun (congrFun hsum' x₀) x₀
-          rwa [Matrix.sum_apply] at this
-        rw [hsum0] at hsum1
-        exact zero_ne_one hsum1
-      rcases hex_i₀ with ⟨i₀, hi₀_nz⟩
-      have hi₀x₀ : basis i₀ x₀ x₀ = 1 := (hzeroOne i₀ x₀ x₀).resolve_left hi₀_nz
-      obtain ⟨c, hc⟩ := hspan_fun 1 (hspan.symm ▸ hone)
-      have hci₀ : c i₀ = 1 := by
-        have h1 := congrFun (congrFun hc x₀) x₀
-        rw [heval_combo c i₀ x₀ x₀ hi₀x₀, Matrix.one_apply_eq] at h1
-        exact h1
-      have hdiag : ∀ u v : V, u ≠ v → basis i₀ u v = 0 := by
-        intro u v huv
-        by_contra huv_nz
-        have huv1 : basis i₀ u v = 1 := (hzeroOne i₀ u v).resolve_left huv_nz
-        have h1 := congrFun (congrFun hc u) v
-        rw [heval_combo c i₀ u v huv1, Matrix.one_apply_ne huv, hci₀] at h1
-        exact one_ne_zero h1
-      set matJ' : Matrix V V ℂ := Matrix.of (fun _ _ => (1 : ℂ))
-      have hJ_mem : matJ' ∈ S := by
-        have hsumJ : ∑ j, basis j = matJ' := by
-          ext u v; simpa [matJ', Matrix.sum_apply] using congrFun (congrFun hsum' u) v
-        rw [← hsumJ]
-        exact Submodule.sum_mem S fun i _ => hmem i
-      have hcommJ : basis i₀ * matJ' = matJ' * basis i₀ :=
-        hcomm (basis i₀) (hmem i₀) matJ' hJ_mem
-      have hdiag_one : ∀ u : V, basis i₀ u u = 1 := by
-        intro u
-        have hJ := congrFun (congrFun hcommJ u) x₀
-        have hJL : (basis i₀ * matJ') u x₀ = basis i₀ u u := by
-          rw [Matrix.mul_apply, Finset.sum_eq_single u]
-          · simp [matJ']
-          · intro z _ hzu; simp [matJ', hdiag u z (Ne.symm hzu)]
-          · intro hu; exact absurd (Finset.mem_univ u) hu
-        have hJR : (matJ' * basis i₀) u x₀ = 1 := by
-          rw [Matrix.mul_apply, Finset.sum_eq_single x₀]
-          · simp [matJ', hi₀x₀]
-          · intro z _ hzx₀; simp [matJ', hdiag z x₀ hzx₀]
-          · intro hx; exact absurd (Finset.mem_univ x₀) hx
-        rwa [hJL, hJR] at hJ
-      refine ⟨i₀, ?_⟩
-      ext u v
-      by_cases huv : u = v
-      · subst huv; rw [hdiag_one u, Matrix.one_apply_eq]
-      · rw [hdiag u v huv, Matrix.one_apply_ne huv]
-    · have : IsEmpty V := not_nonempty_iff.mp hV
-      exact ⟨0, Matrix.ext fun x => isEmptyElim x⟩
-  let p : Fin (d + 1) → Fin (d + 1) → Fin (d + 1) → ℕ := fun i j k =>
-    if hk : ∃ xy : V × V, basis k xy.1 xy.2 ≠ 0 then
-      (Finset.univ.filter (fun z : V =>
-        basis i hk.choose.1 z = 1 ∧ basis j z hk.choose.2 = 1)).card
-    else 0
-  have hp : ∀ i j, basis i * basis j = ∑ k, (p i j k : ℂ) • basis k := by
-    intro i j
-    obtain ⟨α, hα⟩ := hspan_fun (basis i * basis j) (hspan.symm ▸ hmul i j)
-    rw [← hα]
-    apply Finset.sum_congr rfl
-    intro k _
-    by_cases hk : ∃ xy : V × V, basis k xy.1 xy.2 ≠ 0
-    · set xy := hk.choose
-      have hxy_nz : basis k xy.1 xy.2 ≠ 0 := hk.choose_spec
-      have hk1 : basis k xy.1 xy.2 = 1 := (hzeroOne k xy.1 xy.2).resolve_left hxy_nz
-      have hαk : α k = (basis i * basis j) xy.1 xy.2 := by
-        have h1 := congrFun (congrFun hα xy.1) xy.2
-        rwa [heval_combo α k xy.1 xy.2 hk1] at h1
-      have hcount : (basis i * basis j) xy.1 xy.2 = (p i j k : ℂ) := by
-        rw [Matrix.mul_apply]
-        have hterm : ∀ z : V, basis i xy.1 z * basis j z xy.2 =
-            if basis i xy.1 z = 1 ∧ basis j z xy.2 = 1 then (1 : ℂ) else 0 := by
-          intro z
-          rcases hzeroOne i xy.1 z with hi | hi <;>
-            rcases hzeroOne j z xy.2 with hj | hj <;>
-            simp [hi, hj]
-        rw [Finset.sum_congr rfl fun z _ => hterm z, ← Finset.sum_filter,
-          Finset.sum_const, nsmul_eq_mul, mul_one]
-        have hp_eq : p i j k = (Finset.univ.filter (fun z : V =>
-            basis i xy.1 z = 1 ∧ basis j z xy.2 = 1)).card :=
-          dite_eq_left_of_eq_true (eq_true hk)
-        rw [hp_eq]
-      rw [hαk, hcount]
-    · have hk_zero : basis k = 0 := by
-        ext x y
-        by_contra hne
-        exact hk ⟨(x, y), hne⟩
-      rw [hk_zero, smul_zero, smul_zero]
-  exact ⟨hid, ⟨p, hp⟩, hspan⟩
-
-theorem BMAlgebra_characterization
+/-- **Characterisation of Bose–Mesner algebras** among coherent algebras
+(Chan–Coutinho–Tamon–Vinet–Zhan 2019 §3; Bannai–Ito). -/
+theorem boseMesner_characterization
     {V : Type} [Fintype V] [DecidableEq V]
-    (A : Submodule ℂ (Matrix V V ℂ)) (hA : IsCoherent A) :
-    (∃ d : ℕ, ∃ S : AssocScheme V d, ∃ _ : SchurIdempotent S, ∃ _ : SchemeCommutative S,
-        BMAlgebra S = A)
+    (A : Submodule ℂ (Matrix V V ℂ)) (hA : IsCoherentAlgebra A) :
+    (∃ d : ℕ, ∃ S : AssociationScheme V d, BoseMesner S = A)
       ↔
-    (hA.IsCommutative ∧
+    (MulCommutative A ∧
       ∃ d : ℕ, ∃ basis : Fin (d + 1) → Matrix V V ℂ,
         (∀ i, basis i ∈ A) ∧
         (∀ i, (basis i).IsHermitian) ∧
@@ -1399,13 +821,14 @@ theorem BMAlgebra_characterization
         (Submodule.span ℂ (Set.range basis) = A)) := by
   classical
   constructor
-  · rintro ⟨d, S, hschur, hcomm, rfl⟩
+  · rintro ⟨d, S, rfl⟩
     refine ⟨?_, d, S.A, ?_, S.symm, ?_, ?_, ?_⟩
     · intro X hX Y hY
-      exact BMAlgebra_isCommutative S hschur hcomm X hX Y hY
+      exact BoseMesner.comm S X Y hX hY
     · exact fun i => Submodule.subset_span ⟨i, rfl⟩
     · intro i j hij
-      rw [hschur i j, ite_eq_right_iff.mpr fun h => absurd h hij]
+      show schurProduct (S.A i) (S.A j) = 0
+      rw [S.schur i j, ite_eq_right_iff.mpr fun h => absurd h hij]
     · rw [S.sum_is_J]; rfl
     · rfl
   · rintro ⟨hAcomm, d, basis, hmem, hherm, hortho, hsum, hspan⟩
@@ -1550,7 +973,7 @@ theorem BMAlgebra_characterization
       simp only [schurProduct]
       rcases hzeroOne i x y with h | h <;> rw [h] <;> ring
     set e : Equiv.Perm (Fin (d + 1)) := Equiv.swap (0 : Fin (d + 1)) i₀ with he
-    refine ⟨d, ?_, ?_, ?_, ?_⟩
+    refine ⟨d, ?_, ?_⟩
     · refine
         { A := fun i => basis (e i)
           symm := fun i => hherm (e i)
@@ -1575,92 +998,21 @@ theorem BMAlgebra_characterization
           exact hortho (e i) (e j) this
       · intro i j
         exact hAcomm (basis (e i)) (hmem (e i)) (basis (e j)) (hmem (e j))
-    · intro i j
-      by_cases hij : i = j
-      · subst hij
-        show schur (basis (e i)) (basis (e i)) = if i = i then basis (e i) else 0
-        simp only [↓reduceIte]
-        exact hschurIdem (e i)
-      · show schur (basis (e i)) (basis (e j)) = if i = j then basis (e i) else 0
-        rw [ite_eq_right_iff.mpr fun h => absurd h hij]
-        have : e i ≠ e j := fun h => hij (e.injective h)
-        exact hortho (e i) (e j) this
-    · intro i j
-      exact hAcomm (basis (e i)) (hmem (e i)) (basis (e j)) (hmem (e j))
     · show Submodule.span ℂ (Set.range (fun i => basis (e i))) = A
       rw [show (Set.range (fun i => basis (e i))) = Set.range basis from
         e.surjective.range_comp basis]
       exact hspan
 
-/-! ## 6. The Weisfeiler-Leman refinement chain.
 
-The **WL refinement chain** of a graph `G` is a strictly increasing chain of
-coherent subalgebras:
+/-! ## 6. Orbit algebras
 
-```
-  coherentAlgebra G  =  WL₀(G)
-    ⊂ WL₁(G)
-    ⊂ WL₂(G)
-    ⊂ …
-    ⊂ orbitAlgebra (Aut G)  ⊂  Matrix V V ℂ
-```
+For a set `Γ` of permutations of `V`, the `Γ`-invariant matrices form a
+coherent algebra.  If `Γ` consists of automorphisms of `G` it contains
+`G.adj`, hence the coherent algebra of `G`: every matrix in the coherent
+closure of `G.adj` is constant on the orbits of `Aut(G)` on `V × V`. -/
 
-Each refinement step `WLₖ ⊂ WLₖ₊₁` adds the Schur-products of basis elements
-of `WLₖ` (this is the "splitting of cells by their structure constants"). The
-chain stabilises at the **stable WL algebra**, which equals the orbit algebra
-of the automorphism group `Aut(G)` for graphs of small treewidth and is a
-proper subalgebra in general (the failure of WL for `k = 1` to distinguish
-all graphs is the source of the Cai-Fürer-Immerman construction).
-
-We state the chain at the statement level; the proofs are part of the
-standard algebraic graph theory toolkit but require a substantial helper
-library on cellular algebras.
--/
-
-/-- **The k-th Weisfeiler-Leman algebra** of a graph `G`. The 0-th level is
-`coherentAlgebra G`; each subsequent level adjoins the Schur-products of the
-previous level's basis elements. Since this is recursive, we expose it via a
-function `ℕ → Submodule ℂ (Matrix V V ℂ)`. -/
-noncomputable def WLAlgebra (G : WeightedGraph V) : ℕ → Submodule ℂ (Matrix V V ℂ)
-  | 0     => Graphplay.coherentAlgebra G
-  | _n + 1 =>
-      -- The (n+1)-st algebra is the smallest coherent algebra containing
-      -- WLAlgebra G n together with *all* Schur products `A ∘ B` for
-      -- `A, B : Matrix V V ℂ` in `WLAlgebra G n`. Since `WLAlgebra G n` is
-      -- already coherent (it contains Schur products of its members),
-      -- the chain stabilises immediately at level 0 for *coherent*
-      -- algebras and the genuine WL refinement lives at the level of
-      -- *partial* algebras. Statement-only.
-      Graphplay.coherentAlgebra G
-
-/-- With the present (coherent-stabilised) definition, every level of the WL
-chain equals `coherentAlgebra G`. -/
-theorem WLAlgebra_eq_coherentAlgebra (G : WeightedGraph V) (n : ℕ) :
-    WLAlgebra G n = Graphplay.coherentAlgebra G := by
-  cases n <;> rfl
-
-/-- The WL chain is monotonically increasing. -/
-theorem WLAlgebra_mono (G : WeightedGraph V) (n : ℕ) :
-    WLAlgebra G n ≤ WLAlgebra G (n + 1) := by
-  rw [WLAlgebra_eq_coherentAlgebra, WLAlgebra_eq_coherentAlgebra]
-
-/-- The WL chain stabilises at some finite step (because each algebra is a
-finite-dimensional subspace of `Matrix V V ℂ`). -/
-theorem WLAlgebra_stabilises (G : WeightedGraph V) :
-    ∃ N, ∀ n ≥ N, WLAlgebra G n = WLAlgebra G N := by
-  -- The chain is constant, so it stabilises at `N = 0`.
-  refine ⟨0, fun n _ => ?_⟩
-  rw [WLAlgebra_eq_coherentAlgebra, WLAlgebra_eq_coherentAlgebra]
-
-/-- The **stable WL algebra** of `G`: the eventual value of the chain. -/
-noncomputable def stableWL (G : WeightedGraph V) : Submodule ℂ (Matrix V V ℂ) :=
-  WLAlgebra G (Classical.choose (WLAlgebra_stabilises G))
-
-/-- The **orbit algebra** of a set `Γ` of permutations of `V` acting on
-`Matrix V V ℂ` by conjugation: matrices `A` with `A (σ x) (σ y) = A x y` for
-all `σ ∈ Γ`.  It is a coherent algebra for every `Γ`
-(`orbitAlgebra_isCoherentAlgebra`) and contains `stableWL G` whenever `Γ`
-consists of automorphisms of `G` (`stableWL_le_orbitAlgebra`). -/
+/-- The **orbit algebra** of a set `Γ` of permutations of `V`: the matrices
+`A` with `A (σ x) (σ y) = A x y` for all `σ ∈ Γ`. -/
 def orbitAlgebra (Γ : Set (Equiv.Perm V)) :
     Submodule ℂ (Matrix V V ℂ) :=
   { carrier := { A | ∀ σ ∈ Γ, ∀ x y : V, A (σ x) (σ y) = A x y }
@@ -1677,9 +1029,7 @@ omit [Fintype V] [DecidableEq V] in
 theorem mem_orbitAlgebra_iff (Γ : Set (Equiv.Perm V)) (A : Matrix V V ℂ) :
     A ∈ orbitAlgebra Γ ↔ ∀ σ ∈ Γ, ∀ x y : V, A (σ x) (σ y) = A x y :=
   Iff.rfl
-
-/-- The orbit algebra is itself a coherent algebra (in the sense of
-`Graphplay.IsCoherentAlgebra`). -/
+/-- The orbit algebra is a coherent algebra. -/
 theorem orbitAlgebra_isCoherentAlgebra (Γ : Set (Equiv.Perm V)) :
     Graphplay.IsCoherentAlgebra (orbitAlgebra Γ) where
   one_mem := by
@@ -1702,158 +1052,13 @@ theorem orbitAlgebra_isCoherentAlgebra (Γ : Set (Equiv.Perm V)) :
     simp only [Graphplay.schurProduct]
     rw [hA σ hσ x y, hB σ hσ x y]
 
-/-- If every element of `Γ` is an automorphism of `G`, then
-`stableWL G ≤ orbitAlgebra Γ`. -/
-theorem stableWL_le_orbitAlgebra
+/-- The coherent algebra of `G` is contained in the orbit algebra of any set of
+automorphisms of `G`. -/
+theorem coherentAlgebra_le_orbitAlgebra
     (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
     (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y) :
-    stableWL G ≤ orbitAlgebra Γ := by
-  -- `stableWL G = coherentAlgebra G`, which is the infimum of all coherent
-  -- algebras containing `G.adj`; the orbit algebra is one such, so the
-  -- infimum is below it.
-  show WLAlgebra G _ ≤ _
-  rw [WLAlgebra_eq_coherentAlgebra]
-  refine sInf_le ⟨orbitAlgebra_isCoherentAlgebra Γ, ?_⟩
-  -- `G.adj ∈ orbitAlgebra` by automorphism-invariance.
-  intro σ hσ x y; exact hΓ_aut σ hσ x y
-
-/-- For a set `Γ` of automorphisms of `G`, the stable WL algebra equals the
-orbit algebra exactly when the orbit algebra is contained in it.  The inclusion
-`orbitAlgebra Γ ≤ stableWL G` is WL-completeness for `Γ`; for `Γ = Aut(G)` it
-fails on the Cai–Fürer–Immerman graphs and holds for graphs of bounded
-treewidth after sufficiently many rounds. -/
-theorem stableWL_eq_orbitAlgebra_iff
-    (G : WeightedGraph V) (Γ : Set (Equiv.Perm V))
-    (hΓ_aut : ∀ σ ∈ Γ, ∀ x y : V, G.adj (σ x) (σ y) = G.adj x y) :
-    stableWL G = orbitAlgebra Γ ↔ orbitAlgebra Γ ≤ stableWL G :=
-  ⟨fun h => h.ge, fun h => le_antisymm (stableWL_le_orbitAlgebra G Γ hΓ_aut) h⟩
-
-/-! ### 6a. Each WL refinement gives a finer equitable partition.
-
-The combinatorial avatar of the algebraic refinement chain. -/
-
-/-- Promote a coherent subalgebra to a partition: the cells are the
-equivalence classes of `(x, y) ↦ ⟨A x y | A ∈ basis⟩`.
-
-We realise this concretely with the **discrete partition** `⟨V, id⟩`: every
-vertex is its own cell.  This is the finest partition, and it always refines
-the genuine WL row-equivalence partition described above (so it is a sound, if
-maximally fine, witness).  Producing the *coarsest* coherent partition requires
-quotienting `V` by the row-equivalence relation `x ∼ y ↔ ∀ M ∈ A, M x · = M y ·`,
-which is the content established in the refinement theorems below. -/
-def coherentToPartition
-    (G : WeightedGraph V) (A : Submodule ℂ (Matrix V V ℂ))
-    (_hA : IsCoherent A) (_hadj : G.adj ∈ A) :
-    Σ (J : Type u), V → J :=
-  ⟨V, id⟩
-
-/-- The WL chain is a chain of refinements at the level of partitions: each
-successive `WLₖ` gives a finer partition than the previous.  With the present
-(coherent-stabilised) `WLAlgebra`, consecutive levels are *equal* — the chain
-stabilises immediately at level `0`, so each level trivially refines (in fact
-equals) the previous one.  We record this genuine equality. -/
-theorem WL_partition_refines (G : WeightedGraph V) (n : ℕ) :
-    WLAlgebra G n = WLAlgebra G (n + 1) := by
-  cases n <;> rfl
-
-/-! ## 7. The quantum chromatic number, via coherent morphisms.
-
-The classical chromatic number `χ(G)` equals the smallest `n` such that there
-is a unital `*`-morphism from the coherent algebra of `G` to the coherent
-algebra of `Kₙ` (the complete graph on `n` vertices) sending `G.adj` to `Kₙ.adj`.
-
-The **quantum chromatic number** `χ_q(G)` is defined analogously, but
-allowing the target to be `Matrix m m ℂ` for some `m`, and asking only that
-the morphism preserve Schur products and `*` (i.e. it is a coherent unital
-`*`-morphism, *not* a `*`-algebra morphism in the ordinary sense). This is
-the operator-algebraic definition of quantum colouring originating with
-Mančinska-Roberson.
-
-We expose the definition at the statement level. -/
-
-/-- A **coherent morphism** between coherent subalgebras: a ℂ-linear map
-preserving the unit, matrix product, Schur product, and conjugate transpose. -/
-structure CoherentMorphism
-    {V₁ : Type u} [Fintype V₁] [DecidableEq V₁]
-    {V₂ : Type v} [Fintype V₂] [DecidableEq V₂]
-    (A : Submodule ℂ (Matrix V₁ V₁ ℂ))
-    (B : Submodule ℂ (Matrix V₂ V₂ ℂ)) where
-  toFun : Matrix V₁ V₁ ℂ →ₗ[ℂ] Matrix V₂ V₂ ℂ
-  range_subset : ∀ M ∈ A, toFun M ∈ B
-  one_to_one : toFun (1 : Matrix V₁ V₁ ℂ) = (1 : Matrix V₂ V₂ ℂ)
-  J_to_J : toFun (matJ (V := V₁)) = matJ (V := V₂)
-  mul_map : ∀ M N, M ∈ A → N ∈ A → toFun (M * N) = toFun M * toFun N
-  schur_map : ∀ M N, M ∈ A → N ∈ A → toFun (schur M N) = schur (toFun M) (toFun N)
-  star_map : ∀ M, M ∈ A → toFun Mᴴ = (toFun M)ᴴ
-
-/-- The **quantum chromatic number** of a weighted graph: the smallest `n`
-such that there is a coherent morphism from `coherentAlgebra G` to the full
-matrix algebra `Matrix (Fin n) (Fin n) ℂ` (the coherent algebra of the
-non-commutative complete graph `Kₙ`).  This is a coherent-algebra analogue of
-quantum colouring (Mančinska–Roberson); its relation to the game-based
-`Graphplay.quantumChromaticNumber` of `Graphplay.QuantumCSP` is not established
-here.  Realized as an infimum over `ℕ`. -/
-noncomputable def quantumChromatic (G : WeightedGraph V) : ℕ :=
-  sInf {n : ℕ |
-    Nonempty (CoherentMorphism (Graphplay.coherentAlgebra G)
-      (⊤ : Submodule ℂ (Matrix (Fin n) (Fin n) ℂ)))}
-
-/-- If a coherent morphism `coherentAlgebra G → M_n(ℂ)` exists, then
-`χ_q(G) ≤ n`: the quantum chromatic number is a lower bound of the admissible
-colour counts. -/
-theorem quantumChromatic_le_of_coherentMorphism
-    (G : WeightedGraph V) (n : ℕ)
-    (h : Nonempty (CoherentMorphism (Graphplay.coherentAlgebra G)
-      (⊤ : Submodule ℂ (Matrix (Fin n) (Fin n) ℂ)))) :
-    quantumChromatic G ≤ n :=
-  Nat.sInf_le h
-
-/-! ## 8. Open directions.
-
-We close with three explicit open questions, each pointing at a hole in the
-Tower 3 picture that this file does not (and cannot, in 600 lines) address.
-
-### Open 1. Commutative vs non-commutative coherent algebras (`Graphplay.Frontier.NonCommutativeCoherent`).
-
-The bridge from this file's *commutative* coherent algebras to genuinely
-non-commutative ones (the right home for *quantum* graph isomorphism, quantum
-permutation groups, and the Mančinska-Roberson quantum colouring story) is
-encoded by relaxing `IsCoherent.IsCommutative` and replacing the "block
-algebra" of a partition by a non-commutative `*`-subalgebra of `Matrix V V ℂ`
-generated by **non-commuting projections** — the *quantum* equitable partition.
-
-Make precise: what is the right non-commutative analogue of the headline
-equivalence `equitablePartition_iff_coherentSubalgebraContaining`? Conjecture:
-"quantum equitable partitions of `G` ↔ coherent (not necessarily commutative)
-subalgebras of `Matrix V V ℂ` containing `G.adj`, presented by a *projective
-measurement system* (a family of projections summing to 1, not necessarily
-mutually orthogonal under matrix product)."
-
-This is the entire content of `Graphplay.Frontier.NonCommutativeCoherent` and is **not** proved here.
-
-### Open 2. The Schur product on the operator system.
-
-`Mathlib.Combinatorics.AssocScheme`, if it ever materialises, is the right
-home for the Schur product. Question: what is the universal property of the
-Schur product as a *second* monoidal structure on `Matrix V V ℂ`? It is
-known to make the matrix algebra into a *commutative Frobenius algebra*
-(with `J` as the unit and counit `tr`), but the precise compatibility with
-the ordinary multiplication (a `Mackey functor`-style coherence) is open at
-the level of formal mathematics.
-
-### Open 3. Stable WL = orbit algebra: characterise the equality case.
-
-For which graphs `G` does the WL chain stabilise *exactly* at the orbit
-algebra of `Aut(G)`? The Cai-Fürer-Immerman construction gives a family of
-graphs where stability fails; for treewidth-bounded graphs it holds. A
-crisp characterisation in terms of the **quantum automorphism group**
-`Qaut(G)` is an open conjecture: `stableWL G = orbitAlgebra (Qaut G)` for
-*all* graphs.
-
-This is the "quantum WL" conjecture and the natural successor problem to
-`Graphplay.Frontier.CoherentAlgebra`. It is essentially equivalent to: "are quantum-isomorphic graphs
-the same as graphs with the same coherent algebra"?
--/
+    Graphplay.coherentAlgebra G ≤ orbitAlgebra Γ :=
+  sInf_le ⟨orbitAlgebra_isCoherentAlgebra Γ, fun σ hσ x y => hΓ_aut σ hσ x y⟩
 
 end Frontier
 end Graphplay
