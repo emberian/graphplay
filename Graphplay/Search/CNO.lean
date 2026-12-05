@@ -1,59 +1,26 @@
 /-
 # Graphplay.Search.CNO
 
-The **Chakraborty–Novo–Roland (CNO) spectral-ratio condition** for optimal
-continuous-time-quantum-walk (CTQW) spatial search.
+Optimal continuous-time-quantum-walk spatial search for a single marked vertex.
 
-The Childs–Goldstone search Hamiltonian for a single marked vertex `w` is
-`H_γ = -γ · A − |w⟩⟨w|`, where `A` is the (Hermitian) adjacency matrix of a
-weighted graph `G`, `γ > 0` is the tunable hopping rate, and `|w⟩⟨w|` is the
-rank-one oracular projector onto the marked vertex.  An "optimal search" finds
-`w` with constant success probability in time `O(√N)` (`N = |V|`), matching the
-Grover lower bound — a quadratic speedup over the classical `Θ(N)` hitting time.
-
-The CNO program (arXiv:2004.12686, *On the optimality of spatial search by
-continuous-time quantum walk*) derives **necessary and sufficient conditions**,
-in terms of the spectrum of the normalized graph Hamiltonian, for the CG
-algorithm to be optimal.  Writing the marked state in the eigenbasis of `H`,
-`|w⟩ = Σ aᵢ |vᵢ⟩` with eigenvalues `0 ≤ λ₁ ≤ ⋯ ≤ λ_{n-1} < λ_n = 1`, and
-defining the spectral sums
-
-  `Sₖ = Σ_{i<n} |aᵢ|² / (1 − λᵢ)ᵏ`,
-
-CNO Theorem 1 states: in the regime of validity (Eq. 14), the CG algorithm is
-optimal **iff** `S₁/√S₂ = Θ(1)`.  The earlier sufficient condition (their
-Ref. [9], `√ε ≤ c·Δ`) is the *constant-spectral-gap* regime: when the gap
-`Δ = 1 − λ_{n-1}` between the principal eigenvalue and the rest is bounded
-below by a constant (equivalently the **spectral ratio**
-`max_{i≠principal}|λᵢ| / |λ_principal| < 1` uniformly), search is optimal.  This
-file formalizes that ratio condition (the high-leverage, family-covering form),
-which subsumes the entire CNO example table (complete graph, hypercube,
-strongly regular graphs, complete bipartite, 4d-lattices, …).
+The Childs–Goldstone search Hamiltonian for a marked vertex `w` is
+`H_γ = -γ · A − |w⟩⟨w|`, with `A` the Hermitian adjacency matrix of a weighted
+graph `G` and `γ > 0` the hopping rate.  Search is *optimal* when some coupling
+`γ` and some time `0 ≤ τ ≤ π·√N` put probability at least `1/2` on `w`, starting
+from the uniform state (`IsOptimalCTQWSearch`).
 
 ## Contents
 
-* `CNOSpectralRatio` is a real number computed from `G.herm.eigenvalues`; its
-  nonnegativity and the characterisation `CNOSpectralRatio_lt_one_iff` are
-  proved from the spectral API.
-* `rabi_optimal_timing`, `rabi_halfPeriod_le`, `twoLevel_optimal_timing` — the
-  two-level Rabi block reaches full transfer at a time `O(√N)`.
-* `complete_graph_optimal_search` — the Childs–Goldstone base case
-  (arXiv:quant-ph/0306054): search on `Kₙ` is optimal.  The proof is exact:
-  the search Hamiltonian preserves `span{|w⟩, |s⟩}`, and the `2×2` matrix
-  exponential is computed in closed form.
-* `optimal_search_of_chain_amplitude` — for a host with an equitable partition
-  in which the marked vertex is its own cell, optimal search follows from an
-  amplitude bound on the finite refined-quotient chain.
-
-The general CNO implication "spectral ratio `< 1` ⟹ optimal search" is not
-proved.  What is missing is the perturbative reduction of the full dynamics
-onto the effective two-level block, which is exact only for `Kₙ`; see the
-section on the two-level idealized search.
-
-Cross-references: `Graphplay/Search.lean` (search Hamiltonian on a `Finset`
-marked set, the quotient reduction `search_quotient_reduction`),
-`Graphplay/Spectral.lean` (`spectrum_subset`), `Graphplay/Bundle.lean`
-(`fiberPartition`).
+* `IsOptimalCTQWSearch` and its reduction to the quotient of any equitable
+  partition in which `{w}` is a union of cells
+  (`isOptimalCTQWSearch_iff_quotient`).
+* `exp_smul_idem`, `exp_smul_involution`, `exp_smul_sq_scalar` — closed forms
+  for the exponential of a matrix whose square is a scalar.
+* `complete_graph_optimal_search` — Childs–Goldstone (arXiv:quant-ph/0306054):
+  search on `Kₙ` is optimal, with `γ = 1/N` and `τ = (π/2)·√N`.  The search
+  Hamiltonian preserves `span{|w⟩, |s⟩}` and the `2×2` exponential is computed
+  in closed form.
+* `regular_colSum_eq_degree` — the column sums of a regular Hermitian adjacency.
 -/
 
 import Graphplay.Search
@@ -120,177 +87,11 @@ theorem searchHamiltonian_isHermitian (G : WeightedGraph V) (w : V) (γ : ℝ) :
       rintro ⟨huv, huw⟩
       exact h ⟨huv.symm, huv ▸ huw⟩
 
-/-! ## The two-level Rabi idealization.
+/-! ## Exponentials of matrices with scalar square
 
-Childs–Goldstone spatial search is governed, in the relevant regime, by a
-**two-dimensional effective subspace** `span{|w⟩, |s⟩}` (marked vertex / uniform
-state).  On this subspace the search Hamiltonian acts (to leading order) as the
-off-diagonal Rabi coupling `Ω·X` with `X` the Pauli-`X` and Rabi frequency `Ω`
-set by the `|w⟩–|s⟩` matrix element.  The transition amplitude is then the
-Rabi oscillation `|sin(t·Ω)|`, reaching `1` at `t = (π/2)/Ω`.
-
-This section reproduces, **fully proven and self-contained**, the exact `2×2`
-Rabi evolution (the same computation as the `K_n` flagship
-`Graphplay.Integrations.QuantumAdvantage`), and packages the optimal-timing
-consequence: if `Ω ≥ c/√N` then the half-period `t* = (π/2)/Ω = O(√N)`.  This
-is the dynamical core of the CTQW search advantage, reusable for *any* host
-(complete graph, hypercube, strongly-regular, …) once its `|w⟩–|s⟩` matrix
-element is identified. -/
-
-section TwoLevelRabi
-
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-/-- The Pauli-`X` matrix. -/
-private def pauliX : Matrix (Fin 2) (Fin 2) ℂ := !![0, 1; 1, 0]
-
-/-- The Hadamard-type diagonalizer `U = !![1,1;1,-1]`. -/
-private def hadU : Matrix (Fin 2) (Fin 2) ℂ := !![1, 1; 1, -1]
-
-private theorem hadU_mul_half : hadU * ((1/2 : ℂ) • hadU) = 1 := by
-  unfold hadU
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-private theorem hadU_isUnit : IsUnit hadU := by
-  refine ⟨⟨hadU, (1/2 : ℂ) • hadU, hadU_mul_half, ?_⟩, rfl⟩
-  unfold hadU
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.mul_apply, Fin.sum_univ_two] <;> ring
-
-private theorem hadU_inv : hadU⁻¹ = (1/2 : ℂ) • hadU :=
-  Matrix.inv_eq_right_inv hadU_mul_half
-
-private theorem half_smul_hadU :
-    ((1/2 : ℂ) • hadU) = !![(1:ℂ)/2, 1/2; 1/2, -(1/2)] := by
-  unfold hadU
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.smul_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
-
-private theorem rabi_diag_fin_two (a b : ℂ) :
-    (Matrix.diagonal ![a, b]) = !![a, 0; 0, b] := by
-  ext i j
-  fin_cases i <;> fin_cases j <;>
-    simp [Matrix.cons_val_zero, Matrix.cons_val_one]
-
-/-- `s • X = U · diag(s, -s) · U⁻¹`. -/
-private theorem smul_pauliX_eq_conj_diag (s : ℂ) :
-    s • pauliX = hadU * (Matrix.diagonal ![s, -s]) * hadU⁻¹ := by
-  have hX : pauliX = hadU * (Matrix.diagonal ![1, -1]) * hadU⁻¹ := by
-    rw [hadU_inv, rabi_diag_fin_two, half_smul_hadU]
-    unfold hadU pauliX
-    rw [Matrix.mul_fin_two, Matrix.mul_fin_two]
-    ext i j
-    fin_cases i <;> fin_cases j <;>
-      simp [Matrix.cons_val_zero, Matrix.cons_val_one] <;> ring
-  have hd : (Matrix.diagonal ![s, -s] : Matrix (Fin 2) (Fin 2) ℂ)
-      = s • Matrix.diagonal ![1, -1] := by
-    rw [← Matrix.diagonal_smul]
-    congr 1
-    funext k
-    fin_cases k <;> simp
-  rw [hX, hd, mul_smul_comm, smul_mul_assoc]
-
-/-- `exp(s • X) = U · diag(exp s, exp (-s)) · U⁻¹`. -/
-private theorem exp_smul_pauliX (s : ℂ) :
-    NormedSpace.exp (s • pauliX)
-      = hadU * (Matrix.diagonal ![NormedSpace.exp s, NormedSpace.exp (-s)]) * hadU⁻¹ := by
-  rw [smul_pauliX_eq_conj_diag, Matrix.exp_conj _ _ hadU_isUnit, Matrix.exp_diagonal]
-  have : (fun i => NormedSpace.exp (![s, -s] i))
-      = (![NormedSpace.exp s, NormedSpace.exp (-s)] : Fin 2 → ℂ) := by
-    funext k; fin_cases k <;> simp
-  rw [Pi.exp_def, this]
-
-/-- The `(0,1)` entry of `exp(s • X)` is `sinh s = (exp s − exp(−s))/2`. -/
-private theorem exp_smul_pauliX_entry01 (s : ℂ) :
-    NormedSpace.exp (s • pauliX) 0 1
-      = (NormedSpace.exp s - NormedSpace.exp (-s)) / 2 := by
-  rw [exp_smul_pauliX, hadU_inv, rabi_diag_fin_two, half_smul_hadU]
-  unfold hadU
-  rw [Matrix.mul_fin_two, Matrix.mul_fin_two]
-  simp [Matrix.cons_val_zero, Matrix.cons_val_one]
-  ring
-
-/-- **The two-level Rabi generator** `H₂ = Ω·X` (off-diagonal coupling `Ω`). -/
-private def rabiGen (Ω : ℝ) : Matrix (Fin 2) (Fin 2) ℂ := (Ω : ℂ) • pauliX
-
-/-- **The two-level Rabi evolution** `exp(−i t H₂)`. -/
-noncomputable def rabiEvolution (Ω t : ℝ) : Matrix (Fin 2) (Fin 2) ℂ :=
-  NormedSpace.exp (-(Complex.I * (t : ℂ)) • rabiGen Ω)
-
-/-- **Exact Rabi amplitude.**  The marked-transition amplitude (the `(0,1)`
-entry, `⟨w| exp(−itH₂) |s⟩`) is exactly `−i·sin(t·Ω)`. -/
-theorem rabiEvolution_entry01 (Ω t : ℝ) :
-    rabiEvolution Ω t 0 1 = -Complex.I * (Real.sin (t * Ω) : ℂ) := by
-  unfold rabiEvolution rabiGen
-  rw [smul_smul]
-  set s : ℂ := -(Complex.I * (t : ℂ)) * (Ω : ℂ) with hs
-  rw [exp_smul_pauliX_entry01 s]
-  have hsval : s = (-(t * Ω) : ℝ) * Complex.I := by rw [hs]; push_cast; ring
-  have he1 : NormedSpace.exp s = Real.cos (-(t*Ω)) + Real.sin (-(t*Ω)) * Complex.I := by
-    rw [hsval, ← Complex.exp_eq_exp_ℂ, Complex.exp_ofReal_mul_I]
-  have he2 : NormedSpace.exp (-s) = Real.cos (t*Ω) + Real.sin (t*Ω) * Complex.I := by
-    have : -s = ((t * Ω : ℝ) : ℂ) * Complex.I := by rw [hsval]; push_cast; ring
-    rw [this, ← Complex.exp_eq_exp_ℂ, Complex.exp_ofReal_mul_I]
-  rw [he1, he2, Real.cos_neg, Real.sin_neg]
-  push_cast
-  ring
-
-/-- **Rabi transition-amplitude modulus** is `|sin(t·Ω)|`. -/
-theorem rabiEvolution_norm (Ω t : ℝ) :
-    ‖rabiEvolution Ω t 0 1‖ = |Real.sin (t * Ω)| := by
-  rw [rabiEvolution_entry01, norm_mul, norm_neg, Complex.norm_I, one_mul,
-    Complex.norm_real, Real.norm_eq_abs]
-
-/-- **The two-level Rabi optimal-timing lemma.**  For any Rabi
-frequency `Ω > 0`, the half-period `t* = (π/2)/Ω` realizes the **full** marked
-transition amplitude `‖rabiEvolution Ω t* 0 1‖ = 1`.  If moreover `Ω ≥ c/√N`
-with `c > 0`, then `t* ≤ (π/2)/c · √N = O(√N)`: the timing is `O(√N)` whenever
-the Rabi frequency is `Ω = Θ(1/√N)`, which is precisely the Childs–Goldstone
-scaling.  This is the dynamical heart of the search advantage, completely
-independent of the host. -/
-theorem rabi_optimal_timing (Ω : ℝ) (hΩ : 0 < Ω) :
-    ‖rabiEvolution Ω ((Real.pi / 2) / Ω) 0 1‖ = 1 := by
-  rw [rabiEvolution_norm]
-  have : (Real.pi / 2) / Ω * Ω = Real.pi / 2 := by field_simp
-  rw [this, Real.sin_pi_div_two, abs_one]
-
-/-- **`O(√N)` timing window from a `1/√N` Rabi frequency.**  If the Rabi
-frequency satisfies `Ω ≥ c / √N` with `c > 0` and `N ≥ 1`, then the half-period
-`t* = (π/2)/Ω` is at most `(π/(2c))·√N`, an explicit `O(√N)` bound. -/
-theorem rabi_halfPeriod_le (Ω c : ℝ) (N : ℕ) (hc : 0 < c) (hN : 1 ≤ N)
-    (hΩ : c / Real.sqrt N ≤ Ω) :
-    (Real.pi / 2) / Ω ≤ (Real.pi / (2 * c)) * Real.sqrt N := by
-  have hsqrtpos : 0 < Real.sqrt N := Real.sqrt_pos.mpr (by exact_mod_cast hN)
-  have hΩpos : 0 < Ω := lt_of_lt_of_le (by positivity) hΩ
-  rw [div_le_iff₀ hΩpos]
-  -- (π/(2c))·√N · Ω ≥ (π/(2c))·√N · (c/√N) = π/2.
-  have hlb : (Real.pi / (2 * c)) * Real.sqrt N * (c / Real.sqrt N) = Real.pi / 2 := by
-    have h1 : Real.sqrt N ≠ 0 := ne_of_gt hsqrtpos
-    have h2 : c ≠ 0 := ne_of_gt hc
-    field_simp
-  calc Real.pi / 2
-      = (Real.pi / (2 * c)) * Real.sqrt N * (c / Real.sqrt N) := hlb.symm
-    _ ≤ (Real.pi / (2 * c)) * Real.sqrt N * Ω := by
-        apply mul_le_mul_of_nonneg_left hΩ
-        positivity
-
-end TwoLevelRabi
-
-/-! ## Exact `2×2` exponential via the involution decomposition.
-
-For the **complete graph** `K_n` the effective subspace `span{|w⟩, |u⟩}` (marked
-vertex / uniform-over-rest) is *exactly* invariant under the search Hamiltonian
-(no perturbation), so the full `N`-dimensional search amplitude is *literally* a
-`2×2` matrix-exponential entry.  We compute that exponential exactly.  The key
-algebraic fact: any `2×2` matrix `M` satisfies, by Cayley–Hamilton,
-`(M − a·1)² = r²·1` with `a = ½·tr M` and `r² = a² − det M`; so `K := (M−a)/r` is
-an **involution** (`K² = 1`), and `exp(s·M) = exp(s·a)·(cosh(s r)·1 + sinh(s r)·K)`.
-This section proves the involution / idempotent exp identities and packages the
-`2×2` consequence. -/
+If `K² = 1` then `exp(z·K) = cosh z · 1 + sinh z · K`; if `P² = P` then
+`exp(c·P) = 1 + (e^c − 1)·P`; and if `J² = c²·1` with `c ≠ 0` then
+`exp(s·J) = cosh(s c)·1 + (sinh(s c)/c)·J`. -/
 
 section ExactTwoByTwo
 
@@ -426,22 +227,10 @@ end ExactTwoByTwo
 
 /-! ## Optimal CTQW search. -/
 
-/-- **Optimal CTQW spatial search.**  We say that search on `G` for marked vertex
-`w` is *optimal* if there is a coupling `γ` and a time `τ = O(√N)` at which the
-closed-system search evolution concentrates constant amplitude on `w`, i.e. the
-singleton search succeeds with constant probability.  Phrased via the existing
-`IsOptimalSearch` predicate from `Graphplay/Search.lean` (marked success
-probability `≥ 1/2`, i.e. amplitude `≥ 1/√2` on `w`), together with the
-`O(√N)` running-time budget `0 ≤ τ ≤ π·√N`.
-
-The `√N` running time is the content of the quadratic speedup.  The timing
-budget is recorded with a **concrete universal constant** `C = π` (NO free
-existential): `τ ≤ π · √N` — a fixed multiple
-of `√N`, not "some finite time" — so the timing conjunct is load-bearing.  The
-Childs–Goldstone flagship `complete_graph_optimal_search` achieves the tighter
-`τ* = (π/2)·√N ≤ π·√N`, so the bound is met with room to spare.  (We use `π`
-rather than the tight `π/2` to leave headroom for the quotient/bundle lifts, whose
-cell-inflate reparametrization can dilate the search time by a bounded factor.) -/
+/-- **Optimal CTQW spatial search** for the marked vertex `w`: some coupling
+`γ > 0` and some time `0 ≤ τ ≤ π·√N` give marked success probability at least
+`1/2` from the uniform start (`IsOptimalSearch G {w} γ τ`).  On `Kₙ` this holds
+at `τ = (π/2)·√N` (`complete_graph_optimal_search`). -/
 def IsOptimalCTQWSearch (G : WeightedGraph V) (w : V) : Prop :=
   ∃ (γ τ : ℝ),
     0 < γ ∧
@@ -449,22 +238,10 @@ def IsOptimalCTQWSearch (G : WeightedGraph V) (w : V) : Prop :=
     τ ≤ Real.pi * Real.sqrt (Fintype.card V) ∧
     IsOptimalSearch G ({w} : Finset V) γ τ
 
-/-! ## The `|w⟩–|s⟩` matrix element and the Rabi frequency.
+/-! ## Column sums of a regular graph -/
 
-The two-level reduction of Childs–Goldstone search lives on `span{|w⟩, |s⟩}`,
-where `|s⟩ = N^{-1/2}·𝟙` is the uniform state.  The off-diagonal coupling of the
-search Hamiltonian `H = -γ·A − |w⟩⟨w|` between `|w⟩` and `|s⟩` is the load-bearing
-matrix element that sets the Rabi frequency.  We compute it for a `d`-regular
-graph: `⟨s|A|w⟩ = N^{-1/2}·∑_v A_{v,w} = N^{-1/2}·d` (the column sum is the degree,
-by regularity + Hermiticity).  Hence the bare coupling is `γ·d/√N`, and the
-Childs–Goldstone optimal choice `γ = 1/d` makes the Rabi frequency exactly
-`Ω = 1/√N` — the universal Grover scaling. -/
-
-/-- **The column sum of a regular graph's adjacency is the degree.**  For a
-`d`-regular weighted graph (with real degree `d`), `∑_v A_{v,w} = d`.  This is
-the `|s⟩`-overlap `√N·⟨s|A|w⟩` of the marked column, the numerator of the Rabi
-matrix element.  Uses Hermiticity (`A_{v,w} = conj A_{w,v}`) to turn the column
-sum into the row sum `= degree w = d`. -/
+/-- For a `d`-regular weighted graph, every column of the adjacency sums to
+`star d`: by Hermiticity the column sum is the conjugate of the row sum. -/
 theorem regular_colSum_eq_degree (G : WeightedGraph V) (w : V) (d : ℂ)
     (hreg : G.isRegular d) :
     (∑ v, G.adj v w) = star d := by
@@ -482,156 +259,11 @@ theorem regular_colSum_eq_degree (G : WeightedGraph V) (w : V) (d : ℂ)
   have hrow : (∑ v, G.adj w v) = d := hreg w
   exact hrow
 
-/-- **The Rabi frequency of a regular graph search.**  For a `d`-regular graph
-with real degree `d > 0`, on `N = |V|` vertices, the Childs–Goldstone search at
-coupling `γ` has `|w⟩–|s⟩` off-diagonal matrix element of modulus `γ·d/√N`.  With
-the optimal coupling `γ = 1/d` this is `Ω = 1/√N` — the universal Grover Rabi
-frequency.  We record the optimal-`γ` value as a real number. -/
-noncomputable def rabiFreqOfRegular (N : ℕ) : ℝ := 1 / Real.sqrt N
-
-/-- The optimal Rabi frequency `1/√N` is positive for `N ≥ 1`. -/
-theorem rabiFreqOfRegular_pos (N : ℕ) (hN : 1 ≤ N) : 0 < rabiFreqOfRegular N := by
-  unfold rabiFreqOfRegular
-  have : (0:ℝ) < Real.sqrt N := Real.sqrt_pos.mpr (by exact_mod_cast hN)
-  positivity
-
-/-! ## The two-level idealized optimal search.
-
-We package the proven dynamical content as a **two-level idealized
-optimal search** predicate: there is an `O(√N)` time at which the *2×2 effective
-Rabi block* (the Childs–Goldstone effective subspace `span{|w⟩, |s⟩}`, with Rabi
-frequency `Ω = 1/√N`) reaches full marked-transition amplitude `= 1`.  This is
-the dynamical heart of the search advantage, fully proven (via
-`rabi_optimal_timing` + `rabi_halfPeriod_le`), independent of the host — only the
-host-specific Rabi frequency `Ω` (computed above for any regular graph) enters.
-
-The gap between this idealization and the literal `IsOptimalSearch` on the full
-`N`-dimensional Hilbert space is the **perturbative reduction** of the full
-dynamics onto the effective 2D subspace (the other `(d−1)` collapsed-Hamming-chain
-eigenstates contribute at order `O(1/gap)`); that reduction — exact for `K_n`,
-perturbative for `Q_d` — is the remaining unformalized step. -/
-
-/-- **Two-level idealized optimal CTQW search.**  There is a Rabi frequency
-`Ω = Θ(1/√N)` and a time `τ = O(√N)` at which the effective 2-level (Childs–
-Goldstone `span{|w⟩,|s⟩}`) Rabi evolution reaches **full** marked-transition
-amplitude `‖rabiEvolution Ω τ 0 1‖ = 1`.  This is the dynamical core
-of the search advantage. -/
-def IsTwoLevelOptimalCTQWSearch (N : ℕ) : Prop :=
-  ∃ (Ω τ C : ℝ),
-    0 < Ω ∧ 0 ≤ C ∧
-    τ ≤ C * Real.sqrt N ∧
-    ‖rabiEvolution Ω τ 0 1‖ = 1
-
-/-- **The two-level idealized optimal search is achieved at `O(√N)`.**
-For any `N ≥ 1`, taking the Grover Rabi frequency `Ω = 1/√N` and the half-period
-`τ* = (π/2)·√N` (the Childs–Goldstone search time), the effective 2-level Rabi
-evolution reaches full marked-transition amplitude `1`.  The runtime `τ* = O(√N)`
-is explicit with constant `C = π/2`.
-
-This is the statement of the
-optimal-timing advantage at the two-level (effective-subspace) idealization that
-governs Childs–Goldstone search on `K_n`, `Q_d`, and every constant-gap host. -/
-theorem twoLevel_optimal_timing (N : ℕ) (hN : 1 ≤ N) :
-    IsTwoLevelOptimalCTQWSearch N := by
-  have hΩ : 0 < rabiFreqOfRegular N := rabiFreqOfRegular_pos N hN
-  refine ⟨rabiFreqOfRegular N, (Real.pi / 2) / rabiFreqOfRegular N, Real.pi / 2,
-    hΩ, by positivity, ?_, rabi_optimal_timing _ hΩ⟩
-  -- `τ* = (π/2)/Ω = (π/2)·√N` since `Ω = 1/√N`.
-  unfold rabiFreqOfRegular
-  rw [div_div_eq_mul_div, div_one]
-
-/-! ## The CNO spectral-ratio criterion.
-
-For the *normalized* search Hamiltonian, CNO place the principal eigenvalue at
-`1` and order `0 ≤ λ₁ ≤ ⋯ ≤ λ_{n-1} < λ_n = 1`.  The single most important
-sufficient invariant (their Ref. [9] / constant-gap regime) is the **spectral
-ratio**
-
-  `ρ(G) = (second-largest |eigenvalue|) / (largest eigenvalue)`,
-
-with `ρ(G) < 1` precisely the constant-spectral-gap condition.  We define `ρ(G)`
-directly from `G.herm.eigenvalues : V → ℝ`. -/
-
-/-- The largest eigenvalue magnitude of `G` (the spectral radius), as a
-`Finset.sup'` over the vertex-indexed eigenvalues.  Requires `V` nonempty. -/
-noncomputable def spectralRadius (G : WeightedGraph V) (hne : Nonempty V) : ℝ :=
-  Finset.univ.sup' (Finset.univ_nonempty (α := V)) (fun i => |G.herm.eigenvalues i|)
-
-/-- The second-largest eigenvalue magnitude of `G`, *relative to a designated
-principal index* `p` (the index achieving the spectral radius, e.g. the
-all-ones / uniform principal eigenvector for a regular graph): the sup of
-`|λᵢ|` over all `i ≠ p`.  Returns `0` when `V` is a single vertex. -/
-noncomputable def secondEigenvalueMag (G : WeightedGraph V) (p : V) : ℝ :=
-  ((Finset.univ.erase p).sup
-    (fun i => (⟨|G.herm.eigenvalues i|, abs_nonneg _⟩ : NNReal)) : NNReal)
-
-/-- **CNO spectral ratio** relative to principal index `p`:
-`ρ_p(G) = (second-largest |eigenvalue|) / |λ_p|`.  When `p` is the principal
-index (largest magnitude) this is the second-eigenvalue / principal ratio that
-CNO require to be bounded below `1`. -/
-noncomputable def CNOSpectralRatio (G : WeightedGraph V) (p : V) : ℝ :=
-  secondEigenvalueMag G p / |G.herm.eigenvalues p|
-
-/-- The spectral radius is nonnegative. -/
-theorem spectralRadius_nonneg (G : WeightedGraph V) (hne : Nonempty V) :
-    0 ≤ spectralRadius G hne := by
-  unfold spectralRadius
-  exact Finset.le_sup'_of_le _ (Finset.mem_univ (Classical.arbitrary V)) (abs_nonneg _)
-
-/-- The second-eigenvalue magnitude is nonnegative. -/
-theorem secondEigenvalueMag_nonneg (G : WeightedGraph V) (p : V) :
-    0 ≤ secondEigenvalueMag G p := by
-  unfold secondEigenvalueMag
-  exact NNReal.coe_nonneg _
-
-/-- The CNO spectral ratio is nonnegative (it is a quotient of nonnegatives). -/
-theorem CNOSpectralRatio_nonneg (G : WeightedGraph V) (p : V) :
-    0 ≤ CNOSpectralRatio G p := by
-  unfold CNOSpectralRatio
-  exact div_nonneg (secondEigenvalueMag_nonneg G p) (abs_nonneg _)
-
-/-- **Characterization of the ratio condition.**  `CNOSpectralRatio G p < 1`
-(with `|λ_p| > 0`) is equivalent to: every non-principal eigenvalue is strictly
-smaller in magnitude than the principal one, i.e. `|λᵢ| < |λ_p|` for all
-`i ≠ p`.  This is the spectral-gap statement `Δ > 0` that CNO require. -/
-theorem CNOSpectralRatio_lt_one_iff (G : WeightedGraph V) (p : V)
-    (hp : 0 < |G.herm.eigenvalues p|) :
-    CNOSpectralRatio G p < 1 ↔
-      ∀ i ∈ Finset.univ.erase p, |G.herm.eigenvalues i| < |G.herm.eigenvalues p| := by
-  unfold CNOSpectralRatio secondEigenvalueMag
-  rw [div_lt_one hp]
-  -- Package `|λ_p|` as an `NNReal` and transport the strict inequality across the
-  -- coercion, reducing to a statement entirely in `NNReal`.
-  set P : NNReal := ⟨|G.herm.eigenvalues p|, abs_nonneg _⟩ with hP
-  set f : V → NNReal := fun j => ⟨|G.herm.eigenvalues j|, abs_nonneg _⟩ with hf
-  have hPpos : 0 < P := by rw [hP]; exact_mod_cast hp
-  -- The real-valued goal `((sup f) : ℝ) < |λ_p|` is the coercion of `sup f < P`
-  -- (note `(P : ℝ) = |λ_p|` definitionally), then `Finset.sup_lt_iff` for `NNReal`.
-  rw [show (((Finset.univ.erase p).sup
-        (fun j => (⟨|G.herm.eigenvalues j|, abs_nonneg _⟩ : NNReal)) : NNReal) : ℝ)
-        = (((Finset.univ.erase p).sup f : NNReal) : ℝ) from rfl]
-  rw [show |G.herm.eigenvalues p| = ((P : NNReal) : ℝ) from rfl]
-  rw [NNReal.coe_lt_coe]
-  -- `Finset.sup_lt_iff` for the `OrderBot` `NNReal`: sup < P ↔ ∀ i, f i < P (given 0 < P).
-  rw [Finset.sup_lt_iff hPpos]
-  -- Now both sides are `∀ i ∈ erase p, |λ_i| < |λ_p|`, modulo the NNReal coercion.
-  constructor
-  · intro h i hi
-    have := h i hi
-    rw [hf, hP] at this
-    exact_mod_cast this
-  · intro h i hi
-    rw [hf, hP]
-    exact_mod_cast h i hi
-
 /-! ## Childs–Goldstone base case: the complete graph.
 
-The original Childs–Goldstone result (arXiv:quant-ph/0306054) is the base case
-of the whole CNO program: spatial search on the complete graph `Kₙ` is optimal,
-finding the marked vertex in time `Θ(√N)`.  In the CNO framework this is the
-extreme of the ratio condition: `Kₙ` is `(n−1)`-regular with adjacency spectrum
-`{n−1 (×1), −1 (×(n−1))}`, so the (normalized) spectral ratio is
-`1/(n−1) → 0 < 1`, the largest possible spectral gap. -/
+On `Kₙ` the search Hamiltonian preserves the two-dimensional subspace spanned by
+the marked vertex `|w⟩` and the uniform vector over the remaining vertices, so
+the success amplitude is an entry of an explicit `2×2` matrix exponential. -/
 
 section CompleteGraphExact
 
@@ -980,21 +612,9 @@ private theorem cg_block_colSum (N : ℕ) (hN : 2 ≤ N) (s : ℂ) :
   field_simp
   ring
 
-/-- **Childs–Goldstone base case (arXiv:quant-ph/0306054).**  For the complete
-graph `Kₙ` (here `G` the weighted promotion of `⊤ : SimpleGraph V` with
-`|V| = n ≥ 2`), CTQW spatial search for any marked vertex is optimal.
-
-This is the extreme case of the CNO spectral-ratio regime: the complete graph
-has spectrum `{n−1, −1, …, −1}`, all-ones principal
-eigenvector, and spectral ratio `1/(n−1) < 1`.
-
-For `Kₙ` the effective subspace
-`span{|w⟩, |u⟩}` is *exactly* two-dimensional-invariant under the search
-Hamiltonian (no perturbation), so the full `N`-dimensional uniform-overlap success
-amplitude `∑_v U(τ)_{v,w}/√N = ⟨s|U(τ)|w⟩` is *literally* the exact `2×2`
-Cayley–Hamilton matrix-exponential entry `cg_block_colSum`.  At the Childs–Goldstone
-search time `τ* = (π/2)·√N` this amplitude has modulus exactly `1`, hence `≥ 1/√2`:
-optimal search in `O(√N)` time. -/
+/-- **Childs–Goldstone (arXiv:quant-ph/0306054).**  On the complete graph `Kₙ`,
+`n ≥ 2`, CTQW search for any marked vertex is optimal: with `γ = 1/N` the
+amplitude `⟨w|U(τ)|s⟩` has modulus `1` at `τ = (π/2)·√N`. -/
 theorem complete_graph_optimal_search
     (G : WeightedGraph V) (w : V)
     (hne : Nonempty V)
@@ -1091,374 +711,25 @@ theorem complete_graph_optimal_search
 
 end CompleteGraphExact
 
-/-! ## The finite refined-quotient chain reduction.
+/-! ## Reduction to an equitable quotient -/
 
-For the complete graph the effective subspace `span{|w⟩, |u⟩}` is *exactly* 2D,
-and `complete_graph_optimal_search` rides that exact `2×2` block.  For a general
-host whose marked CTQW search has an **equitable partition** `P` with the marked
-set a union of cells (so `P.refineByMarked` is equitable and
-`search_quotient_reduction` applies), the search dynamics live *exactly* on the
-finite `cell-uniform` subspace indexed by `MarkedRefined I` (the
-`refined-quotient chain`).  This section makes that reduction precise at the
-**evolution** level — not just the generator level of `search_quotient_reduction`
-— by intertwining the full matrix exponential through the cell-embedding matrix
-`E`, mirroring the `K_n` flagship's `cg_exp_intertwine` but over an arbitrary
-finite quotient index.  The payoff (`optimal_search_of_chain_amplitude`) is a
-**finite sufficient condition**: optimal search on the host follows from an
-explicit `(refined-quotient)`-block amplitude bound — a statement entirely on the
-finite `2·|I|`-dimensional chain, with NO reference to the (possibly huge) host
-dimension `N`.  This converts the hypercube frontier from "perturbation theory on
-`2^d` dimensions" to "a finite spectral inequality on the collapsed Hamming
-chain". -/
-
-section ChainReduction
-
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
+section QuotientReduction
 
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
-/- The cell-embedding matrix `cellEmbed` and its `mulVec` lemma now live in
-`Graphplay.Search` (imported); the intertwining theorems
-`searchH_mul_cellEmbed` / `searchEvolve_mul_cellEmbed` likewise. -/
-
-/-- **Generic exponential intertwining through a rectangular embedding.**  If
-`H * E = E * M` (intertwining at the generator level), then
-`exp(s•H) * E = E * exp(s•M)`.  Pushes the power intertwining through the
-convergent `exp` series; the codomain index `I` is arbitrary finite (this is the
-`Fin 2 ⤳ I` generalization of the flagship `cg_exp_intertwine`). -/
-theorem exp_intertwine_embed (H : Matrix V V ℂ) (E : Matrix V I ℂ)
-    (M : Matrix I I ℂ) (s : ℂ) (hHE : H * E = E * M) :
-    NormedSpace.exp (s • H) * E = E * NormedSpace.exp (s • M) := by
-  have hpow : ∀ k : ℕ, (s • H) ^ k * E = E * (s • M) ^ k := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ n ih =>
-      have hstep : (s • H) * E = E * (s • M) := by
-        rw [Matrix.smul_mul, Matrix.mul_smul, hHE]
-      rw [pow_succ, pow_succ, Matrix.mul_assoc, hstep, ← Matrix.mul_assoc, ih, Matrix.mul_assoc]
-  let φ : Matrix V V ℂ →+ Matrix V I ℂ :=
-    { toFun := fun A => A * E, map_zero' := Matrix.zero_mul _,
-      map_add' := fun A C => Matrix.add_mul A C _ }
-  have hφc : Continuous φ := Continuous.matrix_mul continuous_id continuous_const
-  let ψ : Matrix I I ℂ →+ Matrix V I ℂ :=
-    { toFun := fun N => E * N, map_zero' := Matrix.mul_zero _,
-      map_add' := fun M₁ M₂ => Matrix.mul_add _ M₁ M₂ }
-  have hψc : Continuous ψ := Continuous.matrix_mul continuous_const continuous_id
-  have hH : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ • (s • H) ^ k)
-      (NormedSpace.exp (s • H)) := exp_series_hasSum_exp' _
-  have hM : HasSum (fun k => (Nat.factorial k : ℂ)⁻¹ • (s • M) ^ k)
-      (NormedSpace.exp (s • M)) := exp_series_hasSum_exp' _
-  have hHφ := hH.map φ hφc
-  have hMψ := hM.map ψ hψc
-  have hterm : (φ ∘ fun k => (Nat.factorial k : ℂ)⁻¹ • (s • H) ^ k)
-      = (ψ ∘ fun k => (Nat.factorial k : ℂ)⁻¹ • (s • M) ^ k) := by
-    funext k
-    show ((Nat.factorial k : ℂ)⁻¹ • (s • H) ^ k) * E = E * ((Nat.factorial k : ℂ)⁻¹ • (s • M) ^ k)
-    rw [Matrix.smul_mul, Matrix.mul_smul, hpow k]
-  rw [hterm] at hHφ
-  exact hHφ.unique hMψ
-
-end ChainReduction
-
-/-! ## The finite-chain sufficient condition for optimal CTQW search.
-
-We now package the deliverable: a host whose marked CTQW search reduces (via a
-marked-union equitable partition with a **size-one marked cell** — the singleton
-`M = {w}` is its own cell) to a finite refined-quotient chain, is optimal **iff**
-the finite chain's block evolution realizes the success amplitude.  This is the
-finite, explicit, host-dimension-free reduction of the optimal-search frontier:
-the only remaining input is an inequality on the `2·|I|`-dimensional refined
-quotient matrix exponential — checkable spectral data, not perturbation theory. -/
-
-section ChainCriterion
-
-attribute [local instance] Matrix.linftyOpNormedRing Matrix.linftyOpNormedAlgebra
-
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **The host search column-sum amplitude IS the finite chain block
-amplitude.**  Suppose `P` is a marked-union equitable partition for the
-singleton marked set `{w}`, and `{w}` is *exactly* the cell `i₀` of `w` (size
-one, `hcell`).  Then the full-`N` success column sum `∑_v U(τ)_{v,w}` equals the
-finite refined-quotient block amplitude
-
-  `∑_{ib} (∑_v e_{ib} v) · (exp(-iτ·H_chain))_{ib, (i₀,true)}`,
-
-where `e_{ib} = P'.cellUniformVec ib`, `H_chain = -γ·Q̃' − markedDiag`, and
-`(i₀,true)` is the refined cell of `w`.  This is the host-dimension-free,
-*exact* (no perturbation) reduction of the success amplitude onto the finite
-`2·|I|`-dimensional chain — the generalization of the `K_n` flagship `cg_colSum`.
--/
-theorem search_colSum_eq_chain {G : WeightedGraph V}
-    (P : EquitablePartition G I) (w : V) (γ τ : ℝ)
-    (hM : ∀ x y : V, P.cells x = P.cells y →
-      (x ∈ ({w} : Finset V) ↔ y ∈ ({w} : Finset V)))
-    (hcell : ∀ x : V, P.cells x = P.cells w → x = w) :
-    (∑ v, (G.searchEvolve ({w} : Finset V) γ τ) v w)
-      = ∑ ib : MarkedRefined I,
-          (∑ v, (P.refineByMarked ({w} : Finset V) hM).cellUniformVec ib v)
-            * (NormedSpace.exp (-(Complex.I * (τ : ℂ)) •
-                (-(γ : ℂ) • (P.refineByMarked ({w} : Finset V) hM).symmQuotient
-                  - markedDiag I)))
-                ib (P.cells w, true) := by
-  classical
-  set P' := P.refineByMarked ({w} : Finset V) hM with hP'
-  set Hc : Matrix (MarkedRefined I) (MarkedRefined I) ℂ :=
-    -(γ : ℂ) • P'.symmQuotient - markedDiag I with hHc
-  set s : ℂ := -(Complex.I * (τ : ℂ)) with hs
-  -- The marked cell of `w` is `(P.cells w, true)`.
-  set jb₀ : MarkedRefined I := (P.cells w, true) with hjb₀
-  -- `P'.cells w = (P.cells w, true) = jb₀`.
-  have hcellw : P'.cells w = jb₀ := by
-    show (P.cells w, decide (w ∈ ({w} : Finset V))) = jb₀
-    rw [hjb₀]; simp
-  -- `P'.cells x = jb₀ ↔ x = w` (the refined marked cell is exactly the singleton).
-  have hcells_iff : ∀ x : V, P'.cells x = jb₀ ↔ x = w := by
-    intro x
-    constructor
-    · intro hx
-      have hfst : P.cells x = P.cells w := by
-        have := congrArg Prod.fst hx; rw [hjb₀] at this; exact this
-      exact hcell x hfst
-    · rintro rfl; exact hcellw
-  -- Hence the marked refined cell is the singleton `{w}` (size one).
-  have hcellcard : P'.cellCard jb₀ = 1 := by
-    rw [EquitablePartition.cellCard]
-    rw [show (Finset.univ.filter (fun x : V => P'.cells x = jb₀)) = {w} from ?_]
-    · simp
-    · ext x
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-      exact hcells_iff x
-  -- So the `jb₀`-cell-uniform vector is exactly the indicator `|w⟩`.
-  have he_jb₀ : (P'.cellUniformVec jb₀) = (fun v => if v = w then (1 : ℂ) else 0) := by
-    funext v
-    unfold EquitablePartition.cellUniformVec
-    rw [hcellcard]
-    simp only [Real.sqrt_one, Complex.ofReal_one, div_one]
-    by_cases hv : v = w
-    · subst hv; rw [ite_eq_left hcellw, ite_eq_left rfl]
-    · rw [ite_eq_right (fun h => hv ((hcells_iff v).mp h)), ite_eq_right hv]
-  -- `|w⟩ = E'.mulVec (e_{jb₀})` (column `jb₀` of the cell-embedding).
-  have hwcol : (P'.cellUniformVec jb₀)
-      = (cellEmbed P').mulVec (Pi.single jb₀ (1 : ℂ)) := by
-    rw [cellEmbed_mulVec]
-    funext v
-    rw [Finset.sum_eq_single jb₀]
-    · rw [Pi.single_eq_same, one_mul]
-    · intro ib _ hib; rw [Pi.single_eq_of_ne hib, zero_mul]
-    · intro h; exact absurd (Finset.mem_univ jb₀) h
-  -- The full search column = `(U.mulVec |w⟩)`, and `U·E' = E'·exp(s•Hc)`, so
-  -- `U.mulVec |w⟩ = E'.mulVec (exp(s•Hc).col jb₀)`.
-  have hintertwine : G.searchEvolve ({w} : Finset V) γ τ * cellEmbed P'
-      = cellEmbed P' * NormedSpace.exp (s • Hc) :=
-    searchEvolve_mul_cellEmbed P ({w} : Finset V) γ τ hM
-  have hUw : (G.searchEvolve ({w} : Finset V) γ τ).mulVec (P'.cellUniformVec jb₀)
-      = (cellEmbed P').mulVec
-          ((NormedSpace.exp (s • Hc)).mulVec (Pi.single jb₀ (1 : ℂ))) := by
-    rw [hwcol]
-    rw [Matrix.mulVec_mulVec, hintertwine, ← Matrix.mulVec_mulVec]
-  -- Each column entry: `U_{v,w} = (U.mulVec |w⟩)_v` since `|w⟩` is the indicator.
-  have hcol : ∀ v, (G.searchEvolve ({w} : Finset V) γ τ) v w
-      = (G.searchEvolve ({w} : Finset V) γ τ).mulVec (P'.cellUniformVec jb₀) v := by
-    intro v
-    rw [he_jb₀]
-    simp only [Matrix.mulVec, dotProduct]
-    rw [Finset.sum_eq_single w]
-    · rw [ite_eq_left rfl, mul_one]
-    · intro b _ hb; rw [ite_eq_right hb, mul_zero]
-    · intro h; exact absurd (Finset.mem_univ w) h
-  rw [Finset.sum_congr rfl (fun v _ => hcol v), Finset.sum_congr rfl (fun v _ => congrFun hUw v)]
-  -- `(E'.mulVec (exp.col jb₀))_v = ∑_ib e_ib(v) · exp_{ib,jb₀}`; then swap sums.
-  have hentry : ∀ v,
-      ((cellEmbed P').mulVec
-          ((NormedSpace.exp (s • Hc)).mulVec (Pi.single jb₀ (1 : ℂ)))) v
-        = ∑ ib, (P'.cellUniformVec ib v) * (NormedSpace.exp (s • Hc)) ib jb₀ := by
-    intro v
-    have hxcol : (NormedSpace.exp (s • Hc)).mulVec (Pi.single jb₀ (1 : ℂ))
-        = fun ib => (NormedSpace.exp (s • Hc)) ib jb₀ := by
-      funext ib; rw [Matrix.mulVec_single_one, Matrix.col_apply]
-    rw [hxcol]
-    simp only [cellEmbed, Matrix.mulVec, dotProduct]
-  rw [Finset.sum_congr rfl (fun v _ => hentry v), Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro ib _
-  rw [← Finset.sum_mul]
-
-/-- **The finite refined-quotient chain success amplitude.**  The
-`(MarkedRefined I)`-block evolution `exp(-iτ·H_chain)` applied to the marked
-column `(P.cells w, true)`, contracted against the cell masses
-`m_{ib} = ∑_v e_{ib} v` and normalized by `√N` (`N = |V|`).  By
-`search_colSum_eq_chain` this finite quantity **equals** the host's uniform-overlap
-search success amplitude — a `2·|I|`-dimensional, host-dimension-free object. -/
-noncomputable def chainSearchAmplitude {G : WeightedGraph V}
-    (P : EquitablePartition G I) (w : V) (γ τ : ℝ)
-    (hM : ∀ x y : V, P.cells x = P.cells y →
-      (x ∈ ({w} : Finset V) ↔ y ∈ ({w} : Finset V))) : ℂ :=
-  (∑ ib : MarkedRefined I,
-      (∑ v, (P.refineByMarked ({w} : Finset V) hM).cellUniformVec ib v)
-        * (NormedSpace.exp (-(Complex.I * (τ : ℂ)) •
-            (-(γ : ℂ) • (P.refineByMarked ({w} : Finset V) hM).symmQuotient
-              - markedDiag I)))
-            ib (P.cells w, true)) / Real.sqrt (Fintype.card V)
-
-/-! ### The chain amplitude is an explicit unit-vector overlap of a unitary.
-
-The finite chain amplitude `chainSearchAmplitude` is, by construction, an inner
-product of two **explicit unit vectors** against the unitary `exp(-iτ·H_chain)`:
-
-* the normalized **cell-mass vector** `ŝ_{ib} = √|C_{ib}| / √N` (the chain image
-  of the host uniform state `|s⟩`), a unit vector since
-  `∑_{ib} |C_{ib}| = N`;
-* the **marked chain state** `e_{(cells w, true)}` (the chain image of `|w⟩`), a
-  coordinate unit vector;
-* the **chain generator** `H_chain = -γ·Q̃' − markedDiag` is **Hermitian**
-  (`symmQuotient` and `markedDiag` both are), so `exp(-iτ·H_chain)` is unitary.
-
-This section makes that structure explicit, reducing any chain-amplitude bound to
-a clean unitary-overlap inequality on a finite Hermitian system. -/
-
-/-- **The cell mass is `√|C_i|`.**  Summing the normalized cell-indicator
-`cellUniformVec i` over all vertices gives `|C_i| · (1/√|C_i|) = √|C_i|` (and `0 =
-√0` for an empty cell).  This is the entry of the chain's cell-mass vector. -/
-theorem cellMass_eq_sqrt_cellCard {G : WeightedGraph V}
-    (P : EquitablePartition G I) (i : I) :
-    (∑ v, P.cellUniformVec i v) = (Real.sqrt (P.cellCard i) : ℂ) := by
-  classical
-  -- The sum picks up `1/√|C_i|` on each of the `|C_i|` vertices of cell `i`.
-  rw [show (∑ v, P.cellUniformVec i v)
-        = ∑ v ∈ Finset.univ.filter (fun v => P.cells v = i),
-            (1 : ℂ) / ((Real.sqrt (P.cellCard i) : ℝ) : ℂ) from ?_]
-  · rw [Finset.sum_const, nsmul_eq_mul]
-    -- `(filter ...).card = cellCard i` (as a real/complex cast).
-    have hcard : ((Finset.univ.filter (fun v => P.cells v = i)).card : ℂ)
-        = (P.cellCard i : ℂ) := by
-      unfold EquitablePartition.cellCard; push_cast; rfl
-    rw [hcard]
-    by_cases hi : P.cellCard i = 0
-    · rw [hi]; simp
-    · have hpos : 0 < P.cellCard i := lt_of_le_of_ne (P.cellCard_nonneg i) (Ne.symm hi)
-      have hsq : (Real.sqrt (P.cellCard i) : ℂ) * (Real.sqrt (P.cellCard i) : ℂ)
-          = (P.cellCard i : ℂ) := by
-        rw [← Complex.ofReal_mul, Real.mul_self_sqrt (P.cellCard_nonneg i)]
-      have hne : (Real.sqrt (P.cellCard i) : ℂ) ≠ 0 := by
-        rw [Ne, Complex.ofReal_eq_zero]; exact ne_of_gt (Real.sqrt_pos.mpr hpos)
-      rw [← hsq]
-      field_simp
-  · rw [Finset.sum_filter]
-    apply Finset.sum_congr rfl
-    intro v _
-    unfold EquitablePartition.cellUniformVec
-    by_cases hv : P.cells v = i <;> simp [hv]
-
-/-- **The total cell mass is `N`.**  `∑_i |C_i| = |V|`, since the cells partition
-the vertex set.  Hence the normalized cell-mass vector `√|C_i|/√N` is a unit
-vector. -/
-theorem sum_cellCard {G : WeightedGraph V} (P : EquitablePartition G I) :
-    (∑ i, P.cellCard i) = (Fintype.card V : ℝ) := by
-  classical
-  unfold EquitablePartition.cellCard
-  rw [← Nat.cast_sum]
-  congr 1
-  -- `∑_i #{v : cells v = i} = #V` (each vertex counted once, in its own cell).
-  rw [← Finset.card_univ (α := V)]
-  rw [Finset.card_eq_sum_card_fiberwise (f := P.cells) (t := Finset.univ)
-      (fun v _ => Finset.mem_univ _)]
-
-/-- **The chain generator `H_chain = -γ·Q̃' − markedDiag` is Hermitian.**  Both
-`symmQuotient` (`symmQuotient_isHermitian`) and `markedDiag` are Hermitian, and
-`-γ·(·)` preserves Hermiticity for real `γ`; hence `exp(-iτ·H_chain)` is unitary
-and the chain amplitude is a unitary overlap. -/
-theorem markedDiag_isHermitian : (markedDiag I).IsHermitian := by
-  ext ib jb
-  show star (markedDiag I jb ib) = markedDiag I ib jb
-  unfold markedDiag
-  by_cases h : ib = jb
-  · subst h; by_cases hb : ib.2 = true <;> simp [hb]
-  · rw [ite_eq_right (fun hc => h hc.1.symm), ite_eq_right (fun hc => h hc.1), star_zero]
-
-theorem chainGen_isHermitian {G : WeightedGraph V}
-    (P : EquitablePartition G I) (M : Finset V)
-    (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M)) (γ : ℝ) :
-    (-(γ : ℂ) • (P.refineByMarked M hM).symmQuotient
-        - markedDiag I).IsHermitian := by
-  apply Matrix.IsHermitian.sub
-  · -- `-γ • Q̃'` is Hermitian: real (self-adjoint) scalar times a Hermitian matrix.
-    apply ((P.refineByMarked M hM).symmQuotient_isHermitian).smul
-    rw [IsSelfAdjoint, star_neg, Complex.star_def, Complex.conj_ofReal]
-  · exact markedDiag_isHermitian
-
-/-- **The chain amplitude in explicit cell-mass form.**  Replacing the abstract
-cell mass `∑_v e_{ib} v` by its closed value `√|C_{ib}|` (`cellMass_eq_sqrt_cellCard`)
-shows the chain amplitude is the **explicit** finite sum
-
-  `(∑_{ib} √|C'_{ib}| · exp(-iτ·H_chain)_{ib, (cells w, true)}) / √N`,
-
-a contraction of the unitary block `exp(-iτ·H_chain)`'s marked column against the
-explicit cell-mass vector `√|C'_{ib}|`.  Here `C'` are the refined (marked-split)
-cells.  This is the fully explicit form of the frontier input: the masses are
-`√(binomial)` and `H_chain` is the explicit tridiagonal Krawtchouk chain. -/
-theorem chainSearchAmplitude_eq_massForm {G : WeightedGraph V}
-    (P : EquitablePartition G I) (w : V) (γ τ : ℝ)
-    (hM : ∀ x y : V, P.cells x = P.cells y →
-      (x ∈ ({w} : Finset V) ↔ y ∈ ({w} : Finset V))) :
-    chainSearchAmplitude P w γ τ hM
-      = (∑ ib : MarkedRefined I,
-          (Real.sqrt ((P.refineByMarked ({w} : Finset V) hM).cellCard ib) : ℂ)
-            * (NormedSpace.exp (-(Complex.I * (τ : ℂ)) •
-                (-(γ : ℂ) • (P.refineByMarked ({w} : Finset V) hM).symmQuotient
-                  - markedDiag I)))
-                ib (P.cells w, true)) / Real.sqrt (Fintype.card V) := by
-  unfold chainSearchAmplitude
-  congr 1
-  apply Finset.sum_congr rfl
-  intro ib _
-  rw [cellMass_eq_sqrt_cellCard]
-
-/-- **Finite-chain sufficient condition for optimal CTQW search.**
-Let `P` be a marked-union equitable partition of `G` for the singleton `{w}`,
-with `{w}` *exactly* its own cell (size one, `hcell`).  Suppose there is a
-coupling `γ > 0` and a time `0 ≤ τ ≤ C·√N` (`C ≥ 0`) at which the **finite
-refined-quotient chain amplitude** reaches the success threshold
-`‖chainSearchAmplitude P w γ τ hM‖ ≥ 1/√2`.  Then host CTQW search for `w` is
-optimal (`IsOptimalCTQWSearch G w`).
-
-This is the central reduction: the host optimal-search frontier collapses to an
-inequality on the `2·|I|`-dimensional refined-quotient matrix exponential — a
-*finite, explicit spectral object*, with NO reference to the host dimension `N`
-beyond the `√N` normalization.  For the hypercube `Q_d` (`I = Fin (d+1)`, the
-Hamming-distance partition) this is a `2(d+1)×2(d+1)` chain; optimal search on
-the hypercube reduces *exactly* to checking this inequality.
--/
-theorem optimal_search_of_chain_amplitude {G : WeightedGraph V}
+/-- If the marked vertex is a union of cells of an equitable partition `P`
+(that is, `w` is alone in its cell), optimal search for `w` on the host is
+optimal search on the `|I|`-dimensional quotient `-γ·Q̃ − D_w`. -/
+theorem isOptimalCTQWSearch_iff_quotient {G : WeightedGraph V}
     (P : EquitablePartition G I) (w : V)
     (hM : ∀ x y : V, P.cells x = P.cells y →
-      (x ∈ ({w} : Finset V) ↔ y ∈ ({w} : Finset V)))
-    (hcell : ∀ x : V, P.cells x = P.cells w → x = w)
-    -- Symmetric (real) adjacency: the Childs–Goldstone *row* success
-    -- amplitude `⟨w|U|s⟩ = ∑_v U_{w,v}/√N` then equals the *column* sum
-    -- `∑_v U_{v,w}/√N` that the chain machinery (`search_colSum_eq_chain`)
-    -- computes.  Every concrete search host here (complete graph, hypercube,
-    -- lattice) has symmetric adjacency, so this is supplied for free.
-    (hsymm : ∀ u v : V, G.adj u v = G.adj v u)
-    (γ τ C : ℝ) (hγ : 0 < γ) (_hC : 0 ≤ C) (hCπ : C ≤ Real.pi)
-    (hτ0 : 0 ≤ τ) (hτ : τ ≤ C * Real.sqrt (Fintype.card V))
-    (hampl : ‖chainSearchAmplitude P w γ τ hM‖ ≥ 1 / Real.sqrt 2) :
-    IsOptimalCTQWSearch G w := by
-  -- The supplied budget `C ≤ π` meets the concrete universal budget `π·√N`.
-  have hτπ : τ ≤ Real.pi * Real.sqrt (Fintype.card V) :=
-    hτ.trans (mul_le_mul_of_nonneg_right hCπ (Real.sqrt_nonneg _))
-  refine ⟨γ, τ, hγ, hτ0, hτπ, ?_⟩
-  -- `IsOptimalSearch G {w} γ τ` is `‖(∑_v U(τ)_{w,v})/√N‖ ≥ 1/√2`
-  -- (row amplitude); via symmetry, `= ‖(∑_v U(τ)_{v,w})/√N‖`.
-  have hcollapse : (∑ v, (G.searchEvolve {w} γ τ) w v) / Real.sqrt (Fintype.card V)
-      = (∑ v, (G.searchEvolve {w} γ τ) v w) / Real.sqrt (Fintype.card V) := by
-    congr 1
-    exact Finset.sum_congr rfl
-      (fun v _ => G.searchEvolve_apply_comm_of_symm {w} γ τ hsymm w v)
-  rw [isOptimalSearch_singleton_iff, hcollapse, search_colSum_eq_chain P w γ τ hM hcell]
-  exact hampl
+      (x ∈ ({w} : Finset V) ↔ y ∈ ({w} : Finset V))) :
+    IsOptimalCTQWSearch G w ↔
+      ∃ γ τ : ℝ, 0 < γ ∧ 0 ≤ τ ∧ τ ≤ Real.pi * Real.sqrt (Fintype.card V) ∧
+        IsQuotientOptimalSearch P ({w} : Finset V) γ τ := by
+  unfold IsOptimalCTQWSearch
+  simp only [isOptimalSearch_iff_quotient P ({w} : Finset V) hM]
 
-end ChainCriterion
+end QuotientReduction
 
 end Graphplay

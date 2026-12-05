@@ -2,7 +2,7 @@
 # Graphplay.Integrations.QuantumAdvantage
 
 **Grover / CTQW quadratic search speedup on `K_n`, against the classical `Ω(n)`
-query bound, and its equitable-quotient lift.**
+query bound.**
 
   (1) **Quantum upper bound, on `searchEvolve` itself.**  For the complete graph
       `completeGraph n` with marked vertex `w` and the Childs–Goldstone coupling
@@ -20,27 +20,14 @@ query bound, and its equitable-quotient lift.**
       `IsOptimalCTQWSearch (completeGraph n) w` hold for every `n` and `w`
       (`completeGraph_isOptimalSearch`, `completeGraph_isOptimalCTQWSearch`).
 
-  (2) **Classical lower bound.**  Model a search instance by the marked vertex `m`
-      with oracle `searchOracle m v = (v == m)`.  For any queried set `Q` with
-      `Q.card + 1 < n` there are two distinct placements `m₁ ≠ m₂`, both outside
-      `Q`, giving identical answers on `Q`
-      (`search_indistinguishable_of_few_queries`); hence no correct
-      deterministic algorithm reading only the answers on `Q` exists
-      (`no_correct_QLocal_certifier`).  The randomized form
-      (`classical_search_success_le`) bounds the success of examining `k`
-      vertices by `k / n`.
+  (2) **Classical lower bound.**  A deterministic adaptive algorithm is a
+      decision tree over the oracle `searchOracle m v = (v == m)`.  A tree of
+      depth `k` with `k + 1 < n` is wrong for some marked vertex
+      (`DecisionTree.not_correct_of_depth_lt`).
 
   (3) **The separation** (`quantum_search_quadratic_advantage`): success
-      probability `1` at evolution time `(π/2)·√n`, against `n − 1` classical
-      queries.
-
-  (4) **The equitable lift** (`structured_search_advantage`): for a host with an
-      `r`-cell equitable partition and a cell-uniform marked set, the host search
-      Hamiltonian acts on cell-uniform states as the `r × r` refined-quotient
-      search Hamiltonian (`Graphplay.search_quotient_reduction`), while the
-      classical lower bound on the `r` cells is `Ω(r)`; the headline
-      `ml_structured_search_quantum_advantage` packages the `K_r` instance with
-      the `Ω(r)` bound.
+      probability `1` at evolution time `(π/2)·√n`, against `n − 1` adaptive
+      classical queries.
 -/
 
 import Graphplay.Search
@@ -284,166 +271,103 @@ theorem completeGraph_isOptimalCTQWSearch (w : Fin n) :
 
 end CompleteGraph
 
-/-! ## Part 2 : the classical lower bound (genuine, indistinguishability-based)
+/-! ## Part 2 : the classical lower bound
 
-In the query model the marked vertex is `m : Fin n` and the oracle answers
-`searchOracle m v = (v == m)` ("is `v` the marked vertex?").  A *deterministic*
-algorithm that has only examined a set `Q ⊆ Fin n` of vertices sees only the
-restriction of the oracle's answers to `Q`; we model such an algorithm as a
-function `A : (Fin n → Bool) → Fin n` that is **`Q`-local** (`QLocal Q A`): its
-output depends only on the answers on `Q`.  We say `A` is **correct** if it always
-returns the true marked vertex.
-
-The heart of the `Ω(n)` bound is the **indistinguishability lemma**
-(`search_indistinguishable_of_few_queries`): if `Q.card < n − 1` there are two
-distinct placements `m₁ ≠ m₂`, both outside `Q`, that produce **identical** oracle
-answers on all of `Q` (both answer "no" everywhere on `Q`).  From it we derive the
-genuine lower bound (`no_correct_QLocal_certifier`): **no correct `Q`-local
-certifier exists when `Q.card < n − 1`** — a `Q`-local algorithm, returning the
-same vertex on both placements, must be wrong on at least one of them.  Hence any
-correct deterministic algorithm must, in the worst case, examine at least `n − 1`
-vertices; classical search is `Ω(n)`.
-
-This is genuine query-complexity content: unlike a pure pigeonhole "there is an
-unqueried vertex", the certifier-impossibility statement is **not** vacuously
-satisfiable — `no_correct_QLocal_certifier` asserts the *non-existence* of an
-object (a correct `Q`-local `A`), so it cannot be discharged by a degenerate
-witness; see `classical_certifier_clause_nonvacuous` for the explicit
-refutation of degeneracy. -/
+The marked vertex is `m : V` and the oracle answers `searchOracle m v = (v == m)`.
+A deterministic adaptive algorithm is a decision tree: each internal node
+queries a vertex and branches on the answer, each leaf outputs a vertex.  Along
+the branch on which every answer is "no" the tree queries at most `depth`
+vertices; two marked vertices outside that set drive the tree down the same
+branch to the same leaf.  Hence a tree that is correct for every placement has
+depth at least `|V| − 1` (`DecisionTree.not_correct_of_depth_lt`). -/
 
 section Classical
 
-/-! The genuine lower bound is stated for an arbitrary finite vertex type `V` with
-decidable equality (so it applies both to the host `Fin n` and to the quotient
-index `I` of the ML lift). -/
+variable {V : Type*} [DecidableEq V]
 
-variable {V : Type*} [Fintype V] [DecidableEq V]
-
-/-- The deterministic search **oracle** for marked vertex `m`: answers `true` at
-`v` iff `v = m` (`v == m`).  A query algorithm only ever sees this Boolean vector
-(restricted to the vertices it queried). -/
+/-- The search oracle for marked vertex `m`: answers `true` at `v` iff `v = m`. -/
 def searchOracle (m : V) : V → Bool := fun v => v == m
 
-omit [Fintype V] in
 @[simp] theorem searchOracle_apply (m v : V) :
     searchOracle m v = (v == m) := rfl
 
-omit [Fintype V] in
 /-- The oracle of `m` answers `false` at every `v ≠ m`. -/
 theorem searchOracle_eq_false_of_ne {m v : V} (h : v ≠ m) :
     searchOracle m v = false := by
   simp [searchOracle, beq_eq_false_iff_ne, h]
 
-/-- **`Q`-locality of a deterministic algorithm.**  `A : (V → Bool) → V`
-is `Q`-local if its output depends only on the oracle's answers on `Q`: whenever
-two oracles agree on all of `Q`, `A` returns the same vertex.  This is exactly the
-information available to an algorithm that has queried only the vertices in `Q`. -/
-def QLocal (Q : Finset V) (A : (V → Bool) → V) : Prop :=
-  ∀ f g : V → Bool, (∀ v ∈ Q, f v = g v) → A f = A g
+/-- A deterministic adaptive query algorithm: `leaf v` outputs `v`;
+`query v t₀ t₁` asks the oracle at `v` and continues with `t₀` on answer `false`
+and `t₁` on answer `true`. -/
+inductive DecisionTree (V : Type*) : Type _
+  | leaf : V → DecisionTree V
+  | query : V → DecisionTree V → DecisionTree V → DecisionTree V
 
-/-- A deterministic algorithm `A` is **correct** if, for every placement of the
-marked vertex `m`, querying the oracle returns `m`. -/
-def CorrectSearch (A : (V → Bool) → V) : Prop :=
-  ∀ m : V, A (searchOracle m) = m
+namespace DecisionTree
 
-/-- **The indistinguishability lemma — the heart of the `Ω(n)` bound.**
+/-- The output of the tree on the oracle `f`. -/
+def eval : DecisionTree V → (V → Bool) → V
+  | leaf v, _ => v
+  | query v t₀ t₁, f => if f v then eval t₁ f else eval t₀ f
 
-If a deterministic algorithm has queried only the vertices in `Q` with
-`Q.card + 1 < |V|` (so at least two vertices are *unqueried*), then there exist two
-**distinct** marked-vertex placements `m₁ ≠ m₂`, both outside `Q`, whose oracles
-give **identical answers on every queried vertex** `v ∈ Q` — namely both answer
-`false` (`v ≠ m₁` and `v ≠ m₂` for `v ∈ Q`).
+/-- The worst-case number of queries. -/
+def depth : DecisionTree V → ℕ
+  | leaf _ => 0
+  | query _ t₀ t₁ => max (depth t₀) (depth t₁) + 1
 
-This is a genuine, non-vacuous combinatorial fact: the algorithm, seeing only the
-all-`false` answer vector on `Q`, cannot tell whether the marked vertex is `m₁`
-or `m₂`. -/
-theorem search_indistinguishable_of_few_queries (Q : Finset V)
-    (hlt : Q.card + 1 < Fintype.card V) :
-    ∃ m₁ m₂ : V, m₁ ≠ m₂ ∧ m₁ ∉ Q ∧ m₂ ∉ Q ∧
-      (∀ v ∈ Q, searchOracle m₁ v = searchOracle m₂ v) := by
-  -- The complement `Qᶜ` has card `|V| − Q.card ≥ 2`, hence two distinct elements.
-  have hcompl : 1 < Qᶜ.card := by
+/-- The vertices queried along the branch on which every answer is `false`. -/
+def falsePath : DecisionTree V → Finset V
+  | leaf _ => ∅
+  | query v t₀ _ => insert v (falsePath t₀)
+
+theorem card_falsePath_le (t : DecisionTree V) : t.falsePath.card ≤ t.depth := by
+  induction t with
+  | leaf v => simp [falsePath, depth]
+  | query v t₀ t₁ ih₀ _ =>
+    simp only [falsePath, depth]
+    calc (insert v t₀.falsePath).card ≤ t₀.falsePath.card + 1 := Finset.card_insert_le _ _
+      _ ≤ max t₀.depth t₁.depth + 1 := by omega
+
+/-- An oracle that answers `false` on the all-`false` branch follows it. -/
+theorem eval_eq_of_false_on_falsePath (t : DecisionTree V) (f : V → Bool)
+    (hf : ∀ v ∈ t.falsePath, f v = false) :
+    t.eval f = t.eval (fun _ => false) := by
+  induction t with
+  | leaf v => rfl
+  | query v t₀ t₁ ih₀ _ =>
+    have hv : f v = false := hf v (by simp [falsePath])
+    have h₀ : ∀ u ∈ t₀.falsePath, f u = false :=
+      fun u hu => hf u (by simp [falsePath, hu])
+    simp [eval, hv, ih₀ h₀]
+
+/-- **Adaptive classical lower bound.**  A decision tree of depth `k` with
+`k + 1 < |V|` is wrong for some placement of the marked vertex: unstructured
+search needs `|V| − 1` adaptive queries in the worst case. -/
+theorem not_correct_of_depth_lt [Fintype V] (t : DecisionTree V)
+    (hlt : t.depth + 1 < Fintype.card V) :
+    ¬ ∀ m : V, t.eval (searchOracle m) = m := by
+  intro hcorr
+  have hcompl : 1 < t.falsePathᶜ.card := by
     rw [Finset.card_compl]
+    have := t.card_falsePath_le
     omega
   obtain ⟨m₁, hm₁, m₂, hm₂, hne⟩ := Finset.one_lt_card.mp hcompl
-  have hm₁Q : m₁ ∉ Q := Finset.mem_compl.mp hm₁
-  have hm₂Q : m₂ ∉ Q := Finset.mem_compl.mp hm₂
-  refine ⟨m₁, m₂, hne, hm₁Q, hm₂Q, ?_⟩
-  -- On any queried `v ∈ Q`, both oracles answer `false` (since `m₁, m₂ ∉ Q`).
-  intro v hv
-  have hv1 : v ≠ m₁ := fun h => hm₁Q (h ▸ hv)
-  have hv2 : v ≠ m₂ := fun h => hm₂Q (h ▸ hv)
-  rw [searchOracle_eq_false_of_ne hv1, searchOracle_eq_false_of_ne hv2]
+  have key : ∀ m : V, m ∉ t.falsePath →
+      t.eval (searchOracle m) = t.eval (fun _ => false) := fun m hm =>
+    t.eval_eq_of_false_on_falsePath _
+      (fun v hv => searchOracle_eq_false_of_ne (fun h => hm (h ▸ hv)))
+  have h₁ := key m₁ (Finset.mem_compl.mp hm₁)
+  have h₂ := key m₂ (Finset.mem_compl.mp hm₂)
+  rw [hcorr m₁] at h₁
+  rw [hcorr m₂] at h₂
+  exact hne (h₁.trans h₂.symm)
 
-/-- **The genuine classical lower bound: no correct `Q`-local certifier.**
+/-- The bound is sharp at `|V| = 2`: one query suffices. -/
+example : ∀ m : Fin 2,
+    (query 0 (leaf 1) (leaf 0) : DecisionTree (Fin 2)).eval (searchOracle m) = m := by
+  decide
 
-If `Q.card + 1 < |V|` then there is **no** correct deterministic algorithm that is
-`Q`-local — i.e. no algorithm reading only the answers on `Q` can always identify
-the marked vertex.  Proof: take the two indistinguishable placements `m₁ ≠ m₂`
-from `search_indistinguishable_of_few_queries`.  A `Q`-local `A` sees identical
-answers on `Q` for both, so `A (oracle m₁) = A (oracle m₂)`; correctness forces
-`m₁ = m₂`, contradicting `m₁ ≠ m₂`.
-
-This is the load-bearing `Ω(n)` content: a correct algorithm cannot be `Q`-local
-for any `Q` with fewer than `|V| − 1` vertices, so it must query at least
-`|V| − 1` vertices in the worst case. -/
-theorem no_correct_QLocal_certifier (Q : Finset V)
-    (hlt : Q.card + 1 < Fintype.card V) :
-    ¬ ∃ A : (V → Bool) → V, QLocal Q A ∧ CorrectSearch A := by
-  rintro ⟨A, hloc, hcorr⟩
-  obtain ⟨m₁, m₂, hne, _, _, hagree⟩ :=
-    search_indistinguishable_of_few_queries Q hlt
-  -- `A` returns the same vertex on both indistinguishable oracles.
-  have hAeq : A (searchOracle m₁) = A (searchOracle m₂) := hloc _ _ hagree
-  -- Correctness pins each side to its marked vertex, forcing `m₁ = m₂`.
-  rw [hcorr m₁, hcorr m₂] at hAeq
-  exact hne hAeq
-
-/-- **The classical clause is genuinely non-vacuous.**  We exhibit, for every
-`|V| ≥ 2` and every `Q`, an explicit *witness algorithm* that **is** `Q`-local but
-is **not** correct — proving the `Q`-local certifiers do form a nonempty class, so
-the impossibility statement `no_correct_QLocal_certifier` is refuting a real,
-satisfiable property rather than quantifying over an empty domain.  (The constant
-algorithm `fun _ => c` is trivially `Q`-local; it fails to be correct precisely
-because no `Q`-local algorithm can be — which is the point of the lower bound.) -/
-theorem classical_certifier_clause_nonvacuous (c : V) (Q : Finset V) :
-    QLocal Q (fun _ => c) ∧ (2 ≤ Fintype.card V → ¬ CorrectSearch (fun _ => c)) := by
-  refine ⟨fun _ _ _ => rfl, ?_⟩
-  intro hn hcorr
-  -- A constant algorithm returns `c` on every oracle, but there are ≥ 2 distinct
-  -- marked vertices, so it cannot return the true one for both.
-  have : Nontrivial V := Fintype.one_lt_card_iff_nontrivial.mp (by omega)
-  obtain ⟨a, b, hab⟩ := exists_pair_ne V
-  obtain ⟨m, hm⟩ : ∃ m : V, m ≠ c := by
-    by_cases h : a = c
-    · exact ⟨b, fun hb => hab (h.trans hb.symm)⟩
-    · exact ⟨a, h⟩
-  exact hm (hcorr m).symm
-
-/-- **Two indistinguishable marked candidates.**  More elementary form: if the
-algorithm examined fewer than `|V| − 1` vertices there are (at least) *two*
-unexamined vertices `w₁ ≠ w₂`; the adversary can place the marked vertex at
-either, and the algorithm — having examined neither — produces the same transcript
-on both inputs, so it cannot be correct on both.  (Subsumed by
-`search_indistinguishable_of_few_queries`, kept for the explicit witnesses.) -/
-theorem classical_search_two_candidates (n : ℕ) (queried : Finset (Fin n))
-    (hlt : queried.card + 1 < n) :
-    ∃ w₁ w₂ : Fin n, w₁ ≠ w₂ ∧ w₁ ∉ queried ∧ w₂ ∉ queried := by
-  obtain ⟨w₁, w₂, hne, h1, h2, _⟩ :=
-    search_indistinguishable_of_few_queries queried
-      (by rw [Fintype.card_fin]; exact hlt)
-  exact ⟨w₁, w₂, hne, h1, h2⟩
-
-/-- **Randomized classical bound.**  An algorithm that examines a fixed set of
-`k` vertices, with the marked vertex placed uniformly at random among the `n`
-vertices, finds it with probability exactly `k / n` (it succeeds iff the marked
-vertex is among the examined ones).  In particular examining `< n/2` vertices
-succeeds with probability `< 1/2` — to beat constant probability one needs
-`Ω(n)` queries.  Here we record the success-count bound: the number of marked
-placements the algorithm catches is exactly `queried.card`, hence `≤ k`. -/
-theorem classical_search_success_le (n : ℕ) (queried : Finset (Fin n)) :
-    (Finset.univ.filter (fun w => w ∈ queried)).card = queried.card := by
-  rw [Finset.filter_mem_eq_inter, Finset.univ_inter]
+end DecisionTree
 
 end Classical
 
@@ -451,106 +375,25 @@ end Classical
 
 section Separation
 
-/-- **The quantum quadratic advantage on `K_n`.**
+/-- **Quadratic separation on `K_n`.**
 
-* **Quantum:** at evolution time `τ* = (π/2)·√n`, CTQW spatial search on `K_n`
-  (`searchEvolve` at coupling `γ = 1/n`) reaches marked amplitude of modulus `1`
-  for every marked vertex `w` (`completeGraph_amplitude_at_optimal_time`).
-
-* **Classical:** no correct deterministic algorithm can be `Q`-local for a
-  queried set `Q` with `Q.card + 1 < n` (`no_correct_QLocal_certifier`), so
-  `n − 1` queries are needed in the worst case. -/
+* Quantum: at evolution time `τ* = (π/2)·√n`, CTQW search on `K_n` with coupling
+  `γ = 1/n` reaches marked amplitude of modulus `1` for every marked vertex.
+* Classical: every adaptive decision tree of depth `k` with `k + 1 < n` fails
+  for some marked vertex. -/
 theorem quantum_search_quadratic_advantage (n : ℕ) :
     (∃ τ : ℝ, 0 ≤ τ ∧ τ ≤ Real.pi / 2 * Real.sqrt n ∧
         ∀ w : Fin n,
           ‖(∑ v, (completeGraph n).searchEvolve {w} (1 / n) τ w v)
               / (Real.sqrt n : ℂ)‖ = 1)
     ∧
-    (∀ Q : Finset (Fin n), Q.card + 1 < n →
-        ¬ ∃ A : (Fin n → Bool) → Fin n, QLocal Q A ∧ CorrectSearch A) :=
+    (∀ t : DecisionTree (Fin n), t.depth + 1 < n →
+        ¬ ∀ m : Fin n, t.eval (searchOracle m) = m) :=
   ⟨⟨Real.pi / 2 * Real.sqrt n, by positivity, le_rfl,
       fun w => completeGraph_amplitude_at_optimal_time w⟩,
-    fun Q hlt => no_correct_QLocal_certifier Q (by rw [Fintype.card_fin]; exact hlt)⟩
-
-/-- **The cost gap.**  For `n ≥ 4`, `2·√n ≤ n`: the quantum evolution-time cost
-`(π/2)·√n ≤ 2·√n` is below the classical query cost `n`. -/
-theorem quantum_cost_below_classical (n : ℕ) (hn : 4 ≤ n) :
-    2 * Real.sqrt n ≤ (n : ℝ) := by
-  have hsqrt : (2:ℝ) ≤ Real.sqrt n := by
-    rw [show (2:ℝ) = Real.sqrt 4 by rw [show (4:ℝ) = 2^2 by norm_num, Real.sqrt_sq]; norm_num]
-    apply Real.sqrt_le_sqrt; exact_mod_cast hn
-  have hnn : (0:ℝ) ≤ Real.sqrt n := Real.sqrt_nonneg _
-  have hsq : Real.sqrt n * Real.sqrt n = n := Real.mul_self_sqrt (by positivity)
-  nlinarith [hsqrt, hnn, hsq]
+    fun t hlt => t.not_correct_of_depth_lt (by rw [Fintype.card_fin]; exact hlt)⟩
 
 end Separation
-
-/-! ## Part 4 : the equitable lift
-
-The host search Hamiltonian acts on the cell-uniform subspace of an equitable
-partition (refined by a cell-uniform marked set) as the `r × r`
-refined-quotient search Hamiltonian (`Graphplay.search_quotient_reduction`);
-classical search over the `r` cells costs `Ω(r)`. -/
-
-section MLLift
-
-variable {V : Type*} [Fintype V] [DecidableEq V]
-variable {I : Type*} [Fintype I] [DecidableEq I]
-
-/-- **Structured search: exact quotient reduction and the classical `Ω(r)`
-bound.**  For a host `G` with an equitable partition `P` (`r = |I|` cells) and a
-marked set `M` that is a union of cells (`hM`):
-
-* (a) the host search Hamiltonian `H = -γ·A − P_M` maps every cell-uniform
-  state `∑ w_ib · e_ib` to the cell-uniform state with weights
-  `(-γ·Q̃' − markedDiag) w` (`Graphplay.search_quotient_reduction`);
-* (b) no correct algorithm reading only the answers on a queried cell-set `Q`
-  with `Q.card + 1 < r` identifies the marked cell
-  (`no_correct_QLocal_certifier` on `I`). -/
-theorem structured_search_advantage
-    {G : WeightedGraph V} (P : EquitablePartition G I) (M : Finset V) (γ : ℝ)
-    (hM : ∀ x y : V, P.cells x = P.cells y → (x ∈ M ↔ y ∈ M))
-    (w : MarkedRefined I → ℂ) :
-    (let P' := P.refineByMarked M hM
-     (G.searchHamiltonian M γ).mulVec (fun v => ∑ ib, w ib * P'.cellUniformVec ib v)
-        = (fun v => ∑ ib,
-            ((-(γ : ℂ) • P'.symmQuotient - markedDiag I).mulVec w) ib *
-              P'.cellUniformVec ib v))
-    ∧
-    (∀ Q : Finset I, Q.card + 1 < Fintype.card I →
-        ¬ ∃ A : (I → Bool) → I, QLocal Q A ∧ CorrectSearch A) := by
-  exact ⟨search_quotient_reduction P M γ hM w,
-    fun Q hlt => no_correct_QLocal_certifier Q hlt⟩
-
-end MLLift
-
-/-! ## Part 5 : the headline statement -/
-
-section Headline
-
-/-- **`ml_structured_search_quantum_advantage`.**  For a search of dimension
-`r ≥ 4` (e.g. the number of cells of an equitable reduction):
-
-* CTQW search on `K_r` (`searchEvolve` at `γ = 1/r`) reaches marked amplitude of
-  modulus `1` for every marked vertex at an evolution time
-  `τ ≤ (π/2)·√r`, and `τ ≤ r`;
-* no correct classical algorithm can be `Q`-local for a queried set `Q` with
-  `Q.card + 1 < r` (`no_correct_QLocal_certifier`). -/
-theorem ml_structured_search_quantum_advantage (r : ℕ) (hr : 4 ≤ r) :
-    (∃ τ : ℝ, 0 ≤ τ ∧ τ ≤ Real.pi / 2 * Real.sqrt r ∧ τ ≤ (r : ℝ) ∧
-        ∀ w : Fin r,
-          ‖(∑ v, (completeGraph r).searchEvolve {w} (1 / r) τ w v)
-              / (Real.sqrt r : ℂ)‖ = 1)
-    ∧
-    (∀ Q : Finset (Fin r), Q.card + 1 < r →
-        ¬ ∃ A : (Fin r → Bool) → Fin r, QLocal Q A ∧ CorrectSearch A) := by
-  obtain ⟨⟨τ, hτ0, hτb, hamp⟩, hcl⟩ := quantum_search_quadratic_advantage r
-  refine ⟨⟨τ, hτ0, hτb, ?_, hamp⟩, hcl⟩
-  have hpi : Real.pi / 2 ≤ 2 := by linarith [Real.pi_le_four]
-  have hs : (0:ℝ) ≤ Real.sqrt r := Real.sqrt_nonneg _
-  nlinarith [quantum_cost_below_classical r hr]
-
-end Headline
 
 end QuantumAdvantage
 
