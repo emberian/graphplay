@@ -13,19 +13,11 @@ This file provides:
 2. `greedyColoring_isProper` — the greedy coloring is proper
    (adjacent vertices receive distinct colors).
 3. `greedyColoring.numColors` — the number of colors used (max color + 1).
-4. `wlGreedyColoring` — greedy using the WL-stable color as the vertex order.
-   This composes `Graphplay.Algorithm.WLRefinement.wlStableColoring` with
-   `greedyColoring`, giving a heuristic that often matches χ(G) on
-   equitable-partition-friendly graphs.
-5. `wlGreedyColoring_numColors_le` — for graphs with small
-   coarsest equitable partition (e.g. vertex-transitive distance-regular
-   graphs), the WL-greedy color count is bounded in terms of the equitable
-   cell count.
-6. `#eval` smoke tests on `K₃` (3 colors), `C₅` (3 colors), and the Petersen
-   graph (3 colors).
+4. `wlGreedyColoring` — greedy with the WL-stable colour as the vertex order.
+5. `greedyColoring.numColors_le_card` — the greedy colouring uses at most
+   `|V|` colours.
 
-The design is **end-to-end computable**: no `noncomputable` definitions, no
-`Classical.choice` in the algorithmic path.
+All definitions are computable.
 -/
 
 import Mathlib.Combinatorics.SimpleGraph.Basic
@@ -432,12 +424,8 @@ end greedyColoring
 /-- **The Weisfeiler–Leman greedy coloring.**
 
 Compute the WL-stable coloring `wlStableColoring G : V → ℕ`, then run greedy
-with this as the vertex order.  Vertices in the same WL-cell are processed
-consecutively; the greedy heuristic then often produces an *optimal* coloring
-on graphs whose WL-stable partition coincides with their orbit partition
-(e.g. vertex-transitive distance-regular graphs).
-
-End-to-end computable. -/
+with this as the vertex order, so that vertices in the same WL cell are
+processed consecutively. -/
 def wlGreedyColoring
     {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj] : V → ℕ :=
@@ -449,115 +437,26 @@ def wlGreedyColoring.numColors
     (G : _root_.SimpleGraph V) [DecidableRel G.Adj] : ℕ :=
   greedyColoring.numColors G (WL.wlStableColoring G)
 
-/-! ## 5. Bounds for graphs with small equitable partition.
+/-! ## 5. Colour count. -/
 
-When `G` admits a coarsest equitable partition with few cells (equivalently:
-the WL-stable coloring uses few values), the WL-greedy heuristic is
-guaranteed to find a coloring whose count is bounded by a small function of
-the cell count and the cell-restricted maximum degree.
-
-Concretely: if the WL-stable partition has `k` cells and the *interaction
-graph between cells* has chromatic number `χ_q`, then WL-greedy uses at most
-`(maxCellSize - 1) + χ_q` colors.  We state only the headline bound.
--/
-
-/-- **Color-count bound for small-equitable graphs.**
-
-If the WL-stable coloring has at most `k` distinct values, the WL-greedy
-coloring uses at most `k * |V|` colors.  This is a loose but simple bound;
-tracking the equitable cell structure would give `k * (Δ(G) + 1)` with
-`Δ(G)` the max degree, and tighter bounds (linear in `k` alone for
-vertex-transitive graphs) are well known. -/
-theorem wlGreedyColoring_numColors_le
+/-- The greedy colouring uses at most `|V|` colours. -/
+theorem greedyColoring.numColors_le_card
     {V : Type u} [Fintype V] [DecidableEq V] [LinearOrder V]
-    (G : _root_.SimpleGraph V) [DecidableRel G.Adj]
-    (k : ℕ)
-    (hk : (Finset.univ.image (WL.wlStableColoring G)).card ≤ k) :
-    wlGreedyColoring.numColors G ≤
-      k * ((Finset.univ : Finset V).card) := by
-  -- Crude bound: greedy never uses more than `|V|` colors total (every colour
-  -- is `< |V|` by `greedyColoring_lt_card`), and for nonempty `V` the WL-stable
-  -- image is nonempty so `1 ≤ k`, giving `|V| ≤ k * |V|`.  For empty `V` both
-  -- sides are `0`.  Tracking the equitable cell structure would
-  -- give the much tighter `k * (Δ + 1)` mentioned in the docstring.
-  -- Step 1: `numColors ≤ |V|`.
-  have hnum_le : wlGreedyColoring.numColors G ≤ (Finset.univ : Finset V).card := by
-    unfold wlGreedyColoring.numColors greedyColoring.numColors
-    simp only
-    set img : Finset ℕ := Finset.univ.image (greedyColoring G (WL.wlStableColoring G)) with himg
-    cases hmax : img.max with
-    | bot => simp
-    | coe m =>
-        simp only
-        -- `m ∈ img`, so `m = greedyColoring … v` for some `v`, hence `m < |V|`.
-        have hmem : m ∈ img := Finset.mem_of_max hmax
-        rw [himg, Finset.mem_image] at hmem
-        obtain ⟨v, _, hv⟩ := hmem
-        have hlt : m < (Finset.univ : Finset V).card := by
-          rw [← hv]; exact greedyColoring_lt_card G _ v
-        omega
-  -- Step 2: case split on whether `V` is empty.
-  rcases Nat.eq_zero_or_pos (Finset.univ : Finset V).card with hV0 | hVpos
-  · -- Empty `V`: numColors ≤ 0 = k * 0.
-    rw [hV0] at hnum_le ⊢
-    simpa using hnum_le
-  · -- Nonempty `V`: the WL image is nonempty, so `1 ≤ k`.
-    have himg_pos : 0 < (Finset.univ.image (WL.wlStableColoring G)).card := by
-      rw [Finset.card_pos]
-      obtain ⟨v, _⟩ := Finset.card_pos.mp hVpos
-      exact ⟨_, Finset.mem_image_of_mem _ (Finset.mem_univ v)⟩
-    have hk1 : 1 ≤ k := le_trans himg_pos hk
-    calc wlGreedyColoring.numColors G
-        ≤ (Finset.univ : Finset V).card := hnum_le
-      _ = 1 * (Finset.univ : Finset V).card := (one_mul _).symm
-      _ ≤ k * (Finset.univ : Finset V).card := Nat.mul_le_mul_right _ hk1
-
-/-! ## 6. Smoke tests.
-
-Concrete example graphs and their (WL-)greedy color counts:
-
-* `K₃`: clique number 3 ⇒ 3 colors.
-* `C₅`: odd cycle, χ = 3 ⇒ greedy in cyclic order uses 3 colors.
-* Petersen: χ(Petersen) = 3 ⇒ 3 colors (the Petersen graph is famously
-  3-chromatic but not 3-edge-colorable; WL-greedy hits the vertex chromatic
-  number).
--/
-
-section Examples
-
-open WL  -- pulls in `K3` and `Petersen` from WLRefinement
-
-/-- The 5-cycle on `Fin 5`. -/
-def C5 : _root_.SimpleGraph (Fin 5) where
-  Adj x y := (x.val + 1) % 5 = y.val ∨ (y.val + 1) % 5 = x.val
-  symm := ⟨fun _ _ h => h.symm⟩
-  loopless := ⟨fun x h => by
-    rcases h with h | h <;>
-      · have : x.val < 5 := x.isLt
-        omega⟩
-
-instance : DecidableRel C5.Adj := fun x y => by
-  unfold C5
-  exact inferInstanceAs (Decidable (_ ∨ _))
-
-end Examples
-
-section SmokeTests
-
--- Greedy on `K₃` with the identity order: should use 3 colors.
-
--- Greedy on `C₅` with the identity order: should use 3 colors
--- (0,1,0,1,2 around the cycle).
-
--- WL-greedy on the Petersen graph: should use 3 colors.
---
--- NOTE: this `#eval` runs full Weisfeiler–Leman colour refinement on a 10-vertex
--- graph at *elaboration time*, and the nested `Multiset`-of-colours encoding makes
--- it expensive enough to stall `lake build`.  Left as a comment so the library
--- builds promptly; uncomment to run it manually in an editor / `#eval` session.
--- #eval wlGreedyColoring.numColors WL.Petersen           -- expect 3
-
-end SmokeTests
+    (G : _root_.SimpleGraph V) [DecidableRel G.Adj] (order : V → ℕ) :
+    greedyColoring.numColors G order ≤ (Finset.univ : Finset V).card := by
+  unfold greedyColoring.numColors
+  simp only
+  set img : Finset ℕ := Finset.univ.image (greedyColoring G order) with himg
+  cases hmax : img.max with
+  | bot => simp
+  | coe m =>
+      simp only
+      have hmem : m ∈ img := Finset.mem_of_max hmax
+      rw [himg, Finset.mem_image] at hmem
+      obtain ⟨v, _, hv⟩ := hmem
+      have hlt : m < (Finset.univ : Finset V).card := by
+        rw [← hv]; exact greedyColoring_lt_card G _ v
+      omega
 
 end Coloring
 end Graphplay

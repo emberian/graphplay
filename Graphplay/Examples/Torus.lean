@@ -79,6 +79,10 @@ def ρ_perm : Equiv.Perm D where
   left_inv := by intro x; simp
   right_inv := by intro x; simp
 
+/-- Iterating `ρ` from a dart reaches every dart at the same vertex. -/
+theorem ρ_perm_reaches : ∀ (x : D) (d' : Dir),
+    ∃ k : Fin 4, (ρ_perm ^ (k : ℕ)) x = (x.1, d') := by decide
+
 /-- The combinatorial map for the 4×4 toroidal grid. -/
 def gridMap : CombinatorialMap V D where
   σ := σ_perm
@@ -97,13 +101,16 @@ def gridMap : CombinatorialMap V D where
     fin_cases d <;> simp [σ_fun, step, opp] at this
   vert := fun x => x.1
   vert_rot := by intro e; rfl
+  vert_cycle := by
+    rintro x ⟨v', d'⟩ h
+    obtain ⟨k, hk⟩ := ρ_perm_reaches x d'
+    have hv : x.1 = v' := h
+    exact ⟨((k : ℕ) : ℤ), by rw [zpow_natCast, hk, hv]⟩
 
-/-! ## Smoke tests -/
+/-! ## Counts -/
 
-/-- `#eval gridMap.numVertices  -- 16` -/
 example : gridMap.numVertices = 16 := by decide
 
-/-- `#eval gridMap.numEdges  -- 32 = 64 / 2` -/
 example : gridMap.numEdges = 32 := by decide
 
 /-- The dart set has 64 elements (16 vertices × 4 directions). -/

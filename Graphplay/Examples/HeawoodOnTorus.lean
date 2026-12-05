@@ -86,6 +86,10 @@ def ρ_perm : Equiv.Perm D where
   right_inv := by
     decide
 
+/-- Iterating `ρ` from a dart reaches every dart at the same vertex. -/
+theorem ρ_perm_reaches : ∀ (x : D) (j' : V), j' ≠ x.val.1 →
+    ∃ k : Fin 6, ((ρ_perm ^ (k : ℕ)) x).val = (x.val.1, j') := by decide
+
 /-- The Heawood combinatorial map: `K_7` on the torus. -/
 def heawoodMap : CombinatorialMap V D where
   σ := σ_perm
@@ -105,10 +109,17 @@ def heawoodMap : CombinatorialMap V D where
   vert_rot := by
     intro x
     rfl
+  vert_cycle := by
+    rintro x ⟨⟨i', j'⟩, hij'⟩ h
+    have hv : x.val.1 = i' := h
+    obtain ⟨k, hk⟩ := ρ_perm_reaches x j' (by rw [hv]; exact Ne.symm hij')
+    refine ⟨((k : ℕ) : ℤ), ?_⟩
+    rw [zpow_natCast]
+    apply Subtype.ext
+    rw [hk, hv]
 
-/-! ## Smoke tests -/
+/-! ## Counts -/
 
-/-- `#eval heawoodMap.numVertices  -- 7` -/
 example : heawoodMap.numVertices = 7 := by decide
 
 /-- `K_7` has `21` edges = `42` darts / `2`. -/

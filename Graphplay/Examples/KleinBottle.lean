@@ -202,9 +202,9 @@ def ρ_perm : Equiv.Perm D :=
   -- The 4-cycle (0 2 1 3) written as a product of transpositions.
   Equiv.swap 0 2 * Equiv.swap 2 1 * Equiv.swap 1 3
 
-/-- The Klein-bottle (under)lying combinatorial map.  We *can* package it
-as `CombinatorialMap`, but `genus` will lie because that formula assumes
-orientability. -/
+/-- The combinatorial map underlying the Klein-bottle map.  Its `genus` is that
+of the orientable map with the same rotation, not of the Klein bottle; the
+signed Euler characteristic is `eulerCharSigned`. -/
 def kleinUnderlying : CombinatorialMap V D where
   σ := σ_perm
   ρ := ρ_perm
@@ -217,6 +217,11 @@ def kleinUnderlying : CombinatorialMap V D where
     fin_cases e <;> revert h <;> decide
   vert := fun _ => ()
   vert_rot := by intro e; rfl
+  vert_cycle := by
+    intro e e' _
+    have key : ∀ a b : D, ∃ k : Fin 4, (ρ_perm ^ (k : ℕ)) a = b := by decide
+    obtain ⟨k, hk⟩ := key e e'
+    exact ⟨((k : ℕ) : ℤ), by rw [zpow_natCast]; exact hk⟩
 
 /-- The full signed map adds the twist signature. -/
 def kleinMap : SignedCombinatorialMap V D :=
@@ -226,12 +231,10 @@ def kleinMap : SignedCombinatorialMap V D :=
       intro e
       fin_cases e <;> decide }
 
-/-! ## Smoke tests -/
+/-! ## Counts -/
 
-/-- `#eval kleinUnderlying.numVertices  -- 1` -/
 example : kleinUnderlying.numVertices = 1 := by decide
 
-/-- `#eval kleinUnderlying.numEdges  -- 2` -/
 example : kleinUnderlying.numEdges = 2 := by decide
 
 /-- Two darts are negative (the twisted edge contributes one to the

@@ -1,80 +1,38 @@
 /-
 # Graphplay.Integrations.Connectome
 
-**The whole-brain "network of networks" as an equitable quotient — and the
-quantum / quantum-like bridge.**
-
-This module formalises the spectral skeleton of
+A network of networks as an equitable quotient, after
 
   G. Deco, Y. Sanz Perl, N. Greenstein, S. Chandaria, G. D. Scholes & M. L.
   Kringelbach, *Quantum-like dynamics in the human brain*, bioRxiv
-  2025.10.02.680057 (2025),
+  2025.10.02.680057 (2025).
 
-and shows that its load-bearing objects are exactly the equitable-partition
-quantum-walk objects already developed in Graphplay.  Two deliverables:
+Each of the regions `R` carries a copy of a `d`-regular regional graph on `W`,
+and the regions are coupled by a connectome `H` on `R`; linearised Hopf dynamics
+on the resulting graph on `R × W` give an Ornstein–Uhlenbeck process whose
+stationary covariance is read as functional connectivity (FC).
 
-## 1.  The Q ↔ QL bridge (the novel, paper-worthy core)
-
-Deco–Scholes model a brain region as a `k`-regular ("expander") graph whose
-*spectral gap* `λ₀ − λ₁` is the signature of a "quantum-like" (QL) state, builds
-a **network of networks** `Ĉ` (each of `N` regions a copy of the regional graph,
-coupled by the structural connectome `C`), runs linearised Stuart–Landau /
-Hopf dynamics on it, and reads functional connectivity (FC) off the stationary
-covariance of the resulting Ornstein–Uhlenbeck process (their Eqs. 6–10).
-
-Their dynamics are *classical, dissipative, stochastic*; Graphplay's
-continuous-time quantum walk `U(t) = exp(-itA)` is *unitary*.  The bridge is the
-observation that **both** the quantum walk and the classical "QL" stationary
-covariance are *spectral functionals of the same graph operator*, and **both
-intertwine the equitable quotient** through one single map, the cell-inflate
-`cellInflateVec`.  We isolate this as `Connectome.Intertwines` and prove it is
-closed under the whole functional calculus (sums, products, powers, scalar
-shifts, inverses), so:
-
-* `intertwines_pow` / `intertwines_evolve`  — the *quantum* reduction (Godsil
-  average mixing / `U(t)` collapse to the quotient walk), and
-* `stationaryFC_reduction`                  — the *quantum-like* reduction (the
-  Deco–Scholes FC collapses to the connectome),
-
-are **the same theorem applied to two functionals**.  The decoherence-free
-"two-state" subspace of Scholes is exactly the cell-uniform subspace, and the
-"distributed spectral gap" of Fig. 1C is the inherited quotient spectrum
-(`connectome_gap_inherited`, via `EquitablePartition.spectrum_subset`).
-
-## 2.  `Connectome.lean`, the substantive construction
-
-* `regionalNetwork H Reg`        — the network-of-networks `Ĉ` on `R × W`.
-* `regionalPartition`            — its regional equitable partition; we prove
-  the quotient is the connectome itself, `Q̃ = C + d·I`
-  (`regionalPartition_symmQuotient_eq`), and — the punchline — the **quotient
-  Laplacian is exactly the connectome Laplacian** (`regionalNetwork_quotientLaplacian_eq_host`):
-  the regional self-coupling `d` cancels.  Deco's heuristic "average across the
-  `n` nodes in each region" to obtain `FCᵐᵒᵈᵉˡ` (their p. 6) is therefore an
-  *exact* equitable quotient, not an approximation — `stationaryFC_reduction`.
-* `ouDrift` / `stationaryFC`     — the linearised Hopf drift `J = a·I − L` and
-  the Lyapunov/OU stationary covariance `K = (σ²/2)(L − a·I)⁻¹`, proven to solve
-  the Lyapunov equation `JK + KJᴴ + Q = 0` (`stationaryFC_solves_lyapunov`).
-* `prune` + `algConn_prune_le`   — Fig. 4A ("long-range connections amplify the
-  spectral gap") as a **theorem**: removing edges can only *decrease* the
-  algebraic connectivity (Fiedler value), the rigorous, monotone form of the
-  empirical claim.  Engine: `AlgebraicConnectivity.algebraicConnectivity_mono`.
-
-## Honest scope (cf. the certified-honest-floor doctrine)
-
-* The intertwining algebra (`Intertwines.*`), the network construction
-  (Hermitian/loopless/equitable), the quotient-is-the-connectome identities, the
-  Lyapunov solve, the FC reduction, the gap inheritance, and the Fig. 4A
-  monotonicity are intended to be **fully proven, axiom-clean**.
-* The unitary `evolve` reduction beyond polynomials (`intertwines_evolve`) is the
-  analytic functional-calculus step; the polynomial/resolvent cases are proven
-  here, the `exp` limit is the standard analytic closure.
-* `AlonBoppanaFloor` — the asymptotic expander bound `λ₁ ≥ 2√(k−1) − o(1)`
-  (Alon, *Combinatorica* 6 (1986); Nilli, *Discrete Math.* 91 (1991)) — is a
-  hypothesis record, passed explicitly: Mathlib lacks the bound, and
-  `adjSpectralGap_le_ramanujan` is conditional on it.
-* Invertibility of `L − a·I` for the sub-critical `a < 0` (true: `L` is PSD so
-  `L + |a|·I` is positive definite) is carried as an `IsUnit … .det` hypothesis;
-  it is discharged for real graphs in `resolvent_isUnit_of_neg`.
+* `Intertwines P M MQ` — `M` maps the cell-inflation of `v` to the cell-inflation
+  of `MQ v`.  It is closed under sums, products, powers, scalar shifts, inverses
+  and the exponential, and holds for the adjacency and its symmetric quotient;
+  hence for the quantum walk (`intertwines_evolve`).
+* `regionalNetwork H Reg` on `R × W` and its regional partition
+  `regionalPartition`: the symmetric quotient is `C + d·I`
+  (`regionalPartition_symmQuotient_eq`) and the quotient Laplacian is the
+  connectome Laplacian (`regionalNetwork_quotientLaplacian_eq_host`).
+* `ouDrift`, `stationaryFC`: the drift `J = a·I − L` and the covariance
+  `K = (σ²/2)(L − a·I)⁻¹`, which solves `JK + KJᴴ + Q = 0`
+  (`stationaryFC_solves_lyapunov`); the FC of the network of networks reduces to
+  the FC of the connectome (`stationaryFC_reduction`).  For the rotating drift
+  `ouDriftC` the propagator, the covariance and the stationary current reduce
+  along any equitable quotient on which the frequencies are cell-constant.
+* `resolvent_isUnit_of_neg`: `L − a·I` is invertible for `a < 0` on graphs with
+  real nonnegative weights.
+* `connectome_gap_inherited`: the spectrum of `C + d·I` lies in the spectrum of
+  the network of networks.
+* `algConn_prune_le`: removing edges cannot increase the algebraic connectivity.
+* `qlbit_fc_reduction`: all hypotheses hold for two copies of `K₂` coupled by
+  `K₂`, for every `a < 0`.
 -/
 
 import Graphplay.Equitable
@@ -901,26 +859,11 @@ theorem resolvent_isUnit_of_neg {V : Type uV} [Fintype V] [DecidableEq V]
 
 end Reduction
 
-/-! ## 4.  The spectral gap: inheritance and the Fig. 4A monotonicity prediction -/
+/-! ## 4.  Spectrum inheritance and edge pruning -/
 
 section Gap
 
 variable {V : Type uV} [Fintype V] [DecidableEq V]
-
-/-- The **adjacency spectral gap** `λ₀ − λ₁` (top minus second eigenvalue of the
-adjacency), the Deco–Scholes signature of a "quantum-like" state.  Eigenvalues
-are taken in antitone (largest-first) order. -/
-noncomputable def adjSpectralGap (G : WeightedGraph V) (h : 2 ≤ Fintype.card V) : ℝ :=
-  G.herm.eigenvalues₀ ⟨0, by omega⟩ - G.herm.eigenvalues₀ ⟨1, by omega⟩
-
-/-- A **quantum-like / expander regime** (Scholes's axioms A–C, *Proc. R. Soc. A*
-476 (2020)): the top eigenvalue is separated by a positive gap (A), and the gap
-is robust to a prescribed level of disorder (B).  The two-state structure (C) is
-the cell-uniform vs. orthogonal complement split, recorded elsewhere. -/
-structure QuantumLikeRegime (G : WeightedGraph V) (h : 2 ≤ Fintype.card V)
-    (floor : ℝ) : Prop where
-  gap_pos    : 0 < adjSpectralGap G h
-  gap_robust : floor ≤ adjSpectralGap G h
 
 variable {R : Type uR} [Fintype R] [DecidableEq R]
 variable {W : Type uW} [Fintype W] [DecidableEq W]
@@ -961,10 +904,8 @@ noncomputable def prune (G : WeightedGraph V) (keep : V → V → Prop)
     show (if keep v v then G.adj v v else 0) = 0
     by_cases h : keep v v <;> simp [h, G.loopless]
 
-/-- **Fig. 4A as a theorem: long-range connections amplify the spectral gap.**
-Removing edges can only *decrease* the algebraic connectivity (Fiedler value) —
-the rigorous, monotone form of Deco et al.'s empirical claim that deleting the
-long-range exceptions shrinks the QL spectral gap.  Engine:
+/-- **Edge pruning cannot increase the algebraic connectivity** (Fiedler value);
+compare Deco et al., Fig. 4A, on deleting long-range connections.  Engine:
 `AlgebraicConnectivity.algebraicConnectivity_mono`. -/
 theorem algConn_prune_le (G : WeightedGraph V) (keep : V → V → Prop)
     [DecidableRel keep] (hsymm : ∀ u w, keep u w ↔ keep w u)
@@ -993,50 +934,10 @@ theorem algConn_prune_le (G : WeightedGraph V) (keep : V → V → Prop)
 
 end Gap
 
-/-! ## 5.  Alon–Boppana (a hypothesis)
+/-! ## 5.  The two-region instance
 
-The asymptotic expander bound that pins the QL spectral gap: for a `k`-regular
-graph the second eigenvalue satisfies `λ₁ ≥ 2√(k−1) − o(1)` (Alon 1986; Nilli
-1991), so no `k`-regular graph beats the Ramanujan gap `k − 2√(k−1)`.  Mathlib
-lacks this, so the bound enters as the explicit hypothesis `AlonBoppanaFloor`;
-the gap cap below is conditional on it. -/
-
-section AlonBoppana
-
-variable {V : Type uV} [Fintype V] [DecidableEq V]
-
-/-- The **Alon–Boppana floor**, as a hypothesis: `G` is `k`-regular and its
-second adjacency eigenvalue satisfies `λ₁ ≥ bound`.  The Alon–Boppana theorem
-(Alon, *Combinatorica* 6 (1986); Nilli, *Discrete Math.* 91 (1991)) supplies
-such a bound with `bound = 2√(k−1) − o(1)`; it is not proved here, and this
-structure is the assumption a caller must provide. -/
-structure AlonBoppanaFloor (G : WeightedGraph V) (k : ℝ) (bound : ℝ) : Prop where
-  regular     : G.isRegular (k : ℂ)
-  second_ge   : ∀ h : 2 ≤ Fintype.card V, bound ≤ G.herm.eigenvalues₀ ⟨1, by omega⟩
-
-/-- Assuming a lower bound `hab : AlonBoppanaFloor G k bound` on the second
-eigenvalue and top eigenvalue `k`, the QL spectral gap is at most `k − bound`.
-With the Alon–Boppana value of `bound` this is the Ramanujan cap
-`k − 2√(k−1) + o(1)`. -/
-theorem adjSpectralGap_le_ramanujan (G : WeightedGraph V) (k bound : ℝ)
-    (hab : AlonBoppanaFloor G k bound) (h : 2 ≤ Fintype.card V)
-    (htop : G.herm.eigenvalues₀ ⟨0, by omega⟩ = k) :
-    adjSpectralGap G h ≤ k - bound := by
-  unfold adjSpectralGap
-  rw [htop]
-  have := hab.second_ge h
-  linarith
-
-end AlonBoppana
-
-/-! ## 6.  Non-vacuity: the construction and the reduction fire on a concrete instance
-
-We discharge every hypothesis on a concrete two-region **QL bit** — two copies of
-`K₂` (the single edge, `1`-regular) coupled by a `K₂` connectome.  This is the
-analogue of the "fires on K₂/K₁,₂" non-vacuity checks elsewhere in Graphplay:
-axiom-cleanliness alone is not enough (cf. the headline-verification rule), so we
-exhibit a real instance where the partition is equitable, the quotient is the
-connectome, and the FC reduction holds with `a < 0`. -/
+Two copies of `K₂` coupled by a `K₂` connectome: the partition is equitable, the
+quotient is the connectome, and the FC reduction holds for every `a < 0`. -/
 
 section NonVacuity
 
@@ -1078,17 +979,15 @@ theorem K2_real : RealNonnegWeights K2 := by
   simp only [K2]
   by_cases h : i = j <;> simp [h]
 
-/-- **The quotient fires:** the symmetric quotient of the QL bit's regional
+/-- The symmetric quotient of the two-region instance's regional
 partition is exactly the connectome `K₂` off the diagonal. -/
 theorem qlbit_quotient_fires :
     (regionalPartition K2 K2 1 K2_regular).symmQuotient 0 1 = 1 := by
   rw [regionalPartition_symmQuotient_eq K2 K2 1 K2_regular 0 1]
   simp [K2]
 
-/-- **Non-vacuity ("fires on K₂"):** the whole-brain → connectome FC reduction
-holds, with *every* hypothesis discharged (including invertibility via
-`resolvent_isUnit_of_neg`), for the two-region QL bit at any sub-critical
-bifurcation parameter `a < 0`. -/
+/-- The FC reduction for two copies of `K₂` coupled by `K₂`, at every `a < 0`;
+invertibility is supplied by `resolvent_isUnit_of_neg`. -/
 theorem qlbit_fc_reduction (a σ2 : ℝ) (ha : a < 0) :
     Intertwines (regionalPartition K2 K2 1 K2_regular)
       (stationaryFC (regionalNetwork K2 K2) a σ2) (stationaryFC K2 a σ2) :=
