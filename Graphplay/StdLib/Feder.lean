@@ -19,6 +19,10 @@ walk.
   `y` is the determinant `det [U(τ) (x i) (y j)]`.
 * `feder_fermionic_pst_lift`: if every `x i` has PST to `y i` at a common time
   and the `y i` are distinct, the Slater-determinant amplitude has modulus one.
+* `bosonicWalk_isPST_of_forall`, `bosonicWalk_isUniformMixing`: PST between
+  product configurations and uniform mixing lift from one particle to `k`.
+* `EquitablePartition.tuplePower`: an equitable partition of `G` induces the
+  product equitable partition of the tuple-space walk.
 
 References:
 
@@ -33,6 +37,8 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Mathlib.GroupTheory.Perm.Sign
 import Graphplay.Weighted
 import Graphplay.PST
+import Graphplay.Equitable
+import Graphplay.Mixing
 import Graphplay.Product.PST
 import Mathlib.LinearAlgebra.Matrix.Reindex
 import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
@@ -40,7 +46,7 @@ import Mathlib.LinearAlgebra.Matrix.Determinant.Basic
 open scoped Matrix
 open NormedSpace
 
-universe u
+universe u v
 
 namespace Graphplay
 
@@ -424,6 +430,174 @@ theorem feder_fermionic_pst_lift (G : WeightedGraph V) (k : ℕ) (x y : Config V
   rw [hdiag, Matrix.det_diagonal, norm_prod]
   exact Finset.prod_eq_one (fun i _ => hPST i)
 
+/-! ## 5.  Product configurations: state transfer, uniform mixing, equitable partitions -/
+
+/-- **Product PST.**  If particle `i` has single-particle PST from `x i` to
+`y i` at a common time `τ`, the tuple-space walk has PST from `x` to `y`. -/
+theorem bosonicWalk_isPST_of_forall (G : WeightedGraph V) (k : ℕ) (x y : Config V k)
+    (τ : ℝ) (h : ∀ i, IsPST G (x i) (y i) τ) : IsPST (bosonicWalk G k) x y τ := by
+  unfold IsPST at h ⊢
+  rw [evolve_bosonicWalk_apply, norm_prod]
+  exact Finset.prod_eq_one (fun i _ => h i)
+
+/-- **Uniform mixing lifts to the tuple-space walk** at the same time: every
+squared amplitude is `(1/|V|)^k = 1/|V|^k`. -/
+theorem bosonicWalk_isUniformMixing (G : WeightedGraph V) (k : ℕ) (τ : ℝ)
+    (h : IsUniformMixing G τ) : IsUniformMixing (bosonicWalk G k) τ := by
+  intro x y
+  show ‖(bosonicWalk G k).evolve τ x y‖ ^ 2 = 1 / (Fintype.card (Fin k → V) : ℝ)
+  rw [evolve_bosonicWalk_apply, norm_prod, ← Finset.prod_pow]
+  have hk : ∀ i, ‖G.evolve τ (x i) (y i)‖ ^ 2 = 1 / (Fintype.card V : ℝ) :=
+    fun i => h (x i) (y i)
+  rw [Finset.prod_congr rfl (fun i _ => hk i), Finset.prod_const, Finset.card_univ,
+    Fintype.card_fin, Fintype.card_fun, Fintype.card_fin, div_pow, one_pow, Nat.cast_pow]
+
+/-- The tuple-space adjacency as a sum over the moving particle with the other
+coordinates frozen.  Looplessness of `G` makes the side condition `x i ≠ z i` of
+`OneMove` redundant. -/
+theorem bosonicAdj_eq_sum_frozen (G : WeightedGraph V) (k : ℕ) (x z : Config V k) :
+    bosonicAdj G k x z
+      = ∑ i : Fin k, if (∀ j ≠ i, x j = z j) then G.adj (x i) (z i) else 0 := by
+  unfold bosonicAdj moveAmpl
+  refine Finset.sum_congr rfl (fun i _ => ?_)
+  by_cases h : ∀ j ≠ i, x j = z j
+  · rw [ite_eq_left h]
+    by_cases hi : x i = z i
+    · have hno : ¬ OneMove x z i := fun hm => hm.2 hi
+      rw [ite_eq_right hno, hi, G.loopless]
+    · have hyes : OneMove x z i := ⟨h, hi⟩
+      rw [ite_eq_left hyes]
+  · have hno : ¬ OneMove x z i := fun hm => h hm.1
+    rw [ite_eq_right h, ite_eq_right hno]
+
+variable {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
+
+/-- **Branching factorization.**  The branching number of the tuple-space walk
+from a configuration `x` into the product cell `d : Fin N → I` is the sum, over
+the moving particle `k`, of the single-particle branching number
+`P.branching (d k) (x k)`, counted when the frozen particles already sit in the
+cells prescribed by `d`. -/
+theorem bosonicAdj_branching_factor
+    (P : EquitablePartition G I) (N : ℕ) (d : Fin N → I) (x : Fin N → V) :
+    (∑ z : Fin N → V, (if P.cells ∘ z = d then bosonicAdj G N x z else 0))
+    = ∑ k : Fin N,
+        (if (∀ i ≠ k, P.cells (x i) = d i) then P.branching (d k) (x k) else 0) := by
+  classical
+  -- Unfold the matrix entry and push the cell indicator `[P∘z = d]` into the
+  -- `k`-sum, then swap the `z`-sum past the `k`-sum.
+  have hstep1 :
+      (∑ z : Fin N → V,
+        (if P.cells ∘ z = d then bosonicAdj G N x z else 0))
+      = ∑ k : Fin N, ∑ z : Fin N → V,
+          (if P.cells ∘ z = d then
+            (if (∀ i ≠ k, x i = z i) then G.adj (x k) (z k) else 0) else 0) := by
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl (fun z _ => ?_)
+    rw [bosonicAdj_eq_sum_frozen]
+    by_cases hp : P.cells ∘ z = d
+    · rw [ite_eq_left hp]
+      exact Finset.sum_congr rfl (fun k _ => (ite_eq_left hp).symm)
+    · rw [ite_eq_right hp]
+      exact (Finset.sum_eq_zero (fun k _ => ite_eq_right hp)).symm
+  rw [hstep1]
+  refine Finset.sum_congr rfl (fun k _ => ?_)
+  -- Per `k`: reindex the `z`-sum along the fiber `{z | ∀ i≠k, x i = z i}` (off the
+  -- fiber the summand is 0) by `z ↦ z k`, identifying the cell constraint
+  -- `P∘z = d` with `frozen-cells ∧ P(z k) = d k`.
+  have hreindex :
+      (∑ z : Fin N → V,
+        if P.cells ∘ z = d then
+          (if (∀ i ≠ k, x i = z i) then G.adj (x k) (z k) else 0) else 0)
+      = ∑ w : V,
+          if (∀ i ≠ k, P.cells (x i) = d i) ∧ P.cells w = d k
+            then G.adj (x k) w else 0 := by
+    rw [← Finset.sum_subset
+          (Finset.filter_subset (fun z : Fin N → V => ∀ i ≠ k, x i = z i) Finset.univ)
+          (by
+            -- off-fiber summands vanish: the inner indicator is false there.
+            intro z _ hz
+            rw [Finset.mem_filter, not_and] at hz
+            have hz' : ¬ (∀ i ≠ k, x i = z i) := hz (Finset.mem_univ _)
+            rw [ite_eq_right hz', ite_self])]
+    refine Finset.sum_nbij' (i := fun z => z k) (j := Function.update x k)
+      ?_ ?_ ?_ ?_ ?_
+    · intro z _; exact Finset.mem_univ _
+    · intro w _
+      rw [Finset.mem_filter]
+      refine ⟨Finset.mem_univ _, fun i hi => ?_⟩
+      rw [Function.update_of_ne hi]
+    · intro z hz
+      rw [Finset.mem_filter] at hz
+      funext i
+      by_cases hi : i = k
+      · subst hi; rw [Function.update_self]
+      · rw [Function.update_of_ne hi]; exact hz.2 i hi
+    · intro w _; show Function.update x k w k = w; rw [Function.update_self]
+    · -- summand agreement under `z ↦ z k`: `F z = G (z k)`, where the outer
+      -- cell constraint `P∘z = d` matches `frozen-cells ∧ P(z k) = d k`.
+      intro z hz
+      rw [Finset.mem_filter] at hz
+      by_cases hzd : P.cells ∘ z = d
+      · rw [ite_eq_left hzd, ite_eq_left hz.2, ite_eq_left]
+        refine ⟨fun i hi => ?_, ?_⟩
+        · have hh := congrFun hzd i
+          rw [Function.comp_apply] at hh
+          rw [hz.2 i hi]; exact hh
+        · have hh := congrFun hzd k; rwa [Function.comp_apply] at hh
+      · rw [ite_eq_right hzd, ite_eq_right]
+        rintro ⟨hfr, hk⟩
+        apply hzd
+        funext i
+        by_cases hi : i = k
+        · subst hi; rw [Function.comp_apply]; exact hk
+        · rw [Function.comp_apply, ← hz.2 i hi]; exact hfr i hi
+  rw [hreindex]
+  -- Split off the frozen-cell indicator and recognise the branching sum.
+  by_cases hfrozen : (∀ i ≠ k, P.cells (x i) = d i)
+  · rw [ite_eq_left hfrozen]
+    unfold EquitablePartition.branching
+    refine Finset.sum_congr rfl (fun w _ => ?_)
+    by_cases hw : P.cells w = d k
+    · rw [ite_eq_left ⟨hfrozen, hw⟩, ite_eq_left hw]
+    · rw [ite_eq_right (fun h => hw h.2), ite_eq_right hw]
+  · rw [ite_eq_right hfrozen]
+    refine Finset.sum_eq_zero (fun w _ => ?_)
+    rw [ite_eq_right (fun h => hfrozen h.1)]
+
 end Feder
+
+/-- **The product partition.**  An equitable partition `P` of `G` induces the
+equitable partition `x ↦ P.cells ∘ x` of the `N`-particle tuple-space walk,
+with cells indexed by `Fin N → I`. -/
+def EquitablePartition.tuplePower {V : Type u} [Fintype V] [DecidableEq V]
+    {G : WeightedGraph V} {I : Type v} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) (N : ℕ) :
+    EquitablePartition (Feder.bosonicWalk G N) (Fin N → I) where
+  cells := fun x => P.cells ∘ x
+  uniform := by
+    classical
+    intro c d x y hx hy
+    show (∑ z : Fin N → V, if P.cells ∘ z = d then Feder.bosonicAdj G N x z else 0)
+        = ∑ z : Fin N → V, if P.cells ∘ z = d then Feder.bosonicAdj G N y z else 0
+    rw [Feder.bosonicAdj_branching_factor P N d x,
+        Feder.bosonicAdj_branching_factor P N d y]
+    -- `P.cells ∘ x = c = P.cells ∘ y`, so `P.cells (x i) = P.cells (y i)` for all `i`.
+    have hxy : (P.cells ∘ x : Fin N → I) = P.cells ∘ y := hx.trans hy.symm
+    have hcell : ∀ i : Fin N, P.cells (x i) = P.cells (y i) := by
+      intro i
+      have := congrFun hxy i
+      rwa [Function.comp_apply, Function.comp_apply] at this
+    refine Finset.sum_congr rfl (fun k _ => ?_)
+    -- The frozen-cell gate agrees (it only reads `P.cells (x i)`), and each
+    -- single-particle branching agrees by single-particle equitability.
+    have hgate : (∀ i ≠ k, P.cells (x i) = d i) ↔ (∀ i ≠ k, P.cells (y i) = d i) := by
+      constructor <;> intro h i hi
+      · rw [← hcell i]; exact h i hi
+      · rw [hcell i]; exact h i hi
+    have hbr : P.branching (d k) (x k) = P.branching (d k) (y k) :=
+      P.branching_eq (P.cells (x k)) (d k) (x k) (y k) rfl (hcell k).symm
+    by_cases hg : (∀ i ≠ k, P.cells (x i) = d i)
+    · rw [ite_eq_left hg, ite_eq_left (hgate.mp hg), hbr]
+    · rw [ite_eq_right hg, ite_eq_right (fun h => hg (hgate.mpr h))]
 
 end Graphplay

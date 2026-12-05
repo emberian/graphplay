@@ -35,8 +35,8 @@ import Mathlib.RingTheory.RootsOfUnity.Complex
 import Graphplay.Weighted
 import Graphplay.Mixing
 import Graphplay.Chiral
-import Graphplay.ManyBody
 import Graphplay.StdLib.Cayley
+import Graphplay.StdLib.Feder
 import Graphplay.Integrations.LatticeGauge
 
 open scoped Matrix Real
@@ -592,31 +592,30 @@ theorem not_complete_uniformMixing_of_gt_four (q : ℕ) (hq : 4 < q) (τ : ℝ) 
   have hR : 2 ^ 2 / (q : ℝ) ^ 2 * (q : ℝ) ^ 2 = 4 := by field_simp [hq2ne]; norm_num
   linarith
 
-/-- The Hamming adjacency `H(n, q)` is the Kronecker slot-sum of `completeWG q`
-across the `n` coordinates. -/
-theorem hamming_adj_eq_slotSum (n q : ℕ) :
+/-- The Hamming adjacency `H(n, q)` is the `n`-particle tuple-space adjacency of
+`completeWG q`: one coordinate changes, the others stay. -/
+theorem hamming_adj_eq_bosonicAdj (n q : ℕ) :
     (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).adj
-      = ∑ i : Fin n, slotEmbed i (completeWG q).adj := by
+      = Feder.bosonicAdj (completeWG q) n := by
   ext x y
-  rw [Matrix.sum_apply]
+  rw [Feder.bosonicAdj_eq_sum_frozen]
   show (if hammingDistFn x y = 1 then (1 : ℂ) else 0)
-    = ∑ i : Fin n, slotEmbed i (completeWG q).adj x y
+    = ∑ i : Fin n, if (∀ j ≠ i, x j = y j) then (completeWG q).adj (x i) (y i) else 0
   by_cases hd : hammingDistFn x y = 1
   · rw [ite_eq_left hd]
     obtain ⟨i₀, hne, hrest⟩ := (hammingDistFn_one_iff n q x y).mp hd
     symm
     rw [Finset.sum_eq_single i₀]
-    · rw [slotEmbed_apply, ite_eq_left (fun j hj => (hrest j hj).symm)]
+    · rw [ite_eq_left (fun j hj => (hrest j hj).symm)]
       exact ite_eq_left (Ne.symm hne)
     · intro i _ hi
-      rw [slotEmbed_apply, ite_eq_right]
+      rw [ite_eq_right]
       intro ha
       exact hne (ha i₀ (Ne.symm hi)).symm
     · intro hc; exact absurd (Finset.mem_univ i₀) hc
   · rw [ite_eq_right hd]
     symm
     refine Finset.sum_eq_zero (fun i _ => ?_)
-    rw [slotEmbed_apply]
     by_cases ha : ∀ j ≠ i, x j = y j
     · rw [ite_eq_left ha]
       have heq : ¬ x i ≠ y i := by
@@ -629,29 +628,10 @@ theorem hamming_adj_eq_slotSum (n q : ℕ) :
 private theorem hamming_evolve_apply_aux (n q : ℕ) (τ : ℝ) (x y : Fin n → Fin q) :
     (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).evolve τ x y
       = ∏ i : Fin n, (completeWG q).evolve τ (x i) (y i) := by
-  let M : Matrix (Fin q) (Fin q) ℂ := -(Complex.I * (τ : ℂ)) • (completeWG q).adj
-  have hsum : -(Complex.I * (τ : ℂ)) •
-        (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).adj
-      = ∑ i ∈ (Finset.univ : Finset (Fin n)), slotEmbed i M := by
-    ext x' y'
-    rw [Matrix.smul_apply, hamming_adj_eq_slotSum n q, Matrix.sum_apply,
-        Matrix.sum_apply, Finset.smul_sum]
-    refine Finset.sum_congr rfl (fun i _ => ?_)
-    dsimp only [M]
-    rw [map_smul, Matrix.smul_apply]
-  change NormedSpace.exp
-    (-(Complex.I * (τ : ℂ)) •
+  show NormedSpace.exp (-(Complex.I * (τ : ℂ)) •
       (@Hamming n q Pi.instFintype Fintype.decidablePiFintype).adj) x y = _
-  have hexp := Matrix.exp_sum_of_commute (Finset.univ : Finset (Fin n))
-    (fun i => slotEmbed i M) (slotComm M Finset.univ)
-  have hcongr : ∀ comm,
-      Finset.univ.noncommProd (fun i : Fin n => NormedSpace.exp (slotEmbed i M)) comm
-      = Finset.univ.noncommProd (fun i : Fin n => slotEmbed i (NormedSpace.exp M))
-          (slotComm (NormedSpace.exp M) Finset.univ) :=
-    fun comm => Finset.noncommProd_congr rfl (fun i _ => exp_slotEmbed i M) comm
-  rw [hsum, hexp.trans (hcongr _), noncommProd_slotEmbed_apply (NormedSpace.exp M) Finset.univ x y,
-      ite_eq_left (fun i hi => absurd (Finset.mem_univ i) hi)]
-  rfl
+  rw [hamming_adj_eq_bosonicAdj]
+  exact Feder.evolve_bosonicWalk_apply (completeWG q) n τ x y
 
 /-- **Entrywise Cartesian-power factorization of the Hamming propagator.** -/
 theorem hamming_evolve_apply (n q : ℕ)
