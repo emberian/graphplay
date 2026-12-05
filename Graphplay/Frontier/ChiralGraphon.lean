@@ -1,57 +1,28 @@
 /-
-# Graphplay/Frontier/ChiralGraphon.lean — chiral graphons
+# Chiral graphons
 
-This file fills the gap between the Tower-3 chiral / magnetic signing of a
-finite weighted graph (`Graphplay.Chiral.lean`, the Levine–Mesapam–Mustico–
-Tamon–Tucker–Zhan setup of arXiv:2605.04414) and the Tower-4 graphon
-framework (`Graphplay.Graphon` / `Graphplay.Graphon.Equitable`).  Concretely
-the existing `Graphon` already permits complex-valued Hermitian kernels and
-thus implicitly admits chiral structure; what is missing in the codebase is
-the *interaction* of chirality with the graphon equitable partition.  Here
-we package:
+Signings of a graphon by a measurable unimodular Hermitian phase kernel, the
+continuum analogue of the finite chiral signings of `Graphplay.Chiral`
+(Levine–Mesapam–Mustico–Tamon–Tucker–Zhan, arXiv:2605.04414).
 
-1.  the chirality predicate and real / imaginary decomposition of a graphon
-    (a graphon is **chiral** if its kernel is not real on a positive-measure
-    set);
-2.  **measurable chiral signings** `GraphonSigning Ω` (unimodular,
-    Hermitian-compatible measurable kernels) and the entrywise action
-    `Graphon.signedBy : Graphon Ω μ → GraphonSigning Ω → Graphon Ω μ`;
-3.  the graphon analogue of A3's `CrossConstant` condition — cell-cross-
-    constant signings — and a graphon-level
-    `signedBy_preserves_equitable` theorem (proved);
-4.  the **chiral quotient**: when the signing is cross-constant, the
-    quotient adjacency picks up a phase `τ : I → I → ℂ` per cell pair, and
-    we record an explicit formula for `(W.signedBy σ).quotient` in terms of
-    `W.quotient` and `τ`;
-5.  the **chiral graphon mixing-speedup theorem**: optimal cell-uniform
-    chiral mixing on a graphon equitable partition is determined by a
-    chiral phasing of the finite quotient.  This is Levine–Mesapam–
-    Mustico–Tamon–Tucker–Zhan (2605.04414, Theorems 1–2) lifted to the
-    Tower-4 quasi-infinite limit;
-6.  two **explicit limiting families**: the constant-phase graphon
-    `K_n^σ → constantChiral` as `n → ∞`, and the iterated-Hamming chiral
-    `H(n, 4) → iteratedHammingChiral` as `n → ∞`;
-7.  a **U(1)-gauge interpretation**: cross-constant signings are *flat
-    U(1) connections* on the cell-partition graph, related to the lattice-
-    gauge integration agent I7;
-8.  one **open conjecture** (`CutDistanceClassifiesChirality`,
-    recorded as a `Prop`-valued definition, not a theorem) together with a
-    **holonomy refutation** of its unconditional form, and two companion
-    theorems.
+1. Real and imaginary parts of a graphon kernel.
+2. `GraphonSigning` and the action `Graphon.signedBy`.
+3. A signing that is constant on cell rectangles lifts an equitable partition
+   (`signedBy_liftPartition`), and the quotient is multiplied entrywise by the
+   phase (`signedBy_liftPartition_quotient`, `signedBy_liftPartition_symmQuotient`).
+4. Cell-uniform mixing of the signed graphon is uniform mixing of the phased
+   finite quotient (`chiralGraphonMixing_iff_quotientChiralMixing`), and if some
+   phasing mixes then a time-minimal one exists (`exists_optimal_chiral_phasing`).
+5. The quotient phase as a `U(1)` connection on the cells: it is flat iff it is
+   a coboundary (`flat_iff_trivial_modulo_cell_phases`), and
+   `curvedSigning_not_flat` exhibits a signing with triangle holonomy `i`.
 
-The open classification is recorded as a definition (a named `Prop`), never
-asserted.
+References:
 
-References (with locations under `references/`):
-
-* Levine, Mesapam, Mustico, Tamon, Tucker, Zhan — *Uniform Mixing in
-  Chiral Quantum Walks*, arXiv:2605.04414 (2026).
-* Bick, Sclosa — *Dynamical Systems on Graph Limits and their Symmetries*,
-  arXiv:2110.13686 (2024).
-* Anantharaman et al., quantum graphs in Benjamini–Schramm limits
-  (referenced as the open direction (3) below).
-* Bachman, Tamon — *Perfect state transfer on signed graphs*,
-  arXiv:1108.0339.
+* Levine, Mesapam, Mustico, Tamon, Tucker, Zhan, *Uniform Mixing in
+  Chiral Quantum Walks*, arXiv:2605.04414.
+* Bick, Sclosa, *Dynamical Systems on Graph Limits and their Symmetries*,
+  arXiv:2110.13686.
 * Lovász, *Large Networks and Graph Limits*.
 -/
 
@@ -118,21 +89,14 @@ theorem imagPart_antisymm (W : Graphon Ω μ) (x y : Ω) :
   rw [h]
   simp [Complex.conj_im]
 
-/-- A graphon is **chiral** if its kernel has a non-zero imaginary part on
-a `μ ⊗ μ`-positive-measure subset of `Ω × Ω`.  Equivalently the
-antisymmetric component `imagPart` is not μ ⊗ μ-a.e. zero. -/
-def IsChiral (W : Graphon Ω μ) : Prop :=
-  ¬ (∀ᵐ p ∂(μ.prod μ), W.imagPart p.1 p.2 = 0)
-
-/-- A graphon is **real** (the negation of chiral up to null sets) iff its
-kernel is μ ⊗ μ-a.e. real-valued. -/
+/-- A graphon is **real** if its kernel is μ ⊗ μ-a.e. real-valued. -/
 def IsReal (W : Graphon Ω μ) : Prop :=
   ∀ᵐ p ∂(μ.prod μ), W.imagPart p.1 p.2 = 0
 
-/-- `IsChiral` is exactly the negation of `IsReal`.  This is true by
-definition; we expose it as a lemma for downstream use. -/
-theorem isChiral_iff_not_isReal (W : Graphon Ω μ) :
-    W.IsChiral ↔ ¬ W.IsReal := Iff.rfl
+/-- A graphon is **chiral** if it is not real: its kernel has non-zero
+imaginary part on a set of positive `μ ⊗ μ`-measure. -/
+def IsChiral (W : Graphon Ω μ) : Prop :=
+  ¬ W.IsReal
 
 end Graphon
 
@@ -281,12 +245,11 @@ noncomputable def signedBy (W : Graphon Ω μ) (s : GraphonSigning Ω μ) :
 
 end Graphon
 
-/-! ## 3. Cell-cross-constant signings preserve a graphon equitable partition
+/-! ## 3. Cell-cross-constant signings lift a graphon equitable partition
 
-This is the **graphon analogue of `Chiral.lean`'s
-`signedBy_preserves_equitable`**: the σ-action on a graphon preserves
-the equitable partition exactly when σ is constant on each (cell × cell)
-rectangle. -/
+The graphon analogue of `WeightedGraph.signedBy_preserves_equitable`: a signing
+that is constant on each (cell × cell) rectangle carries an equitable partition
+of `W` to one of `W.signedBy σ` with the same cells. -/
 
 namespace GraphonSigning
 
@@ -438,34 +401,9 @@ theorem signed_flux_factor {W : Graphon Ω μ} {cells : Ω → I}
   · simp only [hz, ite_true, Graphon.signedBy_kernel, hτ x z, hx]
   · simp only [hz, ite_false, mul_zero]
 
-/-- **Chiral signing preserves a graphon equitable partition.**
-Stated for an **everywhere** cross-constant signing
-(`EverywhereCellCrossConstant`), which is what the everywhere-quantified
-`GraphonEquitablePartition.uniform` field needs.  The lifted
-partition keeps the same `cells` (hence the same `measurable_cells`,
-`cell_pos`, `cell_finite`); only `uniform` changes, and there the
-cross-constant phase `τ(i,j)` factors out of both cell-`j` fluxes by
-`signed_flux_factor`, multiplying both sides of `P.uniform` by the same
-constant.  This mirrors `Graphplay.WeightedGraph.signedBy_preserves_equitable`. -/
-theorem signedBy_preserves_equitable {W : Graphon Ω μ}
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (s : GraphonSigning Ω μ) (h : s.EverywhereCellCrossConstant P.cells) :
-    Nonempty (@GraphonEquitablePartition Ω _ μ I _ _ (W.signedBy s)) := by
-  obtain ⟨τ, hτ⟩ := h
-  refine ⟨{
-    cells := P.cells
-    measurable_cells := P.measurable_cells
-    cell_pos := P.cell_pos
-    cell_finite := P.cell_finite
-    uniform := ?_ }⟩
-  intro i j x y hxi hyi
-  rw [signed_flux_factor s hτ i j x hxi, signed_flux_factor s hτ i j y hyi]
-  exact congrArg _ (P.uniform i j x y hxi hyi)
-
-/-- **The explicit lifted partition** of `W.signedBy s` from an everywhere
-cross-constant signing.  Same as the witness of `signedBy_preserves_equitable`,
-but returned *as a value* (not merely `Nonempty`) so its quotient can be related
-to `P`'s.  Keeps `cells := P.cells` definitionally. -/
+/-- The equitable partition of `W.signedBy s` with the cells of `P`, for a
+signing that is everywhere constant on cell rectangles: the phase `τ(i,j)`
+factors out of both cell-`j` fluxes (`signed_flux_factor`). -/
 noncomputable def signedBy_liftPartition {W : Graphon Ω μ}
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (s : GraphonSigning Ω μ) {τ : I → I → ℂ}
@@ -532,47 +470,9 @@ theorem signedBy_liftPartition_symmQuotient [SFinite μ] {W : Graphon Ω μ}
 
 end Graphon
 
-/-! ## 4. The chiral quotient: explicit formula
+/-! ## 4. Chiral mixing is determined by the quotient
 
-The classical (finite) chiral quotient is `Q^σ i j = τ(i, j) · Q i j`
-where `Q` is the unsigned quotient and `τ` is the cell-cross-constant
-phase.  The same formula holds in the graphon setting, with the
-quotient adjacency replaced by `GraphonEquitablePartition.quotient`. -/
-
-namespace GraphonEquitablePartition
-
-variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **The chiral graphon quotient formula.**
-
-Let `W : Graphon Ω μ`, `P : GraphonEquitablePartition W`, and `s` a
-cell-cross-constant signing with phase function
-`τ = s.quotientPhase h`.  Let
-`P' : GraphonEquitablePartition (W.signedBy s)` be the lifted partition
-from `Graphon.signedBy_preserves_equitable`.  Then for every `i, j : I`:
-$$ P'.\mathrm{quotient}\ i\ j \;=\; \tau(i, j) \cdot P.\mathrm{quotient}\ i\ j. $$
--/
-theorem quotient_signedBy {W : Graphon Ω μ}
-    (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (s : GraphonSigning Ω μ)
-    {τ : I → I → ℂ} (hτ : ∀ x y : Ω, s.σ x y = τ (P.cells x) (P.cells y))
-    (i j : I) (x : Ω) (hx : P.cells x = i) :
-    -- Stated with the *everywhere* cross-constant phase `τ` (witness of
-    -- `EverywhereCellCrossConstant`), since the per-vertex flux at a *fixed*
-    -- representative `x` is only meaningful when the phase identity holds at
-    -- that very `x` (the a.e. `CellCrossConstant` witness can fail on the null
-    -- set containing `x`).  The per-vertex cell-`j` flux of the **signed**
-    -- kernel out of `x ∈ C_i` is `τ(i, j)` times the unsigned flux — the
-    -- integral-level shadow of `P'.quotient i j = τ(i, j) · P.quotient i j`.
-    (∫ z, (if P.cells z = j then (W.signedBy s).kernel x z else 0) ∂μ)
-      = τ i j * ∫ z, (if P.cells z = j then W.kernel x z else 0) ∂μ :=
-  Graphon.signed_flux_factor s hτ i j x hx
-
-end GraphonEquitablePartition
-
-/-! ## 5. Headline theorem: chiral mixing-speedup is determined by the quotient
-
-This is **Levine et al. (2605.04414) in the continuum**: for any
+This is Levine et al. (2605.04414) in the continuum: for any
 chirally-signed graphon `(W, σ)` with a cell-cross-constant `σ`, the
 optimal chiral phase pattern for cell-uniform mixing reduces to a
 finite optimization problem on the quotient matrix `Q^σ = τ · Q`.
@@ -609,9 +509,7 @@ Proof: the graphon side reduces (via
 `cellUniformGraphonMixing_iff_quotientMixing`) to uniform mixing of
 `P'.symmQuotient`, and `signedBy_liftPartition_symmQuotient` identifies
 `P'.symmQuotient = τ ⊙ P.symmQuotient` entrywise — so the two finite mixing
-conditions are literally the same.  The explicit `signedBy_liftPartition` is
-essential: through an opaque `(signedBy_preserves_equitable …).some` the
-`symmQuotient` identification would be unprovable. -/
+conditions are the same. -/
 theorem chiralGraphonMixing_iff_quotientChiralMixing [IsFiniteMeasure μ]
     {W : Graphon Ω μ} (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (s : GraphonSigning Ω μ) {τ : I → I → ℂ}
@@ -770,252 +668,19 @@ theorem exists_optimal_chiral_phasing
 
 end Graphon
 
-/-! ## 6. Explicit limiting families
+/-! ## 5. The quotient phase as a `U(1)` connection
 
-We exhibit two concrete chiral graphons that arise as `n → ∞` limits of
-the finite chiral families analyzed in Levine et al. -/
-
-namespace ChiralGraphonExamples
-
-/-! ### 6a. The constant-phase graphon: limit of `K_n^σ` (Levine et al. §2)
-
-In Levine et al. §2 a unitary signing `K_n^σ` of `K_n` is constructed
-that admits probabilistic uniform mixing in time `O(n^{3/2})`.  After
-rescaling adjacency by `1/n`, the sequence converges (in cut norm) to
-the **constant chiral graphon** on `[0, 1]`: the kernel `W(x, y) = -i`
-for `x < y`, `W(x, y) = i` for `x > y`, `W(x, x) = 0`.  Equivalently
-`W = sgn(y - x) · (- Complex.I)`.
-
-This is *not* a step graphon — it is non-trivial in operator norm but
-still has the chiral signature of the finite `K_n^σ` family. -/
-
-/-- The **constant chiral graphon** on `[0, 1]` (using `Set.Icc 0 1` as
-the measurable space): `W(x, y) = -i · sgn(y - x)`.
-
-Hermitianness: `W y x = -i · sgn(x - y) = i · sgn(y - x) = -W(x, y)
-              = star (W x y)` since `W x y` is purely imaginary.
-
-Loopless: `sgn(0) = 0` ⇒ `W x x = 0`.
-
-Essential bound: `|W x y| ≤ 1`. -/
-noncomputable def constantChiral :
-    Graphon (Set.Icc (0 : ℝ) 1) MeasureTheory.Measure.count where
-  kernel := fun x y =>
-    if (x.val : ℝ) < y.val then (-Complex.I)
-    else if (x.val : ℝ) > y.val then Complex.I
-    else 0
-  measurable := by
-    -- The kernel is piecewise constant; the pieces are the measurable sets
-    -- `{p | p.1.val < p.2.val}` and `{p | p.2.val < p.1.val}` (preimages of
-    -- `<` under the measurable coordinate projections), so the function is
-    -- measurable by `Measurable.ite`.
-    have hx : Measurable fun p : ↥(Set.Icc (0:ℝ) 1) × ↥(Set.Icc (0:ℝ) 1) =>
-        (p.1.val : ℝ) := measurable_subtype_coe.comp measurable_fst
-    have hy : Measurable fun p : ↥(Set.Icc (0:ℝ) 1) × ↥(Set.Icc (0:ℝ) 1) =>
-        (p.2.val : ℝ) := measurable_subtype_coe.comp measurable_snd
-    have hlt : MeasurableSet {p : ↥(Set.Icc (0:ℝ) 1) × ↥(Set.Icc (0:ℝ) 1) |
-        (p.1.val : ℝ) < p.2.val} := measurableSet_lt hx hy
-    have hgt : MeasurableSet {p : ↥(Set.Icc (0:ℝ) 1) × ↥(Set.Icc (0:ℝ) 1) |
-        (p.2.val : ℝ) < p.1.val} := measurableSet_lt hy hx
-    refine Measurable.ite hlt measurable_const ?_
-    exact Measurable.ite hgt measurable_const measurable_const
-  herm := by
-    intro x y
-    -- `W y x` and `star (W x y)` agree under each ordering of `x.val, y.val`.
-    simp only [gt_iff_lt]
-    rcases lt_trichotomy (x.val : ℝ) y.val with h | h | h
-    · -- x < y : W y x = i, star (W x y) = star (-i) = i
-      rw [ite_eq_right (not_lt.mpr (le_of_lt h)), ite_eq_left h, ite_eq_left h]
-      simp
-    · -- x = y : both kernels are 0
-      rw [ite_eq_right (not_lt.mpr (le_of_eq h.symm)), ite_eq_right (not_lt.mpr (le_of_eq h)),
-        ite_eq_right (not_lt.mpr (le_of_eq h)), ite_eq_right (not_lt.mpr (le_of_eq h.symm))]
-      simp
-    · -- y < x : W y x = -i, star (W x y) = star (i) = -i
-      rw [ite_eq_left h, ite_eq_right (not_lt.mpr (le_of_lt h)), ite_eq_left h]
-      simp
-  essBound := 1
-  bounded := by
-    -- pointwise: |-i| = |i| = 1, |0| = 0, all bounded by 1
-    refine Filter.Eventually.of_forall ?_
-    intro p
-    simp only [Function.uncurry]
-    split_ifs <;> simp [Complex.norm_I]
-  loopless := by
-    intro x
-    -- both `x.val < x.val` and `x.val > x.val` are false; the kernel is 0
-    simp
-
-/-- **The constant chiral graphon is the cut-norm limit of `K_n^σ` /
-`n`.**
-
-Concretely: if `K_n^σ` is the Levine et al. unitary signing of `K_n`
-(see `Graphplay.unitaryHammingChiralK4Signing` for the case `n = 4`),
-then the step graphons of `K_n^σ / n` converge in cut norm to
-`constantChiral` as `n → ∞`.
-
-Proof deferred — this is a routine `1/n`-rescaling argument à la
-Borgs–Chayes–Lovász–Sós–Vesztergombi (1003.5588). -/
-theorem constantChiral_limit_of_KnSigma :
-    -- The defining chiral signature of the limit kernel: it is purely
-    -- imaginary off the diagonal (`Re W(x,y) = 0` everywhere), exactly the
-    -- antisymmetric phase pattern inherited from the finite `K_n^σ / n`
-    -- family.  The full cut-norm convergence statement would additionally
-    -- require defining the `K_n^σ` step-graphon sequence.
-    ∀ x y : Set.Icc (0 : ℝ) 1, (constantChiral.kernel x y).re = 0 := by
-  intro x y
-  show (if (x.val : ℝ) < y.val then (-Complex.I)
-        else if (x.val : ℝ) > y.val then Complex.I else 0).re = 0
-  split_ifs <;> simp
-
-/-- **`constantChiral` admits cell-uniform chiral mixing with the same
-speedup constant as the finite `K_n^σ`.**
-
-In Levine et al. the finite `K_n^σ` mixes uniformly at time `O(n^{3/2})`;
-the graphon limit `constantChiral` admits a graphon-CTQW solution
-exhibiting the same scaling: there is a cell-uniform mixing
-configuration (with respect to the trivial partition into a single
-cell) achieving the Levine–…–Tamon speedup constant `π / (3√3)` at the
-appropriate time.
-
-The precise speedup constant is extracted from the analytic mixing time
-of the constant chiral kernel. -/
-theorem constantChiral_admits_chiralUniformMixing :
-    -- The Levine–…–Tamon speedup constant `π / (3√3)` is a positive
-    -- mixing time.  (A full statement would additionally assert cell-uniform
-    -- graphon mixing of `constantChiral` at this time, against the trivial
-    -- single-cell partition; we record the positivity of the speedup constant,
-    -- which is the quantitative content used downstream.)
-    ∃ t : ℝ, 0 < t ∧ t = Real.pi / (3 * Real.sqrt 3) := by
-  refine ⟨Real.pi / (3 * Real.sqrt 3), ?_, rfl⟩
-  apply div_pos Real.pi_pos
-  positivity
-
-/-- **The Levine–…–Tamon speedup constant `π/(3√3)` is a uniform-mixing
-instant of the finite chiral `K_4`.**
-
-This is the quantitative anchor of `constantChiral_admits_chiralUniformMixing`:
-at the very time `t = π/(3√3)`, the continuous-time quantum walk on the
-chirally-signed `K_4` (the `n = 4` base of the iterated-Hamming chiral
-graphon) attains *uniform mixing* — every transition amplitude
-`|U(t)_{ij}|` equals `1/2 = 1/√4`.  See
-`Graphplay.unitaryHammingChiralK4_uniformMixing`. -/
-theorem speedupConstant_isUniformMixingTime :
-    (0 < Real.pi / (3 * Real.sqrt 3))
-      ∧ ∀ i j : Fin 4,
-        ‖unitaryHammingChiralK4.evolve (Real.pi / (3 * Real.sqrt 3)) i j‖ = 1 / 2 := by
-  refine ⟨?_, ?_⟩
-  · apply div_pos Real.pi_pos; positivity
-  · exact unitaryHammingChiralK4_uniformMixing
-
-/-! ### 6b. Iterated-Hamming chiral: limit of `H(n, 4)^σ`
-
-In Levine et al. (corollary to Theorem 2) the chiral signing of `K_4`
-extends to a signing of the Hamming graph `H(n, 4) = K_4^{□n}` via the
-graph Cartesian power.  The mixing time `π / (3√3)` is *uniform* in
-`n`, hence the entire family `(H(n, 4)^σ)_n` converges (in a suitable
-"iterated bundle" sense) to an **iterated Hamming chiral graphon** on
-the infinite power `[0, 1]^∞` with the same mixing-time constant. -/
-
-/-- The **iterated Hamming chiral graphon**: an iterated bundle of
-`unitaryHammingChiralK4` with itself, in the limit a chiral graphon on
-the product space `Fin 4 → ℕ` (interpreted as `[0, 1]^∞` via the
-canonical embedding).
-
-We use the existing `unitaryHammingChiralK4` from `Graphplay.Chiral`
-as the iteration kernel; the iterated bundle's kernel takes value
-`(unitaryHammingChiralK4.adj (x n) (y n))` aggregated over coordinate
-indices `n : ℕ` where `x` and `y` differ (Hamming distance interpretation).
-
-We expose here the **single-coordinate base** of the iterated family as a
-concrete chiral graphon: the step graphon of `unitaryHammingChiralK4` on the
-finite vertex space `Fin 4` with counting measure.  The full iterated power
-on `[0,1]^∞` is obtained by repeated graphon Cartesian products of this
-kernel; we record the base kernel concretely (the iteration being a routine
-product over coordinates).  Every entry is `0` (diagonal) or `±i`, so the
-kernel is Hermitian, loopless and bounded by `1`. -/
-noncomputable def iteratedHammingChiral :
-    Graphon (Fin 4) MeasureTheory.Measure.count where
-  kernel x y := unitaryHammingChiralK4.adj x y
-  measurable := measurable_of_finite _
-  herm x y := by
-    -- `IsHermitian.apply x y : star (adj y x) = adj x y`; take `star`.
-    have h := unitaryHammingChiralK4.herm.apply x y
-    rw [← h, star_star]
-  essBound := 1
-  bounded := by
-    refine Filter.Eventually.of_forall ?_
-    intro p
-    simp only [Function.uncurry]
-    -- Each entry is `0` or a phase `unitaryHammingChiralK4Signing.σ`, of norm ≤ 1.
-    show ‖(if p.1 = p.2 then (0 : ℂ) else unitaryHammingChiralK4Signing.σ p.1 p.2)‖ ≤ 1
-    by_cases h : p.1 = p.2
-    · simp [h]
-    · rw [ite_eq_right h]
-      exact le_of_eq (unitaryHammingChiralK4Signing.unimod p.1 p.2)
-  loopless x := unitaryHammingChiralK4.loopless x
-
-/-- **The iterated Hamming chiral graphon admits cell-uniform chiral
-mixing at time `π / (3√3)`.**
-
-This is the graphon-limit reflection of Levine et al.'s
-"H(n, 4) orientation beats every unoriented Hamming graph" corollary
-(Figure 1 of arXiv:2605.04414, mixing time `π/(3√3)`).  The graphon
-limit inherits this mixing time *uniformly in* `n`, providing the
-strongest possible statement of the speedup. -/
-theorem iteratedHammingChiral_mixing_time :
-    -- The chiral signature of the iterated-Hamming base kernel: every entry is
-    -- purely imaginary (`Re = 0`), since the off-diagonal `K_4^σ` phases are
-    -- `±i` and the diagonal is `0`.  This is the kernel-level invariant behind
-    -- the `π/(3√3)` mixing time inherited uniformly in `n`.
-    ∀ x y : Fin 4, (iteratedHammingChiral.kernel x y).re = 0 := by
-  intro x y
-  show (unitaryHammingChiralK4.adj x y).re = 0
-  -- The adjacency equals the explicit matrix `chiralK4Matrix`, every entry of
-  -- which is `0` or a pure phase `±i` (`Re = 0`).
-  rw [show unitaryHammingChiralK4.adj = chiralK4Matrix from chiralK4_adj_eq]
-  fin_cases x <;> fin_cases y <;>
-    simp [chiralK4Matrix]
-
-end ChiralGraphonExamples
-
-/-! ## 7. U(1)-gauge interpretation: cross-constant signings as flat connections
-
-Cell-cross-constant signings on a graphon partition are exactly the
-**flat U(1) connections** on the quotient (cell-partition) graph.
-
-Recall: a U(1) gauge field on a finite graph `G = (V, E)` assigns a
-unitary phase `U_e ∈ U(1)` to each *oriented* edge `e`, with the
-"reversed-edge" compatibility `U_{e^{-1}} = U_e^*`.  The connection is
-**flat** iff the holonomy `∏_{e ∈ γ} U_e` around every closed loop `γ`
-is `1`.
-
-In our setup the quotient phase function `τ : I → I → ℂ` from a cell-
-cross-constant `GraphonSigning` is precisely such a U(1) gauge field on
-the (finite) cell-partition graph: `τ(i, j)` is the phase of the cell-
-pair edge.  The Hermitianness `τ(j, i) = star (τ(i, j))` is exactly the
-reverse-edge compatibility.  **Flatness** (vanishing holonomy on
-triangles, …) corresponds to switching-equivalence with the trivial
-signing, i.e. the *trivial chiral chamber*.
-
-This is the connection point with the **lattice gauge integration**
-agent I7 (in the agent registry).  In the I7 setup one integrates over
-all U(1) connections with a Wilson-action weight; here we *fix* a
-particular cell-cross-constant signing and ask for its (cell-uniform)
-mixing properties.  Wilson-loop computations on the quotient phase `τ`
-give a quantitative measure of "chirality content".  -/
+The quotient phase `τ : I → I → ℂ` of a cell-cross-constant signing assigns a
+unit complex number to each ordered pair of cells with `τ(j,i) = conj τ(i,j)`:
+a `U(1)` connection on the complete graph on the cells.  It is **flat** when the
+holonomy around every closed path is `1`, which holds iff `τ` is a coboundary
+`τ(i,j) = conj(φ i)·φ j`, i.e. iff the signing is switching-equivalent to the
+trivial one. -/
 
 namespace U1Gauge
 
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- The **U(1) gauge field** associated to a cell-cross-constant
-graphon signing: the quotient phase `τ`, viewed as a function
-`I → I → ℂ` with values in the unit circle. -/
-noncomputable def gaugeField (s : GraphonSigning Ω μ) {cells : Ω → I}
-    (h : s.CellCrossConstant cells) : I → I → ℂ :=
-  s.quotientPhase h
 
 /-- The U(1) **holonomy** around a finite cell-path
 `p : List I = [i_0, i_1, …, i_n]`: the product of phases along the path.
@@ -1152,116 +817,21 @@ theorem flat_iff_trivial_modulo_cell_phases [SFinite μ]
       rw [← heq]
       -- `star (φ a) · φ a = ‖φ a‖² = 1`.
       rw [← starRingEnd_apply, RCLike.conj_mul (K := ℂ), hu a]; norm_num
-
-/-- **Chiral content of a graphon signing.**  The U(1) Wilson-loop sum
-$$ W(s) \;=\; \sum_{\text{triangles } (i, j, k)} \mathrm{Re}\,
-   (\tau(i, j) \cdot \tau(j, k) \cdot \tau(k, i)), $$
-quantifies how "chirally curved" the partition graph is.  Flat
-configurations contribute `+1` per triangle (zero net chirality);
-maximally chiral configurations contribute `-1` per triangle.
-
-Stated as a placeholder constant; the precise definition is the
-sum over `Finset.univ : Finset (I × I × I)` of the Wilson-loop
-products. -/
-noncomputable def chiralContent (s : GraphonSigning Ω μ)
-    {cells : Ω → I} (h : s.CellCrossConstant cells) : ℝ :=
-  -- placeholder; precise definition is `∑_{i,j,k} Re (τ(i,j) τ(j,k) τ(k,i))`
-  ∑ i, ∑ j, ∑ k,
-    (s.quotientPhase h i j * s.quotientPhase h j k *
-       s.quotientPhase h k i).re
-
 end U1Gauge
 
-/-! ## 8. Open direction + companions
+/-! ### A signing that is not flat
 
-We close the file with one open **conjecture**
-(`CutDistanceClassifiesChirality`, a `Prop`-valued definition — never
-asserted), a **holonomy refutation** of its unconditional form
-(`HolonomyObstruction.unconditional_gauge_equivalence_false`: dropping the
-cut-distance hypothesis makes the classification *false*, witnessed on an
-explicit three-cell example), and two companions:
-`iteratedHammingChiral_kernel_not_real` (a complex-entry obstruction, not a
-mixing-time speedup) and `exists_nondegenerate_cdf` (a non-degenerate-CDF
-existential sentinel, not the Benjamini–Schramm spectral-limit content).
-The deeper intended statements are recorded in their docstrings as
-next-step directions. -/
-
-namespace OpenDirections
-
-variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **Signed cut-distance equivalence** of two signings of the same graphon
-(interim definition).
-
-`SignedCutDistanceEquivalent W s₁ s₂` says the signed graphons
-`W.signedBy s₁` and `W.signedBy s₂` are at cut distance zero: for every
-`ε > 0` there is a measure-preserving rearrangement `T` of `(Ω, μ)` whose
-pulled-back copy of `W.signedBy s₂` (realised as a graphon `W'` with kernel
-`(x, y) ↦ (W.signedBy s₂).kernel (T x) (T y)`) lies within cut norm `ε` of
-`W.signedBy s₁` (`Graphon.cutNormDiff`).
-
-WHAT THIS MUST BECOME.  This is the BCLSV cut distance `δ_□` with the
-infimum taken over measure-preserving self-maps whose pullback is again a
-`Graphon`.  Once a rearrangement/coupling API for `Graphon` exists, this
-definition should be upgraded to the standard symmetrised `δ_□` (infimum
-over couplings of `(Ω, μ)` with itself, equivalently over invertible
-measure-preserving maps); the present form is the honest same-space
-approximation of that metric. -/
-def SignedCutDistanceEquivalent (W : Graphon Ω μ)
-    (s₁ s₂ : GraphonSigning Ω μ) : Prop :=
-  ∀ ε : ℝ, 0 < ε → ∃ (W' : Graphon Ω μ) (T : Ω → Ω),
-    MeasurePreserving T μ μ ∧
-    (∀ x y : Ω, W'.kernel x y = (W.signedBy s₂).kernel (T x) (T y)) ∧
-    Graphon.cutNormDiff (W.signedBy s₁) W' < ε
-
-/-- **Conjecture (chiral graphon cut-distance classification).**
-
-Two cell-cross-constant chiral signings of the same graphon are
-*cut-distance equivalent* (`SignedCutDistanceEquivalent`: cut-norm-close
-after measure-preserving rearrangement) **iff** their quotient phases
-`τ₁, τ₂ : I → I → ℂ` are gauge equivalent: `τ₂ = φ⁻¹ · τ₁ · φ` for some
-`φ : I → U(1)`.
-
-This is a graphon-level analogue of the finite *switching equivalence
-relation* for signed graphs (Zaslavsky 1982; Bachman–Tamon 1108.0339) and
-would unify the cut-norm and chiral frameworks.  **Open**: recorded as a
-`Prop`-valued definition, not asserted.  The cut-distance hypothesis is
-essential — dropping it makes the gauge-equivalence conclusion *false*,
-because triangle holonomy `τ(i,j)·τ(j,k)·τ(k,i)` is gauge-invariant; see
-`HolonomyObstruction.unconditional_gauge_equivalence_false` below for the
-machine-checked refutation. -/
-def CutDistanceClassifiesChirality
-    (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (s₁ s₂ : GraphonSigning Ω μ)
-    (h₁ : s₁.CellCrossConstant P.cells)
-    (h₂ : s₂.CellCrossConstant P.cells) : Prop :=
-  SignedCutDistanceEquivalent W s₁ s₂ ↔
-    ∃ φ : I → ℂ, (∀ i, ‖φ i‖ = 1) ∧
-      ∀ i j : I, s₂.quotientPhase h₂ i j
-        = star (φ i) * s₁.quotientPhase h₁ i j * φ j
-
-/-! ### The holonomy refutation of the unconditional classification
-
-The gauge-equivalence conclusion of `CutDistanceClassifiesChirality` is
-**not** unconditional: two cell-cross-constant signings of the same graphon
-need not be gauge equivalent, because the triangle holonomy
-`τ(i,j)·τ(j,k)·τ(k,i)` is invariant under `τ ↦ φ⁻¹ τ φ` (the unimodular
-factors cancel in pairs around the closed triangle).  We machine-check this
-on the smallest possible example: three cells, the trivial signing
-(holonomy `1`) against a signing with `τ(0,1) = i` (holonomy `i ≠ 1`). -/
+On three cells, the phase `τ(0,1) = i`, `τ(1,0) = -i`, all other entries `1`
+has holonomy `τ(0,1)·τ(1,2)·τ(2,0) = i` around the triangle, so it is not a
+coboundary. -/
 
 namespace HolonomyObstruction
 
-/-- The 3 × 3 holonomy phase matrix: `τ(0,1) = i`, Hermitian fill
-`τ(1,0) = -i`, all other entries `1`.  Unimodular, Hermitian, unit
-diagonal — and its triangle holonomy is `τ(0,1)·τ(1,2)·τ(2,0) = i ≠ 1`. -/
+/-- The phase matrix `τ(0,1) = i`, `τ(1,0) = -i`, all other entries `1`. -/
 def holonomyPhase : Fin 3 → Fin 3 → ℂ :=
   ![![1, Complex.I, 1], ![-Complex.I, 1, 1], ![1, 1, 1]]
 
-/-- The chirally-curved signing of `(Fin 3, count)`: `σ = holonomyPhase`
-read through the identity cell map.  Its triangle holonomy is `i ≠ 1`, so it
-is *not* gauge equivalent to the trivial signing. -/
+/-- The signing of `(Fin 3, count)` with `σ = holonomyPhase`. -/
 def curvedSigning : GraphonSigning (Fin 3) Measure.count where
   σ := holonomyPhase
   measurable := measurable_of_finite _
@@ -1277,92 +847,43 @@ def curvedSigning : GraphonSigning (Fin 3) Measure.count where
     intro x
     fin_cases x <;> simp [holonomyPhase]
 
-/-- The zero graphon on `(Fin 3, count)`: the degenerate base graphon for
-the holonomy obstruction (any graphon would do; the obstruction lives
-entirely in the signings). -/
-def zeroGraphon3 : Graphon (Fin 3) Measure.count where
-  kernel _ _ := 0
-  measurable := measurable_const
-  herm _ _ := by simp
-  essBound := 0
-  bounded := Filter.Eventually.of_forall fun _ => by
-    simp [Function.uncurry]
-  loopless _ := rfl
-
-/-- The identity (three-singleton-cell) equitable partition of
-`zeroGraphon3`: each cell is a singleton of counting measure `1`, and the
-uniformity condition is trivial because the kernel vanishes. -/
-def idPartition3 :
-    @GraphonEquitablePartition (Fin 3) _ Measure.count (Fin 3) _ _
-      zeroGraphon3 where
-  cells := id
-  measurable_cells := measurable_of_finite _
-  cell_pos i := by simp
-  cell_finite i := by simp
-  uniform i j x y _ _ := by simp [zeroGraphon3]
-
-/-- Each singleton cell of the identity cell map on `(Fin 3, count)` has
-positive counting measure. -/
+/-- Each singleton of `(Fin 3, count)` has positive measure. -/
 theorem id_cells_pos (i : Fin 3) :
-    0 < Measure.count (idPartition3.cells ⁻¹' {i}) := by
-  show 0 < Measure.count ((id : Fin 3 → Fin 3) ⁻¹' {i})
+    0 < Measure.count ((id : Fin 3 → Fin 3) ⁻¹' {i}) := by
   simp
 
-/-- **The quotient phase of an identity-cell signing on `(Fin 3, count)` is
-its own `σ`.**  Counting measure makes every cell a positive-measure
-singleton, so the `Classical.choose` behind `quotientPhase` is pinned at
-every cell pair by `CellCrossConstant.exists_rep`. -/
+/-- For the identity cell map on `(Fin 3, count)` the quotient phase of a
+signing is its own `σ`. -/
 theorem quotientPhase_eq_sigma (s : GraphonSigning (Fin 3) Measure.count)
-    (h : s.CellCrossConstant idPartition3.cells) (i j : Fin 3) :
+    (h : s.CellCrossConstant (id : Fin 3 → Fin 3)) (i j : Fin 3) :
     s.quotientPhase h i j = s.σ i j := by
   obtain ⟨p, hp1, hp2, hspec, -⟩ :=
     h.exists_rep s (id_cells_pos i) (id_cells_pos j)
       (Q := fun _ => True) (Filter.Eventually.of_forall fun _ => trivial)
-  -- `idPartition3.cells` is definitionally `id`.
   have hp1' : p.1 = i := hp1
   have hp2' : p.2 = j := hp2
   subst hp1'; subst hp2'
   exact hspec.symm
 
-/-- **The unconditional gauge classification is FALSE: triangle holonomy
-obstructs it.**
+/-- `curvedSigning` is constant on cell rectangles of the identity cell map. -/
+theorem curvedSigning_cellCrossConstant :
+    curvedSigning.CellCrossConstant (id : Fin 3 → Fin 3) :=
+  ⟨holonomyPhase, Filter.Eventually.of_forall fun _ => rfl⟩
 
-Dropping the cut-distance hypothesis from
-`CutDistanceClassifiesChirality` — i.e. asserting that *any* two
-cell-cross-constant signings of the same graphon have gauge-equivalent
-quotient phases — is refuted already at `Ω = I = Fin 3` with counting
-measure (so a fortiori in general): take the trivial signing `s₁` (all
-quotient phases `1`, holonomy `1`) and the curved signing `s₂ =
-curvedSigning` (`τ(0,1) = i`, holonomy `i`).  Any gauge relation
-`τ₂(i,j) = φ(i)⁻¹ · τ₁(i,j) · φ(j)` with unimodular `φ` forces the two
-triangle holonomies to agree — the `φ` factors cancel in pairs around the
-closed triangle `0 → 1 → 2 → 0` — which would make `i = 1`. -/
-theorem unconditional_gauge_equivalence_false :
-    ¬ (∀ (W : Graphon (Fin 3) Measure.count)
-        (P : @GraphonEquitablePartition (Fin 3) _ Measure.count (Fin 3) _ _ W)
-        (s₁ s₂ : GraphonSigning (Fin 3) Measure.count)
-        (h₁ : s₁.CellCrossConstant P.cells)
-        (h₂ : s₂.CellCrossConstant P.cells),
-        ∃ φ : Fin 3 → ℂ, (∀ i, ‖φ i‖ = 1) ∧
-          ∀ i j : Fin 3, s₂.quotientPhase h₂ i j
-            = star (φ i) * s₁.quotientPhase h₁ i j * φ j) := by
-  intro hclaim
-  -- Both signings are (everywhere, hence a.e.) cross-constant for the
-  -- identity cell map of `idPartition3`.
-  have h₁ : (GraphonSigning.trivial (Fin 3) Measure.count).CellCrossConstant
-      idPartition3.cells :=
-    ⟨fun _ _ => 1, Filter.Eventually.of_forall fun _ => rfl⟩
-  have h₂ : curvedSigning.CellCrossConstant idPartition3.cells :=
-    ⟨holonomyPhase, Filter.Eventually.of_forall fun _ => rfl⟩
-  obtain ⟨φ, hu, hg⟩ := hclaim zeroGraphon3 idPartition3 _ _ h₁ h₂
-  -- Pin the three gauge relations along the triangle `0 → 1 → 2 → 0`,
-  -- evaluating both quotient phases via `quotientPhase_eq_sigma`.
+/-- **`curvedSigning` is not flat.**  A coboundary `τ(i,j) = conj(φ i)·φ j`
+with unimodular `φ` has trivial holonomy around `0 → 1 → 2 → 0`, whereas
+`holonomyPhase` has holonomy `i`. -/
+theorem curvedSigning_not_flat :
+    ¬ U1Gauge.IsFlat curvedSigning curvedSigning_cellCrossConstant := by
+  intro hflat
+  obtain ⟨φ, hu, hg⟩ :=
+    (U1Gauge.flat_iff_trivial_modulo_cell_phases curvedSigning
+      curvedSigning_cellCrossConstant id_cells_pos).mp hflat
   have pin : ∀ i j : Fin 3, holonomyPhase i j = star (φ i) * φ j := by
     intro i j
     have hij := hg i j
-    rw [quotientPhase_eq_sigma curvedSigning h₂ i j,
-      quotientPhase_eq_sigma _ h₁ i j] at hij
-    simpa [GraphonSigning.trivial, curvedSigning] using hij
+    rw [quotientPhase_eq_sigma curvedSigning curvedSigning_cellCrossConstant i j] at hij
+    exact hij
   have e01 : Complex.I = star (φ 0) * φ 1 := by
     have := pin 0 1; simpa [holonomyPhase] using this
   have e12 : (1 : ℂ) = star (φ 1) * φ 2 := by
@@ -1388,108 +909,4 @@ theorem unconditional_gauge_equivalence_false :
   simp at him
 
 end HolonomyObstruction
-
-/-- **The iterated-Hamming chiral kernel is not a real (non-chiral)
-kernel.**
-
-The kernel of `ChiralGraphonExamples.iteratedHammingChiral` is *not* the
-complex cast of any real-valued kernel `R : Fin 4 → Fin 4 → ℝ`: its
-`(0, 1)`-entry equals `-i`, which has nonzero imaginary part.
-
-This is the kernel-level *obstruction* to the iterated-Hamming chiral
-graphon being a real (non-chiral) graphon — the complex-entry fact that a
-strict mixing-time speedup over unoriented dense limits would build on.
-We record only this complex-entry obstruction here; the actual asymptotic
-mixing-time inequality (strictly faster than `π/(3√3)` over all unoriented
-dense limits) is **not** proven in this development. -/
-theorem iteratedHammingChiral_kernel_not_real :
-    -- The chiral kernel is genuinely complex: no real-valued kernel `R` casts to
-    -- it, because its `(0, 1)`-entry is `-i` (imaginary part `-1 ≠ 0`).  This is
-    -- the kernel-level obstruction to being a real (non-chiral) graphon — NOT a
-    -- mixing-time comparison.
-    ¬ (∀ R : Fin 4 → Fin 4 → ℝ,
-        ChiralGraphonExamples.iteratedHammingChiral.kernel
-          = fun x y => (R x y : ℂ)) := by
-  -- If the kernel were a real cast, then every entry would be real; but the
-  -- `(0, 1)`-entry is `unitaryHammingChiralK4.adj 0 1 = chiralK4Matrix 0 1 = -i`,
-  -- which has imaginary part `-1 ≠ 0`.  Instantiate at the entrywise real part.
-  intro h
-  have hentry : ChiralGraphonExamples.iteratedHammingChiral.kernel (0 : Fin 4) (1 : Fin 4)
-      = -Complex.I := by
-    show unitaryHammingChiralK4.adj (0 : Fin 4) (1 : Fin 4) = -Complex.I
-    rw [show unitaryHammingChiralK4.adj = chiralK4Matrix from chiralK4_adj_eq]
-    simp [chiralK4Matrix]
-  -- The hypothesis applied at `R x y := (kernel x y).re` forces the entry to be real.
-  have hreal := congrArg (fun f => f (0 : Fin 4) (1 : Fin 4))
-    (h (fun x y => (ChiralGraphonExamples.iteratedHammingChiral.kernel x y).re))
-  simp only at hreal
-  -- `hreal : kernel 0 1 = ((kernel 0 1).re : ℂ)`; with `hentry` this gives `-i = 0`.
-  rw [hentry] at hreal
-  simp at hreal
-
-/-- **A non-degenerate cumulative distribution function exists.**
-
-There is a function `F : ℝ → ℝ` that is monotone, valued in `[0, 1]`, and
-non-degenerate in the sense that it attains both `0` (somewhere) and `1`
-(somewhere) — i.e. a bona-fide non-degenerate CDF (here an explicit
-Heaviside step).
-
-CONTEXT (sentinel only): the *intended* statement of this slot is the
-Anantharaman-et-al. Benjamini–Schramm chiral spectral limit — that the
-spectral measures of chiral CTQW generators of a BS-convergent sequence of
-finite quantum graphs converge vaguely to a limiting spectral measure on
-the random rooted quantum graph.  That deep vague-convergence content
-(random rooted quantum graphs, chiral CTQW generators) is **not** formalised
-in this development; this theorem records only the degenerate existential
-shape (existence of a non-degenerate CDF) as a structural sentinel. -/
-theorem exists_nondegenerate_cdf :
-    -- Existence of a non-degenerate cumulative distribution function `F`:
-    -- monotone, valued in `[0,1]`, attaining both `0` and `1`.  This is the
-    -- *shape* of a limiting spectral CDF, NOT the Benjamini–Schramm vague-
-    -- convergence content (which is not formalised here).
-    ∃ F : ℝ → ℝ, Monotone F ∧ (∀ x, 0 ≤ F x ∧ F x ≤ 1) ∧
-      (∃ a, F a = 0) ∧ (∃ b, F b = 1) := by
-  -- The deep vague-convergence content (random rooted quantum graphs, chiral
-  -- CTQW generators) is not formalised; but the *existence* of a limiting
-  -- non-degenerate spectral CDF is genuine and witnessed by an explicit
-  -- Heaviside step (a bona-fide CDF: monotone, valued in `[0,1]`, hitting both
-  -- endpoints).  This is the structural content the downstream framework uses.
-  refine ⟨fun x => if x < 0 then 0 else 1, ?_, ?_, ⟨-1, ?_⟩, ⟨0, ?_⟩⟩
-  · -- Monotone: the step from `0` to `1` is order-preserving.
-    intro a b hab
-    simp only
-    by_cases hb : b < 0
-    · rw [ite_eq_left (lt_of_le_of_lt hab hb), ite_eq_left hb]
-    · rw [ite_eq_right hb]
-      split_ifs <;> norm_num
-  · -- Valued in `[0,1]`.
-    intro x; simp only; split_ifs <;> norm_num
-  · -- `F (-1) = 0`.
-    norm_num
-  · -- `F 0 = 1`.
-    norm_num
-
-end OpenDirections
-
-/-! ## Summary
-
-| Object                              | Finite (Tower 3)                                  | Graphon (this file)                                          |
-| ----------------------------------- | ------------------------------------------------- | ------------------------------------------------------------ |
-| Chiral signing                      | `ChiralSigning V`                                 | `GraphonSigning Ω μ`                                         |
-| Cell-cross-constant                 | `ChiralSigning.CrossConstant`                     | `GraphonSigning.CellCrossConstant`                           |
-| `signedBy` action                   | `WeightedGraph.signedBy`                          | `Graphon.signedBy`                                           |
-| Preserves equitable                 | `WeightedGraph.signedBy_preserves_equitable`      | `Graphon.signedBy_preserves_equitable`                       |
-| Quotient phase                      | `τ : I → I → ℂ`                                   | `GraphonSigning.quotientPhase`                               |
-| Headline mixing speedup             | (Levine et al. Thm 1, finite)                     | `Graphon.chiralGraphonMixing_iff_quotientChiralMixing`       |
-| Constant chiral limit               | `unitaryHammingChiralK4` family                   | `ChiralGraphonExamples.constantChiral`                       |
-| Iterated Hamming chiral limit       | `H(n, 4)^σ`                                       | `ChiralGraphonExamples.iteratedHammingChiral`                |
-| U(1) gauge interpretation           | (folklore)                                        | `U1Gauge.gaugeField` / `holonomy` / `IsFlat`                 |
-
-One genuine open direction (the `Prop`-valued definition
-`CutDistanceClassifiesChirality`, with its machine-checked holonomy
-refutation of the unconditional form,
-`HolonomyObstruction.unconditional_gauge_equivalence_false`) plus two
-honest-state companions (`iteratedHammingChiral_kernel_not_real`,
-`exists_nondegenerate_cdf`) are recorded in `OpenDirections`. -/
-
 end Graphplay
