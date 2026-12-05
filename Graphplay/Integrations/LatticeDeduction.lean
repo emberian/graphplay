@@ -1,108 +1,37 @@
 /-
 # Graphplay.Integrations.LatticeDeduction
 
-**A machine-checked SOUNDNESS skeleton for Lattice Deduction Transformers
-(LDT, Davis–Haller–Alfarano–Santolucito, arXiv:2605.08605).**
+Soundness of lattice deduction (Davis–Haller–Alfarano–Santolucito, *Lattice
+Deduction Transformers*, arXiv:2605.08605, Appendix A).
 
-LDT solves combinatorial puzzles (Sudoku, mazes, …) by training a small looped
-transformer to *learn the best abstract transformer* of a textbook
-abstract-interpretation construction.  The concrete domain is the powerset of
-fixed-length solution strings `S = Fin k → V`; the abstract domain is the
-**grid powerset lattice** `A = Fin k → Set V` of per-cell candidate sets; solving
-is **greatest-fixpoint Kleene descent** of a monotone *reductive* deduction
-operator `dedₚ a = α (γ a ∩ ‖p‖)` from `⊤` toward `⊥`.
+The concrete domain is the powerset of solution strings `Str = Fin k → V`; the
+abstract domain is the grid powerset lattice `Abs = Fin k → Set V` of per-cell
+candidate sets.  Solving is Kleene descent from `⊤` of the reductive deduction
+operator `dedP cons a = α (γ a ∩ cons)`.
 
-The paper states the Galois connection `α ⊣ γ` verbatim (their Appendix A) and
-characterises the per-forward-pass projection as the best abstract transformer,
-but it only **asserts soundness empirically** — "the solver returns a correct
-answer or abstains" (Tables 1–3, §4.2).  There is **no machine-checked soundness
-artifact** in the released code or paper.  This file supplies one.
+* §1–§3: concretisation `γ a = {s | ∀ i, s i ∈ a i}`, abstraction
+  `α S i = (· i) '' S`, and the Galois connection `alpha_gc_gamma`.  It is not a
+  Galois insertion: `γ (α S) = S` exactly when `S` is a product set
+  (`gamma_alpha_eq_iff_isProductSet`).
+* §4: `dedP` is reductive (`dedP_reductive`), monotone, idempotent, and keeps
+  every solution consistent with the current state (`dedP_sound`).
+* §5: a run is any sequence of sound narrowing operators (`SoundStep cons`)
+  applied from `⊤`.  Every reachable state still contains every solution
+  (`dedRun_preserves_solutions`); hence if a reachable state is a singleton in
+  every cell and the puzzle is satisfiable, the pinned string is its unique
+  solution (`solved_state_is_correct`).
 
-What is PROVED here (real defs, non-vacuous, axiom-clean unless noted):
-
-* **§1–2  The abstract domain.**  `A := Fin k → Set V` with the pointwise
-  inclusion order is a `CompleteLattice` (off the shelf: `Pi ∘ Set`); `⊤` is the
-  all-candidates grid, `⊥` is the everywhere-empty grid.  Concretisation
-  `γ a = {s | ∀ i, s i ∈ a i}` and abstraction `α S' i = (· i) '' S'` are the
-  paper's maps line-for-line.
-
-* **§3  The Galois connection `α ⊣ γ`** (`alpha_gc_gamma : GaloisConnection α γ`).
-  This is the order-theoretic adjunction the paper writes down and graphplay did
-  **not** previously contain (there is *no* `GaloisConnection`/`GaloisInsertion`
-  anywhere else in the repo — every other "adjoint" is operator self-adjointness).
-  It is the genuinely new structural brick.  The two round-trip laws
-  `S' ⊆ γ (α S')` (sound) and `α (γ a) ⊆ a` (reductive re-abstraction) fall out
-  as `.le_u_l` / `.l_u_le`.  HONEST: it is a Galois *connection*, not a Galois
-  *insertion* — `α ∘ γ ≠ id` in general (the abstraction loses inter-cell
-  correlation; the paper's Fig. 5), and we do **not** claim insertion.
-
-* **§4  The deduction step is a sound reductive closure.**
-  `dedP cons a := α (γ a ∩ cons)` (`cons = ‖p‖`) satisfies
-  - `dedP_reductive  : dedP cons a ≤ a`            (never *adds* candidates), and
-  - `dedP_sound      : cons ∩ γ a ⊆ γ (dedP cons a)` (never *drops a real
-    solution*: every concrete string consistent with both `a` and the
-    constraints survives the abstract step).
-  These are exactly the paper's defining properties of `dedₚ`, and each is one
-  application of a Galois round-trip law.
-
-* **§5  Run-level soundness via Tower-8** (the empirical claim, now proven).
-  Importing **exactly one** graphplay asset — Tower-8's coalgebraic run-invariant
-  `Graphplay.Bisimulation.TransitionCoalg.stepInv_preserved` — we lift step-soundness
-  to the whole Solve trajectory.  Model the run as a `TransitionCoalg` whose
-  admissible turns are *bundled sound narrowing operators* (`SoundStep cons`) and
-  whose safety predicate is `Good a := cons ⊆ γ a` ("the abstract state still
-  admits every true solution").  Then:
-  - `good_top`              : `Good ⊤`               (descent starts admitting all);
-  - `good_preserved_step`   : every sound narrowing preserves `Good`;
-  - `dedRun_preserves_solutions` : along **any** reachable Solve-run from `⊤`,
-    every reachable abstract state admits every true solution
-    (`cons ⊆ γ a` for all reachable `a`); and the headline corollary
-  - `solved_state_is_correct` : if a reachable state is *solved* (a singleton per
-    cell, pinning the string `s`) and the puzzle is satisfiable, then the solved
-    answer is exactly the solution set, `cons = {s}` — i.e. **the solver's output
-    is correct**.  This is LDT's empirical-soundness claim, machine-checked.
-
-## NOTE — relationship to graphplay's refinement quotient (read this)
-
-LDT is the **lfp/gfp DUAL** of graphplay's equitable-refinement quotient, **not an
-instance of it.**  graphplay proves Weisfeiler–Leman colour refinement is the
-**least** fixpoint of a monotone *splitting / information-increasing* operator
-that *builds* an exact symmetry-reduction abstraction (`WL.wlRefine_stable`,
-`WL.wlRefine_coarsestEquitable`); LDT computes the **greatest** fixpoint of a
-monotone *reductive / information-decreasing* operator *within* an
-over-approximation abstraction (deduction descends from `⊤`).  The two lattices
-are different *kinds*: graphplay's quotient is an **exactness** statement
-(the `r×r` symmetric quotient computes the *same* spectrum — a linear-algebra
-subspace isometry, *not* a `GaloisConnection`), whereas LDT's `A` is an
-**over-approximation / information** lattice whose whole point is *inexactness*
-(`α ∘ γ` strictly loses cell-correlations).  So we import the equitable quotient
-**not at all**; the *only* reusable graphplay asset is the abstract coalgebraic
-run-invariant `stepInv_preserved` (Tower-8), used in §5.
-
-The **spectral-gap-convergence bridge is RETRACTED for LDT.**  LDT's loop is gfp
-Kleene iteration of a monotone reductive operator on a *finite discrete* lattice;
-termination is **well-foundedness** ("the lattice is finite and each step
-strictly decreases the alive-candidate count", §4.2).  There is **no iterated
-linear operator and no `λ₂`** in the loop, so the `k* ≈ log ε / log|λ₂/λ₁|`
-mixing law does not apply; LDT's depth is the **Cousot fixpoint-iteration height**
-(longest sound deduction chain), a combinatorial, not spectral, quantity.
-
-References:
-  * Davis, Haller, Alfarano, Santolucito, *Lattice Deduction Transformers*,
-    arXiv:2605.08605, 2026 — Appendix A (Galois connection, best abstract
-    transformer, gfp characterisation).
-  * D'Silva, Haller, Kroening, *Abstract Conflict Driven Learning*, POPL 2013 —
-    CDCL conflict-analysis as abstract interpretation (LDT's lineage).
-  * Cousot, Cousot, *Abstract interpretation: a unified lattice model …*,
-    POPL 1977 — Galois connections, fixpoint transfer, iteration height.
-  * Graphplay `Bisimulation.lean` — the coalgebraic `stepInv_preserved` run-invariant
-    reused here (the *only* imported graphplay asset).
+References: Cousot–Cousot, POPL 1977; D'Silva–Haller–Kroening, *Abstract Conflict
+Driven Learning*, POPL 2013.
 -/
 
 import Graphplay.Bisimulation
 import Mathlib.Order.GaloisConnection.Basic
 import Mathlib.Data.Set.Image
 import Mathlib.Data.Set.Lattice.Bounded
+import Mathlib.Data.Fintype.Pi
+import Mathlib.Data.Fintype.Powerset
+import Mathlib.Tactic
 
 namespace Graphplay
 namespace Integrations
@@ -173,10 +102,9 @@ def alpha (S' : Set (Str V k)) : Abs V k := fun i => (fun s => s i) '' S'
     v ∈ alpha S' i ↔ ∃ s ∈ S', s i = v := by
   simp only [alpha, Set.mem_image]
 
-/-! ## 3.  The Galois connection `α ⊣ γ`  (the genuinely new structural brick).
+/-! ## 3.  The Galois connection `α ⊣ γ`
 
-This is the adjunction the paper writes down (App. A.1) and that graphplay did
-not previously contain.  `GaloisConnection α γ` is, by definition,
+`GaloisConnection α γ` is, by definition,
 `∀ S' a, α S' ≤ a ↔ S' ≤ γ a`; both sides unfold to *"every string in `S'` picks
 a live candidate in every cell"*, so the proof is a short bi-unfolding. -/
 
@@ -184,11 +112,7 @@ a live candidate in every cell"*, so the proof is a short bi-unfolding. -/
 grid-powerset abstract domain `Abs` (paper App. A.1).  `α` is the lower adjoint,
 `γ` the upper.  Both `α S' ≤ a` (pointwise: `∀ i, (· i)''S' ⊆ a i`) and
 `S' ⊆ γ a` (`∀ s ∈ S', ∀ i, s i ∈ a i`) say the same thing, so the bi-implication
-is immediate.
-
-This is **non-vacuous and genuine** (no degenerate witness): it is the standard
-over-approximation adjunction, and `α`/`γ` are the real projection/cylinder maps,
-not stubs. -/
+is immediate. -/
 theorem alpha_gc_gamma : GaloisConnection (alpha (V := V) (k := k)) gamma := by
   intro S' a
   constructor
@@ -221,8 +145,7 @@ theorem gamma_mono : Monotone (gamma (V := V) (k := k)) :=
 theorem alpha_mono : Monotone (alpha (V := V) (k := k)) :=
   alpha_gc_gamma.monotone_l
 
-/-- Sanity / non-vacuity: `γ ⊤ = univ` — the all-candidates grid concretises to
-*every* string.  (Used in §5: the run starts admitting all solutions.) -/
+/-- `γ ⊤ = univ`: the all-candidates grid concretises to every string. -/
 @[simp] theorem gamma_top : gamma (⊤ : Abs V k) = (univ : Set (Str V k)) := by
   ext s; simp [gamma]
 
@@ -253,8 +176,8 @@ consistent with both the current abstract state `a` *and* the constraints `cons`
 survives the abstract deduction step:
 `cons ∩ γ a ⊆ γ (dedₚ a)`.
 
-This is the soundness heart — it says the abstract step is an *over*-approximation
-of the concrete narrowing, so no genuine solution is ever lost.  Proof: it is the
+The abstract step over-approximates the concrete narrowing, so no solution is
+lost.  Proof: it is the
 unit law `S' ⊆ γ (α S')` at `S' = γ a ∩ cons`, up to commuting the intersection. -/
 theorem dedP_sound (cons : Set (Str V k)) (a : Abs V k) :
     cons ∩ gamma a ⊆ gamma (dedP cons a) := by
@@ -313,17 +236,12 @@ theorem isProductSet_iff_exists_gamma (S : Set (Str V k)) :
   · rintro ⟨a, rfl⟩
     exact (gamma_alpha_eq_iff_isProductSet _).mp (alpha_gc_gamma.u_l_u_eq_u a)
 
-/-! ## 5.  Run-level soundness via Tower-8's `stepInv_preserved`.
+/-! ## 5.  Run-level soundness
 
-We now lift *step* soundness to the *run* — LDT's empirical claim
-("returns a correct answer or abstains").  We import **exactly one** graphplay
-asset: Tower-8's coalgebraic safety invariant
-`Graphplay.Bisimulation.TransitionCoalg.stepInv_preserved`.
-
-The Solve run descends through abstract states by repeatedly applying *some* sound
-narrowing.  We bundle "a sound narrowing operator" as a subtype and use it as the
-coalgebra's input alphabet, so that *every* admissible transition is sound by
-construction (the hypothesis shape `stepInv_preserved` needs). -/
+A run applies sound narrowing operators one after another.  Bundling "sound
+narrowing operator" as a subtype and using it as the input alphabet of a
+transition coalgebra makes every transition sound, so the run invariant
+`TransitionCoalg.stepInv_preserved` applies. -/
 
 open Graphplay.Bisimulation Graphplay.Bisimulation.TransitionCoalg
 
@@ -334,20 +252,14 @@ is *supposed* to be; `dedP cons` itself is one (`dedStep`). -/
 def SoundStep (cons : Set (Str V k)) : Type _ :=
   {f : Abs V k → Abs V k // ∀ a, f a ≤ a ∧ cons ∩ gamma a ⊆ gamma (f a)}
 
-/-- The exact best transformer `dedₚ` is a sound narrowing operator (it satisfies
-both clauses by §4) — witnessing that `SoundStep cons` is **inhabited**, so the
-run-soundness theorem below is non-vacuous. -/
+/-- The best transformer `dedₚ` is a sound narrowing operator. -/
 def dedStep (cons : Set (Str V k)) : SoundStep cons :=
   ⟨dedP cons, fun a => ⟨dedP_reductive cons a, dedP_sound cons a⟩⟩
 
 /-- **The deduction-run coalgebra.**  Carrier = the abstract domain `Abs`; the
 input alphabet (admissible "turns") = sound narrowing operators `SoundStep cons`;
-a turn `f` transitions `a ↦ f.1 a`.  The observation is irrelevant to the safety
-invariant (the run-soundness keystone reads only transitions), so we take
-`Obs = Unit`.
-
-This realises Tower-8's abstract `TransitionCoalg` interface with the LDT Solve
-loop's transition structure. -/
+a turn `f` transitions `a ↦ f.1 a`.  The observation plays no role in the
+invariant, so `Obs = Unit`. -/
 def dedRun (cons : Set (Str V k)) : TransitionCoalg Unit (SoundStep cons) where
   Carrier := Abs V k
   step a := ((), fun f => f.1 a)
@@ -356,8 +268,7 @@ def dedRun (cons : Set (Str V k)) : TransitionCoalg Unit (SoundStep cons) where
     (f : SoundStep cons) : (dedRun cons).next a f = f.1 a := rfl
 
 /-- The **safety invariant**: the abstract state still admits *every* true
-solution, `cons ⊆ γ a`.  (This is the assessment's `Good a := ‖p‖ ∩ γ ⊤ ⊆ γ a`,
-which since `γ ⊤ = univ` is exactly `‖p‖ ⊆ γ a`.) -/
+solution, `cons ⊆ γ a`. -/
 def Good (cons : Set (Str V k)) (a : Abs V k) : Prop := cons ⊆ gamma a
 
 /-- `Good` holds at the descent's starting point `⊤`: `cons ⊆ γ ⊤ = univ`. -/
@@ -375,16 +286,15 @@ theorem good_preserved_step (cons : Set (Str V k)) (a : Abs V k)
   intro s hs
   exact hsound ⟨hs, hgood hs⟩       -- s ∈ cons and s ∈ γ a, so s ∈ γ (f a)
 
-/-- **Run-level soundness (LDT's empirical claim, machine-checked).**
+/-- **Run-level soundness.**
 
 Along **any** reachable Solve-run from the all-candidates start `⊤`, every
 reachable abstract state still admits every true solution: `cons ⊆ γ a`.  No
 sound deduction step — and hence no length of run of them — ever excludes a real
 solution.
 
-This is `Bisimulation.TransitionCoalg.stepInv_preserved` (the *only* imported graphplay
-asset) instantiated at the deduction-run coalgebra, with `Good` and its proved
-one-step preservation. -/
+This is `Bisimulation.TransitionCoalg.stepInv_preserved` at the deduction-run
+coalgebra with the invariant `Good`. -/
 theorem dedRun_preserves_solutions (cons : Set (Str V k)) {a : Abs V k}
     (hreach : (dedRun cons).Reachable (⊤ : Abs V k) a) :
     cons ⊆ gamma a :=
@@ -419,18 +329,12 @@ theorem gamma_solved {a : Abs V k} {s : Str V k} (h : Solved a s) :
   · rintro rfl i
     rw [h i]; exact rfl
 
-/-- **The solver is correct (LDT empirical soundness, proven).**
+/-- **A solved reachable state is the unique solution.**
 
 If a reachable Solve-state is *solved* — every cell determined, pinning string
 `s` — and the puzzle is **satisfiable** (`cons.Nonempty`), then the solved answer
 is exactly the puzzle's solution set: `cons = {s}`.  In particular the returned
-`s` is a genuine solution (`s ∈ cons`) and the *unique* one.
-
-Read together with `dedRun_preserves_solutions`: every reachable Solve-state
-admits all true solutions, and a *solved* one collapses that to a single string,
-which is therefore the correct (and complete) answer.  This is precisely the
-property LDT asserts empirically and never proves: **"returns a correct answer or
-abstains."** -/
+`s` is a solution (`s ∈ cons`) and the unique one. -/
 theorem solved_state_is_correct (cons : Set (Str V k)) {a : Abs V k}
     {s : Str V k} (hreach : (dedRun cons).Reachable (⊤ : Abs V k) a)
     (hsolved : Solved a s) (hsat : cons.Nonempty) :
@@ -444,57 +348,13 @@ theorem solved_state_is_correct (cons : Set (Str V k)) {a : Abs V k}
   rw [← this]
   exact Set.singleton_subset_iff.mpr hc
 
-/-- Immediate restatement: the solved answer `s` **is a genuine solution** of a
-satisfiable instance (`s ∈ cons`).  No abstention case here — *if* the solver
-solves, the answer is sound. -/
+/-- The solved answer `s` is a solution of a satisfiable instance. -/
 theorem solved_answer_mem (cons : Set (Str V k)) {a : Abs V k}
     {s : Str V k} (hreach : (dedRun cons).Reachable (⊤ : Abs V k) a)
     (hsolved : Solved a s) (hsat : cons.Nonempty) :
     s ∈ cons := by
   rw [solved_state_is_correct cons hreach hsolved hsat]
   exact mem_singleton s
-
-/-! ## 6.  End-of-file inventory.
-
-**PROVED (real defs, non-vacuous):**
-  * §2 — `gamma`, `alpha` (the paper's `γ`, `α` verbatim) + membership simp-lemmas.
-  * §3 — **`alpha_gc_gamma : GaloisConnection α γ`** (the new structural brick;
-    graphplay had no `GaloisConnection` before), with the unit/counit laws
-    `subset_gamma_alpha`, `alpha_gamma_le`, monotonicity of both adjoints, and
-    `gamma_top`.
-  * §4 — `dedP` (= `dedₚ`), **`dedP_reductive`** (`dedₚ a ⊑ a`) and
-    **`dedP_sound`** (`cons ∩ γ a ⊆ γ (dedₚ a)`) — the deduction step is a sound
-    reductive closure; plus `dedP_mono`.
-  * §5 — the deduction-run coalgebra `dedRun` realising Tower-8's
-    `TransitionCoalg`; `SoundStep`/`dedStep` (inhabitation ⟹ non-vacuity);
-    `good_top`, `good_preserved_step`, and the keystone
-    **`dedRun_preserves_solutions`** (run-level soundness via the imported
-    `Tower8…stepInv_preserved`), with corollaries `gamma_solved`,
-    **`solved_state_is_correct`** and `solved_answer_mem` (the solver's output is
-    correct) — LDT's empirical-soundness claim, machine-checked.
-
-**HONEST RESIDUAL / scope:**
-  * `α ⊣ γ` is a Galois *connection*, not an *insertion*: `α ∘ γ ≠ id` in general
-    (inter-cell correlation is lost — the paper's Fig. 5).  We deliberately do
-    **not** claim insertion: `gamma_alpha_eq_iff_isProductSet` identifies the sets on
-    which the round trip is exact.  `dedP` is idempotent (`dedP_idempotent`), hence an
-    interior operator.
-  * `solved_state_is_correct` covers the "returns a correct answer" half of LDT's
-    "correct-or-abstains"; the "abstains" half is the completeness/branching layer
-    (CLS-head conflict detection + search), which is *outside* the soundness
-    skeleton and not modelled here.
-  * The deduction *operator* learned by the transformer is approximated, not the
-    exact `dedₚ`; this file certifies the soundness of the *abstract* skeleton the
-    learned operator targets (any operator in `SoundStep cons`), which is exactly
-    the level at which "trained to be sound" is a meaningful guarantee.
-
-**NOT IMPORTED / RETRACTED (per the assessment):**
-  * graphplay's equitable-refinement quotient is **not** imported (wrong lattice
-    kind — exact symmetry-reduction, the lfp dual; see the file-header NOTE).
-  * the spectral-gap convergence bridge is **retracted** for LDT (discrete gfp
-    Kleene descent has no iterated linear operator / `λ₂`; depth is Cousot
-    fixpoint height, not a spectral gap).
--/
 
 end LatticeDeduction
 end Integrations

@@ -57,6 +57,7 @@ greatest fixed point on the `Set`-level product lattice (`toAbs_acFixpoint_eq_gf
 import Graphplay.Integrations.LDTCompleteness
 import Graphplay.Integrations.LDTPolymorphism
 import Mathlib.Order.FixedPoints
+import Mathlib.Data.List.GetD
 
 namespace Graphplay
 namespace Integrations

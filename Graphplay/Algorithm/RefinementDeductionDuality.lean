@@ -29,10 +29,6 @@ bisimulation, and the exact refinement leg against the lossy deduction leg
      (`relBisimilar_not_countingBisimilar_of_degree_ne`, witnessed on the 3-vertex path
      by `pathThree_relBisimilar_not_countingBisimilar`).  The counting notion is the one
      that matches 1-WL, i.e. colour refinement.
-   - `Bisimulation.IsBisim` is a Moore bisimulation on `EquitablePartition.vertexCoalg P`,
-     whose observation (the branching profile into the cells of `P`) is defined from a
-     given equitable partition `P`.  The results here do not pass through that
-     coalgebra: they concern relations on the graph with no partition given in advance.
    All statements start from the trivial partition; refinement from a prescribed
    initial colouring is not treated.
 

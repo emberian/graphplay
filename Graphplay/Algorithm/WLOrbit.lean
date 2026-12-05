@@ -342,31 +342,29 @@ theorem orbit_refines_wlStable
 
 /-! ## §4. Phantom symmetry -/
 
-/-- `HasPhantomSymmetry G₀ G P hStable` says the WL-stable (coarsest equitable)
-partition `P` of `G` is **strictly coarser** than the `Aut(G₀)`-orbit partition:
-there exist vertices `u, v` with `P.cells u = P.cells v` (same WL colour) that no
-automorphism `σ ∈ Aut(G₀)` relates. -/
+/-- `HasPhantomSymmetry G₀ G P`: `P` is the WL-stable (coarsest equitable)
+partition of `G` and is **strictly coarser** than the `Aut(G₀)`-orbit partition:
+some vertices `u, v` share a cell of `P` but no automorphism of `G₀` maps `u` to
+`v`. -/
 def HasPhantomSymmetry
     {I : Type w} [Fintype I] [DecidableEq I]
     (G₀ : Graphplay.SimpleGraph V)
     (G : Graphplay.WeightedGraph V)
-    [HasAutInvariantWeights G₀ G]
-    (P : EquitablePartition G I) (_hStable : IsWLStable G P) : Prop :=
-  ∃ u v : V, P.cells u = P.cells v ∧ ¬ sameOrbit G₀ u v
+    (P : EquitablePartition G I) : Prop :=
+  IsWLStable G P ∧ ∃ u v : V, P.cells u = P.cells v ∧ ¬ sameOrbit G₀ u v
 
-/-- The phantom-symmetry condition is equivalent to the existence of
-a WL-twin pair that no automorphism relates. -/
+/-- Phantom symmetry, with the orbit relation unfolded: a pair of vertices in
+one WL cell that no automorphism relates. -/
 theorem hasPhantomSymmetry_iff
     {I : Type w} [Fintype I] [DecidableEq I]
     (G₀ : Graphplay.SimpleGraph V)
     (G : Graphplay.WeightedGraph V)
-    [HasAutInvariantWeights G₀ G]
-    (P : EquitablePartition G I)
-    (hStable : IsWLStable G P) :
-    HasPhantomSymmetry G₀ G P hStable ↔
-      ∃ u v : V, P.cells u = P.cells v ∧
+    (P : EquitablePartition G I) :
+    HasPhantomSymmetry G₀ G P ↔
+      IsWLStable G P ∧ ∃ u v : V, P.cells u = P.cells v ∧
         ∀ σ : Equiv.Perm V, IsGraphAut G₀ σ → σ u ≠ v := by
   unfold HasPhantomSymmetry sameOrbit
+  refine and_congr_right fun _ => ?_
   constructor
   · rintro ⟨u, v, hcol, hno⟩
     refine ⟨u, v, hcol, ?_⟩
@@ -546,8 +544,8 @@ theorem exists_phantomSymmetry_c6_2k3 :
       (G₀ : Graphplay.SimpleGraph V) (G : Graphplay.WeightedGraph V)
       (_ : HasAutInvariantWeights G₀ G)
       (I : Type) (_ : Fintype I) (_ : DecidableEq I)
-      (P : EquitablePartition G I) (hStable : IsWLStable G P),
-      HasPhantomSymmetry G₀ G P hStable := by
+      (P : EquitablePartition G I),
+      HasPhantomSymmetry G₀ G P := by
   let G₀ := cfiDisjoint
   let G : Graphplay.WeightedGraph (Fin 6 ⊕ Fin 6) :=
     { adj := fun x y => if cfiDisjointAdj x y then 1 else 0
@@ -692,27 +690,19 @@ def IsRank3 {V : Type u} [Fintype V] [DecidableEq V]
     (∀ p : V × V, samePairOrbit G₀ p r₁ ∨ samePairOrbit G₀ p r₂ ∨
       samePairOrbit G₀ p r₃)
 
-/-- **Non-trivial rank-3 graphs have no phantom symmetry (Higman / Babai–Mathon).**
-If `G₀` is rank-3 (`Aut(G₀)` has three orbits on `V × V`) and non-trivial
-(contains both an edge and a distinct non-edge), then the three `Aut(G₀)`-invariant
-pair classes (diagonal, edges, distinct non-edges) are all non-empty and must
-coincide with the three `Aut(G₀)`-orbits. In particular, `Aut(G₀)` acts
-transitively on the diagonal `{(v, v)}`, so `G₀` is vertex-transitive and no
-partition of `G` can exhibit phantom symmetry. -/
-theorem babai_mathon_rank3_no_phantom
+/-- **Non-trivial rank-3 graphs are vertex-transitive (Higman).**  If
+`Aut(G₀)` has three orbits on `V × V` and `G₀` has both an edge and a distinct
+non-edge, then the three invariant pair classes (diagonal, edges, distinct
+non-edges) are non-empty, so each is a single orbit.  In particular `Aut(G₀)` is
+transitive on the diagonal, that is, on vertices. -/
+theorem rank3_vertexTransitive
     {V : Type u} [Fintype V] [DecidableEq V]
     (G₀ : Graphplay.SimpleGraph V)
-    (G : Graphplay.WeightedGraph V)
-    [HasAutInvariantWeights G₀ G]
     (hRank3 : IsRank3 G₀)
     (hEdge : ∃ x y : V, G₀.Adj x y)
-    (hNonEdge : ∃ x y : V, x ≠ y ∧ ¬ G₀.Adj x y)
-    {I : Type w} [Fintype I] [DecidableEq I]
-    (P : EquitablePartition G I)
-    (hStable : IsWLStable G P) :
-    ¬ HasPhantomSymmetry G₀ G P hStable := by
+    (hNonEdge : ∃ x y : V, x ≠ y ∧ ¬ G₀.Adj x y) (u v : V) :
+    sameOrbit G₀ u v := by
   classical
-  rintro ⟨u, v, _, hno⟩
   obtain ⟨r₀, r₁, r₂, _, _, _, hcov⟩ := hRank3
   let r : Fin 3 → V × V := ![r₀, r₁, r₂]
   let kind : V × V → Fin 3 := fun p =>
@@ -757,9 +747,24 @@ theorem babai_mathon_rank3_no_phantom
   subst hij
   rcases hi with ⟨σ, hσ, hu1, _⟩
   rcases hj with ⟨τ, hτ, hv1, _⟩
-  refine hno ⟨τ⁻¹ * σ, isGraphAut_mul G₀ (isGraphAut_inv G₀ hτ) hσ, ?_⟩
+  refine ⟨τ⁻¹ * σ, isGraphAut_mul G₀ (isGraphAut_inv G₀ hτ) hσ, ?_⟩
   simp only [Equiv.Perm.coe_mul, Function.comp_apply, Equiv.Perm.coe_inv]
   rw [hu1, ← hv1, Equiv.symm_apply_apply]
+
+/-- **Non-trivial rank-3 graphs have no phantom symmetry.**  By
+`rank3_vertexTransitive` all vertices lie in one `Aut(G₀)`-orbit, so no
+partition can merge vertices of different orbits. -/
+theorem babai_mathon_rank3_no_phantom
+    {V : Type u} [Fintype V] [DecidableEq V]
+    (G₀ : Graphplay.SimpleGraph V)
+    (G : Graphplay.WeightedGraph V)
+    (hRank3 : IsRank3 G₀)
+    (hEdge : ∃ x y : V, G₀.Adj x y)
+    (hNonEdge : ∃ x y : V, x ≠ y ∧ ¬ G₀.Adj x y)
+    {I : Type w} [Fintype I] [DecidableEq I]
+    (P : EquitablePartition G I) :
+    ¬ HasPhantomSymmetry G₀ G P := fun ⟨_, u, v, _, hno⟩ =>
+  hno (rank3_vertexTransitive G₀ hRank3 hEdge hNonEdge u v)
 
 /-! ## §7. k-WL refinement and the k-arity orbit partition
 
