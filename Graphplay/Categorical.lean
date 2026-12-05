@@ -1,35 +1,25 @@
 /-
-Graphplay/Categorical.lean
+# Categories of weighted graphs and the equitable quotient functor
 
-Tower 5 — Categorical layer.
-
-Goals of this file:
-  * give the category `WGraph` of weighted graphs (Hermitian loopless complex
-    adjacency matrices) with strict (isometric) morphisms;
-  * give the category `WGraphP` of partitioned weighted graphs together with
-    morphisms that respect partitions;
-  * define the `Quotient : WGraphP ⥤ WGraph` functor and state its functoriality;
-  * re-express the Tower-1 / Tower-2 disjoint union (`SigmaGraph`, `WSigmaGraph`)
-    and the Tower-1 / Tower-2 staged union (`UnionGraph`) as coproducts and
-    filtered colimits respectively;
-  * state the headline preservation theorem
-    `Quotient.preservesFilteredColimits` and its corollary
-    `quasi_infinite_limit`, the universal form of the Xie–Tamon
-    no-infinite-tail-beats-optimality result;
-  * state the lift theorem as a natural transformation living over
-    `Quotient.op`, encompassing PST, mixing and search lifting;
-  * sketch the embedding into graphons (cut-norm topology, BCLSV 1003.5588).
-
-The category structures, the Quotient functor on the quotient-morphism
-subcategory `WGraphPQ`, and the headline filtered-colimit preservation theorem
-are all proved.
+* `WGraph`: finite weighted graphs (Hermitian, loopless) with *strict* morphisms,
+  vertex maps `f` with `X.adj a b = Y.adj (f a) (f b)`.
+* `LWGraph`: the same with loops allowed (`LoopyWeightedGraph`).  The symmetric
+  quotient `Q̃ = D^{1/2} Q D^{-1/2}` of an equitable partition has diagonal entry
+  `Q̃ i i` equal to the weight a vertex of cell `i` sends into its own cell, so
+  the quotient of a loopless graph lives here.
+* `WGraphP`: weighted graphs with an equitable partition; morphisms are strict
+  morphisms together with a compatible map of cell indices.
+* `WGraphPQ`: the wide subcategory of `WGraphP` on the *quotient morphisms*, those
+  whose cell map is injective and preserves cell cardinalities and branching
+  numbers.
+* `Quotient : WGraphPQ ⥤ LWGraph` sends `(G, P)` to `Q̃` on the cell index.  It
+  preserves filtered colimits (`Quotient.preservesFilteredColimits`).
+* Disjoint unions in `WGraph` and their factorization property (`sigmaDesc`).
 -/
 
 import Mathlib.CategoryTheory.Category.Basic
 import Mathlib.CategoryTheory.Functor.Basic
-import Mathlib.CategoryTheory.Functor.OfSequence
 import Mathlib.CategoryTheory.Limits.HasLimits
-import Mathlib.CategoryTheory.Limits.Shapes.Products
 import Mathlib.CategoryTheory.Limits.IsLimit
 import Mathlib.CategoryTheory.Limits.Preserves.Basic
 import Mathlib.CategoryTheory.Limits.Preserves.Filtered
@@ -42,6 +32,7 @@ import Mathlib.Data.Matrix.Basic
 import Mathlib.Data.Fintype.Basic
 import Graphplay.Weighted
 import Graphplay.Equitable
+import Graphplay.Loopy
 
 universe u v w
 
@@ -52,43 +43,14 @@ namespace EquitablePartition
 variable {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
-/-- The well-defined "cell-to-cell" weight: pick any representative `x` of cell
-`i` and sum `G.adj x z` over `z` in cell `j`. The uniformity axiom makes this
-independent of the representative — but here we make it total by choosing
-`x = Classical.arbitrary` of the cell when nonempty, otherwise `0`. -/
-noncomputable def quotientWeight
-    (P : EquitablePartition G I) (i j : I) : ℂ :=
-  -- Pick a representative of cell `i` if one exists.
-  if h : ∃ x : V, P.cells x = i then
-    let x := Classical.choose h
-    (∑ z, (if P.cells z = j then G.adj x z else 0))
-  else 0
-
-/-- The quotient as a packaged **weighted graph** on the cell index `I`.
-Distinct from (but related to) `EquitablePartition.quotient : Matrix I I ℂ` in
-`Graphplay.Equitable`: this version uses the Hermitian *symmetric*
-quotient `Q̃ = D^{1/2} Q D^{-1/2}` (which is the matrix of `G.adj` in the
-orthonormal cell-indicator basis, hence spectrum-sharing) and forces the
-diagonal to zero so the result is loopless and lives in the `WeightedGraph`
-category. -/
-noncomputable def quotientGraph
-    (P : EquitablePartition G I) : WeightedGraph I where
-  adj := fun i j => if i = j then 0 else P.symmQuotient i j
-  herm := by
-    -- Off the diagonal we inherit Hermiticity from `symmQuotient_isHermitian`;
-    -- on the diagonal both entries are zero.
-    have hsymm := P.symmQuotient_isHermitian
-    ext i j
-    show star (if j = i then 0 else P.symmQuotient j i)
-        = (if i = j then 0 else P.symmQuotient i j)
-    by_cases h : i = j
-    · subst h; simp
-    · rw [ite_eq_right h, ite_eq_right (fun hc => h hc.symm)]
-      exact congrFun (congrFun hsymm i) j
-  loopless := by
-    intro i
-    -- The construction zeroes the diagonal by definition.
-    simp
+/-- The symmetric quotient `Q̃ = D^{1/2} Q D^{-1/2}` of an equitable partition, as
+a loopy weighted graph on the cell index.  It is the matrix of `G.adj` on the
+cell-uniform subspace in the orthonormal basis of normalised cell indicators; its
+diagonal entry at `i` is the weight a vertex of cell `i` sends into cell `i`. -/
+noncomputable def symmQuotientLoopy
+    (P : EquitablePartition G I) : LoopyWeightedGraph I where
+  adj := P.symmQuotient
+  herm := P.symmQuotient_isHermitian
 
 end EquitablePartition
 
@@ -184,6 +146,83 @@ instance WGraphObj.category : CategoryTheory.Category.{u, u + 1} WGraphObj.{u} w
 /-- Notation: the category of weighted graphs in universe `u`. -/
 abbrev WGraph : Type (u + 1) := WGraphObj.{u}
 
+/-! ## The category `LWGraph` of loopy weighted graphs. -/
+
+/-- Bundled loopy weighted graph: a finite vertex type and a Hermitian matrix on
+it. -/
+structure LWGraphObj : Type (u + 1) where
+  V : Type u
+  [fintypeV : Fintype V]
+  [decEqV : DecidableEq V]
+  G : LoopyWeightedGraph V
+
+attribute [instance] LWGraphObj.fintypeV LWGraphObj.decEqV
+
+namespace LWGraphObj
+
+/-- The adjacency matrix of a bundled object. -/
+def adj (X : LWGraphObj.{u}) : Matrix X.V X.V ℂ := X.G.adj
+
+end LWGraphObj
+
+/-- Strict morphism of loopy weighted graphs: a vertex map along which the target
+adjacency matrix pulls back to the source adjacency matrix, diagonal included. -/
+structure LWGraphHom (X Y : LWGraphObj.{u}) : Type u where
+  toFun : X.V → Y.V
+  adj_preserving : ∀ (a b : X.V), X.adj a b = Y.adj (toFun a) (toFun b)
+
+namespace LWGraphHom
+
+@[ext]
+theorem ext {X Y : LWGraphObj.{u}} {f g : LWGraphHom X Y}
+    (h : ∀ x, f.toFun x = g.toFun x) : f = g := by
+  cases f with
+  | mk f hf =>
+    cases g with
+    | mk g hg =>
+      have : f = g := funext h
+      cases this
+      rfl
+
+/-- The identity morphism. -/
+def id (X : LWGraphObj.{u}) : LWGraphHom X X where
+  toFun := fun x => x
+  adj_preserving := fun _ _ => rfl
+
+/-- Composition. -/
+def comp {X Y Z : LWGraphObj.{u}} (f : LWGraphHom X Y) (g : LWGraphHom Y Z) :
+    LWGraphHom X Z where
+  toFun := fun x => g.toFun (f.toFun x)
+  adj_preserving := by
+    intro a b
+    calc X.adj a b
+        = Y.adj (f.toFun a) (f.toFun b) := f.adj_preserving a b
+      _ = Z.adj (g.toFun (f.toFun a)) (g.toFun (f.toFun b)) :=
+          g.adj_preserving (f.toFun a) (f.toFun b)
+
+end LWGraphHom
+
+/-- The category structure on loopy weighted graphs. -/
+instance LWGraphObj.category : CategoryTheory.Category.{u, u + 1} LWGraphObj.{u} where
+  Hom X Y := LWGraphHom X Y
+  id X := LWGraphHom.id X
+  comp f g := LWGraphHom.comp f g
+  id_comp f := by
+    apply LWGraphHom.ext
+    intro x
+    rfl
+  comp_id f := by
+    apply LWGraphHom.ext
+    intro x
+    rfl
+  assoc f g h := by
+    apply LWGraphHom.ext
+    intro x
+    rfl
+
+/-- The category of loopy weighted graphs in universe `u`. -/
+abbrev LWGraph : Type (u + 1) := LWGraphObj.{u}
+
 /-! ## 2. The category `WGraphP` of partitioned weighted graphs.
 
 Objects are a weighted graph object together with an index type and an
@@ -273,98 +312,49 @@ instance WGraphPObj.category :
 
 abbrev WGraphP : Type (u + 1) := WGraphPObj.{u}
 
-/-! ## 3. The Quotient functor `WGraphP ⥤ WGraph`. -/
+/-! ## 3. The quotient functor `WGraphPQ ⥤ LWGraph`. -/
 
 namespace Quotient
 
-/-- The image of an object under the quotient functor: the cell type carries
-the cell-to-cell weighted graph. -/
-noncomputable def obj (X : WGraphPObj.{u}) : WGraphObj.{u} where
+/-- The quotient object: the cell index carrying the symmetric quotient `Q̃`. -/
+noncomputable def obj (X : WGraphPObj.{u}) : LWGraphObj.{u} where
   V := X.I
   fintypeV := X.fintypeI
   decEqV := X.decEqI
-  G := X.P.quotientGraph
+  G := X.P.symmQuotientLoopy
 
-/-- The cell-index component of a morphism preserves the quotient adjacency.
+/-- The adjacency matrix of the quotient object is the symmetric quotient, with
+its diagonal. -/
+theorem obj_adj (X : WGraphPObj.{u}) : (obj X).adj = X.P.symmQuotient := rfl
 
-This is a side condition, *not* automatic: the quotient-graph
-adjacency `obj.adj` is built from `EquitablePartition.symmQuotient`, which mixes
-in the cell *cardinalities* `√|C_i|/√|C_j|`.  A partition-respecting morphism
-`f : X ⟶ Y` may merge several `X`-cells into one `Y`-cell (or enlarge a cell on
-the `Y` side), changing those cardinalities while `f.base` only preserves the
-raw adjacency — so `X.P.quotientGraph.adj i j = Y.P.quotientGraph.adj (cellMap
-i) (cellMap j)` *fails* for arbitrary morphisms.  (An explicit
-4-vertex/6-vertex counterexample with an injective `f.base` is recorded in the
-project notes.)  The condition does hold when `f` is a *quotient morphism*: a
-cell-bijective, cardinality-preserving morphism (e.g. an isomorphism of
-partitioned graphs, the case relevant to the spectral lift).
+/-- **Quotient morphism.**  A morphism `f : X ⟶ Y` of partitioned weighted graphs
+whose cell map is injective and preserves cell cardinalities and branching
+numbers:
 
-We therefore take the preservation as an explicit hypothesis `hpres`, which
-directly supplies the `adj_preserving` field of `map`. -/
-noncomputable def map {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y)
-    (hpres : ∀ i j, (obj X).adj i j = (obj Y).adj (f.cellMap i) (f.cellMap j)) :
-    WGraphHom (obj X) (obj Y) where
-  toFun := f.cellMap
-  adj_preserving := hpres
+  * `cell_inj`    : `f.cellMap` is injective;
+  * `card_pres`   : `Y.cellCard (cellMap i) = X.cellCard i`;
+  * `branch_pres` : `Y.P.quotient (cellMap i) (cellMap j) = X.P.quotient i j`.
 
-/-- **Quotient morphism.**  A partition-respecting morphism `f : X ⟶ Y` is a
-*quotient morphism* when its cell-index map is injective and matches the two
-ingredients of the symmetric quotient — cell cardinalities and raw branching —
-on the nose:
-
-  * `cell_inj`     : `f.cellMap` is injective (no two `X`-cells are merged);
-  * `card_pres`    : `Y.cellCard (cellMap i) = X.cellCard i` (cardinalities
-                     are preserved);
-  * `branch_pres`  : `Y.P.quotient (cellMap i) (cellMap j) = X.P.quotient i j`
-                     (the raw branching/divisor matrix is preserved).
-
-These are exactly the conditions under which the cardinality-weighted symmetric
-quotient `symmQuotient = √|C_i| · Q i j / √|C_j|` is preserved — see
-`cellMap_adj_preserving`.  Isomorphisms of partitioned graphs (and, more
-generally, cell-bijective cardinality-preserving morphisms — the case relevant
-to the spectral lift) are quotient morphisms; arbitrary cell-merging morphisms
-are **not** (the merged off-diagonal weight collapses to the loopless diagonal
-`0`, while `symmQuotient i j ≠ 0`). -/
+The last two say that `f` identifies the symmetric quotient of `X` with the
+restriction of that of `Y` to the image cells (`cellMap_adj_preserving`).  A
+morphism that sends a cell of `X` into a strictly larger cell of `Y` changes
+`√|C_i|/√|C_j|` and is not a quotient morphism. -/
 structure IsQuotientMorphism {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y) : Prop where
   cell_inj : Function.Injective f.cellMap
   card_pres : ∀ i, Y.P.cellCard (f.cellMap i) = X.P.cellCard i
   branch_pres : ∀ i j, Y.P.quotient (f.cellMap i) (f.cellMap j) = X.P.quotient i j
 
-/-- **The quotient-adjacency-preservation theorem.**
-
-The `IsQuotientMorphism` hypothesis is necessary; the universal statement is
-false.  For an arbitrary partition-respecting morphism the symmetric quotient
-`symmQuotient` mixes in the cell cardinalities `√|C_i|/√|C_j|`, and a
-cell-merging morphism collapses an off-diagonal weight `symmQuotient i j ≠ 0`
-to the loopless diagonal `0` of the target quotient — so
-`(obj X).adj i j = (obj Y).adj (cellMap i) (cellMap j)` fails (an explicit
-4-vertex/6-vertex counterexample with injective `f.base` is recorded in the
-project notes).
-
-Under the three `IsQuotientMorphism` conditions (cell-injective,
-cardinality-preserving, raw-branching-preserving) both ingredients of
-`symmQuotient` (`√|C_i|` and the raw `quotient i j`) transport, and injectivity
-aligns the loopless diagonals.  This is exactly what `Quotient.map` consumes. -/
+/-- The cell map of a quotient morphism is a strict morphism of the symmetric
+quotients, diagonal entries included. -/
 theorem cellMap_adj_preserving {X Y : WGraphPObj.{u}} (f : WGraphPHom X Y)
     (hf : IsQuotientMorphism f) :
     ∀ i j, (obj X).adj i j = (obj Y).adj (f.cellMap i) (f.cellMap j) := by
   intro i j
-  -- `(obj X).adj i j = if i = j then 0 else X.P.symmQuotient i j`, and likewise
-  -- on the `Y` side with `cellMap i, cellMap j`.
-  show (if i = j then 0 else X.P.symmQuotient i j)
-      = (if f.cellMap i = f.cellMap j then 0 else Y.P.symmQuotient (f.cellMap i) (f.cellMap j))
-  -- Injectivity aligns the diagonal tests: `cellMap i = cellMap j ↔ i = j`.
-  have hiff : (f.cellMap i = f.cellMap j) ↔ (i = j) :=
-    ⟨fun h => hf.cell_inj h, fun h => by rw [h]⟩
-  by_cases hij : i = j
-  · rw [ite_eq_left hij, ite_eq_left (hiff.mpr hij)]
-  · rw [ite_eq_right hij, ite_eq_right (fun h => hij (hiff.mp h))]
-    -- Off the diagonal: transport `symmQuotient` via cardinality + branching.
-    unfold EquitablePartition.symmQuotient
-    rw [hf.card_pres i, hf.card_pres j, hf.branch_pres i j]
+  show X.P.symmQuotient i j = Y.P.symmQuotient (f.cellMap i) (f.cellMap j)
+  unfold EquitablePartition.symmQuotient
+  rw [hf.card_pres i, hf.card_pres j, hf.branch_pres i j]
 
-/-- The identity morphism is a quotient morphism (cell map is `id`: injective,
-cardinality- and branching-preserving on the nose). -/
+/-- The identity is a quotient morphism. -/
 theorem isQuotientMorphism_id (X : WGraphPObj.{u}) :
     IsQuotientMorphism (WGraphPHom.id X) where
   cell_inj := Function.injective_id
@@ -390,20 +380,9 @@ theorem isQuotientMorphism_comp {X Y Z : WGraphPObj.{u}}
 
 end Quotient
 
-/-! ### The quotient-morphism (wide) subcategory `WGraphPQ`.
+/-! ### The wide subcategory `WGraphPQ` of quotient morphisms. -/
 
-The quotient-graph adjacency `Quotient.obj.adj` is cardinality-weighted
-(`symmQuotient = √|C_i|·Q i j/√|C_j|`), so a *general* partition-respecting
-morphism does **not** preserve it (cell-merging collapses an off-diagonal weight
-to the loopless diagonal `0`) — see `Quotient.cellMap_adj_preserving`.  The
-domain on which the cell-quotient is a strict (adjacency-preserving)
-functor is therefore the **wide subcategory of quotient morphisms**: same
-objects as `WGraphP`, but only the `IsQuotientMorphism` maps (cell-injective,
-cardinality- and branching-preserving).
-
-`WGraphPQ` is *definitionally* `WGraphPObj`, so the cell-quotient object map
-`Quotient.obj`/`Quotient.{u}.obj` still applies to bare `WGraphPObj` values (as
-used downstream in `LiftablePrimitive` and `TensorNetworks`). -/
+/-- Partitioned weighted graphs with quotient morphisms. -/
 def WGraphPQ : Type (u + 1) := WGraphPObj.{u}
 
 /-- Category structure on the quotient-morphism subcategory: objects are
@@ -423,39 +402,32 @@ instance WGraphPQ.category : CategoryTheory.Category.{u, u + 1} WGraphPQ.{u} whe
 instance (X : WGraphPQ.{u}) : Fintype (WGraphPObj.I X) := WGraphPObj.fintypeI X
 instance (X : WGraphPQ.{u}) : DecidableEq (WGraphPObj.I X) := WGraphPObj.decEqI X
 
-/-- **The Quotient functor** on the quotient-morphism subcategory `WGraphPQ`.
-Sends `(G, P)` to the cell-to-cell weighted graph on the index type, and a
-*quotient* morphism to the induced cell-index map.
-
-The action on a morphism is `Quotient.map f.1` fed the quotient-adjacency
-preservation `Quotient.cellMap_adj_preserving f.1 f.2`, which holds precisely
-because `f.2 : IsQuotientMorphism f.1`.
-Functoriality (`map_id`, `map_comp`) is on the nose at the `toFun = cellMap`
-data level. -/
-noncomputable def Quotient : CategoryTheory.Functor WGraphPQ.{u} WGraphObj.{u} where
+/-- **The quotient functor**: `(G, P)` goes to the symmetric quotient `Q̃` on the
+cell index, and a quotient morphism to its cell map. -/
+noncomputable def Quotient : CategoryTheory.Functor WGraphPQ.{u} LWGraphObj.{u} where
   obj := Quotient.obj
-  map f := Quotient.map f.1 (Quotient.cellMap_adj_preserving f.1 f.2)
+  map f :=
+    { toFun := f.1.cellMap
+      adj_preserving := Quotient.cellMap_adj_preserving f.1 f.2 }
   map_id := by
     intro X
-    apply WGraphHom.ext
+    apply LWGraphHom.ext
     intro i
     rfl
   map_comp := by
     intro X Y Z f g
-    apply WGraphHom.ext
+    apply LWGraphHom.ext
     intro i
     rfl
 
-/-! ## 4. Coproducts and filtered colimits in `WGraph`. -/
+/-! ## 4. Disjoint unions in `WGraph`. -/
 
 namespace WGraph
 
 open CategoryTheory CategoryTheory.Limits
 
 /-- The disjoint-union weighted graph: vertices are `Σ i, V_i`, adjacency is
-zero across components and inherited within a component.
-
-This is the Tower-2 (weighted) analogue of `SigmaGraph` from `Basic.lean`. -/
+zero across components and inherited within a component. -/
 noncomputable def WSigmaGraph
     {I : Type u} [Fintype I] [DecidableEq I]
     (V : I → Type u) [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
@@ -518,19 +490,14 @@ noncomputable def sigmaInclusion
         = (if h : i = i then (G i).adj a (h ▸ b) else 0)
     rw [dite_eq_left rfl]
 
-/-- Universal property of disjoint union: a family of strict morphisms out of
-the components assembles into one strict morphism out of the disjoint union.
-This is the data of a cocone, and we will package it as `IsColimit` for an
-appropriate diagram in the category `WGraph` below.
+/-- A family of strict morphisms `f i` out of the components whose images carry
+no edge of `H` between distinct components (`hindep`) assembles into one strict
+morphism out of the disjoint union.
 
-The cross-component independence condition `hindep` is a necessary side
-condition on the family `f`: the coproduct in `WGraph` (whose morphisms
-strictly preserve the *whole* adjacency matrix, including the zero
-off-diagonal blocks of the disjoint union) only absorbs families whose images
-in `H` carry no `H`-edges between distinct components.  (For an actual
-disjoint union — `H = sigmaObj V G` with `f i = sigmaInclusion`, or any
-`H` into which the components embed with edge-disjoint images — `hindep` holds
-on the nose; see `sigmaDesc_sigmaObj`.) -/
+Strict morphisms preserve the whole adjacency matrix, including the zero blocks
+between components, so `hindep` is necessary: the disjoint union is a coproduct
+only relative to such families.  The canonical inclusions satisfy it
+(`sigmaInclusion_indep`). -/
 noncomputable def sigmaDesc
     {I : Type u} [Fintype I] [DecidableEq I]
     (V : I → Type u) [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
@@ -573,13 +540,8 @@ theorem sigmaInclusion_indep
   show (if hh : i = i' then (G i).adj x (hh ▸ y) else 0) = 0
   rw [dite_eq_right h]
 
-/-- **Universal property of the disjoint union (factorization form).**
-
-`sigmaDesc f hindep` is a factorization of the cocone given by the
-family `f` through the inclusions: composing each inclusion
-`sigmaInclusion V G i` with `sigmaDesc V G f hindep` recovers `f i` on the
-nose. This is the existence half of the coproduct universal property;
-uniqueness is `sigmaDesc_unique`. -/
+/-- Composing the inclusion of component `i` with `sigmaDesc V G f hindep`
+recovers `f i`. -/
 theorem sigmaInclusion_comp_sigmaDesc
     {I : Type u} [Fintype I] [DecidableEq I]
     (V : I → Type u) [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
@@ -594,9 +556,8 @@ theorem sigmaInclusion_comp_sigmaDesc
   intro x
   rfl
 
-/-- **Uniqueness half of the coproduct universal property.** Any strict
-morphism `g` out of the disjoint union whose restriction along every inclusion
-equals `f i` agrees with `sigmaDesc V G f hindep` everywhere. -/
+/-- A strict morphism out of the disjoint union is determined by its
+restrictions to the components. -/
 theorem sigmaDesc_unique
     {I : Type u} [Fintype I] [DecidableEq I]
     (V : I → Type u) [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
@@ -614,107 +575,12 @@ theorem sigmaDesc_unique
   have := congrArg (fun (m : WGraphHom (famObj V G i) H) => m.toFun v) (hg i)
   simpa [WGraphHom.comp, sigmaInclusion, sigmaDesc] using this
 
-/-! ### Filtered colimits via `UnionGraph`.
-
-The classical "staged union" of an increasing chain of weighted graphs on a
-common vertex set is the colimit of the chain in `WGraph`. We frame it via the
-natural-number poset (a filtered category) and assert that the chain colimit
-exists.
-
-For the categorical scaffold the actual colimit construction is deferred —
-the simple-graph Tower-1 version in `Basic.lean` is the `Bijection`-based
-universal property, which is the baby case of the colimit cocone here. -/
-
-/-- Diagram from `ℕ` (as a thin category with arrows `n ⟶ n+1` extending by
-composition) into `WGraph`. We assume the underlying vertex type is shared
-across stages, modeled by `WGraphObj` whose `V` is a fixed type and whose `G`
-varies as `n ↑ ∞`. -/
-structure WGraphChain : Type (u + 1) where
-  obj : ℕ → WGraphObj.{u}
-  inc : ∀ n, WGraphHom (obj n) (obj (n + 1))
-
-/-- The chain `D` as an actual functor `ℕ ⥤ WGraph`, using Mathlib's
-`Functor.ofSequence`. -/
-noncomputable def WGraphChain.toFunctor (D : WGraphChain.{u}) :
-    CategoryTheory.Functor ℕ WGraphObj.{u} :=
-  CategoryTheory.Functor.ofSequence (X := D.obj) D.inc
-
-/-- The filtered colimit of a chain in `WGraph`, defined as the Mathlib
-`colimit` of the corresponding `ℕ`-shaped diagram.
-
-This requires the `HasColimit` instance on the chain functor (filtered colimits
-of weighted graphs in general can outgrow the `Fintype` constraint on
-`WGraphObj`, so we leave this as a hypothesis to be supplied at use sites). -/
-noncomputable def chainColimit
-    (D : WGraphChain.{u}) [HasColimit D.toFunctor] : WGraphObj.{u} :=
-  colimit D.toFunctor
-
-/-- The colimit cocone of the chain functor. -/
-noncomputable def chainColimit.cocone
-    (D : WGraphChain.{u}) [HasColimit D.toFunctor] :
-    Cocone D.toFunctor :=
-  colimit.cocone D.toFunctor
-
-/-- **The chain colimit is the colimit** — the real `IsColimit` data, supplied
-by Mathlib's `colimit.isColimit`. This corresponds to `UnionGraph.homBijection`
-in `Basic.lean` for the simple-graph case. -/
-noncomputable def chainColimit_isColimit
-    (D : WGraphChain.{u}) [HasColimit D.toFunctor] :
-    IsColimit (chainColimit.cocone D) :=
-  colimit.isColimit D.toFunctor
-
 end WGraph
 
-/-! ## 5. Cofiltered limits and `InverseLimitGraph`. -/
+/-! ## 5. The quotient functor preserves filtered colimits.
 
-namespace WGraph
-
-open CategoryTheory CategoryTheory.Limits
-
-/-- A cofiltered system: a sequence of objects and *bonding maps* going
-`obj (n+1) ⟶ obj n`. -/
-structure WGraphCochain : Type (u + 1) where
-  obj : ℕ → WGraphObj.{u}
-  bond : ∀ n, WGraphHom (obj (n + 1)) (obj n)
-
-/-- The cochain `D` as a functor `ℕᵒᵖ ⥤ WGraph`, using Mathlib's
-`Functor.ofOpSequence`. -/
-noncomputable def WGraphCochain.toFunctor (D : WGraphCochain.{u}) :
-    CategoryTheory.Functor ℕᵒᵖ WGraphObj.{u} :=
-  CategoryTheory.Functor.ofOpSequence (X := D.obj) D.bond
-
-/-- The cofiltered limit of a cochain, defined as the Mathlib `limit` of the
-corresponding `ℕᵒᵖ`-shaped diagram. -/
-noncomputable def cochainLimit
-    (D : WGraphCochain.{u}) [HasLimit D.toFunctor] : WGraphObj.{u} :=
-  limit D.toFunctor
-
-/-- The limit cone of the cochain functor. -/
-noncomputable def cochainLimit.cone
-    (D : WGraphCochain.{u}) [HasLimit D.toFunctor] :
-    Cone D.toFunctor :=
-  limit.cone D.toFunctor
-
-/-- **The cochain limit is a (cofiltered) limit** — the real `IsLimit` data,
-supplied by Mathlib's `limit.isLimit`. This corresponds to `InverseLimitGraph`
-in `Basic.lean`. -/
-noncomputable def cochainLimit_isLimit
-    (D : WGraphCochain.{u}) [HasLimit D.toFunctor] :
-    IsLimit (cochainLimit.cone D) :=
-  limit.isLimit D.toFunctor
-
-end WGraph
-
-/-! ## 6. Headline categorical theorems.
-
-### The Quotient functor preserves filtered colimits.
-
-In categorical terms: the cell-quotient of a directed/filtered union of
-partitioned weighted graphs is the directed/filtered union of the cell-quotients.
-
-This is the **universal form** of the Xie–Tamon "no infinite tail beats
-optimality" theorem, with the natural-number diagram of `K_n + path-n`
-partitioned by distance from the attachment as a special case. -/
+The quotient of a filtered colimit of partitioned weighted graphs, taken in
+`WGraphPQ`, is the filtered colimit of the quotients. -/
 
 open CategoryTheory CategoryTheory.Limits
 
@@ -949,23 +815,13 @@ theorem Quotient.exists_bijective_leg {J : Type u} [Category.{u} J] [IsFiltered 
   exact ⟨j₀, (Fintype.bijective_iff_injective_and_card _).mpr
     ⟨(c.ι.app j₀).2.cell_inj,
       le_antisymm (Fintype.card_le_of_injective _ (c.ι.app j₀).2.cell_inj) hcount⟩⟩
+/-- **The quotient functor preserves filtered colimits** (the `IsColimit` data).
 
-/-- **The Quotient functor preserves filtered colimits** — the `IsColimit`
-data: the cell-quotient of a filtered colimit of partitioned weighted graphs
-(over the quotient-morphism subcategory `WGraphPQ`) is the filtered colimit of
-the cell-quotients.
-
-This is the categorical heart of the spectral story: passing to a filtered
-colimit (e.g. taking a "long enough" tail of cells) commutes with quotienting
-out a partition, so no infinite tail can do strictly better than a finite
-truncation.
-
-Proof shape: by `Quotient.exists_bijective_leg` some leg `c.ι.app j₀` has a
-bijective cell map, so `Quotient.map` sends it to an isomorphism of weighted
-graphs (cardinality- and branching-preservation transport the symmetric
-quotient along the bijection).  Descent through the inverse of that
-isomorphism, with the factorization law supplied by filteredness (`max`,
-`leftToMax`, `rightToMax`) and uniqueness by surjectivity of the leg. -/
+By `Quotient.exists_bijective_leg` some leg `c.ι.app j₀` has a bijective cell
+map, so the quotient functor sends it to an isomorphism.  A cocone under the
+quotients descends through the inverse of that isomorphism; the factorization
+law comes from filteredness (`max`, `leftToMax`, `rightToMax`) and uniqueness
+from surjectivity of the leg. -/
 noncomputable def Quotient.mapCocone_isColimit
     {J : Type u} [Category.{u} J] [IsFiltered J]
     (K : Functor J WGraphPQ.{u}) (c : Cocone K) (hc : IsColimit c) :
@@ -973,7 +829,7 @@ noncomputable def Quotient.mapCocone_isColimit
   let hex := Quotient.exists_bijective_leg K c hc
   let j₀ : J := hex.choose
   let e : (K.obj j₀).I ≃ c.pt.I := Equiv.ofBijective _ hex.choose_spec
-  let ginv : WGraphHom (Quotient.obj c.pt) (Quotient.obj (K.obj j₀)) :=
+  let ginv : LWGraphHom (Quotient.obj c.pt) (Quotient.obj (K.obj j₀)) :=
     { toFun := e.symm
       adj_preserving := fun a b => by
         have h : (Quotient.obj (K.obj j₀)).adj (e.symm a) (e.symm b)
@@ -983,9 +839,9 @@ noncomputable def Quotient.mapCocone_isColimit
             (e.symm a) (e.symm b)
         rw [h, show (c.ι.app j₀).1.cellMap (e.symm a) = a from e.apply_symm_apply a,
           show (c.ι.app j₀).1.cellMap (e.symm b) = b from e.apply_symm_apply b] }
-  { desc := fun s => WGraphHom.comp ginv (s.ι.app j₀)
+  { desc := fun s => LWGraphHom.comp ginv (s.ι.app j₀)
     fac := fun s j => by
-      apply WGraphHom.ext
+      apply LWGraphHom.ext
       intro x
       show (s.ι.app j₀).toFun (e.symm ((c.ι.app j).1.cellMap x)) = (s.ι.app j).toFun x
       have hsw : ∀ {a b : J} (u : a ⟶ b) (i : (K.obj a).I),
@@ -1008,7 +864,7 @@ noncomputable def Quotient.mapCocone_isColimit
       rw [hsw (IsFiltered.leftToMax j₀ j) (e.symm ((c.ι.app j).1.cellMap x)), hkey,
         ← hsw (IsFiltered.rightToMax j₀ j) x]
     uniq := fun s m w => by
-      apply WGraphHom.ext
+      apply LWGraphHom.ext
       intro i
       show m.toFun i = (s.ι.app j₀).toFun (e.symm i)
       calc m.toFun i
@@ -1023,241 +879,13 @@ instance Quotient.preservesFilteredColimits :
   ⟨fun _J _ _ => ⟨fun {K} => ⟨fun {c} hc =>
     ⟨Quotient.mapCocone_isColimit K c hc⟩⟩⟩⟩
 
-/-- **Corollary (universal form of "no infinite tail beats optimality").**
-
-For any filtered diagram `D : I ⥤ WGraphPQ` (a diagram of *quotient morphisms* of
-partitioned weighted graphs), the quotient of the colimit is canonically
-isomorphic to the colimit of the pointwise quotients.
-
-This is the categorical version of Xie–Tamon's result that taking an infinite
-tail of `K_n + path-n` cannot strictly improve over the best finite truncation:
-the partition quotient (which records the spectral content) commutes with the
-limiting procedure.
-
-This is a one-liner via Mathlib's `preservesColimitIso`, using the
-`Quotient.preservesFilteredColimits` instance above (over the quotient-morphism
-subcategory `WGraphPQ`). -/
-noncomputable def quasi_infinite_limit
+/-- The quotient of a filtered colimit in `WGraphPQ` is isomorphic to the colimit
+of the quotients. -/
+noncomputable def quotientColimitIso
     {I : Type u} [Category.{u} I] [IsFiltered I]
     (D : Functor I WGraphPQ.{u})
     [HasColimit D] [HasColimit (D ⋙ Quotient.{u})] :
     Quotient.{u}.obj (colimit D) ≅ colimit (D ⋙ Quotient.{u}) :=
   preservesColimitIso (Quotient.{u}) D
-
-/-! ## 7. Lift theorem in categorical form.
-
-A "primitive" is a property of weighted graphs that lifts through the Quotient
-functor: if it holds of the quotient (i.e. the cell-level dynamics) then it
-lifts to a *cell-uniform* refinement on the original.
-
-We model a primitive as a natural transformation `IsPrimitive : Quotient.op ⥹ Prop`,
-meaning: a contravariantly natural assignment of a `Prop` along the Quotient
-functor. The condition "lifts to cell-uniform states" is the universal lifting
-property along `Quotient`.
-
-Three concrete instances we want to subsume eventually:
-  * **PST (perfect state transfer)**: a primitive on the cell-quotient lifts
-    to a uniform PST on cell-symmetric input states;
-  * **Mixing time**: bounds on the cell-quotient mixing time lift to bounds on
-    cell-symmetric mixing;
-  * **Search**: Grover-type search on the cell-quotient lifts to search of any
-    designated cell.
-
-We give only the *statement type* in this scaffold. -/
-
-/-- The space of weighted-graph predicates that lift from quotients to
-cell-uniform states. Concretely: a contravariantly-functorial Prop-valued
-assignment whose lifting along `Quotient` factors through the cell-uniform
-sub-presheaf. -/
-structure LiftablePrimitive : Type (u + 1) where
-  /-- The base predicate on weighted-graph objects. -/
-  pred : WGraphObj.{u} → Prop
-  /-- Naturality: a morphism in `WGraph` preserves `pred` from target to source
-    (i.e. `pred` is contravariant on isometric embeddings). -/
-  natural : ∀ {X Y : WGraphObj.{u}} (_f : WGraphHom X Y),
-    pred Y → pred X
-  /-- The lift axiom: if `pred` holds of the quotient of a partitioned graph
-    then it holds in the cell-uniform sense on the original. We leave the
-    statement of "cell-uniform sense" as an existential over the cell-symmetric
-    subspace — to be expanded in Tower 6. -/
-  lift : ∀ (X : WGraphPObj.{u}), pred (Quotient.{u}.obj X) →
-    -- placeholder: "cell-uniform" version of `pred` on `X.base`
-    pred X.base
-
-/-- **Lift theorem in categorical form** (statement-only). Every liftable
-primitive is the data of a natural transformation `Quotient.op ⥹ Prop` —
-encoded here as the existence of a `LiftablePrimitive` structure for every
-property satisfying the contravariant naturality and the lifting axiom.
-
-This subsumes the three concrete instances (PST, mixing, search) listed above. -/
-theorem liftTheorem (P : LiftablePrimitive.{u}) :
-    ∀ X : WGraphPObj.{u}, P.pred (Quotient.{u}.obj X) → P.pred X.base := by
-  intro X h
-  exact P.lift X h
-
-/-! ## 8. Connection to graphons (statement-only).
-
-We expect a functor `WGraph ⥤ Graphon` (sigma-finite, cut-norm topology) that
-sends a finite weighted graph to its associated step-graphon (uniform counting
-measure on vertices, adjacency matrix as the step kernel).
-
-That functor should *also* preserve filtered colimits in the weak cut-norm
-topology: a directed union of weighted graphs has step-graphon equal to the
-cut-norm limit of the step-graphons.
-
-Citation: Borgs–Chayes–Lovász–Sós–Vesztergombi (BCLSV), arXiv:1003.5588,
-"Convergent sequences of dense graphs II. Multiway cuts and statistical
-physics", which formalizes the cut-norm convergence of step-graphons. -/
-
-namespace GraphonEmbedding
-
-/-- Placeholder type for a (sigma-finite) graphon: a square-integrable
-symmetric kernel `[0,1]² → ℂ`. The actual definition lives in a graphon
-library. -/
-structure Graphon : Type 1 where
-  -- placeholder
-  dummy : Unit := ()
-
-/-- The placeholder `Graphon` type is a **subsingleton** (it has a single field
-of type `Unit`, so any two graphons are equal): this scaffold's `Graphon` is
-the *punctual* stub of the real graphon space.  The real (cut-norm) graphon
-space is a rich metric space and is **not** a subsingleton — its construction
-lives in a graphon library.  Everything below that reads off this type's
-structure (functoriality, colimit preservation) is therefore the **stub-level**
-truth, holding for the degenerate reason that the placeholder is punctual —
-not yet the BCLSV content. -/
-theorem graphon_subsingleton : Subsingleton Graphon :=
-  ⟨fun a b => by cases a; cases b; rfl⟩
-
-/-- The step-graphon associated to a finite weighted graph (statement-only,
-construction deferred — every graph maps to the single placeholder graphon). -/
-noncomputable def stepGraphon (_X : WGraphObj.{u}) : Graphon := { dummy := () }
-
-/-- **Punctual category structure on the placeholder `Graphon`.**  Since
-`Graphon` is a subsingleton (`graphon_subsingleton`), the natural category
-structure on the stub is the *punctual* (codiscrete) one: a unique morphism
-between any two graphons.  This is exactly the category structure of the real
-graphon space restricted to the stub (where there is only one object up to
-equality); the real graphon category carries the cut-norm topology and rich
-hom-sets, deferred to a graphon library.  We make it an `instance` local to this
-`GraphonEmbedding` namespace so that the embedding can be packaged as a
-`CategoryTheory.Functor` below. -/
-instance graphonCat : CategoryTheory.Category Graphon where
-  Hom _ _ := PUnit
-  id _ := PUnit.unit
-  comp _ _ := PUnit.unit
-
-/-- **The embedding functor** sending a finite weighted graph to its
-step-graphon.  Into the punctual stub `Graphon` the morphism action and the
-`map_id`/`map_comp` laws are forced (unique homs); the measure-preserving
-functoriality (identifying the vertex set with `[0,1]`) is the content
-deferred to a graphon library. -/
-noncomputable def stepGraphonFunctor : WGraphObj.{u} ⥤ Graphon where
-  obj := stepGraphon
-  map _ := PUnit.unit
-  map_id _ := rfl
-  map_comp _ _ := rfl
-
-/-- **The step-graphon assignment is functorial**: `stepGraphon` is the
-object-action of a functor `WGraph ⥤ Graphon`, namely `stepGraphonFunctor`.
-This is the stub-level content, with the BCLSV measure-preserving
-functoriality (up to identification of the vertex set with `[0,1]`) deferred
-to a graphon library. -/
-theorem stepGraphon_functorial :
-    ∃ F : WGraphObj.{u} ⥤ Graphon, F.obj = stepGraphon :=
-  ⟨stepGraphonFunctor, rfl⟩
-
-/-- A functor into the punctual stub `Graphon` sends **every** cocone to a
-colimit cocone (the unique-hom property makes any cocone both the comparison and
-its uniqueness witness).  This is the engine of
-`stepGraphon_preservesFilteredColimits_cutnorm`. -/
-noncomputable def stepGraphon_punctualIsColimit
-    {J : Type v} [CategoryTheory.Category.{w} J] (K : J ⥤ WGraphObj.{u})
-    (c : Limits.Cocone K) :
-    Limits.IsColimit ((stepGraphonFunctor.{u}).mapCocone c) where
-  desc := fun _ => PUnit.unit
-  fac := fun _ _ => rfl
-  uniq := fun _ _ _ => rfl
-
-/-- **The step-graphon embedding preserves filtered colimits.**
-
-Scope: this holds at the **stub level** for a *degenerate* reason — the
-placeholder `Graphon` is punctual (`graphon_subsingleton`), so the embedding
-preserves *all* colimits (every cocone into a punctual category is colimiting —
-`stepGraphon_punctualIsColimit`), filtered ones in particular.  It is **not**
-the BCLSV 1003.5588 result: that is the statement that the embedding into the
-*real* (non-degenerate, cut-norm-topologised) graphon space is continuous for
-the cut-norm — i.e. a directed union of weighted graphs has step-graphon equal
-to the cut-norm *limit* of the step-graphons.  That cut-norm convergence
-requires the real graphon metric space and is deferred to a graphon library. -/
-noncomputable instance stepGraphon_preservesFilteredColimits_cutnorm :
-    Limits.PreservesFilteredColimits (stepGraphonFunctor.{u}) :=
-  ⟨fun _J _ _ => ⟨fun {K} => ⟨fun {c} _ => ⟨stepGraphon_punctualIsColimit K c⟩⟩⟩⟩
-
-end GraphonEmbedding
-
-/-! ## Summary
-
-Conditional data definitions (the adjacency-preservation obligations are false
-for arbitrary morphisms, by explicit counterexamples, so they are taken as
-explicit hypotheses):
-  * `sigmaDesc` — takes the cross-component independence hypothesis `hindep`
-    (the coproduct only absorbs edge-disjoint families; `sigmaInclusion_indep`
-    discharges it for the disjoint union);
-  * `Quotient.map` — takes the quotient-adjacency preservation `hpres`
-    (`symmQuotient` mixes in cell cardinalities, so preservation fails for
-    cell-merging morphisms; holds for quotient/iso morphisms).
-
-Quotient-morphism theory:
-  * `Quotient.IsQuotientMorphism` — the quotient-morphism predicate
-    (cell-injective, cardinality- and branching-preserving);
-  * `Quotient.cellMap_adj_preserving` — preservation, proved from
-    `IsQuotientMorphism` by transporting `symmQuotient` through a quotient
-    morphism;
-  * `WGraphPQ` (the **wide subcategory of quotient morphisms**) and the strict
-    `Quotient` functor over it (its `map` consumes `cellMap_adj_preserving`).
-
-Headline:
-  * `WGraphPObj.restrictCells` (+ `restrictCells_cellCard`,
-    `restrictCells_quotient`) — restriction of a partitioned weighted graph to
-    a set of whole cells, the test object that detects surplus cells in a
-    colimit vertex;
-  * `Quotient.exists_bijective_leg` — a colimit vertex in `WGraphPQ` carries no
-    surplus cells: some leg of maximal cell count has a bijective cell map
-    (counting argument through the restricted competing cocone);
-  * `Quotient.mapCocone_isColimit` — the filtered-colimit-preservation
-    `IsColimit` data over `WGraphPQ`, built directly from that bijection.
-    From it the thin wrapper `instance Quotient.preservesFilteredColimits` and
-    the corollary `quasi_infinite_limit` are built.
-
-Still-deferred statement-level content:
-  * the `IsColimit` / `IsLimit` packaging for `UnionGraph`-style filtered
-    colimits and `InverseLimitGraph`-style cofiltered limits.
-
-Graphon embedding (`GraphonEmbedding`), at the stub level:
-  * `graphon_subsingleton` — the placeholder `Graphon` is a subsingleton, the
-    *punctual* stub of the real (non-degenerate, cut-norm) graphon space;
-  * `graphonCat`, `stepGraphonFunctor` — the embedding packaged as a
-    `CategoryTheory.Functor` into the punctual `Graphon`, and
-    `stepGraphon_functorial` (`∃ F, F.obj = stepGraphon`) witnessing that
-    `stepGraphon` is the object-action of a functor;
-  * `stepGraphon_preservesFilteredColimits_cutnorm` — a
-    `PreservesFilteredColimits` instance, holding at the stub level for the
-    degenerate reason that `Graphon` is punctual (every cocone into it is
-    colimiting, `stepGraphon_punctualIsColimit`); the BCLSV 1003.5588
-    **cut-norm continuity** (a directed union has step-graphon equal to the
-    cut-norm *limit*) needs the real graphon metric space and is deferred to a
-    graphon library.
-
-What is **stated precisely** (and used in downstream towers):
-  * the category structure on `WGraph` and `WGraphP`;
-  * the Quotient functor `Quotient : WGraphPQ ⥤ WGraph` on the quotient-morphism
-    subcategory (its object map `Quotient.obj`/`Quotient.{u}.obj` still applies to
-    bare `WGraphPObj`, as `WGraphPQ` is definitionally `WGraphPObj`);
-  * the `LiftablePrimitive` structure capturing PST/mixing/search lifting in
-    one categorical idiom;
-  * the corollary `quasi_infinite_limit` as the universal form of
-    Xie–Tamon's "no infinite tail beats optimality" result.
--/
 
 end Graphplay

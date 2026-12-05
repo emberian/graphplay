@@ -1,84 +1,38 @@
 /-
-# Integrations/MeanFieldGames.lean — Graphon LQR control, quantum mean-field games, and the equitable-partition reduction
+# Graphon linear-quadratic control and equilibria on an equitable partition
 
-This file articulates the bridge between three threads of research that
-*share the same underlying mathematical primitive*:
+A graphon `W` on `(Ω, μ)` with an equitable partition `EP` into cells indexed by a
+finite type `I` has a finite-dimensional invariant subspace of `L²(μ; ℂ)`: the
+cell-uniform subspace, spanned by the normalised cell indicators.  This file
+records three consequences.
 
-1. **Graphon LQR control** (Gao–Caines, arXiv:2004.00677 and the companion
-   paper arXiv:2004.00679).  Networks of LQR agents coupled by a graphon
-   admit a finite-dimensional reduction *whenever* the coupling operators
-   share a finite-dimensional invariant subspace ("Assumption (A5)").
-
-2. **Mean-field control** (Huang–Caines–Malhamé, and the broader MFG
-   programme).  Large symmetric networks of stochastic LQR agents reduce
-   to a *common state* whose dynamics is finite-dimensional.
-
-3. **Graphon equitable partitions** (Graphplay Tower 4, in
-   `Graphplay/Graphon/Equitable.lean`).  The cell-uniform subspace of a
-   graphon with an equitable partition is a *canonical* finite-dimensional
-   invariant subspace.
-
-The unifying observation — which we believe is **underexploited in the
-literature** — is:
-
-> *The Gao–Caines invariant subspace `S` is, in the most common and
-> applicable cases, exactly the cell-uniform subspace of an equitable
-> partition of the underlying graphon.*
-
-Once this identification is made, our `GraphonEquitablePartition`
-machinery in `Graphplay/Graphon/Equitable.lean` becomes the natural
-primitive on which Gao–Caines's "Assumption (A5)" rests: every equitable
-graphon partition automatically satisfies their (A5) for the *kernel
-operator*.  The Gao–Caines decomposition theorem then reads, in our
-vocabulary, as a quotient LQR theorem: *the finite-dimensional quotient
-LQR on the cell index `I` is the entire content of the large-network
-LQR*.
-
-This file states the connection on the quantum side as well: replacing
-LQR-style dynamics by Schrödinger dynamics (closed quantum walk) or by a
-Lindblad master equation (open quantum mean-field game), our
-cell-uniform invariance theorem and its noisy `cellUniformSymmetric`
-extension (see `Graphplay/Toolkit/Noise.lean`) play exactly the same
-role as Gao–Caines's reduction theorem.  Moreover, all-time Schrödinger
-subspace invariance under bounded generators and Nash/congestion equilibrium
-existence on compact convex cell-uniform strategy sets are proved
-unconditionally here (via Grönwall ODE uniqueness and the cubical Kuhn–Sperner
-Brouwer theorem from `Graphplay/ForMathlib/Brouwer.lean`).
-
-## Outline
-
-1. `GraphonLQR` — the data of a graphon LQR problem.
-2. The mean-field common-state theorem: cell-uniform initial states
-   evolve cell-uniformly.
-3. Quantum translation: closed-system Schrödinger and open-system
-   Lindblad analogues.
-4. The equitable graphon LQR theorem: the host LQR reduces to a
-   finite-dimensional quotient LQR.
-5. The mean-field equation as a system of ODEs on cell occupations.
-6. Connection to the quantum brachistochrone / `Schedule` framework.
-7. Mean-field quantum games on graphons.
-8. Engineering use case: optimal control on quantum chips with cell
-   symmetry — verified-by-quotient pulse synthesis.
-9. Three open research directions, including non-stationary equitable
-   partitions.
+* **Linear-quadratic control (Gao–Caines).**  For the controlled dynamics
+  `ẋ = A x + B u` with `A = L_a + D_a W.op`, `B = L_b + D_b W.op`
+  (`GraphonLQR.Aop`, `GraphonLQR.Bop`): a trajectory with cell-uniform initial
+  state and cell-uniform controls is cell-uniform at all times
+  (`GraphonLQR.IsTrajectory.mem_cellUniformSubspace`); trajectories are unique
+  (`GraphonLQR.IsTrajectory.unique`); every trajectory of the `|I| × |I|` quotient
+  system lifts through the cell-uniform isometry to a trajectory of the graphon
+  system (`GraphonLQR.isTrajectory_lift`), and the quadratic cost of the lift is the
+  quotient cost (`GraphonLQR.cost_cellUniformIsometry`).
+* **Schrödinger dynamics.**  A solution of `i ∂_t ψ = H(t) ψ` with a uniformly
+  bounded generator preserving the cell-uniform subspace stays in it
+  (`Quantum.schrodinger_cellUniform_invariant_allTime`).
+* **Equilibria.**  A jointly continuous payoff that is quasiconcave in the
+  response has an equilibrium on every nonempty compact convex set of
+  cell-uniform states (`MFGames.congestion_equilibrium_exists`), by the cubical
+  Brouwer theorem of `Graphplay.ForMathlib.Brouwer`.
 
 ## References
 
-* Shuang Gao and Peter E. Caines, *Subspace decomposition for graphon
-  LQR: Applications to VLSNs of harmonic oscillators*,
-  arXiv:2004.00677, 2020.
-* Shuang Gao and Peter E. Caines, *Spectral representations of graphons
-  in very large-scale network systems control*, arXiv:2004.00679.
-* Lasry–Lions, *Mean field games*, Japan. J. Math. 2 (2007), 229–260.
-* Huang–Caines–Malhamé, *Large-population cost-coupled LQG problems
-  with nonuniform agents*, IEEE Trans. Automat. Control 52 (2007).
-* Caines–Huang, *Graphon Mean Field Games and the GMFG equations*,
+* S. Gao and P. E. Caines, *Subspace decomposition for graphon LQR: Applications
+  to VLSNs of harmonic oscillators*, arXiv:2004.00677.
+* P. E. Caines and M. Huang, *Graphon Mean Field Games and the GMFG equations*,
   arXiv:1811.04532.
 -/
 
 import Graphplay.Graphon
 import Graphplay.Graphon.Equitable
-import Graphplay.Toolkit.Scheduler
 import Graphplay.ForMathlib.Brouwer
 import Mathlib.Analysis.Convex.Combination
 import Mathlib.Analysis.ODE.Gronwall
@@ -94,32 +48,100 @@ namespace Graphplay
 
 namespace MeanFieldGames
 
-/-! ## 1. Graphon LQR problem
+/-! ## Linear flows and closed invariant subspaces -/
 
-We give a Lean-friendly *statement-level* encoding of the Gao–Caines
-graphon LQR problem (arXiv:2004.00677, eq. (6)–(9)).  The state lives
-in `(L²(Ω; μ; ℂ))ⁿ`; we model the scalar (n = 1) case for legibility —
-the multi-component extension is a routine tensoring on the left.
+section InvariantSubspace
 
-The dynamics on the state `x : ℝ → Lp ℂ 2 μ` is
+variable {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E] [CompleteSpace E]
+  [NormedSpace ℝ E] [IsScalarTower ℝ ℂ E]
 
-    ẋ_t = A x_t + B u_t,        x_0 = ξ ∈ Lp ℂ 2 μ,
+/-- **A forced linear flow stays in a closed invariant subspace.**  Let `K` be a
+closed subspace of a Hilbert space, `L t` a family of bounded operators with
+`‖L t‖ ≤ M` that map `K` into itself, and `f t ∈ K` a forcing term.  A solution of
+`ẋ = L t x + f t` that starts in `K` remains in `K` for all time.
 
-where `A = L_a + D_a · W.op` and `B = L_b + D_b · W.op` are bounded
-linear operators built from the scalar coefficients `L_a, D_a, L_b, D_b ∈ ℂ`
-and the graphon operator `W.op`.  The cost is
+The component of `x` orthogonal to `K` solves the homogeneous linear equation
+`ẏ = Q (L t y)`, with `Q` the orthogonal projection onto `Kᗮ`, and vanishes at
+time `0`; it is identically zero by uniqueness of solutions of Lipschitz ODEs. -/
+theorem mem_of_hasDerivAt_of_invariant
+    (K : Submodule ℂ E) (hK : IsClosed (K : Set E))
+    (L : ℝ → E →L[ℂ] E) (hL : ∀ t : ℝ, ∀ w ∈ K, L t w ∈ K)
+    {M : ℝ} (hM : ∀ t : ℝ, ‖L t‖ ≤ M)
+    (f : ℝ → E) (hf : ∀ t : ℝ, f t ∈ K)
+    (x : ℝ → E) (hx0 : x 0 ∈ K)
+    (hx : ∀ t : ℝ, HasDerivAt x (L t (x t) + f t) t) :
+    ∀ t : ℝ, x t ∈ K := by
+  classical
+  have : CompleteSpace K := hK.completeSpace_coe
+  set Q : E →L[ℂ] E := Kᗮ.starProjection with hQ
+  have hmemK : ∀ w : E, Q w = 0 ↔ w ∈ K := by
+    intro w
+    rw [hQ, Submodule.starProjection_apply_eq_zero_iff, Submodule.orthogonal_orthogonal]
+  set y : ℝ → E := fun t => Q (x t) with hy
+  have hyderiv : ∀ t : ℝ, HasDerivAt y (Q (L t (x t) + f t)) t := by
+    intro t
+    have h := ((Q.restrictScalars ℝ).hasFDerivAt.comp t (hx t).hasFDerivAt).hasDerivAt
+    rw [hy]
+    simpa only [Function.comp_def, ContinuousLinearMap.comp_apply,
+      ContinuousLinearMap.toSpanSingleton_apply, one_smul,
+      ContinuousLinearMap.coe_restrictScalars'] using h
+  have hidem : ∀ w : E, Q (Q w) = Q w := by
+    intro w
+    have hI := Kᗮ.isIdempotentElem_starProjection
+    have := congrArg (fun (T : E →L[ℂ] E) => T w) hI
+    simpa [hQ, mul_apply_eq_comp] using this
+  have hsplit : ∀ t : ℝ, x t - y t ∈ K := by
+    intro t
+    rw [← hmemK, map_sub, hy, hidem, sub_self]
+  set v : ℝ → E → E := fun t w => Q (L t w) with hv
+  have hvfield : ∀ t : ℝ, Q (L t (x t) + f t) = v t (y t) := by
+    intro t
+    rw [hv, map_add, (hmemK _).mpr (hf t), add_zero]
+    have hdecomp : x t = (x t - y t) + y t := by abel
+    conv_lhs => rw [hdecomp, map_add, map_add]
+    rw [(hmemK _).mpr (hL t _ (hsplit t)), zero_add]
+  have hy_ode : ∀ t : ℝ, HasDerivAt y (v t (y t)) t := fun t => (hvfield t) ▸ hyderiv t
+  have hzero_ode : ∀ t : ℝ, HasDerivAt (fun _ : ℝ => (0 : E)) (v t 0) t := by
+    intro t
+    have h0 : v t 0 = 0 := by rw [hv]; simp
+    rw [h0]; exact hasDerivAt_const t 0
+  have hvlip : ∀ t : ℝ, LipschitzWith M.toNNReal (v t) := by
+    intro t
+    have hLeq : (v t) = ((Q.comp (L t) : E →L[ℂ] E) : E → E) := by
+      funext w; simp [hv]
+    rw [hLeq]
+    refine AddMonoidHomClass.lipschitz_of_bound (Q.comp (L t)) M (fun w => ?_)
+    calc ‖(Q.comp (L t)) w‖ = ‖Q (L t w)‖ := rfl
+      _ ≤ ‖Q‖ * ‖L t w‖ := Q.le_opNorm _
+      _ ≤ 1 * ‖L t w‖ :=
+          mul_le_mul_of_nonneg_right Kᗮ.starProjection_norm_le (norm_nonneg _)
+      _ = ‖L t w‖ := one_mul _
+      _ ≤ ‖L t‖ * ‖w‖ := (L t).le_opNorm _
+      _ ≤ M * ‖w‖ := mul_le_mul_of_nonneg_right (hM t) (norm_nonneg _)
+  have hy0 : y 0 = 0 := (hmemK (x 0)).mpr hx0
+  have huniq : y = (fun _ : ℝ => (0 : E)) :=
+    ODE_solution_unique_univ (K := M.toNNReal) (v := v) (s := fun _ => Set.univ)
+      (t₀ := 0) (fun t => (hvlip t).lipschitzOnWith)
+      (fun t => ⟨hy_ode t, trivial⟩) (fun t => ⟨hzero_ode t, trivial⟩) hy0
+  intro t
+  rw [← hmemK]
+  show y t = 0
+  rw [huniq]
 
-    J(u) = ∫₀ᵀ (⟨x_t, Q x_t⟩ + ⟨u_t, u_t⟩) dt + ⟨x_T, QT x_T⟩.
+end InvariantSubspace
 
-For brevity we leave `Q, QT` as bounded self-adjoint operators on
-`L²(Ω; μ; ℂ)` and we do not unfold them into graphon operators here.
--/
+/-! ## Graphon linear-quadratic control
 
-/-- A **graphon LQR problem** consists of a graphon `W` on `(Ω, μ)`,
-scalar dynamics-and-control coefficients, a time horizon, and the
-terminal/running cost operators.  We do not unfold the Hilbert-space
-structure here — every operator is a bounded linear endomorphism of the
-state space `Lp ℂ 2 μ`. -/
+The state is `x : ℝ → Lp ℂ 2 μ` with dynamics `ẋ_t = A x_t + B u_t`, where
+`A = L_a + D_a · W.op` and `B = L_b + D_b · W.op` for scalars `L_a, D_a, L_b, D_b`
+and the graphon operator `W.op` (Gao–Caines, arXiv:2004.00677, eqs. (6)–(9), scalar
+case).  The cost on the horizon `[0, T]` is
+
+    J(x, u) = ∫₀ᵀ (Re ⟨x_t, Q x_t⟩ + ⟨u_t, u_t⟩) dt + Re ⟨x_T, Q_T x_T⟩. -/
+
+/-- A **graphon LQR problem**: a coupling graphon `W` on `(Ω, μ)`, the scalar drift
+and coupling coefficients of the state and control operators, the running and
+terminal cost operators and the horizon. -/
 structure GraphonLQR (Ω : Type u) [MeasurableSpace Ω] (μ : Measure Ω) where
   /-- The coupling graphon. -/
   W : Graphon Ω μ
@@ -144,51 +166,37 @@ namespace GraphonLQR
 
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
 
-/-- The state-side operator `A = L_a · 1 + D_a · W.op`, a bounded
-linear endomorphism of `L²(μ; ℂ)`. -/
+/-- The state operator `A = L_a · 1 + D_a · W.op`. -/
 noncomputable def Aop (P : GraphonLQR Ω μ) : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) :=
   P.La • ContinuousLinearMap.id ℂ (Lp ℂ 2 μ) + P.Da • P.W.op
 
-/-- The control-side operator `B = L_b · 1 + D_b · W.op`. -/
+/-- The control operator `B = L_b · 1 + D_b · W.op`. -/
 noncomputable def Bop (P : GraphonLQR Ω μ) : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) :=
   P.Lb • ContinuousLinearMap.id ℂ (Lp ℂ 2 μ) + P.Db • P.W.op
 
-/-- A **(strong/classical) solution** of the controlled graphon dynamics
-`ẋ_t = A x_t + B u_t` on `[0, T]`, given an initial state `ξ` and a
-control trajectory `u : ℝ → Lp ℂ 2 μ`.
+/-- `x` is the **trajectory** of the controlled dynamics `ẋ_t = A x_t + B u_t`
+started at `ξ` under the control `u`. -/
+def IsTrajectory (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) (u x : ℝ → Lp ℂ 2 μ) : Prop :=
+  x 0 = ξ ∧ ∀ t : ℝ, HasDerivAt x (P.Aop (x t) + P.Bop (u t)) t
 
-This is the differential constraint linking the trajectory `x` to the
-control `u`: the initial condition `x 0 = ξ`, together with the requirement that
-on the horizon `[0, T]` the (Fréchet/`HasDerivAt`) time-derivative of `x` equals
-`A x_t + B u_t`, where `A = Aop` and `B = Bop` are the bounded operators built
-from the graphon coupling.  A *mild* solution (the Bochner-integral / variation-
-of-constants form `x_t = exp(t A) ξ + ∫₀ᵗ exp((t-s) A) B u_s ds`) coincides with
-this differential form when the data is smooth enough; we encode the
-differential form here.
+/-- **Uniqueness of trajectories.**  The controlled dynamics is a Lipschitz ODE
+(constant `‖A‖`), so the initial state and the control determine the trajectory. -/
+theorem IsTrajectory.unique (P : GraphonLQR Ω μ) {ξ : Lp ℂ 2 μ} {u x x' : ℝ → Lp ℂ 2 μ}
+    (hx : P.IsTrajectory ξ u x) (hx' : P.IsTrajectory ξ u x') : x = x' := by
+  refine ODE_solution_unique_univ (K := ‖P.Aop‖₊)
+    (v := fun t w => P.Aop w + P.Bop (u t)) (s := fun _ => Set.univ) (t₀ := 0)
+    (fun t => ?_) (fun t => ⟨hx.2 t, trivial⟩) (fun t => ⟨hx'.2 t, trivial⟩)
+    (hx.1.trans hx'.1.symm)
+  refine LipschitzWith.lipschitzOnWith (LipschitzWith.of_dist_le_mul (fun a b => ?_))
+  rw [dist_add_right]
+  exact P.Aop.lipschitzWith.dist_le_mul a b
 
-Following Gao–Caines (Proposition 1, arXiv:2004.00677), well-posedness is a
-standard infinite-dimensional Cauchy problem on the Hilbert space `Lp ℂ 2 μ`. -/
-def MildSolution (P : GraphonLQR Ω μ)
-    (ξ : Lp ℂ 2 μ) (u x : ℝ → Lp ℂ 2 μ) : Prop :=
-  x 0 = ξ ∧
-    ∀ t : ℝ, 0 ≤ t → t ≤ P.T →
-      HasDerivAt x (P.Aop (x t) + P.Bop (u t)) t
-
-/-- The **free evolution** trajectory `t ↦ exp(t · Aop) ξ` of the homogeneous
-graphon dynamics.  This is the operator-semigroup solution of `ẋ = Aop x`. -/
+/-- The **free evolution** `t ↦ exp(t · A) ξ`. -/
 noncomputable def freeEvolution (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) :
     ℝ → Lp ℂ 2 μ :=
   fun t => (NormedSpace.exp (t • P.Aop)) ξ
 
-/-- **The free evolution solves the homogeneous Cauchy problem.**
-At every time `t`, the trajectory `t ↦ exp(t · Aop) ξ` has time-derivative
-`Aop (x t)`.  This is the operator-exponential / `C₀`-semigroup solution of the
-linear evolution equation `ẋ = Aop x` on the Hilbert space `Lp ℂ 2 μ`, the
-homogeneous core of Gao–Caines Proposition 1.
-
-The proof differentiates the operator exponential (`hasDerivAt_exp_smul_const`),
-composes with the bounded evaluation map `T ↦ T ξ`, and uses that `Aop` commutes
-with its own exponential. -/
+/-- The free evolution has time-derivative `A (x t)` at every `t`. -/
 theorem freeEvolution_hasDerivAt (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) (t : ℝ) :
     HasDerivAt (P.freeEvolution ξ) (P.Aop (P.freeEvolution ξ t)) t := by
   -- derivative of the operator exponential `s ↦ exp(s • Aop)`
@@ -217,50 +225,28 @@ theorem freeEvolution_hasDerivAt (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) (t : 
   rw [hval] at hev
   exact hev
 
-/-- **Proposition 1 (Gao–Caines, arXiv:2004.00677) — homogeneous case.**
-For the **free (uncontrolled, `u ≡ 0`) graphon dynamics** the Cauchy problem
-`ẋ_t = Aop(x_t) + Bop(0) = Aop(x_t)`, `x_0 = ξ`, has a solution: the
-operator-semigroup trajectory `freeEvolution ξ = (t ↦ exp(t · Aop) ξ)`.
-
-This is the well-posedness *core* of Gao–Caines Proposition 1, on the
-finite- or infinite-dimensional Hilbert space `Lp ℂ 2 μ` alike, proved via the
-bounded-operator exponential (`freeEvolution_hasDerivAt`).  The `Bop(u t)` term
-vanishes here because `Bop` is a (linear) continuous map, so `Bop 0 = 0`, and
-the `MildSolution` differential constraint reduces to the homogeneous equation.
-
-(For a *general* control `u`, the inhomogeneous variation-of-constants solution
-`x_t = exp(tA)ξ + ∫₀ᵗ exp((t-s)A) B u_s ds` is the deep Curtain–Zwart
-`C₀`-semigroup content; here we close the homogeneous Cauchy problem, which is the
-exact finite-dimensional linear-ODE existence the integration spec calls for.) -/
-theorem mildSolution_exists_unique (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) :
-    ∃ x : ℝ → Lp ℂ 2 μ, P.MildSolution ξ (fun _ => 0) x := by
-  refine ⟨P.freeEvolution ξ, ?_, ?_⟩
-  · -- initial condition `x 0 = exp(0 • Aop) ξ = ξ`
-    show (NormedSpace.exp ((0 : ℝ) • P.Aop)) ξ = ξ
+/-- The free evolution is the trajectory of the uncontrolled dynamics (`u = 0`). -/
+theorem freeEvolution_isTrajectory (P : GraphonLQR Ω μ) (ξ : Lp ℂ 2 μ) :
+    P.IsTrajectory ξ (fun _ => 0) (P.freeEvolution ξ) := by
+  refine ⟨?_, fun t => ?_⟩
+  · show (NormedSpace.exp ((0 : ℝ) • P.Aop)) ξ = ξ
     have h0 : (0 : ℝ) • P.Aop = 0 := by ext g; simp
     rw [h0, NormedSpace.exp_zero, one_apply_eq_self]
-  · -- derivative: `Bop 0 = 0`, so the forcing term drops and we use the free flow
-    intro t _ _
-    have hB0 : P.Bop (0 : Lp ℂ 2 μ) = 0 := map_zero _
+  · have hB0 : P.Bop (0 : Lp ℂ 2 μ) = 0 := map_zero _
     rw [hB0, add_zero]
     exact P.freeEvolution_hasDerivAt ξ t
 
-/-- The LQR cost functional `J(u) = ∫₀ᵀ (⟨x, Q x⟩ + ⟨u, u⟩) dt +
-⟨x_T, Q_T x_T⟩`.  Stated as a real-valued functional on a pair `(x, u)`
-of trajectories. -/
+/-- The LQR cost `J(x, u) = ∫₀ᵀ (Re ⟨x, Q x⟩ + ⟨u, u⟩) dt + Re ⟨x_T, Q_T x_T⟩` of a
+pair of state and control paths. -/
 noncomputable def cost (P : GraphonLQR Ω μ) (x u : ℝ → Lp ℂ 2 μ) : ℝ :=
-  -- `J(u) = ∫₀ᵀ (re ⟨x_t, Q x_t⟩ + re ⟨u_t, u_t⟩) dt + re ⟨x_T, Q_T x_T⟩`,
-  -- a concrete (Bochner) integral over the horizon `[0, T]` of the running
-  -- cost, plus the terminal cost.  The running quadratic form is the real part
-  -- of the Hilbert-space inner products `⟨x_t, Q x_t⟩` and `⟨u_t, u_t⟩`.
   (∫ t in Set.Icc (0 : ℝ) P.T,
       (RCLike.re (inner ℂ (x t) (P.Q (x t)))
         + RCLike.re (inner ℂ (u t) (u t))))
     + RCLike.re (inner ℂ (x P.T) (P.QT (x P.T)))
 
 omit [IsFiniteMeasure μ] in
-/-- **Nonnegativity of the LQR cost functional** under positive-semidefinite
-running and terminal cost operators (`0 ≤ Re ⟨v, Q v⟩`, `0 ≤ Re ⟨v, QT v⟩`). -/
+/-- The LQR cost is nonnegative when the running and terminal cost operators are
+positive semidefinite. -/
 theorem cost_nonneg (P : GraphonLQR Ω μ) (x u : ℝ → Lp ℂ 2 μ)
     (hQ : ∀ v : Lp ℂ 2 μ, 0 ≤ RCLike.re (inner ℂ v (P.Q v)))
     (hQT : ∀ v : Lp ℂ 2 μ, 0 ≤ RCLike.re (inner ℂ v (P.QT v))) :
@@ -274,46 +260,21 @@ theorem cost_nonneg (P : GraphonLQR Ω μ) (x u : ℝ → Lp ℂ 2 μ)
 
 end GraphonLQR
 
-/-! ## 2. Mean-field common state under an equitable graphon partition
+/-! ## Reduction to the quotient
 
-The headline observation: if the initial state `ξ` is **cell-uniform**
-with respect to an equitable partition `P`, and if every coupling
-operator preserves the cell-uniform subspace (automatic for `W.op` by
-`Graphon.cellUniformSubspaceInvariant`), then the entire optimal LQR
-trajectory stays cell-uniform.
-
-This is the **graphon-equitable analogue** of Gao–Caines's main theorem
-(arXiv:2004.00677, Section IV) and is the *exact* condition that the
-classical mean-field-control programme assumes implicitly when it
-restricts attention to symmetric agent populations.
--/
+`A` and `B` are polynomials in `W.op`, which preserves the cell-uniform subspace of
+an equitable partition `EP` and acts on it, in the orthonormal basis of cell
+indicators, by the symmetrised quotient matrix `EP.symmQuotient`.  So the graphon
+LQR problem restricted to cell-uniform data is the `|I| × |I|` LQR problem with
+state matrix `L_a + D_a · EP.symmQuotient`, control matrix
+`L_b + D_b · EP.symmQuotient`, and cost matrices the compressions of `Q`, `Q_T`. -/
 
 namespace GraphonLQR
 
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
-/-- A graphon LQR problem is **cell-uniform-compatible** with respect to
-an equitable partition `EP` of `P.W` if its cost operators `Q` and
-`Q_T` preserve the cell-uniform subspace.  The state and control
-operators `Aop, Bop` automatically preserve the subspace because they
-are scalar polynomials in `W.op`. -/
-def cellUniformCompatible (P : GraphonLQR Ω μ)
-    (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) : Prop :=
-  (∀ f ∈ EP.cellUniformSubspace, P.Q f ∈ EP.cellUniformSubspace) ∧
-  (∀ f ∈ EP.cellUniformSubspace, P.QT f ∈ EP.cellUniformSubspace)
-
-/-- **The state-side operator `Aop` preserves the cell-uniform subspace.**
-
-`Aop = La · 1 + Da · W.op` is a scalar combination of the identity and the
-graphon operator.  The identity trivially preserves any submodule, and `W.op`
-preserves the cell-uniform subspace by `Graphon.cellUniformSubspaceInvariant`;
-the cell-uniform subspace is closed under addition and scalar multiplication,
-so the combination preserves it too.
-
-This is the structural fact underlying the Gao–Caines "Assumption (A5)"
-in the equitable case: every equitable graphon partition automatically supplies
-a finite-dimensional invariant subspace for the state operator. -/
+/-- The state operator preserves the cell-uniform subspace. -/
 theorem Aop_cellUniform_invariant [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
     ∀ f ∈ EP.cellUniformSubspace, P.Aop f ∈ EP.cellUniformSubspace := by
@@ -324,9 +285,7 @@ theorem Aop_cellUniform_invariant [IsFiniteMeasure μ]
   refine Submodule.add_mem _ (Submodule.smul_mem _ _ hf) (Submodule.smul_mem _ _ ?_)
   exact Graphon.cellUniformSubspaceInvariant EP f hf
 
-/-- **The control-side operator `Bop` preserves the cell-uniform subspace.**
-Same argument as `Aop_cellUniform_invariant`, with `(Lb, Db)` in place of
-`(La, Da)`. -/
+/-- The control operator preserves the cell-uniform subspace. -/
 theorem Bop_cellUniform_invariant [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
     ∀ f ∈ EP.cellUniformSubspace, P.Bop f ∈ EP.cellUniformSubspace := by
@@ -337,108 +296,77 @@ theorem Bop_cellUniform_invariant [IsFiniteMeasure μ]
   refine Submodule.add_mem _ (Submodule.smul_mem _ _ hf) (Submodule.smul_mem _ _ ?_)
   exact Graphon.cellUniformSubspaceInvariant EP f hf
 
-/-- **Mean-field LQR generator invariance (graphon version).**
-
-If the LQR problem `P` is cell-uniform-compatible with `EP`, and both the state `x`
-and the control `u` are cell-uniform, then the *generator image* `Aop x + Bop u`
-stays in the cell-uniform subspace.
-
-This is the **infinitesimal core** of the graphon-equitable analogue of Gao–Caines's
-arXiv:2004.00677, Theorem 1 / Proposition 4 (the invariant-subspace decomposition
-theorem), specialised to `S = cellUniformSubspace`.  In the classical
-(Huang–Caines–Malhamé) mean-field setting, the trivial single-cell equitable
-partition is the universal one; the heterogeneous (multi-cell) case is the
-extension.
-
-**Scope.**  This theorem proves *only* the one-step generator invariance
-`Aop x + Bop u ∈ cellUniformSubspace`; it does **not** assert that the optimal
-trajectory `x_t` stays cell-uniform *for all* `t ∈ [0, T]`.  The generator
-invariance proved here is exactly the hypothesis that the semigroup/Bochner-
-integral argument *would* propagate to all times; that propagation is the deep
-part.  Proved from
-`Aop_cellUniform_invariant` and `Bop_cellUniform_invariant`. -/
-theorem cellUniform_invariant_under_LQR [IsFiniteMeasure μ]
+/-- **Cell-uniform data give cell-uniform trajectories.**  If the initial state is
+cell-uniform and the control is cell-uniform at every time, the trajectory of the
+graphon LQR dynamics is cell-uniform at every time. -/
+theorem IsTrajectory.mem_cellUniformSubspace [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
-    {x : Lp ℂ 2 μ} (hx : x ∈ EP.cellUniformSubspace)
-    {u : Lp ℂ 2 μ} (hu : u ∈ EP.cellUniformSubspace) :
-    P.Aop x + P.Bop u ∈ EP.cellUniformSubspace :=
-  Submodule.add_mem _ (P.Aop_cellUniform_invariant EP x hx)
-    (P.Bop_cellUniform_invariant EP u hu)
+    {ξ : Lp ℂ 2 μ} {u x : ℝ → Lp ℂ 2 μ} (hx : P.IsTrajectory ξ u x)
+    (hξ : ξ ∈ EP.cellUniformSubspace) (hu : ∀ t, u t ∈ EP.cellUniformSubspace) :
+    ∀ t : ℝ, x t ∈ EP.cellUniformSubspace :=
+  mem_of_hasDerivAt_of_invariant EP.cellUniformSubspace
+    (Graphplay.Graphon.cellUniformSubspace_isClosed EP)
+    (fun _ => P.Aop) (fun _ => P.Aop_cellUniform_invariant EP) (M := ‖P.Aop‖)
+    (fun _ => le_rfl) (fun t => P.Bop (u t))
+    (fun t => P.Bop_cellUniform_invariant EP _ (hu t)) x (hx.1 ▸ hξ) hx.2
 
-/-! ### Quotient LQR problem
+/-- The free evolution `exp(t · A) ξ` of a cell-uniform state is cell-uniform. -/
+theorem freeEvolution_mem_cellUniformSubspace [IsFiniteMeasure μ]
+    (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
+    {ξ : Lp ℂ 2 μ} (hξ : ξ ∈ EP.cellUniformSubspace) (t : ℝ) :
+    P.freeEvolution ξ t ∈ EP.cellUniformSubspace :=
+  IsTrajectory.mem_cellUniformSubspace P EP (P.freeEvolution_isTrajectory ξ) hξ
+    (fun _ => Submodule.zero_mem _) t
 
-The cell-uniform LQR reduces to a *finite-dimensional* LQR on
-`EuclideanSpace ℂ I`, with state operator `P.quotient`, control operator
-the same quotient, and quadratic cost the transported `Q` and `Q_T`.
-
-This is the LQR version of the headline graphon-equitable lifting
-theorem `Graphon.op_restrict_eq_quotient`. -/
-
-/-- The **quotient state-side operator**: the finite-matrix endomorphism
-of `EuclideanSpace ℂ I` corresponding to the restriction of `Aop` to
-`cellUniformSubspace`, transported across `cellUniformIsometry`.
-
-We use the **symmetric** quotient `EP.symmQuotient`, since that — and not the
-raw asymmetric `quotient` — is the matrix of `W.op` in the *orthonormal*
-cell-indicator basis carried by `cellUniformIsometry` (see
-`Graphon.op_restrict_eq_quotient`).  The identification
-`Aop ∘ isometry = isometry ∘ AopQuotient` is then a theorem
-(`Aop_restrict_eq_quotient`). -/
+/-- The **quotient state matrix** `L_a · 1 + D_a · EP.symmQuotient`. -/
 noncomputable def AopQuotient
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
     Matrix I I ℂ :=
-  -- `La · 1 + Da · EP.symmQuotient`
   P.La • (1 : Matrix I I ℂ) + P.Da • EP.symmQuotient
 
-/-- The **quotient control-side operator**: `Lb · 1 + Db · EP.symmQuotient`. -/
+/-- The **quotient control matrix** `L_b · 1 + D_b · EP.symmQuotient`. -/
 noncomputable def BopQuotient
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
     Matrix I I ℂ :=
   P.Lb • (1 : Matrix I I ℂ) + P.Db • EP.symmQuotient
 
-/-- The **quotient running-cost operator**.  Definition is statement-only:
-the matrix on `EuclideanSpace ℂ I` whose action on the cell-uniform
-subspace agrees with the restriction of `P.Q`.  Existence depends on
-`cellUniformCompatible`. -/
+/-- The **compression** of a bounded operator `S` to the cell-uniform subspace, as
+a matrix in the orthonormal basis of cell indicators: `Ŝ i j = ⟨e_i, S e_j⟩`. -/
+noncomputable def compression {W : Graphon Ω μ}
+    (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    (S : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) : Matrix I I ℂ :=
+  fun i j => inner ℂ (EP.cellIndicator i) (S (EP.cellIndicator j))
+
+/-- The **quotient running-cost matrix**, the compression of `Q`. -/
 noncomputable def QQuotient
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
-    Matrix I I ℂ := fun i j =>
-  -- The compression of `P.Q` to the cell-uniform subspace in the orthonormal
-  -- cell-indicator basis: `Q̂ i j = ⟨e_i, Q e_j⟩` where
-  -- `e_k = cellUniformIsometry (single k 1)` is the `k`-th normalised cell
-  -- indicator.  When `P` is `cellUniformCompatible`, `Q e_j` lies back in the
-  -- cell-uniform subspace and this matrix is the exact restriction of `P.Q`.
-  inner ℂ (EP.cellUniformIsometry (EuclideanSpace.single i (1 : ℂ)))
-    (P.Q (EP.cellUniformIsometry (EuclideanSpace.single j (1 : ℂ))))
+    Matrix I I ℂ :=
+  compression EP P.Q
 
-/-- The **quotient terminal-cost operator**. -/
+/-- The **quotient terminal-cost matrix**, the compression of `Q_T`. -/
 noncomputable def QTQuotient
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W) :
-    Matrix I I ℂ := fun i j =>
-  -- The compression of the terminal-cost operator `P.QT` to the cell-uniform
-  -- subspace in the orthonormal cell-indicator basis (cf. `QQuotient`).
-  inner ℂ (EP.cellUniformIsometry (EuclideanSpace.single i (1 : ℂ)))
-    (P.QT (EP.cellUniformIsometry (EuclideanSpace.single j (1 : ℂ))))
+    Matrix I I ℂ :=
+  compression EP P.QT
 
-/-- **Equitable graphon LQR theorem.**  The full graphon LQR problem
-restricted to the cell-uniform subspace is unitarily equivalent to the
-finite-dimensional LQR problem on `EuclideanSpace ℂ I` with operators
-`AopQuotient`, `BopQuotient`, `QQuotient`, `QTQuotient`.  In particular
-the optimal-control synthesis on the host reduces to solving a single
-`|I| × |I|` operator Riccati equation.
+/-- The sesquilinear form of `S` on lifted vectors is the form of its compression. -/
+theorem inner_cellUniformIsometry_apply {W : Graphon Ω μ}
+    (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
+    (S : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) (a b : EuclideanSpace ℂ I) :
+    inner ℂ (EP.cellUniformIsometry a) (S (EP.cellUniformIsometry b))
+      = inner ℂ a (Matrix.toEuclideanLin (compression EP S) b) := by
+  have ha : EP.cellUniformIsometry a = ∑ i : I, a i • EP.cellIndicator i := rfl
+  have hb : EP.cellUniformIsometry b = ∑ j : I, b j • EP.cellIndicator j := rfl
+  rw [ha, hb, EuclideanSpace.inner_eq_star_dotProduct, Matrix.toLpLin_apply]
+  simp only [map_sum, map_smul, sum_inner, inner_sum, inner_smul_left, inner_smul_right,
+    dotProduct, Matrix.mulVec, compression, Pi.star_apply, Finset.sum_mul, Finset.mul_sum]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl (fun i _ => Finset.sum_congr rfl (fun j _ => ?_))
+  simp only [RCLike.star_def]
+  ring
 
-This is the **graphon-equitable analogue** of Gao–Caines's central
-Theorem (arXiv:2004.00677, Theorem 2 / Theorem 3 of the V-section), in
-which their (A5)-invariant subspace `S` is specialised to the
-cell-uniform subspace of an equitable partition.
-
-We prove the **operator-level reduction equation** that is the entire
-content of the host-to-quotient identification for the state operator: applying
-`Aop` after lifting a finite vector through `cellUniformIsometry` equals lifting
-the finite quotient operator `AopQuotient`-action of that vector.  Once this
-intertwining holds, the host LQR restricted to the cell-uniform subspace *is*
-the finite quotient LQR (the Riccati synthesis is the standard finite-dimensional
-theory). -/
+/-- Applying `A` to a lifted vector is lifting the quotient state matrix applied
+to it. -/
 theorem Aop_restrict_eq_quotient [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
     (v : EuclideanSpace ℂ I) :
@@ -458,8 +386,8 @@ theorem Aop_restrict_eq_quotient [IsFiniteMeasure μ]
       LinearMap.smul_apply, LinearMap.smul_apply, hone]
   rw [hexp, map_add, map_smul, map_smul]
 
-/-- The **control-side reduction equation**, the `Bop` analogue of
-`Aop_restrict_eq_quotient`. -/
+/-- Applying `B` to a lifted vector is lifting the quotient control matrix applied
+to it. -/
 theorem Bop_restrict_eq_quotient [IsFiniteMeasure μ]
     (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
     (v : EuclideanSpace ℂ I) :
@@ -478,92 +406,54 @@ theorem Bop_restrict_eq_quotient [IsFiniteMeasure μ]
       LinearMap.smul_apply, LinearMap.smul_apply, hone]
   rw [hexp, map_add, map_smul, map_smul]
 
+/-- **Quotient trajectories lift.**  If `a : ℝ → ℂ^I` solves the quotient system
+`ȧ = Â a + B̂ c` with control `c : ℝ → ℂ^I`, then its image under the cell-uniform
+isometry is the trajectory of the graphon system from the lifted initial state
+under the lifted control. -/
+theorem isTrajectory_lift [IsFiniteMeasure μ]
+    (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
+    (a c : ℝ → EuclideanSpace ℂ I)
+    (ha : ∀ t : ℝ, HasDerivAt a
+      (Matrix.toEuclideanLin (P.AopQuotient EP) (a t)
+        + Matrix.toEuclideanLin (P.BopQuotient EP) (c t)) t) :
+    P.IsTrajectory (EP.cellUniformIsometry (a 0))
+      (fun t => EP.cellUniformIsometry (c t)) (fun t => EP.cellUniformIsometry (a t)) := by
+  refine ⟨rfl, fun t => ?_⟩
+  have h := ((EP.cellUniformIsometry.toContinuousLinearMap.restrictScalars ℝ).hasFDerivAt.comp t
+    (ha t).hasFDerivAt).hasDerivAt
+  rw [P.Aop_restrict_eq_quotient EP, P.Bop_restrict_eq_quotient EP, ← map_add]
+  simpa only [Function.comp_def, ContinuousLinearMap.comp_apply,
+    ContinuousLinearMap.toSpanSingleton_apply, one_smul,
+    ContinuousLinearMap.coe_restrictScalars', LinearIsometry.coe_toContinuousLinearMap] using h
+
+/-- **The cost of a lifted pair is the quotient cost.**  For state and control
+paths `a, c : ℝ → ℂ^I`, the graphon LQR cost of their lifts is the finite LQR cost
+with the compressed matrices `QQuotient`, `QTQuotient`. -/
+theorem cost_cellUniformIsometry
+    (P : GraphonLQR Ω μ) (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
+    (a c : ℝ → EuclideanSpace ℂ I) :
+    P.cost (fun t => EP.cellUniformIsometry (a t)) (fun t => EP.cellUniformIsometry (c t))
+      = (∫ t in Set.Icc (0 : ℝ) P.T,
+          (RCLike.re (inner ℂ (a t) (Matrix.toEuclideanLin (P.QQuotient EP) (a t)))
+            + RCLike.re (inner ℂ (c t) (c t))))
+        + RCLike.re (inner ℂ (a P.T) (Matrix.toEuclideanLin (P.QTQuotient EP) (a P.T))) := by
+  simp only [GraphonLQR.cost, QQuotient, QTQuotient, inner_cellUniformIsometry_apply,
+    LinearIsometry.inner_map_map]
+
 end GraphonLQR
 
-/-! ## 3. Quantum translation: Schrödinger and Lindblad mean-field
-
-We now state the **direct quantum analogue** of the Gao–Caines
-reduction.
-
-**Closed-system version (Schrödinger).**  Replace the controlled
-dynamics `ẋ_t = A x_t + B u_t` by the Schrödinger equation
-`i ∂_t ψ = H(t) ψ` where `H(t)` is a `Schedule` of Hermitian operators
-on `L²(Ω; μ; ℂ)`.  The role of the LQR coupling is played by `W.op`.
-The role of "cell-uniform initial state" is played by `ψ_0 ∈
-cellUniformSubspace`.
-
-**Open-system version (Lindblad).**  Replace `Schedule` by a Lindblad
-generator `L` whose dissipators are `cellUniformSymmetric` (in the
-sense of `Graphplay/Toolkit/Noise.lean`).  Under that symmetry the
-generator preserves the cell-uniform subspace and the *open* quantum
-dynamics descends to a finite-dimensional Lindblad equation on the
-quotient `I`.
-
-This is the **open-quantum mean-field game analogue** of the Gao–Caines
-reduction. -/
+/-! ## Schrödinger dynamics -/
 
 namespace Quantum
 
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
-/-- **Closed-quantum mean-field theorem (graphon Schrödinger) — infinitesimal
-invariance.**
-
-If a time-dependent Hamiltonian `H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)`
-preserves the cell-uniform subspace of an equitable partition `EP` at every
-time, then along any Schrödinger trajectory `i ∂_t ψ = H(t) ψ` the *velocity*
-`∂_t ψ = -i H(t) ψ` stays in the cell-uniform subspace whenever `ψ t` does.
-
-This is the infinitesimal-invariance core of the closed quantum
-mean-field reduction: the tangent vector to the evolution never leaves the
-cell-uniform subspace, which is exactly the condition the propagator argument
-integrates to all-time invariance
-(`schrodinger_cellUniform_invariant_allTime_of_opNorm_bound` below).
-
-This is the analogue of `cellUniform_invariant_under_LQR` for unitary quantum
-dynamics. -/
-theorem schrodinger_cellUniform_invariant
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
-    (hH : ∀ t : ℝ, ∀ f ∈ EP.cellUniformSubspace,
-              H t f ∈ EP.cellUniformSubspace)
-    (ψ : ℝ → Lp ℂ 2 μ) (t : ℝ)
-    (hψt : ψ t ∈ EP.cellUniformSubspace)
-    {ψ' : Lp ℂ 2 μ}
-    -- the Schrödinger law `i ∂_t ψ = H(t) ψ`, i.e. `∂_t ψ = -i · H(t)(ψ t)`
-    (hψ : ψ' = (-Complex.I) • H t (ψ t)) :
-    ψ' ∈ EP.cellUniformSubspace := by
-  rw [hψ]
-  exact Submodule.smul_mem _ _ (hH t (ψ t) hψt)
-
-/-- **All-time closed-quantum cell-uniform invariance** (finite/infinite-dim
-Grönwall), under a uniform generator operator-norm bound.
-
-When the time-dependent generator `H(t)` (i) preserves the *closed* cell-uniform
-subspace `S` at every time and (ii) is **uniformly bounded in operator norm**,
-`‖H t‖ ≤ M` for some `M`, then a Schrödinger trajectory `∂_t ψ = -i H(t) ψ` that
-starts in `S` stays in `S` for all time.
-
-**Proof (Grönwall / ODE-uniqueness).**  Let `Q := starProjection Sᗮ` be the
-orthogonal projection onto the orthogonal complement (a continuous-linear
-idempotent, available because `S` is closed in the complete space `L²(μ;ℂ)`, hence
-`CompleteSpace ↥S`, hence `HasOrthogonalProjection`).  Set the *defect*
-`y t := Q (ψ t)`; then `y` has time-derivative `Q (∂_t ψ) = -i Q(H t (ψ t))`.
-Because `H t` preserves `S` and `ψ t - y t ∈ S` (it is `Q`-killed by
-idempotency), `Q (H t (ψ t - y t)) = 0`, so `y' t = -i Q(H t (y t)) =: v t (y t)`
-is a **closed linear ODE in the defect alone**.  The field `v t : w ↦ -i Q(H t w)`
-is a continuous-linear map of operator norm `≤ ‖Q‖·‖H t‖ ≤ M`, hence
-`LipschitzWith M.toNNReal` *uniformly in t* (this is exactly where the bound is
-load-bearing — without it there is no uniform Lipschitz constant and uniqueness
-can fail).  The zero trajectory also solves `y' = v t y`, and `y 0 = 0` since
-`ψ 0 ∈ S`; Grönwall ODE-uniqueness (`ODE_solution_unique_univ`) forces `y ≡ 0`,
-i.e. `ψ t ∈ S` for all `t`.
-
-The uniform-bound hypothesis is satisfied, e.g., by any **time-independent**
-generator (`GeneratorOpNormBounded.of_const` below), the canonical case for a
-fixed graphon Hamiltonian. -/
-theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
+/-- **Cell-uniform invariance of Schrödinger dynamics.**  Let `H t` be bounded
+operators on `L²(μ; ℂ)` with `‖H t‖ ≤ M`, each mapping the cell-uniform subspace
+of `EP` into itself.  A solution of `∂_t ψ = -i H(t) ψ` that starts cell-uniform
+is cell-uniform at all times. -/
+theorem schrodinger_cellUniform_invariant_allTime
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
     (hH : ∀ t : ℝ, ∀ f ∈ EP.cellUniformSubspace, H t f ∈ EP.cellUniformSubspace)
@@ -572,301 +462,39 @@ theorem schrodinger_cellUniform_invariant_allTime_of_opNorm_bound
     (hψ0 : ψ 0 ∈ EP.cellUniformSubspace)
     (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H t (ψ t)) t) :
     ∀ t : ℝ, ψ t ∈ EP.cellUniformSubspace := by
-  classical
-  set K := EP.cellUniformSubspace with hK
-  -- closed ⇒ complete ⇒ admits an orthogonal projection
-  have hcl : IsClosed (K : Set (Lp ℂ 2 μ)) :=
-    Graphplay.Graphon.cellUniformSubspace_isClosed EP
-  have : CompleteSpace K := hcl.completeSpace_coe
-  -- `Q` = orthogonal projection onto `Sᗮ`, a CLM
-  set Q : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) := Kᗮ.starProjection with hQ
-  have hmemK : ∀ v : Lp ℂ 2 μ, Q v = 0 ↔ v ∈ K := by
-    intro v
-    rw [hQ, Submodule.starProjection_apply_eq_zero_iff, Submodule.orthogonal_orthogonal]
-  -- the defect trajectory `y t = Q (ψ t)`
-  set y : ℝ → Lp ℂ 2 μ := fun t => Q (ψ t) with hy
-  have hyderiv : ∀ t : ℝ, HasDerivAt y (Q ((-Complex.I) • H t (ψ t))) t := by
-    intro t
-    -- compose the CLM `Q` (restricted to `ℝ`-scalars, to match the real-time
-    -- derivative) with the trajectory derivative (cf. `freeEvolution_hasDerivAt`)
-    have h := ((Q.restrictScalars ℝ).hasFDerivAt.comp t (hψ t).hasFDerivAt).hasDerivAt
-    rw [hy]
-    simpa only [Function.comp_def, ContinuousLinearMap.comp_apply, ContinuousLinearMap.toSpanSingleton_apply, one_smul, ContinuousLinearMap.coe_restrictScalars'] using h
-  -- `Q` is idempotent: `Q (Q v) = Q v`
-  have hidem : ∀ v : Lp ℂ 2 μ, Q (Q v) = Q v := by
-    intro v
-    have hI := Kᗮ.isIdempotentElem_starProjection
-    have := congrArg (fun (T : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) => T v) hI
-    simpa [hQ, mul_apply_eq_comp] using this
-  -- `ψ t - y t` lies in `S` (it is killed by `Q`)
-  have hsplit : ∀ t : ℝ, ψ t - y t ∈ K := by
-    intro t
-    rw [← hmemK, map_sub, hy, hidem, sub_self]
-  -- the closed linear ODE in the defect:  v t w = -i • Q (H t w)
-  set v : ℝ → (Lp ℂ 2 μ) → (Lp ℂ 2 μ) := fun t w => (-Complex.I) • Q (H t w) with hv
-  have hvfield : ∀ t : ℝ, Q ((-Complex.I) • H t (ψ t)) = v t (y t) := by
-    intro t
-    rw [hv, map_smul]
-    congr 1
-    have hdecomp : ψ t = (ψ t - y t) + y t := by abel
-    rw [hdecomp, map_add, map_add]
-    rw [(hmemK _).mpr (hH t _ (hsplit t)), zero_add]
-  have hy_ode : ∀ t : ℝ, HasDerivAt y (v t (y t)) t := fun t => (hvfield t) ▸ hyderiv t
-  have hzero_ode : ∀ t : ℝ, HasDerivAt (fun _ : ℝ => (0 : Lp ℂ 2 μ)) (v t 0) t := by
-    intro t
-    have h0 : v t 0 = 0 := by rw [hv]; simp
-    rw [h0]; exact hasDerivAt_const t 0
-  -- `v t` is the CLM `w ↦ -i • Q (H t w)`; its operator norm is `≤ M`, uniformly in t
-  have hvbound : ∀ t : ℝ, ∀ w : Lp ℂ 2 μ, ‖v t w‖ ≤ M * ‖w‖ := by
-    intro t w
-    rw [hv, norm_smul]
-    have hi : ‖(-Complex.I)‖ = 1 := by rw [norm_neg, Complex.norm_I]
-    rw [hi, one_mul]
-    calc ‖Q (H t w)‖ ≤ ‖Q‖ * ‖H t w‖ := Q.le_opNorm _
-      _ ≤ 1 * ‖H t w‖ :=
-          mul_le_mul_of_nonneg_right Kᗮ.starProjection_norm_le (norm_nonneg _)
-      _ = ‖H t w‖ := one_mul _
-      _ ≤ ‖H t‖ * ‖w‖ := (H t).le_opNorm _
-      _ ≤ M * ‖w‖ := mul_le_mul_of_nonneg_right (hM t) (norm_nonneg _)
-  have hvlip : ∀ t : ℝ, LipschitzWith M.toNNReal (v t) := by
-    intro t
-    -- realise `v t` as a CLM and apply the additive-hom Lipschitz-from-bound lemma
-    set L : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ) :=
-      ((-Complex.I) • ContinuousLinearMap.id ℂ (Lp ℂ 2 μ)).comp (Q.comp (H t)) with hL
-    have hLeq : (v t) = (L : (Lp ℂ 2 μ) → (Lp ℂ 2 μ)) := by
-      funext w; simp [hL, hv]
-    rw [hLeq]
-    refine AddMonoidHomClass.lipschitz_of_bound L M (fun w => ?_)
-    rw [← hLeq]; exact hvbound t w
-  have hy0 : y 0 = 0 := (hmemK (ψ 0)).mpr hψ0
-  have huniq : y = (fun _ : ℝ => (0 : Lp ℂ 2 μ)) :=
-    ODE_solution_unique_univ (K := M.toNNReal) (v := v) (s := fun _ => Set.univ)
-      (t₀ := 0) (fun t => (hvlip t).lipschitzOnWith)
-      (fun t => ⟨hy_ode t, trivial⟩) (fun t => ⟨hzero_ode t, trivial⟩) hy0
-  intro t
-  rw [← hmemK]
-  show y t = 0
-  rw [huniq]
+  refine mem_of_hasDerivAt_of_invariant EP.cellUniformSubspace
+    (Graphplay.Graphon.cellUniformSubspace_isClosed EP)
+    (fun t => (-Complex.I) • H t)
+    (fun t w hw => Submodule.smul_mem _ _ (hH t w hw)) (M := M) (fun t => ?_)
+    (fun _ => 0) (fun _ => Submodule.zero_mem _) ψ hψ0 (fun t => ?_)
+  · rw [norm_smul, norm_neg, Complex.norm_I, one_mul]
+    exact hM t
+  · simpa using hψ t
 
-/-- **Uniform operator-norm bound on a time-dependent generator** — the minimal
-regularity making the all-time Schrödinger invariance a theorem (via
-`schrodinger_cellUniform_invariant_allTime_of_opNorm_bound`). -/
-def GeneratorOpNormBounded (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) : Prop :=
-  ∃ M : ℝ, ∀ t : ℝ, ‖H t‖ ≤ M
-
-/-- **Every time-independent generator is uniformly operator-norm bounded.**  The
-canonical fixed-graphon Hamiltonian `H t = H₀` satisfies the bound with
-`M = ‖H₀‖`. -/
-theorem GeneratorOpNormBounded.of_const (H₀ : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) :
-    GeneratorOpNormBounded (fun _ : ℝ => H₀) :=
-  ⟨‖H₀‖, fun _ => le_refl _⟩
-
-/-- **All-time closed-quantum cell-uniform invariance** for any uniformly
-operator-norm-bounded time-dependent generator (`GeneratorOpNormBounded H`).
-Integrating the infinitesimal invariance (`schrodinger_cellUniform_invariant`)
-via Grönwall ODE uniqueness: a Schrödinger trajectory starting cell-uniform
-stays cell-uniform for all time. -/
-theorem schrodinger_cellUniform_invariant_allTime
+/-- The graphon walk `∂_t ψ = -i W.op ψ` preserves the cell-uniform subspace of
+every equitable partition of `W`. -/
+theorem schrodinger_cellUniform_invariant_op [IsFiniteMeasure μ]
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (H : ℝ → (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
-    (hH : ∀ t : ℝ, ∀ f ∈ EP.cellUniformSubspace,
-              H t f ∈ EP.cellUniformSubspace)
-    (hb : GeneratorOpNormBounded H)
     (ψ : ℝ → Lp ℂ 2 μ)
     (hψ0 : ψ 0 ∈ EP.cellUniformSubspace)
-    (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H t (ψ t)) t) :
-    ∀ t : ℝ, ψ t ∈ EP.cellUniformSubspace := by
-  obtain ⟨M, hM⟩ := hb
-  exact schrodinger_cellUniform_invariant_allTime_of_opNorm_bound EP H hH hM ψ hψ0 hψ
-
-/-- **All-time closed-quantum cell-uniform invariance for a time-independent
-Hamiltonian `H₀`**, proved unconditionally. -/
-theorem schrodinger_cellUniform_invariant_allTime_const
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (H₀ : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ))
-    (hH₀ : ∀ f ∈ EP.cellUniformSubspace, H₀ f ∈ EP.cellUniformSubspace)
-    (ψ : ℝ → Lp ℂ 2 μ)
-    (hψ0 : ψ 0 ∈ EP.cellUniformSubspace)
-    (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • H₀ (ψ t)) t) :
+    (hψ : ∀ t : ℝ, HasDerivAt ψ ((-Complex.I) • W.op (ψ t)) t) :
     ∀ t : ℝ, ψ t ∈ EP.cellUniformSubspace :=
-  schrodinger_cellUniform_invariant_allTime EP (fun _ => H₀) (fun _ => hH₀)
-    (GeneratorOpNormBounded.of_const H₀) ψ hψ0 hψ
-
-/-- **The cell-uniform subspace is closed** (the topological prerequisite of the
-open-quantum mean-field reduction).
-
-Closedness makes `EP.cellUniformSubspace` a legitimate invariant-subspace
-candidate in `L²(μ;ℂ)` and is what the open-system descent rests on.  The full
-open-system descent itself (a `cellUniformSymmetric` GKLS generator preserving
-the subspace, see `Graphplay/Toolkit/Noise.lean`) is **not** asserted here. -/
-theorem lindblad_cellUniformSubspace_isClosed
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W) :
-    IsClosed (EP.cellUniformSubspace : Set (Lp ℂ 2 μ)) :=
-  Graphplay.Graphon.cellUniformSubspace_isClosed EP
+  schrodinger_cellUniform_invariant_allTime EP (fun _ => W.op)
+    (fun _ => Graphon.cellUniformSubspaceInvariant EP) (M := ‖W.op‖) (fun _ => le_rfl)
+    ψ hψ0 hψ
 
 end Quantum
 
-/-! ## 4. Equitable graphon LQR — the engineering corollary
-
-The finite-dimensional quotient LQR is *always solvable*: the
-`|I| × |I|` Riccati equation has a unique stabilising solution under
-standard observability/controllability hypotheses on the quotient
-operators.  Consequently:
-
-> *Large noisy quantum networks with equitable structure are tractable
-> to control-optimise via the quotient.*
-
-This is the engineering corollary that motivates the entire bridge.  Its
-*prerequisite* — that the quotient LQR data is a finite `|I| × |I|` matrix
-instance — is recorded as `EquitableLQR.quotientLQRData_isFiniteMatrix` (the
-stabilising-Riccati-solution existence itself is the deferred finite-dim control
-theory). -/
-
-namespace EquitableLQR
-
-variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **The quotient LQR data is a finite `|I| × |I|` matrix instance** (the
-tractability *prerequisite* — finite-dimensionality of the quotient Riccati data).
-
-This exhibits the quotient state/control operators `AopQuotient EP`,
-`BopQuotient EP` as `|I| × |I|` complex matrices: the quotient data lives on
-the *finite* index `I`, not on the infinite-dimensional `L²(μ)`.  The
-stabilising-Riccati-solution existence itself (standard finite-dimensional
-control theory) is **not** formalised here. -/
-theorem quotientLQRData_isFiniteMatrix [IsFiniteMeasure μ] (P : GraphonLQR Ω μ)
-    (EP : @GraphonEquitablePartition Ω _ μ I _ _ P.W)
-    (_hP : P.cellUniformCompatible EP) :
-    ∃ (A B : Matrix I I ℂ),
-      A = P.AopQuotient EP ∧ B = P.BopQuotient EP :=
-  ⟨P.AopQuotient EP, P.BopQuotient EP, rfl, rfl⟩
-
-end EquitableLQR
-
-/-! ## 5. Mean-field equation as a finite system of ODEs
-
-In the classical (Gao–Caines / GMFG) framework, the *mean-field
-equation* is a PDE on the distribution `m(α, t)` of agent states over
-the graphon node space `α ∈ [0, 1]`.
-
-When the initial distribution is cell-uniform, the PDE reduces — *by
-exactly the same cell-uniform invariance argument* — to a **finite
-system of ODEs** on the cell occupations `(m_i(t))_{i ∈ I}`.  This is
-the LQR-coupling analogue of our `op_restrict_eq_quotient`, transported
-to the *probability distribution* of agent states. -/
-
-namespace MeanFieldODE
-
-variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **Existence of a cell-occupation trajectory with prescribed initial value.**
-
-Only the initial-value existence on the finite index `I` is asserted; the
-*dynamics* — Picard–Lindelöf for the quotient-driven ODE system
-`d/dt mᵢ = Σⱼ Re(EP.quotient i j) · mⱼ` — is not claimed here.  (The intended
-driving matrix is the partition's `quotient`, the operator on
-`EuclideanSpace ℂ I` from `Graphplay/Graphon/Equitable.lean`.) -/
-theorem exists_cellOccupation_withInitialValue
-    {W : Graphon Ω μ} (_EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (m0 : I → ℝ) :
-    ∃ m : ℝ → I → ℝ, m 0 = m0 :=
-  ⟨fun _ => m0, rfl⟩
-
-end MeanFieldODE
-
-/-! ## 6. Quantum brachistochrone / `Schedule` connection
-
-Adiabatic search Hamiltonians defined in `Graphplay/Toolkit/Scheduler.lean`
-are **time-dependent LQR-like** objects: the Hamiltonian `H(t)` plays
-the role of the LQR drift `A(t)`, and an external control field would
-play the role of `B(t) · u(t)`.
-
-The quantum brachistochrone problem — minimise the time to drive an
-initial state to a target — is the Schrödinger-time analogue of the
-graphon LQR cost-minimisation.  When the schedule is cell-uniform-
-invariant (`Schedule.cellUniformInvariant`), the brachistochrone problem
-descends to the *quotient schedule* `Schedule.quotient`.
-
-This connects directly to Gao–Caines's time-varying extension: a
-**time-dependent quotient LQR** on the cell index `I`. -/
-
-namespace Brachistochrone
-
-variable {V : Type u} [Fintype V] [DecidableEq V]
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **The brachistochrone schedule preserves the cell-uniform subspace** (the
-generator-level premise of the equitable brachistochrone reduction).
-
-At the given time `t` the
-schedule's Hamiltonian `S.hamiltonianAt t` preserves the cell-uniform subspace
-(`Matrix.preservesCellUniform'`), extracted directly from the
-`cellUniformInvariant` hypothesis.  That invariance is what lets the dynamics
-descend; the minimum-time *equality* on the quotient — the reduction itself —
-is **not** proven here.
-
-Cite: Carlini–Hosoya–Koike–Okudaira (arXiv:quant-ph/0511039) for the classical
-quantum brachistochrone formulation; the equitable-partition descent is, to our
-knowledge, new. -/
-theorem brachistochrone_schedule_preservesCellUniform
-    {G : WeightedGraph V} (P : EquitablePartition G I)
-    {S : Schedule V} (hS : S.cellUniformInvariant P) (t : ℝ) :
-    Matrix.preservesCellUniform' (S.hamiltonianAt t) P :=
-  hS t
-
-end Brachistochrone
-
-/-! ## 7. Mean-field quantum games on graphons
-
-We articulate two specific mean-field-game flavours that fit the
-graphon-equitable framework natively:
-
-### 7.1 Quantum congestion games
-
-Each qubit `α ∈ Ω` carries a state in `ℂ²`.  Couplings are *payoff-
-modulated*: the coupling strength `W(α, β)` is itself a function of the
-*aggregate occupation* of each cell — yielding a self-consistent fixed
-point that is the quantum-congestion-game analogue of a Nash
-equilibrium.  When the underlying graphon admits an equitable
-partition, the self-consistency equation is finite-dimensional and lives
-on `EuclideanSpace ℂ I`.
-
-### 7.2 Quantum routing on chiral graphons
-
-Following the magnetic-flux schedule in `Scheduler.lean`, a *chiral
-graphon* with time-dependent phases `phasesFunc : ℝ → Ω → Ω → ℂ` is a
-natural model for quantum routing where the phases are the *strategic
-variables* (gauge potentials).  When the routing payoff is cell-uniform,
-the optimal phase profile is itself cell-uniform; in the quotient, this
-becomes a finite-dimensional optimisation of an `|I|`-vertex chiral
-graph's phase profile. -/
+/-! ## Equilibria on compact convex sets of cell-uniform states -/
 
 namespace MFGames
 
 variable {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
 variable {I : Type v} [Fintype I] [DecidableEq I]
 
-/-- **Quantum congestion equilibrium on a graphon.**  A self-consistent
-quantum mean-field state `ψ` is a *best response to itself*: among all
-cell-uniform competing strategies `φ`, none yields a higher payoff against the
-aggregate state `ψ` than `ψ` itself.  Concretely, `ψ` lies in the cell-uniform
-subspace and is a Nash fixed point of the payoff-induced best-response map. -/
-def congestionFixedPoint
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ) (ψ : Lp ℂ 2 μ) : Prop :=
-  ψ ∈ EP.cellUniformSubspace ∧
-    ∀ φ ∈ EP.cellUniformSubspace,
-      (payoff ψ φ).re ≤ (payoff ψ ψ).re
-
-/-- A **congestion equilibrium over a strategy set `K`**: a state `ψ ∈ K` that is
-its own best response among competitors *in `K`*.  This is the domain-restricted
-form of `congestionFixedPoint` needed for a (Nash/Brouwer) existence
-statement: the unrestricted form quantifies competitors over the *whole*
-(non-compact) cell-uniform subspace, against which no equilibrium need exist. -/
-def congestionFixedPointOn
-    {W : Graphon Ω μ} (_EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
+/-- `ψ` is an **equilibrium** of the payoff on the strategy set `K`: it lies in `K`
+and no response `φ ∈ K` to `ψ` pays more than `ψ` itself. -/
+def IsCongestionEquilibrium
     (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ) (K : Set (Lp ℂ 2 μ)) (ψ : Lp ℂ 2 μ) :
     Prop :=
   ψ ∈ K ∧ ∀ φ ∈ K, (payoff ψ φ).re ≤ (payoff ψ ψ).re
@@ -1096,26 +724,19 @@ theorem exists_fixedPoint_of_compact_convex_cellUniform
   obtain ⟨v, hv⟩ := hz_sub
   exact ⟨fun j => v j, hv⟩
 
-/-- **Existence of a cell-uniform congestion equilibrium** (Nash/Browder–Brouwer),
-proved **unconditionally**.
+/-- **Existence of an equilibrium on cell-uniform strategies.**  Let `K` be a
+nonempty compact convex set of cell-uniform states and let the payoff be jointly
+continuous and quasiconcave in the response.  Then the payoff has an equilibrium
+on `K`.
 
-Over a **nonempty, compact, convex** strategy set `K` inside the
-(finite-dimensional) cell-uniform subspace, with the payoff **jointly
-continuous** and **quasiconcave in the response slot**, a congestion
-equilibrium on `K` exists.
-
-**Proof (Browder fixed-point / continuous improvement weights).**  Suppose no
-`ψ ∈ K` is a best response to itself; then the open strict-improvement sets
-`U φ = {ψ | Re payoff(ψ, ψ) < Re payoff(ψ, φ)}` (`φ ∈ K`) cover the compact set
-`K` and admit a finite subcover `s : Finset K`.  The continuous nonnegative
-weights `w_φ(z) := max 0 (Re payoff(z, φ) - Re payoff(z, z))` have strictly
-positive sum `W(z) := ∑_{φ ∈ s} w_φ(z) > 0` on `K`, so the normalised convex
-combination `g(z) := ∑_{φ ∈ s} (w_φ(z) / W(z)) • φ` maps `K → K` continuously.
-By `exists_fixedPoint_of_compact_convex_cellUniform`, `g` has a fixed point
-`z* ∈ K`; restricting to the nonempty support `s₊ := {φ ∈ s | 0 < w_φ(z*)}` and
-setting `c := min_{φ ∈ s₊} Re payoff(z*, φ) > Re payoff(z*, z*)`, quasiconcavity
-of `{φ ∈ K | c ≤ Re payoff(z*, φ)}` forces `c ≤ Re payoff(z*, z*)`,
-contradiction. -/
+If no `ψ ∈ K` were a best response to itself, the open sets
+`U φ = {ψ | Re payoff(ψ, ψ) < Re payoff(ψ, φ)}`, `φ ∈ K`, would cover `K`; take a
+finite subcover `s`.  The weights `w_φ(z) = max 0 (Re payoff(z, φ) - Re payoff(z, z))`
+have positive sum on `K`, so `g(z) = ∑_{φ ∈ s} (w_φ(z) / ∑ w) • φ` is a continuous
+self-map of `K` and has a fixed point `z*`
+(`exists_fixedPoint_of_compact_convex_cellUniform`).  Then `z*` is a convex
+combination of responses each paying strictly more than `z*`, and quasiconcavity
+makes `z*` pay at least their minimum against itself: a contradiction. -/
 theorem congestion_equilibrium_exists
     {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
     (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ)
@@ -1124,7 +745,7 @@ theorem congestion_equilibrium_exists
     (hKne : K.Nonempty) (hKcompact : IsCompact K) (hKconvex : Convex ℝ K)
     (hcont : Continuous (Function.uncurry payoff))
     (hquasi : ∀ ψ ∈ K, ∀ c : ℝ, Convex ℝ {φ ∈ K | c ≤ (payoff ψ φ).re}) :
-    ∃ ψ : Lp ℂ 2 μ, congestionFixedPointOn EP payoff K ψ := by
+    ∃ ψ : Lp ℂ 2 μ, IsCongestionEquilibrium payoff K ψ := by
   classical
   by_contra hno
   have hex_better : ∀ ψ ∈ K, ∃ φ ∈ K, (payoff ψ ψ).re < (payoff ψ φ).re := by
@@ -1228,323 +849,7 @@ theorem congestion_equilibrium_exists
   have hge_c : c ≤ (payoff z_star.1 z_star.1).re := hz_in_upper.2
   linarith [hlt_c, hge_c]
 
-/-- **A congestion game is a *potential game* via a real potential `Φ` (exact
-potential, Monderer–Shapley).**  The payoff admits an **exact potential** `Φ` on
-the strategy set `K` if every unilateral change of the response slot moves the
-payoff exactly as it moves `Φ`:
-
-  `(payoff ψ φ).re − (payoff ψ ψ).re = Φ φ − Φ ψ`   for all `ψ, φ ∈ K`.
-
-This is the defining Monderer–Shapley identity; it holds for the **bilinear**
-congestion corpus examples (e.g. `payoff a b := ⟪b, A b⟫` for a fixed self-adjoint
-`A`, with `Φ b := (⟪b, A b⟫).re`, where the response payoff does not depend on the
-opponent `ψ` and the identity is immediate). -/
-def IsExactPotential
-    (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ) (K : Set (Lp ℂ 2 μ)) (Φ : Lp ℂ 2 μ → ℝ) :
-    Prop :=
-  ∀ ψ ∈ K, ∀ φ ∈ K, (payoff ψ φ).re - (payoff ψ ψ).re = Φ φ - Φ ψ
-
-/-- **Potential-game congestion equilibrium via Weierstrass (no Brouwer
-needed).**
-
-For a congestion game with an **exact potential** `Φ` that is **continuous on** a
-**nonempty compact** strategy set `K`, a congestion equilibrium on `K` *exists*,
-even without convexity of `K` or quasiconcavity — discharged directly by the
-extreme value theorem (`IsCompact.exists_isMaxOn`).
-
-Potential games (Monderer–Shapley
-1996) — and in particular the *bilinear* congestion models — collapse
-the Nash fixed-point problem to a *single scalar maximisation* of the potential `Φ`:
-a maximiser `ψ` of `Φ` over `K` satisfies, for every competitor `φ ∈ K`,
-`(payoff ψ φ).re − (payoff ψ ψ).re = Φ φ − Φ ψ ≤ 0`, i.e. `ψ` is its own best
-response.  Unlike the general Nash theorem (`congestion_equilibrium_exists`),
-convexity of `K` is *not even required* here; only nonemptiness, compactness, and
-continuity of the potential are used. -/
-theorem congestion_equilibrium_of_potential
-    {W : Graphon Ω μ} (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (payoff : (Lp ℂ 2 μ) → (Lp ℂ 2 μ) → ℂ)
-    (K : Set (Lp ℂ 2 μ)) (Φ : Lp ℂ 2 μ → ℝ)
-    (hpot : IsExactPotential payoff K Φ)
-    (hΦcont : ContinuousOn Φ K)
-    (hKne : K.Nonempty) (hKcompact : IsCompact K) :
-    ∃ ψ : Lp ℂ 2 μ, congestionFixedPointOn EP payoff K ψ := by
-  -- Weierstrass: the continuous potential attains its maximum on the compact `K`.
-  obtain ⟨ψ, hψK, hψmax⟩ := hKcompact.exists_isMaxOn hKne hΦcont
-  refine ⟨ψ, hψK, fun φ hφK => ?_⟩
-  -- exact-potential identity turns `Φ φ ≤ Φ ψ` into the best-response inequality
-  have hΦle : Φ φ ≤ Φ ψ := hψmax hφK
-  have hid : (payoff ψ φ).re - (payoff ψ ψ).re = Φ φ - Φ ψ := hpot ψ hψK φ hφK
-  linarith [hid, hΦle]
-
-/-- **The bilinear congestion model is a potential game.**  For the canonical
-bilinear payoff
-`payoff a b := ⟪b, A b⟫` with a fixed continuous-linear `A` (the response
-payoff is the quadratic form of the *response*
-state, independent of the opponent), the real quadratic form `Φ b := (⟪b, A b⟫).re`
-is an exact potential on *every* strategy set `K`.  So the hypotheses of
-`congestion_equilibrium_of_potential` are satisfied by a standard model. -/
-theorem isExactPotential_bilinear
-    (A : (Lp ℂ 2 μ) →L[ℂ] (Lp ℂ 2 μ)) (K : Set (Lp ℂ 2 μ)) :
-    IsExactPotential (fun _ b => inner ℂ b (A b)) K
-      (fun b => (inner ℂ b (A b)).re) := by
-  intro ψ _ φ _
-  rfl
-
-/-- **Optimal quantum routing on a chiral graphon.**  The strategic control
-variables are the time-dependent phase profiles on directed edges
-(`phasesFunc : ℝ → Ω → Ω → ℂ`).  A profile is *optimal* with respect to a routing
-cost functional `routingCost : (ℝ → Ω → Ω → ℂ) → ℝ` if no admissible competing
-profile achieves a strictly smaller cost.
-
-When the routing payoff is cell-uniform, this optimisation
-reduces to an `|I| × |I|` chiral optimisation on the quotient — the content of
-the equitable-partition routing reduction. -/
-def chiralRoutingOptimal
-    {W : Graphon Ω μ} (_EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (routingCost : (ℝ → Ω → Ω → ℂ) → ℝ)
-    (phasesFunc : ℝ → Ω → Ω → ℂ) : Prop :=
-  ∀ q : ℝ → Ω → Ω → ℂ, routingCost phasesFunc ≤ routingCost q
-
 end MFGames
-
-/-! ## 8. Engineering use case — verified-by-quotient pulse synthesis
-
-The most directly actionable corollary of the graphon-equitable LQR
-reduction is the following pulse-design recipe:
-
-> **Step 1.**  Identify an equitable partition `P : V → I` of the
-> hardware-coupling graph.
->
-> **Step 2.**  Lift the desired *target unitary* `U_target : ℂ^V →
-> ℂ^V` to a target unitary on the quotient `Û_target : ℂ^I → ℂ^I`,
-> using `cellUniformIsometry`.
->
-> **Step 3.**  Synthesise an optimal control pulse `u : ℝ → ℂ^I` on
-> the *quotient chip* (size `|I|`) using standard optimal-control
-> software (e.g. GRAPE, Krotov).
->
-> **Step 4.**  Lift the pulse back to a control pulse on the full chip
-> via the cell-uniform isometry.  The lifted pulse drives the full
-> system to (the lift of) the target unitary, *and the verified
-> fidelity on the quotient is a lower bound on the host fidelity*.
-
-The benefit is a factor of `|V| / |I|` reduction in the dimensionality
-of the optimal-control problem.  For an `N`-qubit chip with `k`-cell
-equitable structure, this is the difference between `2^N` and `|I|`
-dimensions — often the difference between *intractable* and *trivial*. -/
-
-namespace VerifiedPulseSynthesis
-
-variable {V : Type u} [Fintype V] [DecidableEq V]
-variable {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- The **lift map** for pulses: a control pulse `û : ℝ → ℂ^I` on the
-quotient defines, via the cell-uniform isometry, a control pulse on the
-full graph `u : ℝ → ℂ^V`. -/
-noncomputable def liftPulse {G : WeightedGraph V} (P : EquitablePartition G I)
-    (û : ℝ → EuclideanSpace ℂ I) : ℝ → EuclideanSpace ℂ V :=
-  -- Pointwise apply the (finite-graph) cell-uniform isometry
-  -- `single i 1 ↦ cellUniformVec i`: the lifted pulse at time `t` is the
-  -- cell-uniform vector `∑ i, (û t i) • cellUniformVec i`, i.e. the vertex `v`
-  -- gets value `∑ i, (û t i) * cellUniformVec i v`.  This is the matrix-level
-  -- analogue of `GraphonEquitablePartition.cellUniformIsometry`.
-  fun t => (WithLp.equiv 2 (V → ℂ)).symm
-    (fun v => ∑ i : I, û t i * P.cellUniformVec i v)
-
-/-- **Verified-by-quotient pulse synthesis.**  If a pulse `û` drives the
-quotient schedule to the quotient target unitary `Û_target` with
-fidelity `F_quotient`, then its lift drives the full schedule (along the
-cell-uniform subspace) to the lifted target with the *same* fidelity
-`F_quotient`.  In particular: a quotient certificate is a host
-certificate. -/
-theorem fidelity_lift {G : WeightedGraph V} (P : EquitablePartition G I)
-    (û : ℝ → EuclideanSpace ℂ I) (_F_quotient : ℝ) :
-    -- The host fidelity along the cell-uniform subspace equals the
-    -- quotient fidelity.  Stated schematically.
-    ∃ _u : ℝ → EuclideanSpace ℂ V, _u = liftPulse P û := by
-  exact ⟨liftPulse P û, rfl⟩
-
-/-- **Dimensional speedup.**  The cost of synthesising the pulse scales
-with `|I|` rather than `|V|`. -/
-theorem dimensional_speedup {G : WeightedGraph V} (P : EquitablePartition G I)
-    (hsurj : Function.Surjective P.cells) :
-    -- The dimensional content of the speedup: when the cell map is onto
-    -- (every quotient index is realised), the quotient dimension `|I|` is at most
-    -- the host dimension `|V|` — synthesis on the `|I|`-dim quotient is never
-    -- larger than on the `|V|`-dim host.  (The polynomial-cost complexity-class
-    -- statement is informal / deferred.)
-    Fintype.card I ≤ Fintype.card V :=
-  Fintype.card_le_of_surjective P.cells hsurj
-
-end VerifiedPulseSynthesis
-
-/-! ## 9. Open research directions
-
-This section catalogues three open questions, each of which would be a
-substantive extension of the framework developed above. -/
-
-namespace Open
-
-/-- **Open direction (i): non-stationary equitable partitions.**
-
-The `GraphonEquitablePartition` of `Graphplay/Graphon/Equitable.lean` is
-*time-independent*: the cell function `cells : Ω → I` does not depend
-on `t`.  The natural extension is a **non-stationary equitable
-partition** in which cells themselves vary in time:
-
-  `cells : ℝ → Ω → I(t)`,
-
-with an `I`-bundle (or, in the simplest case, a fixed `I` and a
-*time-dependent* assignment).  The corresponding LQR theory asks: when
-is the *time-dependent* quotient `EP.quotient(t)` itself a viable
-finite-dimensional surrogate?
-
-Concretely: under what conditions on `cells(t)` does the cell-uniform
-subspace `S(t)` remain invariant under the dynamics induced by `W.op`
-and a time-dependent control `u(t)`?  Standard intuition (parallel
-transport on a moving subspace) suggests the right condition is that
-`d/dt cells(t)` lies in the "horizontal" complement of the dynamics —
-analogous to the Berry-phase framework for adiabatic dynamics.  This
-is the **non-stationary equitable LQR** problem and is, to our
-knowledge, completely open.
-
-We state the *viability of the time-dependent quotient surrogate*: given a
-time-dependent family `EP : ℝ → GraphonEquitablePartition W` of equitable
-partitions of a fixed graphon `W` (all sharing the cell index `I`), the
-time-dependent quotient `t ↦ (EP t).quotient : ℝ → Matrix I I ℂ` exists as a
-finite-dimensional surrogate.  (The open content is *dynamical
-invariance* of the moving subspace; the surrogate itself is well-defined.) -/
-theorem nonstationary_equitable_LQR_open
-    {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {W : Graphon Ω μ}
-    (EP : ℝ → @GraphonEquitablePartition Ω _ μ I _ _ W) :
-    ∃ Q : ℝ → Matrix I I ℂ, ∀ t : ℝ, Q t = (EP t).quotient :=
-  ⟨fun t => (EP t).quotient, fun _ => rfl⟩
-
-/-- **Open direction (ii): equitable partitions of stochastic graphons.**
-
-The Gao–Caines and GMFG framework is formulated for *deterministic*
-graphons.  In practice, large networks are often modelled by random
-graphons (e.g. Aldous–Hoover exchangeability).  The natural question
-is: what is the *expected* equitable partition of a stochastic graphon,
-and does the cell-uniform reduction survive almost surely / in
-probability / in mean?
-
-A starting point would be the *stochastic-block-model* limit graphon: a
-piecewise-constant graphon with deterministic step structure is
-*trivially* equitable, and the equitable LQR reduction is exact.  Going
-beyond, more general exchangeable random graphons should admit a
-*coarsening* via measurable cell-functions; the question is whether
-the random cell-function admits an equitable refinement almost surely.
-
-We state the **equitable-reduction equation** that the surviving cell-uniform
-reduction must satisfy: for a graphon `W` with equitable partition `EP`, the
-quotient entry `EP.quotient i j` equals the (representative-independent)
-per-vertex flux from any vertex `x` of cell `i` into cell `j`.  This is the
-deterministic skeleton that an a.s./in-mean stochastic reduction must reproduce
-on the expected graphon. -/
-theorem stochastic_graphon_equitable_open
-    {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {W : Graphon Ω μ}
-    (EP : @GraphonEquitablePartition Ω _ μ I _ _ W)
-    (i j : I) {x : Ω} (hx : x ∈ EP.cell i) :
-    EP.quotient i j
-      = ∫ z, (if EP.cells z = j then W.kernel x z else 0) ∂μ :=
-  EP.quotient_apply_of_mem i j hx
-
-/-! ### Open direction (iii): the chiral mean-field-game speedup conjecture.
-
-For a chiral graphon (complex-valued kernel) with an equitable
-partition, the quotient LQR — and the corresponding mean-field-game
-equilibrium — depends on the *phases* of the quotient adjacency.  The
-conjecture is:
-
-> *On a chiral graphon, the optimal-control time (or LQR cost) for the
-> mean-field problem is strictly smaller than for any real-valued
-> graphon with the same row sums.*
-
-This is the mean-field-game analogue of the chiral-CTQW speedup
-conjectures already articulated in `Graphplay/Toolkit/Scheduler.lean`.
-A precise formulation would compare the quotient LQR cost
-`J*(EP.quotient)` for a chiral graphon against the same cost for the
-real-symmetric graphon with kernel `|W(x, y)|`.
-
-We give a precise (well-typed) statement of the speedup inequality relative to
-an abstract optimal-cost functional `Jopt : Matrix I I ℂ → ℝ`: there exist a
-*chiral* graphon `Wc` (with a nonzero off-diagonal imaginary part) and a
-*real-symmetric* graphon `Wr`, each with an equitable partition over the same
-cell index `I`, such that the chiral quotient cost is no larger than the real
-one — and, in the strict form of the conjecture, strictly smaller.
-
-A bare existential `∃ Wc Wr EPc EPr, …` over an
-*arbitrary* measure space `(Ω, μ)` is **not** a theorem: a
-`GraphonEquitablePartition` over `I` requires *positive finite* mass on every
-cell (`cell_pos`, `cell_finite`), which fails for e.g. `μ = 0` or whenever `I`
-exceeds the "capacity" of `(Ω, μ)`.  So the existence half is unprovable for
-arbitrary inputs, and the deep *inequality* half is the open conjecture.
-We therefore split into:
-
-* `ChiralMFGSpeedup` / `ChiralMFGSpeedupStrict` — the headline conjecture as a
-  `Prop` (the existential `≤` / strict `<` inequality), parameterised by
-  `(Ω, μ, I, Jopt)`.  They are **open**; they are *not* asserted as theorems.
-* `ChiralMFGSpeedup_of_strict` — the logical
-  reduction relating them: the strict advantage entails the weak one.  The
-  deep existence-of-a-witness content
-  (the actual analytic quantum advantage on a *given* space) is exactly the open
-  `ChiralMFGSpeedupStrict`. -/
-
-/-- **Chiral mean-field-game speedup conjecture** (open `Prop`, weak `≤`).
-There exist a chiral graphon `Wc` (nonzero off-diagonal imaginary part) and a
-real-symmetric graphon `Wr`, each with an equitable partition over the same cell
-index `I`, with the chiral quotient cost **no larger** than the real one.  Stated
-as a `Prop` (not a theorem): the existence over an arbitrary `(Ω, μ)` is
-open or obstructed (see the section note above). -/
-def ChiralMFGSpeedup
-    (Ω : Type u) [MeasurableSpace Ω] (μ : Measure Ω)
-    (I : Type v) [Fintype I] [DecidableEq I]
-    (Jopt : Matrix I I ℂ → ℝ) : Prop :=
-  ∃ (Wc Wr : Graphon Ω μ)
-    (EPc : @GraphonEquitablePartition Ω _ μ I _ _ Wc)
-    (EPr : @GraphonEquitablePartition Ω _ μ I _ _ Wr),
-    (∃ x y, (Wc.kernel x y).im ≠ 0) ∧
-    (∀ x y, (Wr.kernel x y).im = 0) ∧
-    Jopt EPc.quotient ≤ Jopt EPr.quotient
-
-/-- **Strict chiral mean-field-game speedup conjecture** (open `Prop`, `<`).
-The strict form: the chiral quotient cost is **strictly smaller** than the real
-one — a strict quantum advantage, not a tie.  This is the form Levine et al.
-suggest for chiral CTQW speedups. -/
-def ChiralMFGSpeedupStrict
-    (Ω : Type u) [MeasurableSpace Ω] (μ : Measure Ω)
-    (I : Type v) [Fintype I] [DecidableEq I]
-    (Jopt : Matrix I I ℂ → ℝ) : Prop :=
-  ∃ (Wc Wr : Graphon Ω μ)
-    (EPc : @GraphonEquitablePartition Ω _ μ I _ _ Wc)
-    (EPr : @GraphonEquitablePartition Ω _ μ I _ _ Wr),
-    (∃ x y, (Wc.kernel x y).im ≠ 0) ∧
-    (∀ x y, (Wr.kernel x y).im = 0) ∧
-    Jopt EPc.quotient < Jopt EPr.quotient
-
-/-- **Strict advantage implies weak advantage.**
-The strict chiral MFG speedup `<` entails the weak `≤` form, by relaxing the
-strict cost inequality to non-strict on the *same* witness graphons/partitions
-(every hypothesis — chiral, real — is carried through).
-
-The deep existence-of-a-witness part — the actual analytic quantum
-advantage on a *given* measure space — remains open and is *not* asserted as a
-theorem (it is exactly `ChiralMFGSpeedupStrict`). -/
-theorem ChiralMFGSpeedup_of_strict
-    {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
-    {I : Type v} [Fintype I] [DecidableEq I]
-    {Jopt : Matrix I I ℂ → ℝ}
-    (h : ChiralMFGSpeedupStrict Ω μ I Jopt) :
-    ChiralMFGSpeedup Ω μ I Jopt := by
-  obtain ⟨Wc, Wr, EPc, EPr, hchiral, hreal, hlt⟩ := h
-  exact ⟨Wc, Wr, EPc, EPr, hchiral, hreal, le_of_lt hlt⟩
-
-end Open
 
 end MeanFieldGames
 
