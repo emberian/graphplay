@@ -1,8 +1,8 @@
 /-
 # Graphplay.StdLib.Join
 
-**The join `G + H`, the double cone, the bipartite double cover, and the first
-NEGATIVE perfect-state-transfer theorems in the corpus.**
+**The join `G + H`, the double cone, the bipartite double cover, and the
+cospectrality obstruction to perfect state transfer.**
 
 The *join* `G + H` of two graphs is obtained from the disjoint union by adding
 *every* edge between a vertex of `G` and a vertex of `H`.  Equivalently it is the
@@ -41,7 +41,6 @@ import Mathlib.Analysis.Normed.Algebra.MatrixExponential
 import Graphplay.Weighted
 import Graphplay.PST
 import Graphplay.PST.GodsilRatio
-import Graphplay.Tactics
 
 open scoped Matrix
 open NormedSpace
@@ -206,7 +205,7 @@ noncomputable def bipartiteDoubleCover (G : WeightedGraph V) :
 theorem bipartiteDoubleCover_adj (G : WeightedGraph V) (p q : V × Fin 2) :
     (bipartiteDoubleCover G).adj p q = if p.2 = q.2 then 0 else G.adj p.1 q.1 := rfl
 
-/-! ## POSITIVE PST: the double cone (Angeles-Canul et al.) -/
+/-! ## PST on the double cone (Angeles-Canul et al.) -/
 
 section DoubleConeEigen
 
@@ -259,15 +258,15 @@ Take `G = 3 K₂` (`n = 6`, `d = 1`).  Then `√(1 + 48) = 7`, so `λ₊ = 4` an
 `λ₋ = -3` lie on `ℤ` (`σ = 1, mp = 4, mq = -3`), yet `4 τ ∈ (2ℤ + 1)π` implies
 `-3 τ ∈ ±(3/4)π + (3/2)π ℤ`, which never hits `(2ℤ + 1)π`; hence `3 K₂ + 2K₁` has
 **no** apex PST at any time `τ`.  With `Odd mp ∧ Odd mq` added, the theorem holds
-unconditionally at `τ = π / σ`. -/
+at `τ = π / σ`. -/
 theorem doubleCone_apex_PST_of_integral
     (G : WeightedGraph V) {d : ℝ}
     (hreg : G.isRegular (d : ℂ))
-    (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ mp ≠ mq ∧ Odd mp ∧ Odd mq ∧
+    (hint : ∃ (σ : ℝ) (mp mq : ℤ), 0 < σ ∧ Odd mp ∧ Odd mq ∧
       (d + Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mp ∧
       (d - Real.sqrt (d ^ 2 + 8 * Fintype.card V)) / 2 = σ * mq) :
     ∃ τ : ℝ, IsPST (doubleCone G) (apex G 0) (apex G 1) τ := by
-    rcases hint with ⟨σ, mp, mq, hσ, _hne_pq, hodd_p, hodd_q, hlp_eq, hlq_eq⟩
+    rcases hint with ⟨σ, mp, mq, hσ, hodd_p, hodd_q, hlp_eq, hlq_eq⟩
     set n : ℕ := Fintype.card V
     set s_disc : ℝ := Real.sqrt (d ^ 2 + 8 * (n : ℝ))
     set lp : ℝ := (d + s_disc) / 2
@@ -425,7 +424,7 @@ theorem doubleCone_apex_PST_of_integral
 
 end DoubleConeEigen
 
-/-! ## NEGATIVE PST: the cospectrality obstruction (machine-checked)
+/-! ## The cospectrality obstruction to PST
 
 The forward half of Godsil's existence theorem,
 `Graphplay.PST.isPST_imp_cospectral`, says that PST from `u`

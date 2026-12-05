@@ -44,7 +44,6 @@ import Graphplay.PST
 import Graphplay.PST.GodsilRatio
 import Graphplay.StdLib.Join
 import Graphplay.StdLib.Corona
-import Graphplay.Tactics
 
 open scoped Matrix
 open NormedSpace
