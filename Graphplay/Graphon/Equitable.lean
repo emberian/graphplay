@@ -1,8 +1,7 @@
 /-
 # Graphon/Equitable.lean — the headline definition
 
-This file contains what we believe is the **genuinely unpublished** core of
-Graphplay: a definition of **equitable partition** for a graphon `W` on a
+This file contains a definition of **equitable partition** for a graphon `W` on a
 measure space `(Ω, μ)`, together with the statement of a **lifting theorem**
 that identifies the restriction of the graphon transition operator `W.op` to
 the "cell-uniform" subspace of `L²(μ)` with a finite Hermitian matrix — the
@@ -31,7 +30,7 @@ that are constant on each cell.
 
 The raw divisor matrix `GraphonEquitablePartition.quotient` uses an *asymmetric*
 per-cell normalisation `(μ_i)⁻¹` and is **not** Hermitian in general (only when
-all cell masses coincide).  The genuinely Hermitian, spectrum-sharing object is
+all cell masses coincide).  The Hermitian, spectrum-sharing object is
 the **symmetric quotient** `GraphonEquitablePartition.symmQuotient =
 D^{1/2} Q D^{-1/2}` (`symmQuotient_isHermitian`): it is the matrix of `W.op` in
 the orthonormal `cellIndicator` basis, and its operator on `L²(I, counting)` is
@@ -200,7 +199,7 @@ the finite Tower-2 fix in `Graphplay.Equitable`, we keep the raw `quotient`
   enters; see `crossMass_conj`);
 * `quotient_handshake` — `μ_i · Q i j = star (μ_j · Q j i)`;
 * `symmQuotient i j := √μ_i · Q i j / √μ_j` (= `D^{1/2} Q D^{-1/2}`), which **is**
-  genuinely Hermitian (`symmQuotient_isHermitian`).
+  Hermitian (`symmQuotient_isHermitian`).
 
 `symmQuotient` is the matrix of `W.op` in the orthonormal `cellIndicator` basis,
 hence the spectrum-sharing quotient operator. -/
@@ -401,7 +400,7 @@ theorem quotient_handshake {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} 
 /-- The **symmetric quotient** `Q̃ i j = √μ(C_i) · Q i j / √μ(C_j)`
 (i.e. `D^{1/2} Q D^{-1/2}` with `D = diag μ(C_i)`).  This is the matrix of
 `W.op` in the orthonormal `cellIndicator` basis, and — unlike the raw
-asymmetrically-normalised `quotient` — it is genuinely Hermitian
+asymmetrically-normalised `quotient` — it is Hermitian
 (`symmQuotient_isHermitian`). -/
 noncomputable def symmQuotient {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω}
     {I : Type v} [Fintype I] [DecidableEq I] {W : Graphon Ω μ}
@@ -410,7 +409,7 @@ noncomputable def symmQuotient {Ω : Type u} [MeasurableSpace Ω] {μ : Measure 
     (Real.sqrt (P.cellMass i) : ℂ) * P.quotient i j / (Real.sqrt (P.cellMass j) : ℂ)
 
 /-- **The symmetric quotient is Hermitian.**  Unlike the raw `quotient`, `Q̃` is
-genuinely Hermitian — this is the handshake identity rescaled by `√μ(C_i)`.
+Hermitian — this is the handshake identity rescaled by `√μ(C_i)`.
 (Cells always have positive mass here — `P.cellMass_pos` — so there are no
 empty-cell degeneracies; the `√`-cancellation is unconditional.) -/
 theorem symmQuotient_isHermitian {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [SFinite μ]
@@ -767,7 +766,7 @@ We compute `W.op` on a normalised cell indicator `e_i` **explicitly** as a
 cell-uniform combination with the symmetric-quotient coefficients
 `W.op e_i = ∑_j (symmQuotient j i) • e_j`.  This is the L²/operator analogue of
 the finite `EquitablePartition.adj_mulVec_cellUniformVec_eq` /
-`restrict_eq_symmQuotient`, and is proved *genuinely* from
+`restrict_eq_symmQuotient`, and is proved from
 `crossMass_eq_cellMass_mul_quotient` + `quotient_apply_of_mem` +
 `kernelIntegralCLM_apply` — it works directly on `kernelIntegralCLM_apply` without `Graphon.evolve`
 group laws. -/
@@ -903,7 +902,7 @@ invariant under the graphon operator `W.op`:
 $$ W.\mathrm{op}\big( \mathrm{cellUniformSubspace} \big) \subseteq
    \mathrm{cellUniformSubspace}. $$
 
-Proved genuinely from `op_cellIndicator_eq`: `W.op e_i` is a finite combination
+Proved from `op_cellIndicator_eq`: `W.op e_i` is a finite combination
 of the spanning vectors `e_j`, and `W.op` is linear, so the whole subspace is
 preserved (`Submodule.span_induction`). -/
 theorem cellUniformSubspaceInvariant [IsFiniteMeasure μ]
@@ -981,7 +980,7 @@ theorem op_restrict_eq_quotient [IsFiniteMeasure μ]
 
 /-- **Spectral corollary.**  The spectrum of the **symmetric** quotient matrix
 `P.symmQuotient` is contained in the spectrum of `W.op`.  Equivalently, every
-eigenvalue of the (genuinely Hermitian) symmetric quotient matrix is an
+eigenvalue of the (Hermitian) symmetric quotient matrix is an
 eigenvalue of the (bounded self-adjoint) graphon operator.
 
 This is the graphon-level version of the classical "quotient eigenvalues are
@@ -992,7 +991,7 @@ embeds into `spectrum ℂ W.op`. -/
 theorem spectrum_quotient_subset_spectrum_op [IsFiniteMeasure μ]
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) :
     spectrum ℂ (Matrix.toEuclideanLin P.symmQuotient) ⊆ spectrum ℂ W.op := by
-  -- Genuine, from the proven `op_restrict_eq_quotient`.  In finite dimensions an
+  -- From `op_restrict_eq_quotient`.  In finite dimensions an
   -- element of `spectrum` of `toEuclideanLin symmQuotient` is an eigenvalue
   -- (`hasEigenvalue_iff_mem_spectrum`); transporting its (nonzero) eigenvector
   -- through the isometry `B = cellUniformIsometry` yields an eigenvector of `W.op`
@@ -1087,7 +1086,7 @@ $$ W.\mathrm{evolve}(t)\big|_{\mathrm{cellUniform}}
     \text{ as an operator on}\ \mathbb{C}^I, $$
 under `cellUniformIsometry`.
 
-Proved genuinely by `exp`-propagation (`exp_intertwine`) of the **proven**
+Proved by `exp`-propagation (`exp_intertwine`) of the
 op-level intertwining `op_restrict_eq_quotient`, no longer depending on the
 `NormedSpace.exp`-on-CLM group laws being open. -/
 theorem evolve_restrict_eq_finite_evolve [IsFiniteMeasure μ]

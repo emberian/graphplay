@@ -220,7 +220,6 @@ orthogonality to `v₁` forces the bottom eigencoordinate of `x` to vanish. -/
 theorem botCoord_eq_zero_of_constraint
     (A : Matrix V V ℂ) (hA : A.IsHermitian) (h : 2 ≤ Fintype.card V)
     (v₁ : V → ℂ) (hv₁ : v₁ ≠ 0) (hbot : A *ᵥ v₁ = 0)
-    (_hmin : ∀ i, 0 ≤ hA.eigenvalues i)
     (hpos : 0 < hA.eigenvalues₀ ⟨Fintype.card V - 2, by omega⟩)
     (x : V → ℂ) (hortho : ∑ u, (star v₁ u) * x u = 0) :
     inner ℂ (hA.eigenvectorBasis (botVert V h)) (toLp 2 x : EuclideanSpace ℂ V) = 0 := by
@@ -530,7 +529,7 @@ theorem inf_rayleighSetMat_eq_secondEigenvalue₀
       · -- bottom term: `‖c_b‖² = 0` by the constraint.
         have hczero : inner ℂ (hA.eigenvectorBasis (botVert V h))
             (toLp 2 x : EuclideanSpace ℂ V) = 0 :=
-          botCoord_eq_zero_of_constraint A hA h v₁ hv₁ hbot hmin (by rw [← hlam2]; exact hpos)
+          botCoord_eq_zero_of_constraint A hA h v₁ hv₁ hbot (by rw [← hlam2]; exact hpos)
             x hortho
         rw [hib, hczero]; simp
       · -- non-bottom term: `lam2 ≤ λᵢ`.

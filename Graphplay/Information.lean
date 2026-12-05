@@ -26,9 +26,8 @@ calculus, Umegaki relative entropy, Klein's inequality, pinching) this file deve
    `I_c(ρ, Φ) = S(Φ(ρ)) - S((Φ ⊗ id)(|ψ_ρ⟩⟨ψ_ρ|))`, bounded by `log₂ (dim B)`, equal to
    `S(ρ)` for isometric channels; the cell-uniform sector carries `I_c(σ) = S(σ)`, at
    most `log₂ |I|` and strictly less away from the maximally mixed state.
-6. **Schumacher coding** (`GraphSymmetricSource`, `schumacherRate`, `TypicalSubspace`):
-   the maximally mixed cell-uniform source has rate `log₂ |I|` and typical subspace
-   `P.cellUniformSubspace`.
+6. **The maximally mixed cell-uniform state** (`maxMixedCellUniform`): entropy
+   `log₂ |I|` and support `P.cellUniformSubspace`.
 -/
 
 import Graphplay.Information.Entropy
@@ -958,7 +957,7 @@ theorem channelCoherentInfo_isometryChannel (W : Matrix B A ℂ) (hW : Wᴴ * W 
 
 end CoherentInformation
 
-/-! ## 7. Coherent transmission through the cell-uniform sector and Schumacher coding -/
+/-! ## 7. Coherent transmission through the cell-uniform sector -/
 
 section Sector
 
@@ -1059,46 +1058,13 @@ theorem vonNeumannEntropy_maxMixedCellUniform [Nonempty I] (P : EquitablePartiti
     vonNeumannEntropy_cellEmbed_conj P hne (isDensityMatrix_maxMixed I).1.isHermitian,
     vonNeumannEntropy_maxMixed]
 
-/-- A **graph-symmetric quantum source** for `P`: a density matrix on `V` invariant under
-every vertex permutation that preserves the cells. -/
-structure GraphSymmetricSource (P : EquitablePartition G I) where
-  /-- The source state. -/
-  ρ : Matrix V V ℂ
-  /-- The source state is a density matrix. -/
-  isDensityMatrix : IsDensityMatrix ρ
-  /-- Invariance under cell-preserving permutations. -/
-  cell_invariant :
-    ∀ π : Equiv.Perm V, (∀ v, P.cells (π v) = P.cells v) →
-      Matrix.of (fun a b => ρ (π a) (π b)) = ρ
-
-/-- The maximally mixed cell-uniform state as a graph-symmetric source. -/
-noncomputable def maxMixedCellUniformSource [Nonempty I] (P : EquitablePartition G I)
-    (hne : ∀ i : I, P.cellCard i ≠ 0) : GraphSymmetricSource P where
-  ρ := maxMixedCellUniform P
-  isDensityMatrix := maxMixedCellUniform_isDensityMatrix P hne
-  cell_invariant := by
-    intro π hπ
-    ext a b
-    simp [maxMixedCellUniform, Matrix.mul_apply, EquitablePartition.cellEmbed,
-      EquitablePartition.cellUniformVec, hπ]
-
-/-- The **Schumacher rate** of a source: the qubits per signal needed to compress it. -/
-noncomputable def schumacherRate {P : EquitablePartition G I} (S : GraphSymmetricSource P) : ℝ :=
-  vonNeumannEntropy S.ρ
-
-/-- The **typical subspace** of a source: the support (range) of its density matrix. -/
-noncomputable def TypicalSubspace (P : EquitablePartition G I)
-    (S : GraphSymmetricSource P) : Submodule ℂ (V → ℂ) :=
-  LinearMap.range S.ρ.mulVecLin
-
-/-- **Schumacher coding on the cell-uniform sector.**  The maximally mixed cell-uniform
-source has rate `log₂ |I|`, and its typical subspace is exactly `P.cellUniformSubspace`. -/
-theorem schumacher_rate_eq_log_card [Nonempty I] (P : EquitablePartition G I)
+/-- The support of the maximally mixed cell-uniform state is the cell-uniform
+subspace. -/
+theorem range_maxMixedCellUniform [Nonempty I] (P : EquitablePartition G I)
     (hne : ∀ i : I, P.cellCard i ≠ 0) :
-    schumacherRate (maxMixedCellUniformSource P hne) = Real.logb 2 (Fintype.card I) ∧
-      TypicalSubspace P (maxMixedCellUniformSource P hne) = P.cellUniformSubspace := by
+    LinearMap.range (maxMixedCellUniform P).mulVecLin = P.cellUniformSubspace := by
   have hc : (Fintype.card I : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-  refine ⟨vonNeumannEntropy_maxMixedCellUniform P hne, le_antisymm ?_ ?_⟩
+  refine le_antisymm ?_ ?_
   · rintro _ ⟨v, rfl⟩
     change maxMixedCellUniform P *ᵥ v ∈ P.cellUniformSubspace
     rw [maxMixedCellUniform, Matrix.smul_mulVec, ← Matrix.mulVec_mulVec]
@@ -1114,34 +1080,6 @@ theorem schumacher_rate_eq_log_card [Nonempty I] (P : EquitablePartition G I)
     exact sectorProj_mulVec_of_mem P hne (Submodule.subset_span ⟨i, rfl⟩)
 
 end Sector
-
-/-! ## 8. The master information theorem -/
-
-section Master
-
-variable {V : Type u} [Fintype V] [DecidableEq V] {G : WeightedGraph V}
-  {I : Type v} [Fintype I] [DecidableEq I]
-
-/-- **Master theorem.**  For an equitable partition `P` with nonempty cells:
-
-1. the cell-uniform subspace is `G.evolve`-invariant (lossless sector);
-2. the Holevo capacity of the quotient channel is exactly `log₂ |I|`;
-3. the cell-uniform sector transmits every quotient state coherently, `I_c(σ) = S(σ)`;
-4. sector dephasing never decreases the entropy;
-5. the maximally mixed cell-uniform source has entropy `log₂ |I|`. -/
-theorem master_information_theorem [Nonempty I] (G : WeightedGraph V)
-    (P : EquitablePartition G I) (hne : ∀ i : I, P.cellCard i ≠ 0) :
-    EvolveInvariant G (P.cellUniformSubspace : Set (V → ℂ)) ∧
-    holevoCapacity (quotientChannel P) = Real.logb 2 (Fintype.card I) ∧
-    (∀ σ : Matrix I I ℂ, IsDensityMatrix σ → coherentInfo P hne σ = vonNeumannEntropy σ) ∧
-    (∀ ρ : Matrix V V ℂ, IsDensityMatrix ρ → ∀ t : ℝ, 0 ≤ t → 0 ≤ entropyProduction P ρ t) ∧
-    vonNeumannEntropy (maxMixedCellUniform P) = Real.logb 2 (Fintype.card I) :=
-  ⟨evolveInvariant_cellUniformSubspace P, holevoCapacity_quotientChannel P hne,
-    fun _ hσ => coherentInfo_eq_entropy P hne hσ,
-    fun _ hρ _ ht => entropyProduction_nonneg P hne hρ ht,
-    vonNeumannEntropy_maxMixedCellUniform P hne⟩
-
-end Master
 
 end Information
 end Graphplay

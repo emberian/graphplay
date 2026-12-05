@@ -157,7 +157,7 @@ theorem gfp_transfer (ai : AbstractInterpretation C A)
 /-! ## 2.  Instance — the deduction leg (LDT): a lossy Galois *connection*.
 
 The Lattice Deduction Transformer's `α ⊣ γ` (per-cell projection ⊣ cylinder),
-already proven `Integrations.LatticeDeduction.alpha_gc_gamma`, is an abstract
+`Integrations.LatticeDeduction.alpha_gc_gamma`, is an abstract
 interpretation.  Its *over-approximation* is lossy — `α ∘ γ ≠ id` — so
 it is a connection, **not** an insertion.  We then re-derive LDT's run-soundness
 as a corollary of `gfp_transfer`. -/

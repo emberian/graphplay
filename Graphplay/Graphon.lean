@@ -372,7 +372,7 @@ noncomputable def WeightedGraph.toGraphon
 
 namespace Graphon
 
-/-- **Step-function characterisation** (statement-only).  A graphon `W` is a
+/-- **Step graphons.**  A graphon `W` is a
 **step graphon** if there is a finite measurable partition of `Ω` into cells
 `{C_i}_{i ∈ I}` on which `W` is constant: for `x ∈ C_i, y ∈ C_j`,
 `W x y = M i j` for some Hermitian, loopless matrix `M`.

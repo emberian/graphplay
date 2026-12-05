@@ -300,7 +300,7 @@ theorem IsPST_finite_of_tendsto
 
 /-- **Finite uniform mixing passes to matrix + time limits.**  Same continuity
 argument as `IsPST_finite_of_tendsto`, applied to the squared-modulus condition
-`‖·‖² = 1/|I|` for every coordinate `j`.  Pure matrix-analytic, axiom-clean. -/
+`‖·‖² = 1/|I|` for every coordinate `j`.  -/
 theorem IsUniformMixing_finite_of_tendsto
     {I : Type v} [Fintype I] [DecidableEq I]
     {H : ℕ → Matrix I I ℂ} {Hlim : Matrix I I ℂ}
@@ -442,7 +442,7 @@ theorem continuous_finiteSearchHamiltonian
 `H n → Hlim` (in the `linftyOp` = entrywise topology), `τ n → τlim`, and each
 `H n` exhibits finite spatial-search success at `(γ, w, τ n)`, then `Hlim`
 exhibits finite spatial-search success at `(γ, w, τlim)`.  Pure matrix-analytic,
-axiom-clean — the search analogue of `IsPST_finite_of_tendsto`, with continuity
+the search analogue of `IsPST_finite_of_tendsto`, with continuity
 of `H ↦ finiteSearchHamiltonian H γ w` (`continuous_finiteSearchHamiltonian`)
 and of the operator exponential on the `EuclideanSpace ℂ I →L[ℂ] EuclideanSpace ℂ I`
 Banach algebra. -/
@@ -502,29 +502,15 @@ theorem IsSearchSuccess_finite_of_tendsto
   rw [hs0]
   exact hfinal
 
-/-- **Search-time convergence.**  Spatial-search success times computed on the
-(symmetric) finite quotients converge to the graphon-level cell-uniform
-search-success time.
-
-The original statement carried **no per-stage success hypothesis** and was
-**FALSE**: nothing forced the search amplitude to modulus one, so for adversarial
-`γ, w` the limit search-success conclusion fails.  Moreover, unlike PST/mixing,
-the spatial-search Hamiltonian `finiteSearchHamiltonian H γ w =
-γ·toEuclideanCLM H − |E_w⟩⟨E_w|` is **not** diagonally conjugate between the raw
-and symmetric quotients (the rank-one marked-vertex term is keyed to the standard
-basis, not conjugated), so there is no raw → symmetric bridge as in
-`pst_time_convergence`.
-
-The genuine theorem therefore (1) takes the convergent sequence of **symmetric
-quotients** `H n → Plim.symmQuotient` directly (the operator-norm convergence
-`cellUniformSearch_iff_quotientSearch` routes through), and (2) adds the missing
-**per-stage success hypothesis** `h_search`.  The conclusion then follows from the
-search analogue of the closed-condition continuity lemma
-(`IsSearchSuccess_finite_of_tendsto`) composed with the headline graphon-search
-equivalence. -/
-theorem ConsistentPartitionSequence.search_time_convergence
+/-- **Search-time convergence.**  If Hermitian matrices `H n` converge to the
+symmetric quotient of an equitable partition of a graphon, the times `τ n`
+converge, and search succeeds for `H n` at time `τ n` for every `n`, then the
+graphon has cell-uniform search success at the limit time.  The symmetric
+quotient is used directly because the marked-vertex term of the search
+Hamiltonian is not conjugated by the passage between the raw and the symmetric
+quotient. -/
+theorem search_time_convergence_of_tendsto
     {I : Type v} [Fintype I] [DecidableEq I]
-    (_𝒮 : ConsistentPartitionSequence I)
     {Ω : Type u} [MeasurableSpace Ω] {μ : Measure Ω} [IsFiniteMeasure μ]
     (Wlim : Graphon Ω μ) (Plim : @GraphonEquitablePartition Ω _ μ I _ _ Wlim)
     (H : ℕ → Matrix I I ℂ)

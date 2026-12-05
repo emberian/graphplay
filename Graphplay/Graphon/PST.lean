@@ -88,7 +88,7 @@ def IsCellUniformPST (W : Graphon Ω μ) (P : @GraphonEquitablePartition Ω _ μ
 
 /-! ## The evolve-level intertwining 
 
-The op-level lift `Graphon.op_restrict_eq_quotient` is **genuinely closed**, and so
+The op-level lift `Graphon.op_restrict_eq_quotient` is proved, and so
 is its *exponential* upgrade: that `W.evolve τ` (`= NormedSpace.exp ((-iτ)·W.op)`)
 restricted to the cell-uniform subspace is the finite CTQW driven by
 `exp((-iτ)·symmQuotient)`.  Abstractly this is "intertwining propagates through
@@ -102,11 +102,11 @@ series and `HasSum.mapL`), using the now-closed `NormedSpace.exp`-on-CLM group
 laws in `Graphplay/Graphon.lean` (`evolve_zero`, `evolve_add`, `evolve_isUnitary`).
 Everything downstream is genuine. -/
 
-/-- **Exponential upgrade of `op_restrict_eq_quotient`** (genuinely closed):
+/-- **Exponential upgrade of `op_restrict_eq_quotient`**:
 `W.evolve τ` restricted to the cell-uniform subspace is unitarily equivalent
 (via `cellUniformIsometry`) to the finite CTQW `exp((-iτ)·symmQuotient)`.
 
-This is `exp`-propagation of the **proven** op-level intertwining
+This is `exp`-propagation of the op-level intertwining
 `Graphon.op_restrict_eq_quotient` (`W.op ∘ B = B ∘ toEuclideanLin symmQuotient`),
 established by `Graphon.evolve_restrict_eq_finite_evolve` / `Graphon.exp_intertwine`.
 All PST/mixing/search headlines below are derived from it without gaps. -/
@@ -117,7 +117,7 @@ theorem _root_.Graphplay.GraphonEquitablePartition.evolve_cellUniformIsometry_eq
       P.cellUniformIsometry
         ((Matrix.toEuclideanCLM (𝕜 := ℂ)
           (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • P.symmQuotient))) v) := by
-  -- This is exactly `evolve_restrict_eq_finite_evolve` (proven genuinely by
+  -- This is exactly `evolve_restrict_eq_finite_evolve` (proved by
   -- `exp`-propagation of `op_restrict_eq_quotient`), modulo the defeq coercion
   -- `toEuclideanCLM A v = toEuclideanLin A v`.
   rw [Graphon.evolve_restrict_eq_finite_evolve P τ v]
@@ -183,7 +183,7 @@ is unitarily equivalent to `exp(-i τ · P.symmQuotient)`) — once that headlin
 lifting corollary is available, this is *almost* free: read off the modulus of
 the `(j,i)` matrix element on each side.
 
-**Genuinely closed.**  The supporting restriction lift
+The supporting restriction lift
 `Graphon.evolve_restrict_eq_finite_evolve` and the operator-level lift
 `Graphon.op_restrict_eq_quotient` are both proved, so this iff is discharged by
 reading off the modulus of the `(j,i)` matrix element on each side (via
@@ -233,7 +233,7 @@ the raw `P.quotient`; see `cellUniformPST_iff_quotientPST` and
 `symmQuotient_isHermitian`).  Same proof skeleton as the PST theorem, via the same
 `Graphon.evolve_restrict_eq_finite_evolve` lift.
 
-**Genuinely closed** for the same reason as `cellUniformPST_iff_quotientPST`: the
+Proved in the same way as `cellUniformPST_iff_quotientPST`: the
 supporting restriction lift is proved, so the per-cell amplitudes coincide
 entrywise (`evolve_cellIndicator_matrixElement`); routed to `symmQuotient`. -/
 theorem cellUniformGraphonMixing_iff_quotientMixing
@@ -265,7 +265,7 @@ noncomputable def searchHamiltonian (W : Graphon Ω μ)
   -- normalised cell indicator `e_w = P.cellIndicator w` is built concretely as
   -- the composite `toSpanSingleton ℂ e_w ∘L innerSL ℂ e_w`, i.e. the map
   -- `f ↦ ⟨e_w, f⟩ • e_w`.  Since `‖e_w‖ = 1` (`cellIndicator_orthonormal`), this
-  -- is an honest orthogonal projector onto the line `ℂ·e_w`.
+  -- is an orthogonal projector onto the line `ℂ·e_w`.
   (γ : ℂ) • W.op -
     (ContinuousLinearMap.toSpanSingleton ℂ (P.cellIndicator w)) ∘L
       (innerSL ℂ (P.cellIndicator w))
@@ -288,7 +288,7 @@ def IsCellUniformSearchSuccess (W : Graphon Ω μ)
     (P : @GraphonEquitablePartition Ω _ μ I _ _ W) (γ : ℝ) (w : I) (τ : ℝ) : Prop :=
   -- Uniform superposition over the cells `|s⟩ = (1/√|I|) Σ_j e_j`, evolved by
   -- the search Hamiltonian `exp(-iτ H_γ)`, has unit overlap with the marked
-  -- cell indicator `e_w`.  Concrete now that `searchHamiltonian` is honest.
+  -- cell indicator `e_w`.  Concrete now that `searchHamiltonian` is defined.
   ‖inner ℂ (P.cellIndicator w)
       (NormedSpace.exp (-(Complex.I * (τ : ℂ)) • searchHamiltonian W P γ w)
         ((((Fintype.card I : ℝ).sqrt)⁻¹ : ℂ) • ∑ j : I, P.cellIndicator j))‖ = 1

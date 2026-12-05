@@ -624,7 +624,7 @@ private theorem staircase_approx {u : Ω → ℝ} {x : Ω} (hu0 : 0 ≤ u x) (hu
 /-- `[0, 1]`-valued bilinear cut-norm bound for an everywhere-bounded measurable
 kernel `D`. -/
 private theorem norm_integral_unit_real_le [IsFiniteMeasure μ]
-    {D : Ω → Ω → ℂ} {B₀ C : ℝ} (hB₀ : 0 ≤ B₀) (_hC : 0 ≤ C)
+    {D : Ω → Ω → ℂ} {B₀ C : ℝ} (hB₀ : 0 ≤ B₀)
     (hD_meas : Measurable (Function.uncurry D))
     (hD_bdd : ∀ x y, ‖D x y‖ ≤ B₀)
     (hD_rect : ∀ S T : Set Ω, MeasurableSet S → MeasurableSet T →
@@ -820,7 +820,7 @@ private theorem norm_integral_unit_real_le [IsFiniteMeasure μ]
 /-- `[-1, 1]`-valued real bilinear cut-norm bound: decomposing `f = f⁺ - f⁻` and
 `g = g⁺ - g⁻` yields `4 * C`. -/
 private theorem norm_integral_signed_real_le [IsFiniteMeasure μ]
-    {D : Ω → Ω → ℂ} {B₀ C : ℝ} (hB₀ : 0 ≤ B₀) (hC : 0 ≤ C)
+    {D : Ω → Ω → ℂ} {B₀ C : ℝ} (hB₀ : 0 ≤ B₀)
     (hD_meas : Measurable (Function.uncurry D))
     (hD_bdd : ∀ x y, ‖D x y‖ ≤ B₀)
     (hD_rect : ∀ S T : Set Ω, MeasurableSet S → MeasurableSet T →
@@ -912,10 +912,10 @@ private theorem norm_integral_signed_real_le [IsFiniteMeasure μ]
       ← integral_prod _ hMP, ← integral_prod _ hMM, hsplit_fg,
       integral_sub h1 h2, integral_sub hPP hPM, integral_sub hMP hMM]
   rw [hdecomp]
-  have b1 := norm_integral_unit_real_le hB₀ hC hD_meas hD_bdd hD_rect hfP_m hgP_m hfP_01 hgP_01
-  have b2 := norm_integral_unit_real_le hB₀ hC hD_meas hD_bdd hD_rect hfP_m hgM_m hfP_01 hgM_01
-  have b3 := norm_integral_unit_real_le hB₀ hC hD_meas hD_bdd hD_rect hfM_m hgP_m hfM_01 hgP_01
-  have b4 := norm_integral_unit_real_le hB₀ hC hD_meas hD_bdd hD_rect hfM_m hgM_m hfM_01 hgM_01
+  have b1 := norm_integral_unit_real_le hB₀ hD_meas hD_bdd hD_rect hfP_m hgP_m hfP_01 hgP_01
+  have b2 := norm_integral_unit_real_le hB₀ hD_meas hD_bdd hD_rect hfP_m hgM_m hfP_01 hgM_01
+  have b3 := norm_integral_unit_real_le hB₀ hD_meas hD_bdd hD_rect hfM_m hgP_m hfM_01 hgP_01
+  have b4 := norm_integral_unit_real_le hB₀ hD_meas hD_bdd hD_rect hfM_m hgM_m hfM_01 hgM_01
   calc ‖((∫ x, ∫ y, D x y * (fP x : ℂ) * (gP y : ℂ) ∂μ ∂μ)
           - (∫ x, ∫ y, D x y * (fP x : ℂ) * (gM y : ℂ) ∂μ ∂μ))
         - ((∫ x, ∫ y, D x y * (fM x : ℂ) * (gP y : ℂ) ∂μ ∂μ)
@@ -936,7 +936,7 @@ private theorem norm_integral_signed_real_le [IsFiniteMeasure μ]
 with `‖φ x‖ ≤ A` and `‖ψ y‖ ≤ B` (`0 ≤ A, B`),
 `‖∫ x, ∫ y, D x y * φ x * ψ y ∂μ ∂μ‖ ≤ 16 * A * B * C`. -/
 private theorem norm_integral_complex_bounded_le [IsFiniteMeasure μ]
-    {D : Ω → Ω → ℂ} {B₀ C : ℝ} (hB₀ : 0 ≤ B₀) (hC : 0 ≤ C)
+    {D : Ω → Ω → ℂ} {B₀ C : ℝ} (hB₀ : 0 ≤ B₀)
     (hD_meas : Measurable (Function.uncurry D))
     (hD_bdd : ∀ x y, ‖D x y‖ ≤ B₀)
     (hD_rect : ∀ S T : Set Ω, MeasurableSet S → MeasurableSet T →
@@ -1037,10 +1037,10 @@ private theorem norm_integral_complex_bounded_le [IsFiniteMeasure μ]
         integral_add hRe hIm,
         integral_sub hRR hII, integral_const_mul, integral_add hRI hIR]
     rw [hdecomp]
-    have bRR := norm_integral_signed_real_le hB₀ hC hD_meas hD_bdd hD_rect hφR_m hψR_m hφR_1 hψR_1
-    have bII := norm_integral_signed_real_le hB₀ hC hD_meas hD_bdd hD_rect hφI_m hψI_m hφI_1 hψI_1
-    have bRI := norm_integral_signed_real_le hB₀ hC hD_meas hD_bdd hD_rect hφR_m hψI_m hφR_1 hψI_1
-    have bIR := norm_integral_signed_real_le hB₀ hC hD_meas hD_bdd hD_rect hφI_m hψR_m hφI_1 hψR_1
+    have bRR := norm_integral_signed_real_le hB₀ hD_meas hD_bdd hD_rect hφR_m hψR_m hφR_1 hψR_1
+    have bII := norm_integral_signed_real_le hB₀ hD_meas hD_bdd hD_rect hφI_m hψI_m hφI_1 hψI_1
+    have bRI := norm_integral_signed_real_le hB₀ hD_meas hD_bdd hD_rect hφR_m hψI_m hφR_1 hψI_1
+    have bIR := norm_integral_signed_real_le hB₀ hD_meas hD_bdd hD_rect hφI_m hψR_m hφI_1 hψR_1
     calc ‖((∫ x, ∫ y, D x y * (φR x : ℂ) * (ψR y : ℂ) ∂μ ∂μ)
             - (∫ x, ∫ y, D x y * (φI x : ℂ) * (ψI y : ℂ) ∂μ ∂μ))
           + Complex.I * ((∫ x, ∫ y, D x y * (φR x : ℂ) * (ψI y : ℂ) ∂μ ∂μ)
@@ -1302,7 +1302,7 @@ theorem op_sub_op_norm_pow_four_le_cutNormDiff [IsFiniteMeasure μ]
       rw [← hcast, Complex.norm_real, Real.norm_of_nonneg hnonneg]
     rw [hint_int]
     have hbound := norm_integral_complex_bounded_le (μ := μ)
-      (B₀ := 2 * M) (C := cutNormDiff W U) (by positivity) (cutNormDiff_nonneg W U)
+      (B₀ := 2 * M) (C := cutNormDiff W U) (by positivity)
       hD_meas hD_bdd hD_rect
       (A := 4 * M ^ 2 * (μ Set.univ).toReal) (B := 2 * M)
       (by positivity) (by positivity) hKz_meas hDz_meas

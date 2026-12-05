@@ -1,46 +1,26 @@
 /-
-# Graphplay.ForMathlib.JordanLemma — the two-reflections (Jordan) lemma
+# Graphplay.ForMathlib.JordanLemma — the spectrum of a product of two reflections
 
-target: Mathlib/LinearAlgebra/Matrix/Reflection.lean (no current home)
+For Hermitian involutions `R`, `S` (reflections `2Π − I`), the product `U = S · R`
+is unitary, and every eigenvalue `μ` of `U` is `exp(±i·arccos λ)` for an
+eigenvalue `λ ∈ [−1, 1]` of the Hermitian discriminant
+`D₀ := ½(SR + RS) = ½(U + U⁻¹)`.  This is the eigenvalue consequence of Jordan's
+lemma on two projections (Jordan, 1875); the decomposition of the space into
+invariant subspaces of dimension at most two is not constructed.
 
-**Jordan's lemma** (Jordan, "Essai sur la géométrie à n dimensions", 1875): two
-orthogonal projections `Π, Π'` on a finite-dimensional inner-product space jointly
-decompose it into invariant subspaces of dimension `≤ 2`; on each `2`-dimensional
-block the product of the two associated reflections `S = 2Π' − I`, `R = 2Π − I`
-acts as a planar rotation by twice the principal angle.  Consequently every
-eigenvalue of `U = S · R` is `exp(±i·2θ)` for a principal angle `θ`, and
-`cos 2θ ∈ [−1,1]` is an eigenvalue of the self-adjoint "discriminant"
-`½(SR + RS)`.
+* `reflStep_unitary` — `U = SR` is unitary;
+* `unitary_eigenvalue_norm_one` — eigenvalues of a unitary have modulus one;
+* `norm_one_eq_exp_pm_arccos_re` — `μ = exp(±i·arccos (Re μ))` for `‖μ‖ = 1`;
+* `reflStepDiscriminant_isHermitian` — `D₀` is Hermitian;
+* `reflStep_re_mem_discriminant` — `Re μ` is an eigenvalue of `D₀`, from
+  `(RS) v = μ⁻¹ v` and `μ⁻¹ = conj μ`;
+* `reflStep_eigenvalue_angle` — the assembled statement;
+* `spectrum_compression_subset_reflStepDiscriminant` — for an isometry `T` with
+  `R = 2TTᴴ − 1`, the spectrum of the compression `Tᴴ S T` lies in the spectrum
+  of `D₀`.
 
-This file builds the **entire abstract two-reflections lemma, sorry-free**, working
-with the concrete Jordan discriminant `D₀ := ½(SR + RS) = ½(U + U⁻¹)`
-(`reflStepDiscriminant`):
-
-* `reflStep_unitary` — `U = SR` is unitary for Hermitian involutions `R, S`;
-* `unitary_eigenvalue_norm_one` — every eigenvalue lies on the unit circle
-  (`‖μ‖ = 1`), proved honestly from an eigenvector;
-* `norm_one_eq_exp_pm_arccos_re` — the polar packaging `μ = exp(±i·arccos (Re μ))`
-  with `Re μ ∈ [−1,1]`;
-* `reflStepDiscriminant_isHermitian` — `D₀` is genuinely Hermitian;
-* `reflStep_re_mem_discriminant` — **the cosines `Re μ = cos θ` are honestly
-  eigenvalues of `D₀`**, proved from the eigenvector via `(RS) v = μ⁻¹ v` and
-  `μ⁻¹ = conj μ`;
-* `reflStep_eigenvalue_angle` — the assembled statement: every eigenvalue `μ` of
-  `U = SR` is `exp(±i·arccos λ)` for an eigenvalue `λ ∈ [−1,1]` of `D₀`.
-
-There is **no residual here**: the abstract Jordan content (eigenvalues of `SR` are
-`exp(±i·arccos λ)` with `λ ∈ spectrum (½(SR+RS))`) is fully discharged.  What the
-walk files still owe is *only* the **discriminant SVD/similarity identification**
-`spectrum (½(SR+RS)) = spectrum randomWalkOp` — that the cosines of the principal
-angles are exactly the random-walk eigenvalues — which is the one SVD factorisation /
-CS-decomposition fact Mathlib does not yet have (it has Hermitian eigenvalues and
-singular values but no SVD factorisation nor two-projection block reduction).
-
-The Szegedy and Grover walks instantiate `reflStep_eigenvalue_angle` with `R` the
-coin reflection (`= 2Π − I`, `Π` the Szegedy / Grover projector) and `S` the swap /
-flip-flop shift, both Hermitian involutions, supplying the spectrum identification
-in their own `*_spec` lemmas.  See `Graphplay/DiscreteTime.lean` and
-`Graphplay/StdLib/CoinedWalk.lean`.
+The Szegedy walk instantiates this with `R` the coin reflection and `S` the swap;
+see `Graphplay/DiscreteTime.lean`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -61,7 +41,7 @@ variable {n : Type*} [Fintype n] [DecidableEq n]
 
 We package the abstract hypotheses of Jordan's lemma: `R` and `S` are Hermitian
 involutions (`Rᴴ = R`, `R·R = 1`, likewise `S`).  These are exactly the facts
-proved sorry-free in the walk files (`szReflection_isHermitian`,
+proved in the walk files (`szReflection_isHermitian`,
 `szReflection_mul_self`, `szSwap_isHermitian`, `szSwap_mul_self`, and the Grover
 analogues), so the abstract results below transfer with no further work. -/
 
@@ -138,18 +118,12 @@ theorem unitary_eigenvalue_norm_one {U : Matrix n n ℂ} (hU : Uᴴ * U = 1) {μ
 
 /-! ## Trigonometric packaging: `‖μ‖ = 1 ⇒ μ = exp(±i·arccos (Re μ))`
 
-Once the circle constraint `‖μ‖ = 1` is in hand, the *real part* `λ := Re μ`
-is forced into `[−1, 1]` and the polar form collapses to `exp(±i·arccos λ)`:
-the sign is `+` when `Im μ ≥ 0` and `−` when `Im μ < 0`.  This is pure
-trigonometric bookkeeping (`Complex.arg`, `Real.arccos`) — no Jordan content —
-so we discharge it sorry-free here; it absorbs the entire `exp(±i·arccos)`
-packaging that the walk-correspondence statements ask for, leaving *only* the
-membership `(Re μ : ℂ) ∈ spectrum D` as the irreducible residual. -/
+If `‖μ‖ = 1` then `λ := Re μ` lies in `[−1, 1]` and `μ = exp(±i·arccos λ)`: the
+sign is `+` when `Im μ ≥ 0` and `−` when `Im μ < 0`. -/
 
 /-- **Polar form for a unit-modulus complex number.**  If `‖μ‖ = 1` then, with
 `λ := μ.re ∈ [−1, 1]`, one has `μ = exp((±1)·i·arccos λ)`, sign `+` iff
-`Im μ ≥ 0`.  This packages the `exp(±i·arccos)` shape used by the walk spectral
-theorems, leaving the discriminant-membership of `λ` as the only residual. -/
+`Im μ ≥ 0`. -/
 theorem norm_one_eq_exp_pm_arccos_re {μ : ℂ} (hμ : ‖μ‖ = 1) :
     μ.re ∈ Set.Icc (-1 : ℝ) 1 ∧
     ∃ sgn : Bool,
@@ -197,23 +171,12 @@ theorem norm_one_eq_exp_pm_arccos_re {μ : ℂ} (hμ : ‖μ‖ = 1) :
     rw [show (if false then (1:ℂ) else -1) = -1 from rfl, harccos]
     push_cast; ring
 
-/-! ## The Jordan discriminant and the irreducible CS-decomposition residual
+/-! ## The discriminant of a product of two reflections
 
-The honest discriminant attached to a product of two reflections `U = S · R` is the
-**real-part operator** `D₀ := ½(U + U⁻¹) = ½(S·R + R·S)` (using `U⁻¹ = R·S`, valid
-because `R, S` are involutions).  It is *genuinely* Hermitian (`reflStepDiscriminant_isHermitian`,
-proved sorry-free) and its eigenvalues are exactly the cosines `Re μ = cos θ` of the
-walk eigenvalues `μ = exp(iθ)`.
-
-After the circle constraint (`unitary_eigenvalue_norm_one`) and the polar packaging
-(`norm_one_eq_exp_pm_arccos_re`), both sorry-free, the *entire* remaining content of
-Jordan's lemma is the single membership **`Re μ ∈ spectrum D₀`** — that the real part
-of each walk eigenvalue is an eigenvalue of this *specific* discriminant `D₀`.  This is
-exactly the planar rotation-by-`2θ` / cosine–sine two-projection block decomposition,
-which Mathlib does not have (it has Hermitian *eigenvalues* and singular *values* but no
-CS-decomposition / two-projection block reduction).  We isolate precisely this membership
-as the lone named residual; because it is stated for the concrete `D₀ = ½(SR + RS)` it is
-a *true* statement, not vacuous. -/
+The discriminant attached to `U = S · R` is the real-part operator
+`D₀ := ½(U + U⁻¹) = ½(S·R + R·S)` (using `U⁻¹ = R·S`, valid because `R, S` are
+involutions).  It is Hermitian, and the real part of every eigenvalue of `U` is
+an eigenvalue of `D₀`. -/
 
 /-- The **Jordan discriminant** of a reflection step `U = S · R`: the Hermitian
 real-part operator `D₀ := ½(S·R + R·S)` (`= ½(U + U⁻¹)` since `R, S` are involutions),
@@ -237,13 +200,10 @@ For Hermitian involutions `R, S`, the real part `Re μ = cos θ` of every eigenv
 `μ` of `U = S · R` is an eigenvalue of the concrete Jordan discriminant
 `D₀ = reflStepDiscriminant R S = ½(SR + RS) = ½(U + U⁻¹)`.
 
-This is now proved **sorry-free** directly from an eigenvector: if `(SR) v = μ v`
+This is proved directly from an eigenvector: if `(SR) v = μ v`
 with `v ≠ 0`, then `(RS) v = μ⁻¹ v` (because `(RS)(SR) = 1`), so
 `D₀ v = ½(μ + μ⁻¹) v = (Re μ) v` using `μ⁻¹ = conj μ` (`‖μ‖ = 1`), exhibiting
-`Re μ` as a `D₀`-eigenvalue.  Thus the cosines `Re μ = cos θ` of the rotation angles
-are *honestly* eigenvalues of the discriminant; the only remaining content of
-Jordan's lemma — identifying `spectrum D₀` with the random-walk spectrum — is the
-discriminant SVD/similarity fact discharged in the walk files.
+`Re μ` as a `D₀`-eigenvalue.
 
 Reference: Jordan (1875); Szegedy, FOCS 2004, Thm 1; Portugal (2018), §7.3. -/
 theorem reflStep_re_mem_discriminant
@@ -303,7 +263,7 @@ theorem reflStep_re_mem_discriminant
   refine ⟨?_, hvne⟩
   rw [Module.End.mem_eigenspace_iff, Matrix.toLin'_apply, hDeig]
 
-/-- **Jordan-lemma angle extraction** (now *derived* from the lone residual).
+/-- **Eigenvalues of a product of two reflections.**
 For Hermitian involutions `R, S`, every eigenvalue `μ` of `U = S · R` is
 `exp(±i·arccos λ)` for some eigenvalue `λ ∈ [−1,1]` of the concrete Jordan
 discriminant `D₀ = ½(SR + RS)`.
@@ -311,11 +271,9 @@ discriminant `D₀ = ½(SR + RS)`.
 Proof: `U` is unitary (`reflStep_unitary`), so `‖μ‖ = 1`
 (`unitary_eigenvalue_norm_one`); the polar packaging
 (`norm_one_eq_exp_pm_arccos_re`) supplies `λ := Re μ ∈ [−1,1]` and the
-`exp(±i·arccos λ)` form, and `reflStep_re_mem_discriminant` supplies the lone
-remaining fact `λ ∈ spectrum D₀`.  Both the Szegedy and Grover spectral
-correspondences are instances of this statement; see
-`Graphplay/DiscreteTime.lean :: WeightedGraph.szegedy_discriminant_eigenvalue`
-and `Graphplay/StdLib/CoinedWalk.lean :: groverStep_discriminant_eigenvalue`.
+`exp(±i·arccos λ)` form, and `reflStep_re_mem_discriminant` gives
+`λ ∈ spectrum D₀`.  The Szegedy spectral correspondence is an instance; see
+`WeightedGraph.szegedy_discriminant_eigenvalue` in `Graphplay/DiscreteTime.lean`.
 
 Reference: Jordan (1875); Szegedy, FOCS 2004, Thm 1; Portugal (2018), §7.3. -/
 theorem reflStep_eigenvalue_angle
@@ -328,12 +286,12 @@ theorem reflStep_eigenvalue_angle
       lam ∈ Set.Icc (-1 : ℝ) 1 ∧
       (lam : ℂ) ∈ spectrum ℂ (reflStepDiscriminant R S) ∧
       μ = Complex.exp ((if sgn then 1 else -1) * Complex.I * Real.arccos lam) := by
-  -- `U = S·R` is unitary, hence `‖μ‖ = 1` (both proved sorry-free above).
+  -- `U = S·R` is unitary, hence `‖μ‖ = 1` (both proved above).
   have hUnit : (S * R)ᴴ * (S * R) = 1 := reflStep_unitary hR hRinv hS hSinv
   have hnorm : ‖μ‖ = 1 := unitary_eigenvalue_norm_one hUnit hμ
   -- Polar packaging: `λ := Re μ ∈ [−1,1]` and `μ = exp(±i·arccos λ)`.
   obtain ⟨hre, sgn, hpolar⟩ := norm_one_eq_exp_pm_arccos_re hnorm
-  -- The lone residual: `λ = Re μ` is a `D₀`-eigenvalue.
+  -- `λ = Re μ` is a `D₀`-eigenvalue.
   have hmem : ((μ.re : ℝ) : ℂ) ∈ spectrum ℂ (reflStepDiscriminant R S) :=
     reflStep_re_mem_discriminant R S hR hRinv hS hSinv μ hμ
   exact ⟨μ.re, sgn, hre, hmem, hpolar⟩
@@ -349,7 +307,7 @@ orthonormal — a genuine isometry) and the **intertwining relation** `D₀ · T
 
 The single fact we need is the *forward* spectral inclusion `spectrum D ⊆ spectrum D₀`:
 an isometric intertwiner pushes eigenvectors of `D` to nonzero eigenvectors of `D₀`.
-This is elementary (no SVD, no two-projection block reduction) and is proved sorry-free
+This is elementary (no SVD, no two-projection block reduction) and is proved
 below; it is exactly the direction Szegedy's theorem needs (every random-walk eigenvalue
 is a discriminant eigenvalue / cosine of a principal angle). -/
 
@@ -436,7 +394,7 @@ theorem reflStepDiscriminant_intertwines_compression
   rw [smul_smul]
   norm_num
 
-/-- **Szegedy discriminant inclusion (abstract, sorry-free).**  For an isometry `T`
+/-- **Szegedy discriminant inclusion (abstract).**  For an isometry `T`
 (`Tᴴ·T = 1`) and any matrix `S`, the spectrum of the compressed discriminant matrix
 `Tᴴ·S·T` is contained in the spectrum of the Jordan discriminant
 `D₀ = ½(SR + RS)` of the reflection `R = 2(TTᴴ) − I`.

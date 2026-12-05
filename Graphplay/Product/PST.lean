@@ -25,7 +25,7 @@ so PST on `Q_n` is obtained by induction from PST on the single edge `K₂`.
 
 * `cartesianProduct_adj_eq_kroneckerSum` : `A_{G□H} = A_G ⊗ₖ 1 + 1 ⊗ₖ A_H`.
 * `exp_kronecker_one` / `exp_one_kronecker` : `exp(M ⊗ₖ 1) = exp M ⊗ₖ 1` and the
-  mirror image.  **Genuinely proven** (no `sorry`) by pushing the exponential
+  mirror image.  Proved by pushing the exponential
   power series through the continuous additive Kronecker maps.
 * `evolve_cartesianProduct` : `evolve (G □ H) τ = evolve G τ ⊗ₖ evolve H τ`.
 * `evolve_cartesianProduct_apply` : the entrywise factorization.
@@ -74,7 +74,7 @@ theorem kroneckerSum_summands_commute (G : WeightedGraph V) (H : WeightedGraph W
   rw [← Matrix.mul_kronecker_mul, ← Matrix.mul_kronecker_mul,
     Matrix.mul_one, Matrix.one_mul, Matrix.one_mul, Matrix.mul_one]
 
-/-! ## A genuinely-proven `exp(M ⊗ₖ 1) = exp M ⊗ₖ 1`
+/-! ## `exp(M ⊗ₖ 1) = exp M ⊗ₖ 1`
 
 We push the exponential power series through the continuous additive group
 homomorphism `M ↦ M ⊗ₖ 1`, mirroring `EquitablePartition.exp_smul_adj_mul_cellEmbed`
@@ -235,7 +235,7 @@ The proof is the entrywise factorization (`evolve_cartesianProduct_apply`)
 combined with `norm_mul`: the product amplitude has modulus
 `‖(evolve G τ) u₁ u₂‖ · ‖(evolve H τ) w w‖ = 1 · 1 = 1`.
 
-The periodicity hypothesis is the honest, minimal assumption: GGPT derive it for
+The periodicity hypothesis is the minimal assumption: GGPT derive it for
 regular `H` from a spectral lattice condition, but stated directly it makes this
 the clean, fully-general transfer theorem.  Iterating it from the single edge
 `K₂` (with `H = K₂^□(n-1)` periodic at any vertex) yields PST on the hypercube

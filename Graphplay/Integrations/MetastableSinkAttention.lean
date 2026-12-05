@@ -2204,8 +2204,7 @@ has no factor of `n`, improving `pureAttnTraj_tokenOsc_doubly_exponential`. -/
 theorem pureAttnTraj_tokenOsc_doubly_exponential_nfree {n : ℕ} {E : Type*}
     [NormedAddCommGroup E] [InnerProductSpace ℝ E]
     (β R : ℝ) (Q K W_V : E →L[ℝ] E) (hW : ‖W_V‖ ≤ 1) (X₀ : Fin n → E)
-    (hX₀ : ∀ i, ‖X₀ i‖ ≤ R) (hR : 0 ≤ R)
-    (_hq : (|β| * ‖Q‖ * ‖K‖ * R) * tokenOsc X₀ ≤ 1) (L : ℕ) :
+    (hX₀ : ∀ i, ‖X₀ i‖ ≤ R) (hR : 0 ≤ R) (L : ℕ) :
     (|β| * ‖Q‖ * ‖K‖ * R) * tokenOsc (pureAttnTraj β Q K W_V X₀ L)
       ≤ ((|β| * ‖Q‖ * ‖K‖ * R) * tokenOsc X₀) ^ (2 ^ L) :=
   doubly_exponential_decay (fun ℓ => tokenOsc (pureAttnTraj β Q K W_V X₀ ℓ))
