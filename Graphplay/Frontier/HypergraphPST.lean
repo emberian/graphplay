@@ -1,43 +1,28 @@
 /-
-# Graphplay/Frontier/HypergraphPST.lean
+# Quantum walks on hypergraphs
 
-## Hypergraph continuous-time quantum walks and perfect state transfer
+Two `WeightedGraph`s attached to an enumerated `k`-uniform hypergraph
+`edge : E → (Fin k → V)`:
 
-Quantum walks on hypergraphs admit two concrete combinatorial Hamiltonians plus
-a cohomological chiral-incidence construction:
+* the **clique expansion** `cliqueLaplacian`: the weight between distinct
+  vertices is the number of hyperedges containing both;
+* the **tensor walk** `tensorWalk` on ordered `k`-tuples inside a hyperedge,
+  adjacent when they differ by a transposition.
 
-* the **clique-expansion walk** (`cliqueLaplacian`) — each `k`-hyperedge
-  contributes weight `1` between every pair of distinct vertices in its
-  support;
-* the **tensor / higher-order line walk** (`tensorWalk`) — CTQW on the
-  higher-order line graph `TensorVertex edge` of ordered `k`-tuples inside a
-  hyperedge adjacent by transpositions;
-* the **chiral signed-incidence walk** (`ChiralHodgeSigning.signedHodgeLaplacian`) —
-  the off-diagonal part of `B_φ B_φᴴ` for a unimodular incidence phase matrix
-  `B_φ(v, e) = ∑_{p : edge e p = v} φ(e, p)`.
+A relational equitable partition of a hypergraph without repeated vertices is
+an equitable partition of its clique expansion (`relEquitable_clique`), and the
+position-wise cell-types are equitable for the tensor walk (`tensorEquitable`);
+PST and optimal search lift through them (`pst_lift_clique`, `pst_lift_tensor`,
+`search_lift_clique`).
 
-This file packages these as `WeightedGraph` constructions and shows that a
-relational equitable partition of an enumerated hypergraph without repeated
-vertices is an equitable partition of the clique expansion
-(`relEquitable_clique`), and that position-wise cell-types are always equitable
-for the tensor walk (`tensorEquitable`).  PST, mixing and optimal spatial search
-lift through these partitions (`pst_lift_clique`, `pst_lift_tensor`,
-`mixing_lift_clique`, `search_lift_clique`, `chiral_pst_lift_hodge`).  Every
-Steiner triple system's clique-expansion walk equals the complete-graph walk
-(`steinerTriple_cliqueLaplacian_adj`), so no Steiner triple system admits
-clique-walk PST (`steinerTriple_not_isPST`, via the complete-graph obstruction
-`not_isPST_of_adj_eq_smul_complete`); the clique expansion of `K_3^{(2)}` has no PST
-(`not_completeKUniformPST_conjecture_three`), and the last section defines
-hypergraphons and their equitable partitions.
+The clique expansion of a Steiner triple system is the complete graph
+(`steinerTriple_cliqueLaplacian_adj`), so it has no PST between distinct
+vertices (`steinerTriple_not_isPST`, by `not_isPST_of_adj_eq_smul_complete`).
 
 References:
 
-* Lovász, *Large Networks and Graph Limits* (hypergraphon kernels).
-* Chan–Coutinho–Tamon–Vinet–Zhan, *Fractional Revival and Association
-  Schemes*, arXiv:1907.04729.
-* Banerjee, *On the spectrum of hypergraphs*, Linear Algebra Appl. 614
-  (2021).
-* Bachman–Tamon, arXiv:1108.0339 (PST quotient lifting).
+* Banerjee, *On the spectrum of hypergraphs*, Linear Algebra Appl. 614 (2021).
+* Bachman–Tamon, arXiv:1108.0339.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -47,11 +32,8 @@ import Graphplay.Weighted
 import Graphplay.Equitable
 import Graphplay.PST
 import Graphplay.PST.QuotientIff
-import Graphplay.Mixing
 import Graphplay.Search
-import Graphplay.Chiral
 import Graphplay.Relational
-import Graphplay.Graphon
 import Graphplay.Graphon.PST
 
 open scoped Matrix
@@ -122,20 +104,6 @@ def cliqueLaplacian
   loopless := by
     intro v
     simp [cliqueAdjEntry]
-
-/-- Diagonal hyperedge-degree matrix on `V`. -/
-def cliqueDegreeMatrix
-    (edge : E → (Fin k → V)) : Matrix V V ℂ :=
-  Matrix.diagonal (fun v : V =>
-    ((Finset.univ.filter
-      (fun e : E => ∃ i : Fin k, edge e i = v)).card : ℂ))
-
-/-- A hypergraph is **clique-regular** if every vertex sits in the same
-number of hyperedges. -/
-def IsCliqueRegular
-    (edge : E → (Fin k → V)) : Prop :=
-  ∃ d : ℕ, ∀ v : V,
-    (Finset.univ.filter (fun e : E => ∃ i : Fin k, edge e i = v)).card = d
 
 /-! ### 1b. Tensor / higher-order line walk.
 
@@ -229,7 +197,7 @@ def tensorWalk
     intro v
     simp
 
-/-! ## 2. PST and PGST predicates in the clique and tensor models -/
+/-! ## 2. PST in the clique and tensor models -/
 
 /-- PST between `u v : V` at time `τ` in the **clique-expansion** model. -/
 def IsHypergraphPST_clique
@@ -241,17 +209,6 @@ def IsHypergraphPST_tensor
     (edge : E → (Fin k → V))
     (u v : TensorVertex (E := E) edge) (τ : ℝ) : Prop :=
   IsPST (tensorWalk (E := E) edge) u v τ
-
-/-- PGST between `u v : V` in the **clique-expansion** model. -/
-def IsHypergraphPGST_clique
-    (edge : E → (Fin k → V)) (u v : V) : Prop :=
-  IsPGST (cliqueLaplacian (E := E) edge) u v
-
-/-- PGST between tensor-walk vertices `u v` in the **tensor** model. -/
-def IsHypergraphPGST_tensor
-    (edge : E → (Fin k → V))
-    (u v : TensorVertex (E := E) edge) : Prop :=
-  IsPGST (tensorWalk (E := E) edge) u v
 
 /-! ## 3. Equitable-partition lifting in the clique and tensor models -/
 
@@ -541,59 +498,6 @@ theorem pst_lift_tensor
   ((tensorEquitable (E := E) edge cells).cellUniformPST_iff_quotientPST
     hne i j τ).mpr hq
 
-/-! ### Mixing and search liftings in the clique model. -/
-
-/-- The trivial mixing signing of a weighted graph (`signed = G.adj`). -/
-def trivialMixingSigning (G : WeightedGraph V) : Graphplay.ChiralMixingSigning G where
-  signed := G.adj
-  herm := G.herm
-  compatible := fun _ _ h => h
-
-@[simp] theorem trivialMixingSigning_evolve (G : WeightedGraph V) (t : ℝ) :
-    (trivialMixingSigning G).evolve t = G.evolve' t := rfl
-
-omit [DecidableEq E] in
-/-- **Mixing lift, clique model.**  When the clique-expansion adjacency is
-constant on pairs of cells, cell-uniform mixing of the quotient block amplitudes
-lifts to `cliqueLaplacian`. -/
-theorem mixing_lift_clique
-    (H : KUniform k V)
-    (edge : E → (Fin k → V))
-    (henum : IsEdgeEnumeration k V H edge)
-    (hsimple : ∀ e, Function.Injective (edge e))
-    (π : RelEquitablePartition H I)
-    (hcu : ∀ (x x' y y' : V),
-        (relEquitable_clique (E := E) H edge henum hsimple π).cells x
-          = (relEquitable_clique (E := E) H edge henum hsimple π).cells x' →
-        (relEquitable_clique (E := E) H edge henum hsimple π).cells y
-          = (relEquitable_clique (E := E) H edge henum hsimple π).cells y' →
-        (cliqueLaplacian (E := E) edge).adj x y = (cliqueLaplacian (E := E) edge).adj x' y')
-    (t : ℝ)
-    (hmix : ∀ W : Matrix I I ℂ,
-      (∀ i j : I,
-        Graphplay.cellBlockAmp (relEquitable_clique (E := E) H edge henum hsimple π)
-          ((cliqueLaplacian (E := E) edge).evolve' t) i j
-          = Graphplay.quotientCellBlockAmp
-              (relEquitable_clique (E := E) H edge henum hsimple π) W i j) →
-      ∀ i j : I,
-        ‖Graphplay.quotientCellBlockAmp
-            (relEquitable_clique (E := E) H edge henum hsimple π) W i j‖ ^ 2 =
-          ((Finset.univ.filter fun z =>
-              (relEquitable_clique (E := E) H edge henum hsimple π).cells z = i).card *
-            (Finset.univ.filter fun z =>
-              (relEquitable_clique (E := E) H edge henum hsimple π).cells z = j).card : ℝ) /
-            (Fintype.card V : ℝ) ^ 2) :
-    IsCellUniformMixing
-      (cliqueLaplacian (E := E) edge)
-      (relEquitable_clique (E := E) H edge henum hsimple π) t := by
-  set P := relEquitable_clique (E := E) H edge henum hsimple π
-  set σ := trivialMixingSigning (cliqueLaplacian (E := E) edge)
-  have hred : σ.ReducesToQuotient P := hcu
-  show Graphplay.IsCellUniformMixingOf P ((cliqueLaplacian (E := E) edge).evolve' t)
-  have hev : σ.evolve t = (cliqueLaplacian (E := E) edge).evolve' t := rfl
-  rw [← hev]
-  exact Graphplay.chiralMixingQuotient P σ hred t hmix
-
 omit [DecidableEq E] in
 /-- **Search lift, clique model.**  Optimal search on the
 quotient of the clique-expansion equitable partition lifts to optimal search on
@@ -614,32 +518,7 @@ theorem search_lift_clique
     IsOptimalSearch (cliqueLaplacian (E := E) edge) M γ τ :=
   optimal_search_lift (relEquitable_clique (E := E) H edge henum hsimple π) M hM γ τ hquot
 
-/-! ## 4. Doubly-equitable hypergraphs -/
-
-/-- The doubly-equitable condition: a vertex-cell map `cells` paired with an
-edge-cell map `edgeCells` is equitable on both sides of the vertex–edge
-incidence bipartite graph. -/
-structure IsDoublyEquitable
-    (edge : E → (Fin k → V))
-    (cells : V → I)
-    (J : Type w) [Fintype J] [DecidableEq J]
-    (edgeCells : E → J) : Prop where
-  /-- Cell-uniformity of `#{e ∈ C_J(j) : v ∈ e}` across `v` in each vertex cell. -/
-  vertex_uniform :
-    ∀ (i : I) (j : J) (x y : V), cells x = i → cells y = i →
-      (Finset.univ.filter
-        (fun e : E => edgeCells e = j ∧ ∃ p : Fin k, edge e p = x)).card
-      = (Finset.univ.filter
-        (fun e : E => edgeCells e = j ∧ ∃ p : Fin k, edge e p = y)).card
-  /-- Cell-uniformity of `#{p : edge e p ∈ C_I(i)}` across `e` in each `edgeCells`-cell. -/
-  edge_uniform :
-    ∀ (i : I) (j : J) (e₁ e₂ : E), edgeCells e₁ = j → edgeCells e₂ = j →
-      (Finset.univ.filter
-        (fun p : Fin k => cells (edge e₁ p) = i)).card
-      = (Finset.univ.filter
-        (fun p : Fin k => cells (edge e₂ p) = i)).card
-
-/-! ## 5. Concrete families -/
+/-! ## 4. Concrete families -//-! ## 5. Concrete families -/
 
 /-! ### 5a. Steiner triple systems -/
 
@@ -687,17 +566,9 @@ theorem steinerTriple_cliqueLaplacian_adj
     rw [hset, Finset.card_singleton]
     simp [SimpleGraph.toWeighted, huv]
 
-/-! ### 5b. Complete `k`-uniform hypergraphs `K_n^{(k)}` -/
-
 /-- The hyperedges of the complete `k`-uniform hypergraph `K_n^{(k)}`: the
 injective `k`-tuples of `Fin n`. -/
 abbrev CompleteEdge (n k : ℕ) : Type := {f : Fin k → Fin n // Function.Injective f}
-
-/-- Existence of PST between two distinct vertices in the clique model on the
-complete `k`-uniform hypergraph `K_n^{(k)}`. -/
-def completeKUniformPST_conjecture (n k : ℕ) : Prop :=
-  ∃ u v : Fin n, u ≠ v ∧ ∃ τ : ℝ,
-    IsHypergraphPST_clique (E := CompleteEdge n k) (fun e => e.1) u v τ
 
 /-- **No PST on real multiples of a complete graph with at least three vertices**
 (Coutinho / Godsil obstruction).  Writing `A_{K_n} = -I + n P` with `P = (1/n) J`
@@ -792,13 +663,12 @@ theorem cliqueLaplacian_complete_three_two :
   · rw [ite_eq_right huv, completeEdge_three_two_card u v huv]
     simp [SimpleGraph.toWeighted, huv]
 
-/-- **Refutation at `(n, k) = (3, 2)`.**  The clique expansion of `K_3^{(2)}` is
-`2 · K₃`, which has no perfect state transfer between distinct vertices. -/
-theorem not_completeKUniformPST_conjecture_three :
-    ¬ completeKUniformPST_conjecture 3 2 := by
-  rintro ⟨u, v, huv, τ, hpst⟩
-  exact not_isPST_of_adj_eq_smul_complete (by simp) _ 2 cliqueLaplacian_complete_three_two
-    huv τ hpst
+/-- The clique expansion of `K_3^{(2)}` is `2 · K₃`, which has no perfect state
+transfer between distinct vertices. -/
+theorem completeThreeTwo_not_isPST {u v : Fin 3} (huv : u ≠ v) (τ : ℝ) :
+    ¬ IsHypergraphPST_clique (E := CompleteEdge 3 2) (fun e => e.1) u v τ :=
+  not_isPST_of_adj_eq_smul_complete (by simp) _ 2 cliqueLaplacian_complete_three_two
+    huv τ
 
 /-- **No Steiner triple system admits clique-walk PST.**  The clique expansion of
 any `STS(n)` is the complete graph `K_n` (`steinerTriple_cliqueLaplacian_adj`), and
@@ -815,126 +685,6 @@ theorem steinerTriple_not_isPST
   ext x y
   rw [Complex.ofReal_one, one_smul]
   exact steinerTriple_cliqueLaplacian_adj S x y
-
-/-! ### 5c. Partition designs from finite geometries -/
-
-/-- A partition design (resolvable BIBD): hyperedges are organised into
-parallel classes, each of which partitions `V`. -/
-structure PartitionDesign (V : Type u) where
-  blocks : Type v
-  blocksFin : Fintype blocks
-  blocksDec : DecidableEq blocks
-  classes : Type w
-  cls : blocks → classes
-  edge : blocks → (Fin 3 → V)
-  is_partition :
-    ∀ (c : classes) (v : V),
-      ∃! b : blocks, cls b = c ∧ ∃ p : Fin 3, edge b p = v
-
-/-- Every parallel class of a partition design covers `V`. -/
-theorem partitionDesign_cross_coincidence
-    {V : Type u} (D : PartitionDesign V) :
-    ∀ (c : D.classes) (v : V), ∃ b : D.blocks, D.cls b = c ∧ ∃ p : Fin 3, D.edge b p = v := by
-  intro c v
-  obtain ⟨b, hb, _⟩ := D.is_partition c v
-  exact ⟨b, hb⟩
-
-/-! ## 6. Chiral / signed hypergraphs
-
-A genuine cohomological signing on a `k`-uniform hypergraph assigns a unimodular
-phase `φ e p` (`‖φ e p‖ = 1`) to each `(edge, position)` incidence, builds the
-concrete nonzero complex incidence matrix `signedIncidence`, and forms its
-Hermitian off-diagonal Gram walk `signedHodgeLaplacian`. -/
-
-/-- A chiral signing on a `k`-uniform hypergraph: a unimodular phase per
-`(edge, position)` incidence. -/
-structure ChiralHodgeSigning
-    (V : Type u) (E : Type v) (k : ℕ) where
-  /-- The signing on each `(edge, position)` pair. -/
-  φ : E → Fin k → ℂ
-  unimod : ∀ e i, ‖φ e i‖ = 1
-
-namespace ChiralHodgeSigning
-
-/-- Concrete signed vertex–edge incidence matrix: entry `(v, e)` sums the
-unimodular incidence phases `φ e p` over positions `p` where `edge e p = v`. -/
-noncomputable def signedIncidence
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {E : Type v} [Fintype E] [DecidableEq E]
-    {k : ℕ} (s : ChiralHodgeSigning V E k)
-    (edge : E → (Fin k → V)) : Matrix V E ℂ :=
-  fun v e => ∑ p : Fin k, if edge e p = v then s.φ e p else 0
-
-/-- The chiral signed-incidence walk: off-diagonal part of `B_φ B_φᴴ`. -/
-noncomputable def signedHodgeLaplacian
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {E : Type v} [Fintype E] [DecidableEq E]
-    {k : ℕ} (s : ChiralHodgeSigning V E k)
-    (edge : E → (Fin k → V)) : WeightedGraph V where
-  adj := fun u v =>
-    if u = v then 0
-    else (s.signedIncidence edge *
-          (s.signedIncidence edge).conjTranspose) u v
-  herm := by
-    set B := s.signedIncidence edge
-    have hBBH : (B * Bᴴ).IsHermitian := Matrix.isHermitian_mul_conjTranspose_self B
-    ext u v
-    dsimp only [Matrix.conjTranspose, Matrix.transpose, Matrix.map, Matrix.of_apply]
-    by_cases huv : u = v
-    · subst huv; simp
-    · rw [ite_eq_right huv, ite_eq_right (Ne.symm huv)]
-      exact hBBH.apply u v
-  loopless := by intro v; simp
-
-end ChiralHodgeSigning
-
-/-- **Chiral-signed PST lifting.**  Quotient PST on `P.symmQuotient` for an
-equitable partition `P` of `s.signedHodgeLaplacian edge` lifts to cell-uniform
-PST on the signed hypergraph walk. -/
-theorem chiral_pst_lift_hodge
-    {V : Type u} [Fintype V] [DecidableEq V]
-    {E : Type v} [Fintype E] [DecidableEq E]
-    {k : ℕ} {I : Type w} [Fintype I] [DecidableEq I]
-    (edge : E → (Fin k → V))
-    (s : ChiralHodgeSigning V E k)
-    (P : EquitablePartition (s.signedHodgeLaplacian edge) I)
-    (hne : ∀ c, P.cellCard c ≠ 0)
-    (i j : I) (τ : ℝ)
-    (hq : Graphon.IsPST_finite P.symmQuotient i j τ) :
-    IsCellUniformPST (s.signedHodgeLaplacian edge) P i j τ :=
-  (P.cellUniformPST_iff_quotientPST hne i j τ).mpr hq
-
-/-! ## 7. Hypergraphon limit -/
-
-/-- A **hypergraphon** of arity `k` on the measure space `(Ω, μ)`. -/
-structure Hypergraphon (k : ℕ) (Ω : Type u)
-    [MeasurableSpace Ω] (μ : MeasureTheory.Measure Ω) where
-  kernel : (Fin k → Ω) → ℂ
-  measurable : Measurable kernel
-  symm : ∀ (σ : Equiv.Perm (Fin k)) f, kernel (f ∘ σ) = kernel f
-  essBound : ℝ
-  bounded : ∀ᵐ f ∂(MeasureTheory.Measure.pi (fun _ : Fin k => μ)),
-    ‖kernel f‖ ≤ essBound
-  loopless : ∀ (f : Fin k → Ω) (i j : Fin k), i ≠ j → f i = f j → kernel f = 0
-
-namespace Hypergraphon
-
-variable {k : ℕ} {Ω : Type u} [MeasurableSpace Ω] {μ : MeasureTheory.Measure Ω}
-
-/-- A measurable cell partition of a hypergraphon is **equitable** if the
-kernel is a.e. constant on every product rectangle of cells. -/
-structure EquitableHypergraphonPartition (W : Hypergraphon k Ω μ) where
-  index : Type u
-  finite : Finite index
-  decEq : DecidableEq index
-  measSpace : MeasurableSpace index
-  cells : Ω → index
-  measurable_cells : @Measurable Ω index _ measSpace cells
-  quotient_tensor : (Fin k → index) → ℂ
-  constant_on_cells : ∀ᵐ f ∂(MeasureTheory.Measure.pi (fun _ : Fin k => μ)),
-    W.kernel f = quotient_tensor (cells ∘ f)
-
-end Hypergraphon
 
 end Hypergraph
 end Graphplay
