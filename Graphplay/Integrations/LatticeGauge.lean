@@ -1,35 +1,28 @@
 /-
-Graphplay/Integrations/LatticeGauge.lean
+# Graphplay.Integrations.LatticeGauge
 
-# Lattice gauge theory on weighted graphs
+**Wilson loops of chiral signings.**
 
-This integration file develops the dictionary between chiral signings (as in
-`Graphplay.Chiral`) and **lattice gauge fields**: discrete connections on the
-edge set of a graph.  The leading physical example is U(1) — magnetic flux
-through plaquettes — and the finite abelian groups Zₙ ("clock signings")
-embed into it.
+A `ChiralSigning V` (from `Graphplay.Chiral`) is a `U(1)` lattice gauge field on
+the pairs of vertices of `V`: unimodular, with `σ y x = star (σ x y)`.  Its
+curvature is carried by its Wilson loops, the ordered products of `σ` around
+closed vertex cycles.
 
-The headline observations are:
+* `crossConstant_flat_on_cells`, `crossConstant_quotient_curvature`: for a
+  signing that is cross-constant on a partition, Wilson loops inside one cell
+  are `1`, and the Wilson loop of any cycle depends only on its sequence of
+  cells.
+* `ChiralSigning.wilsonCycle_gauge_invariant`: Wilson loops are invariant under
+  gauge transformations `σ x y ↦ g x · σ x y · star (g y)`.
+* `GaugeTransform.cellUniform_preserves_crossConstant`: a gauge transformation
+  constant on cells preserves cross-constancy.
+* `exists_wilsonCycle_eq_fluxOfRational`: every rational flux `e^{2πi p/q}` is
+  the Wilson loop of a signing on a triangle.
+* `clock_wilsonCycle_pow_eq_one`: Wilson loops of `ℤₙ`-valued (clock) fields are
+  `n`-th roots of unity.
 
-* A `ChiralSigning V` is **exactly** a U(1) lattice gauge field on the complete
-  digraph on `V` (`U1GaugeField`); the equivalence is `chiralOfU1` /
-  `u1OfChiral`.
-* A gauge field's **curvature** is the family of Wilson loops; a *flat*
-  gauge field has trivial curvature on every contractible loop.
-* `ChiralSigning.CrossConstant` (from `Chiral.lean`) is equivalent to
-  *cell-flatness*: the curvature of the gauge field vanishes on every loop
-  lying inside a single equitable cell, and on every cross-cell loop the
-  curvature depends only on the quotient cycle.
-* **Rational flux**: a flux of `p/q` quanta is the `q`-th root of unity
-  `e^{i 2π p/q}`, every such flux is the Wilson loop of an explicit gauge
-  field, and Wilson loops of `ℤₙ` clock fields are `n`-th roots of unity.
-* **Gauge transformations** that are cell-uniform act on chiral bundles as
-  bundle automorphisms; the quotient is preserved.
-
-A cross-constant gauge field keeps an equitable partition equitable
-(`WeightedGraph.signedBy_preserves_equitable` in `Chiral.lean`): on a
-flux-tunable chip, choosing fluxes that respect a cell partition is choosing a
-cell-flat connection.
+The characters `zmodChar n k = e^{2πi k/n}` of `ℤₙ` defined here are also used by
+`Graphplay.StdLib.Circulant` and `Graphplay.StdLib.Hamming`.
 
 References:
 
@@ -65,85 +58,6 @@ universe u v w
 namespace Graphplay
 namespace LatticeGauge
 
-/-! ## §1.  U(1) lattice gauge fields and the chiral signing dictionary
-
-A **U(1) lattice gauge field** on a graph `G : SimpleGraph V` is an assignment
-of a unit complex number to every ordered pair of vertices, satisfying the
-"connection" axiom `A(y, x) = A(x, y)⁻¹ = star A(x, y)` for adjacent pairs.
-We mirror the conventions of `ChiralSigning` so that the equivalence is a
-matter of forgetting / remembering the underlying `SimpleGraph`.
--/
-
-/-- A U(1) lattice gauge field on the vertex set `V`.  The graph parameter
-`G` is kept for documentary purposes but the field is defined on every
-ordered pair (i.e. on the complete digraph); the support of the field on
-non-edges is convention 1 (the identity of U(1)). -/
-structure U1GaugeField (V : Type u) (_G : SimpleGraph V) where
-  A : V → V → ℂ
-  unimod : ∀ x y : V, ‖A x y‖ = 1
-  herm : ∀ x y : V, A y x = star (A x y)
-  diag : ∀ x : V, A x x = 1
-
-namespace U1GaugeField
-
-variable {V : Type u} {G : SimpleGraph V}
-
-/-- The trivial (identity) U(1) gauge field. -/
-def trivial (V : Type u) (G : SimpleGraph V) : U1GaugeField V G where
-  A _ _ := 1
-  unimod _ _ := by simp
-  herm _ _ := by simp
-  diag _ := rfl
-
-/-- Pointwise conjugate (orientation reversal) of a U(1) gauge field. -/
-noncomputable def conj (F : U1GaugeField V G) : U1GaugeField V G where
-  A x y := star (F.A x y)
-  unimod x y := by simpa using F.unimod x y
-  herm x y := by simp [F.herm x y]
-  diag x := by simp [F.diag x]
-
-end U1GaugeField
-
-/-! ### Equivalence with `ChiralSigning`
-
-Forgetting the underlying `SimpleGraph` data of a `U1GaugeField` gives a
-`ChiralSigning`; conversely, every `ChiralSigning` on `V` is a U(1) gauge
-field on the complete graph on `V`.  We package both directions and state
-the round-trip identities.
--/
-
-/-- Forget the graph and view a U(1) gauge field as a chiral signing. -/
-def U1GaugeField.toChiralSigning {V : Type u} {G : SimpleGraph V}
-    (F : U1GaugeField V G) : ChiralSigning V where
-  σ := F.A
-  unimod := F.unimod
-  herm := F.herm
-  diag := F.diag
-
-/-- Promote a chiral signing to a U(1) gauge field on any underlying graph
-(the field is defined on every ordered pair, regardless of whether the pair
-is an edge of `G`). -/
-def _root_.Graphplay.ChiralSigning.toU1GaugeField {V : Type u} (s : ChiralSigning V)
-    (G : SimpleGraph V) : U1GaugeField V G where
-  A := s.σ
-  unimod := s.unimod
-  herm := s.herm
-  diag := s.diag
-
-/-- **Equivalence of chiral signings and U(1) lattice gauge fields.**
-
-For every `G : SimpleGraph V`, the two operations are mutual inverses,
-witnessing that a chiral signing is the same data as a U(1) lattice gauge
-field on the complete digraph on `V`. -/
-theorem chiral_iff_u1Gauge {V : Type u} (G : SimpleGraph V) :
-    (∀ F : U1GaugeField V G,
-        (F.toChiralSigning.toU1GaugeField G).A = F.A) ∧
-    (∀ s : ChiralSigning V,
-        (s.toU1GaugeField G).toChiralSigning.σ = s.σ) := by
-  refine ⟨?_, ?_⟩
-  · intro F; rfl
-  · intro s; rfl
-
 /-! ## §2.  General abelian gauge fields
 
 A `G`-valued lattice gauge field assigns a group element of the abelian group
@@ -155,19 +69,18 @@ signings of physical importance in Hofstadter physics.
 
 /-- A `G`-valued lattice gauge field for an arbitrary group `G`.  Symmetry
 is the "connection" axiom `A(y, x) = (A(x, y))⁻¹`. -/
-structure AbelianGaugeField (V : Type u) (_G_graph : SimpleGraph V)
-    (G : Type w) [Group G] where
+structure AbelianGaugeField (V : Type u) (G : Type w) [Group G] where
   A : V → V → G
   herm : ∀ x y : V, A y x = (A x y)⁻¹
   diag : ∀ x : V, A x x = 1
 
 namespace AbelianGaugeField
 
-variable {V : Type u} {Gg : SimpleGraph V} {G : Type w} [Group G]
+variable {V : Type u} {G : Type w} [Group G]
 
 /-- Trivial gauge field. -/
-def trivial (V : Type u) (Gg : SimpleGraph V) (G : Type w) [Group G] :
-    AbelianGaugeField V Gg G where
+def trivial (V : Type u) (G : Type w) [Group G] :
+    AbelianGaugeField V G where
   A _ _ := 1
   herm _ _ := by simp
   diag _ := rfl
@@ -177,8 +90,8 @@ end AbelianGaugeField
 /-- A **Zₙ ("clock") gauge field**: a Zₙ-valued lattice gauge field.  These
 arise naturally as the discrete Fourier-dual of finite-order chiral signings
 and as the gauge group of clock models. -/
-abbrev ClockGaugeField (V : Type u) (Gg : SimpleGraph V) (n : ℕ) [NeZero n] :=
-  AbelianGaugeField V Gg (Multiplicative (ZMod n))
+abbrev ClockGaugeField (V : Type u) (n : ℕ) [NeZero n] :=
+  AbelianGaugeField V (Multiplicative (ZMod n))
 
 /-- The primitive `n`-th root of unity `ζ_n = exp(2πi / n)`. -/
 noncomputable def zmodRoot (n : ℕ) : ℂ :=
@@ -237,9 +150,9 @@ maps to a U(1) gauge field by the standard character `k ↦ e^{2π i k / n}`.
 This is the physical content of "rational flux quantum" in Hofstadter's
 construction.  The connection axiom and diagonal triviality transport across
 the character because it is a unit-modulus group homomorphism. -/
-noncomputable def ClockGaugeField.toU1 {V : Type u} {Gg : SimpleGraph V}
-    {n : ℕ} [NeZero n] (F : ClockGaugeField V Gg n) : U1GaugeField V Gg where
-  A x y := zmodChar n (Multiplicative.toAdd (F.A x y))
+noncomputable def ClockGaugeField.toChiralSigning {V : Type u}
+    {n : ℕ} [NeZero n] (F : ClockGaugeField V n) : ChiralSigning V where
+  σ x y := zmodChar n (Multiplicative.toAdd (F.A x y))
   unimod x y := zmodChar_unimod n _
   herm x y := by
     -- `F.A y x = (F.A x y)⁻¹`, whose `toAdd` is the additive negation; the
@@ -281,43 +194,37 @@ This is the discrete analog of `exp(i ∮_γ A)`.  A gauge field is **flat** if
 every contractible Wilson loop equals the group identity.
 -/
 
-namespace U1GaugeField
+section Wilson
 
-variable {V : Type u} {G : SimpleGraph V}
+variable {V : Type u}
 
 /-- Wilson loop on an explicit closed cycle, given as a list whose
 last and first entries are interpreted as joined.  We define the loop as
-the product of `A` over consecutive pairs in `vs ++ [vs.head!]`. -/
-noncomputable def wilsonCycle (F : U1GaugeField V G) (vs : List V) : ℂ :=
+the product of `σ` over consecutive pairs in `vs ++ [vs.head!]`. -/
+noncomputable def _root_.Graphplay.ChiralSigning.wilsonCycle (F : ChiralSigning V)
+    (vs : List V) : ℂ :=
   match vs with
   | [] => 1
   | (v₀ :: rest) =>
     (List.zip (v₀ :: rest) (rest ++ [v₀])).foldr
-      (fun pair acc => F.A pair.1 pair.2 * acc) 1
-
-/-- Wilson loop along a list of vertices, interpreted as a closed path
-`v₀ → v₁ → … → v_{k-1} → v₀`.  This is the genuine ordered product of the edge
-phases around the closed cycle — defined as `wilsonCycle` (the empty path gives
-the empty product `1`).  (Previously a constant-`1` stub; now the honest loop.) -/
-noncomputable def wilsonLoop (F : U1GaugeField V G) (vs : List V) : ℂ :=
-  F.wilsonCycle vs
+      (fun pair acc => F.σ pair.1 pair.2 * acc) 1
 
 /-- A gauge field is **flat** on a class of cycles `Γ` if its Wilson loop
 around every cycle in `Γ` equals the identity. -/
-def Flat (F : U1GaugeField V G) (Γ : Set (List V)) : Prop :=
+def _root_.Graphplay.ChiralSigning.Flat (F : ChiralSigning V) (Γ : Set (List V)) : Prop :=
   ∀ γ ∈ Γ, F.wilsonCycle γ = 1
 
 /-- Trivial gauge field is flat on every set of cycles. -/
 theorem trivial_flat (Γ : Set (List V)) :
-    (U1GaugeField.trivial V G).Flat Γ := by
+    (ChiralSigning.trivial V).Flat Γ := by
   intro γ _
-  -- Every factor is `A _ _ = 1`, so the fold stays `1`.
+  -- Every factor is `σ _ _ = 1`, so the fold stays `1`.
   cases γ with
   | nil => rfl
   | cons v₀ rest =>
     show (List.zip (v₀ :: rest) (rest ++ [v₀])).foldr
-        (fun pair acc => (U1GaugeField.trivial V G).A pair.1 pair.2 * acc) 1 = 1
-    -- the combining step is `1 * acc = acc` since `trivial.A = 1`
+        (fun pair acc => (ChiralSigning.trivial V).σ pair.1 pair.2 * acc) 1 = 1
+    -- the combining step is `1 * acc = acc` since `trivial.σ = 1`
     induction (List.zip (v₀ :: rest) (rest ++ [v₀])) with
     | nil => rfl
     | cons p ps ih =>
@@ -325,7 +232,7 @@ theorem trivial_flat (Γ : Set (List V)) :
       show (1 : ℂ) * 1 = 1
       rw [mul_one]
 
-end U1GaugeField
+end Wilson
 
 /-! ## §4.  Cross-constant signing = flat connection
 
@@ -352,18 +259,18 @@ def InsideCell {V : Type u} {I : Type v} (cells : V → I) (i : I) :
 
 If `s` is a `CrossConstant` chiral signing with respect to a cell map
 `cells : V → I`, then for every cycle `γ` that lies entirely inside one
-cell `i`, the Wilson loop of `s.toU1GaugeField G` around `γ` is `1`.
+cell `i`, the Wilson loop of `s` around `γ` is `1`.
 
 The proof is purely algebraic: cross-constancy means `s.σ x y = τ (cells x) (cells y)`,
 so on an intra-cell cycle every factor equals `τ(i, i) = 1` (by the diagonal
 axiom of the signing extended along cross-constancy), hence the product is 1.
 -/
 theorem crossConstant_flat_on_cells
-    {V : Type u} {I : Type v} (G : SimpleGraph V)
+    {V : Type u} {I : Type v}
     (s : ChiralSigning V) (cells : V → I)
     (h : s.CrossConstant cells) (γ : List V) (i : I)
     (hγ : InsideCell cells i γ) :
-    (s.toU1GaugeField G).wilsonCycle γ = 1 := by
+    s.wilsonCycle γ = 1 := by
   obtain ⟨τ, hτ⟩ := h
   cases γ with
   | nil => rfl
@@ -375,7 +282,7 @@ theorem crossConstant_flat_on_cells
       rw [s.diag v₀, hv0] at this
       exact this.symm
     show ((List.zip (v₀ :: rest) (rest ++ [v₀])).foldr
-        (fun pair acc => (s.toU1GaugeField G).A pair.1 pair.2 * acc) 1) = 1
+        (fun pair acc => s.σ pair.1 pair.2 * acc) 1) = 1
     -- every factor is `s.σ pair.1 pair.2 = τ (cells pair.1) (cells pair.2)`; we
     -- only need that it collapses to `1` once we know each component is in cell `i`.
     -- Build the list of all vertices appearing, all in cell `i`.
@@ -398,15 +305,15 @@ theorem crossConstant_flat_on_cells
       · have hvv : v = v₀ := List.mem_singleton.mp h
         rw [hvv]; exact hall v₀ List.mem_cons_self
     have hfactor : ∀ pair ∈ List.zip (v₀ :: rest) (rest ++ [v₀]),
-        (s.toU1GaugeField G).A pair.1 pair.2 = 1 := by
+        s.σ pair.1 pair.2 = 1 := by
       intro pair hpair
       have h1 := List.of_mem_zip hpair
       show s.σ pair.1 pair.2 = 1
       rw [hτ pair.1 pair.2, hall pair.1 h1.1, hall2 pair.2 h1.2, hτii]
     -- with every factor equal to `1`, the fold is `1`
     have foldone : ∀ (L : List (V × V)),
-        (∀ pair ∈ L, (s.toU1GaugeField G).A pair.1 pair.2 = 1) →
-        (L.foldr (fun pair acc => (s.toU1GaugeField G).A pair.1 pair.2 * acc) 1) = 1 := by
+        (∀ pair ∈ L, s.σ pair.1 pair.2 = 1) →
+        (L.foldr (fun pair acc => s.σ pair.1 pair.2 * acc) 1) = 1 := by
       intro L
       induction L with
       | nil => intro _; rfl
@@ -418,17 +325,17 @@ theorem crossConstant_flat_on_cells
 
 /-- **CrossConstant ⇒ quotient-only curvature.**
 
-If `s` is cross-constant on `cells`, the Wilson loop of `s.toU1GaugeField G`
+If `s` is cross-constant on `cells`, the Wilson loop of `s`
 on any cycle `γ` depends only on the *quotient cycle* `γ.map cells` (the
 sequence of cells visited).  In particular, two cycles with the same
 cell-quotient have the same Wilson loop. -/
 theorem crossConstant_quotient_curvature
-    {V : Type u} {I : Type v} (G : SimpleGraph V)
+    {V : Type u} {I : Type v}
     (s : ChiralSigning V) (cells : V → I)
     (h : s.CrossConstant cells) (γ₁ γ₂ : List V)
     (hmap : γ₁.map cells = γ₂.map cells) :
-    (s.toU1GaugeField G).wilsonCycle γ₁ =
-      (s.toU1GaugeField G).wilsonCycle γ₂ := by
+    s.wilsonCycle γ₁ =
+      s.wilsonCycle γ₂ := by
   obtain ⟨τ, hτ⟩ := h
   -- The fold of `s.σ a b = τ (cells a) (cells b)` over a zipped pair of lists
   -- depends only on the cell-images of the two lists.
@@ -515,8 +422,7 @@ whose Wilson loop is exactly `e^{2πi p/q}`: the flux sits on one oriented edge
 and the other two edges carry trivial phase. -/
 theorem exists_wilsonCycle_eq_fluxOfRational
     (p : ℤ) (q : ℕ) [NeZero q] :
-    ∃ (W : Type) (_ : Fintype W) (Gw : SimpleGraph W)
-      (F : U1GaugeField W Gw) (γ : List W),
+    ∃ (W : Type) (_ : Fintype W) (F : ChiralSigning W) (γ : List W),
       F.wilsonCycle γ = fluxOfRational p q := by
   -- `fluxOfRational p q` is unimodular, so it can be placed on a single oriented
   -- edge of a triangle (the elementary plaquette), with all other edges trivial;
@@ -537,7 +443,7 @@ theorem exists_wilsonCycle_eq_fluxOfRational
     else 1
   have hzne0 : z ≠ 0 := by
     intro h; rw [h, norm_zero] at hflux_unimod; exact one_ne_zero hflux_unimod.symm
-  refine ⟨Fin 3, inferInstance, ⊤, ?_, [0, 1, 2], ?_⟩
+  refine ⟨Fin 3, inferInstance, ?_, [0, 1, 2], ?_⟩
   · refine ⟨A, ?_, ?_, ?_⟩
     · -- unimodularity: each branch is `z`, `star z`, or `1`, all norm 1
       intro i j
@@ -609,21 +515,21 @@ structure GaugeTransform (V : Type u) where
   unimod : ∀ x : V, ‖g x‖ = 1
 
 /-- Apply a gauge transformation to a U(1) gauge field. -/
-noncomputable def U1GaugeField.gaugeTransform
-    {V : Type u} {G : SimpleGraph V}
-    (F : U1GaugeField V G) (t : GaugeTransform V) : U1GaugeField V G where
-  A x y := t.g x * F.A x y * star (t.g y)
+noncomputable def _root_.Graphplay.ChiralSigning.gaugeTransform
+    {V : Type u}
+    (F : ChiralSigning V) (t : GaugeTransform V) : ChiralSigning V where
+  σ x y := t.g x * F.σ x y * star (t.g y)
   unimod x y := by
     -- norms multiply; each factor is on the unit circle
     rw [norm_mul, norm_mul, norm_star, t.unimod x, F.unimod x y, t.unimod y]
     ring
   herm x y := by
-    -- `g y · F.A y x · star (g x) = g y · star (F.A x y) · star (g x)`,
-    -- which is exactly `star (g x · F.A x y · star (g y))`.
+    -- `g y · F.σ y x · star (g x) = g y · star (F.σ x y) · star (g x)`,
+    -- which is exactly `star (g x · F.σ x y · star (g y))`.
     rw [F.herm x y, star_mul', star_mul', star_star]
     ring
   diag x := by
-    -- `g x · F.A x x · star (g x) = g x · star (g x) = ‖g x‖² = 1`.
+    -- `g x · F.σ x x · star (g x) = g x · star (g x) = ‖g x‖² = 1`.
     rw [F.diag x, mul_one, Complex.star_def, Complex.mul_conj]
     rw [Complex.normSq_eq_norm_sq, t.unimod x]
     norm_num
@@ -643,26 +549,26 @@ on `P.cells`, then the transformed gauge field is again cross-constant on
 intuition: cell-uniform gauge transformations act on the *quotient*
 gauge field. -/
 theorem GaugeTransform.cellUniform_preserves_crossConstant
-    {V : Type u} [Fintype V] [DecidableEq V] {G : SimpleGraph V}
+    {V : Type u} [Fintype V] [DecidableEq V]
     {I : Type v} [Fintype I] [DecidableEq I]
-    (F : U1GaugeField V G) (t : GaugeTransform V) (cells : V → I)
-    (hF : F.toChiralSigning.CrossConstant cells)
+    (F : ChiralSigning V) (t : GaugeTransform V) (cells : V → I)
+    (hF : F.CrossConstant cells)
     (ht : t.CellUniform cells) :
-    (F.gaugeTransform t).toChiralSigning.CrossConstant cells := by
+    (F.gaugeTransform t).CrossConstant cells := by
   obtain ⟨τ, hτ⟩ := hF
   obtain ⟨g_quot, hg⟩ := ht
-  -- the transformed phase `g x · F.A x y · star (g y)` depends only on the cells
+  -- the transformed phase `g x · F.σ x y · star (g y)` depends only on the cells
   refine ⟨fun i j => g_quot i * τ i j * star (g_quot j), ?_⟩
   intro x y
-  show t.g x * F.A x y * star (t.g y) = g_quot (cells x) * τ (cells x) (cells y) * star (g_quot (cells y))
+  show t.g x * F.σ x y * star (t.g y) = g_quot (cells x) * τ (cells x) (cells y) * star (g_quot (cells y))
   rw [hg x, hg y]
-  rw [show F.A x y = τ (cells x) (cells y) from hτ x y]
+  rw [show F.σ x y = τ (cells x) (cells y) from hτ x y]
 
 /-- **Wilson loops are gauge invariant.**  Applying any gauge
 transformation `t` to `F` leaves every Wilson loop unchanged. -/
-theorem U1GaugeField.wilsonCycle_gauge_invariant
-    {V : Type u} {G : SimpleGraph V}
-    (F : U1GaugeField V G) (t : GaugeTransform V) (γ : List V) :
+theorem _root_.Graphplay.ChiralSigning.wilsonCycle_gauge_invariant
+    {V : Type u}
+    (F : ChiralSigning V) (t : GaugeTransform V) (γ : List V) :
     (F.gaugeTransform t).wilsonCycle γ = F.wilsonCycle γ := by
   cases γ with
   | nil => rfl
@@ -674,20 +580,20 @@ theorem U1GaugeField.wilsonCycle_gauge_invariant
           = (L.map (fun p => A p.1 p.2)).prod := by
       intro A
       rw [List.prod_eq_foldr, List.foldr_map]
-    show (L.foldr (fun pair acc => (F.gaugeTransform t).A pair.1 pair.2 * acc) 1)
-        = (L.foldr (fun pair acc => F.A pair.1 pair.2 * acc) 1)
-    rw [hfold (F.gaugeTransform t).A, hfold F.A]
-    -- the gauge-transformed factor factors as `g(p.1) · F.A · star(g p.2)`
-    have hsplit : (L.map (fun p => (F.gaugeTransform t).A p.1 p.2))
-        = (L.map (fun p => (t.g p.1 * F.A p.1 p.2) * star (t.g p.2))) := by
+    show (L.foldr (fun pair acc => (F.gaugeTransform t).σ pair.1 pair.2 * acc) 1)
+        = (L.foldr (fun pair acc => F.σ pair.1 pair.2 * acc) 1)
+    rw [hfold (F.gaugeTransform t).σ, hfold F.σ]
+    -- the gauge-transformed factor factors as `g(p.1) · F.σ · star(g p.2)`
+    have hsplit : (L.map (fun p => (F.gaugeTransform t).σ p.1 p.2))
+        = (L.map (fun p => (t.g p.1 * F.σ p.1 p.2) * star (t.g p.2))) := by
       apply List.map_congr_left
       intro p _; rfl
     rw [hsplit]
-    rw [show (L.map (fun p => (t.g p.1 * F.A p.1 p.2) * star (t.g p.2)))
-        = (L.map (fun p => (fun p => t.g p.1 * F.A p.1 p.2) p * (fun p => star (t.g p.2)) p))
+    rw [show (L.map (fun p => (t.g p.1 * F.σ p.1 p.2) * star (t.g p.2)))
+        = (L.map (fun p => (fun p => t.g p.1 * F.σ p.1 p.2) p * (fun p => star (t.g p.2)) p))
         from rfl, List.prod_map_mul]
-    rw [show (L.map (fun p => t.g p.1 * F.A p.1 p.2))
-        = (L.map (fun p => (fun p => t.g p.1) p * (fun p => F.A p.1 p.2) p))
+    rw [show (L.map (fun p => t.g p.1 * F.σ p.1 p.2))
+        = (L.map (fun p => (fun p => t.g p.1) p * (fun p => F.σ p.1 p.2) p))
         from rfl, List.prod_map_mul]
     -- lengths of the two zipped lists agree, so `map Prod.fst`/`map Prod.snd` recover them
     have hlen : (v₀ :: rest).length = (rest ++ [v₀]).length := by
@@ -736,12 +642,12 @@ every Wilson loop is one too: its flux is a multiple of `2π/n`.
 -/
 
 /-- **Flux quantization for clock gauge fields.**  Every Wilson loop of the
-U(1) field of a `ClockGaugeField V G n` is an `n`-th root of unity. -/
+U(1) field of a `ClockGaugeField V n` is an `n`-th root of unity. -/
 theorem clock_wilsonCycle_pow_eq_one
-    {V : Type u} {G : SimpleGraph V}
-    {n : ℕ} [NeZero n] (F : ClockGaugeField V G n) (γ : List V) :
-    (F.toU1.wilsonCycle γ) ^ n = 1 := by
-  -- Each factor `F.toU1.A x y = zmodChar n (...)` is an `n`-th root of unity,
+    {V : Type u}
+    {n : ℕ} [NeZero n] (F : ClockGaugeField V n) (γ : List V) :
+    (F.toChiralSigning.wilsonCycle γ) ^ n = 1 := by
+  -- Each factor `F.toChiralSigning.σ x y = zmodChar n (...)` is an `n`-th root of unity,
   -- and `n`-th roots of unity are closed under (commutative) multiplication.
   have hchar : ∀ k : ZMod n, (zmodChar n k) ^ n = 1 := by
     intro k
@@ -750,25 +656,13 @@ theorem clock_wilsonCycle_pow_eq_one
   | nil => show (1 : ℂ) ^ n = 1; rw [one_pow]
   | cons v₀ rest =>
     show ((List.zip (v₀ :: rest) (rest ++ [v₀])).foldr
-        (fun pair acc => F.toU1.A pair.1 pair.2 * acc) 1) ^ n = 1
+        (fun pair acc => F.toChiralSigning.σ pair.1 pair.2 * acc) 1) ^ n = 1
     -- induct on the zipped list; each step multiplies by an `n`-th root of unity
     induction (List.zip (v₀ :: rest) (rest ++ [v₀])) with
     | nil => show (1 : ℂ) ^ n = 1; rw [one_pow]
     | cons p ps ih =>
       rw [List.foldr_cons, mul_pow, ih, mul_one]
       exact hchar _
-
-/-! ## §8.  Open directions
-
-1. **Non-abelian gauge fields.**  For `U(N)`- or `SU(N)`-valued edge data the
-   Wilson loops no longer commute.  When is the Wilson loop around a plaquette
-   a root of unity of order divisible by `q` (Osterloh et al. 2005, Goldman et
-   al. 2014), and is there a matrix-valued equitable quotient?
-
-2. **Other gauge groups and matter.**  Continuous gauge groups and their
-   continuum limits; chiral fermions on a graph and Nielsen–Ninomiya
-   obstructions; `ℚ_p / ℤ_p`-valued fields on trees.
--/
 
 end LatticeGauge
 end Graphplay
