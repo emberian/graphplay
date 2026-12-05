@@ -1,45 +1,19 @@
 /-
-# Graphplay.Frontier.BundlePSTLift
+# Perfect state transfer on graph bundles and products
 
-**Universal bundle PST lift.**
-
-This file gives a uniform iff statement for cell-uniform perfect state transfer
-(PST) on the *total* graph of a `GraphBundle` versus PST on the *quotient*
-graph cut out by the canonical fiber partition.  When the fibers are regular
-and the couplings biregular, the fiber index map is an equitable partition
-(`GraphBundle.fiberPartition`, Tower A2), so the existing
-`EquitablePartition.pst_lift` (Tower 2 statement in `Graphplay/PST.lean`)
-immediately yields the master theorem.
-
-The master theorem **strictly subsumes** the three perfect-state-transfer
-preservation theorems of Ge–Greenberg–Perez–Tamon
-("Perfect state transfer, graph products and equitable partitions",
-arXiv:1009.1340 — abbreviated *GGPT* throughout):
-
-* the Cartesian product preserves PST,
-* the lexicographic product `G[H]` preserves PST when `H` is regular,
-* the weak product (= tensor product / direct product) preserves PST under
-  spectral hypotheses,
-
-and adds **further corollaries** that do not appear in GGPT:
-
-* the strong product `G ⊠ H`,
-* the conormal product (`co`-strong product),
-* the disjunctive product (the "or" of `□` and the lexicographic),
-* the `TemplateJoin` construction (with constant fiber size),
-* the `colorCompletion` of a coloring `V → I` over a complete template.
-
-Beyond GGPT we also prove the **Bachman–Tamon–Feder reduction**
-(arXiv:1108.0339 §3, building on Feder PRL 97 180502): the Cartesian product
-of quotients is itself a quotient of the Cartesian product — a categorical
-naturality square between `total` and `quotient`
-(`cartesianProduct_quotient_naturality`).
-
-The reachable content (master theorem, Cartesian PST, product/eigenvector
-evolution laws, the naturality square) is proven; unreachable scaffold
-statements (lex/template/color-completion amplitude forms, the stratified
-lift, the open-problem `Prop`s) have been removed rather than carried as dead
-`sorry`s.
+* `GraphBundle.pst_iff_quotient`: for a bundle with regular fibers and
+  biregular couplings, cell-uniform PST between two fibers of the total graph
+  is equivalent to PST on the symmetric quotient by the fiber partition.
+* `cartesianProduct_pst`: `G □ H` has PST from `(u₁, w)` to `(u₂, w)` when `G`
+  has PST from `u₁` to `u₂` and `H` is periodic at `w` at the same time
+  (Ge–Greenberg–Perez–Tamon, arXiv:1009.1340).
+* `lexProduct_adj_eq`: `A_{G[H]} = 1 ⊗ A_H + A_G ⊗ J`.
+* `tensorProduct_evolve_eigenvector`, `strongProduct_evolve_eigenvector`: a
+  product `x ⊗ y` of eigenvectors evolves by the phase `exp(-iτ·λμ)`,
+  respectively `exp(-iτ·(λ+μ+λμ))`.
+* `cartesianProduct_quotient_naturality`: the quotient of `G □ H` by the product
+  of two equitable partitions is the Kronecker sum of the factor quotients
+  (Bachman–Tamon, arXiv:1108.0339 §3; Feder, PRL 97 180502).
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -66,12 +40,7 @@ variable {I : Type u} [Fintype I] [DecidableEq I]
 variable {Q : SimpleGraph I} {V : I → Type v}
 variable [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
 
-/-! ## 1. The fiber partition packaged for the master theorem
-
-We package `GraphBundle.fiberPartition` into the shape used by
-`EquitablePartition.pst_lift`.  The data are: per-fiber regularity degrees
-`d : I → ℂ` and biregular row/column sums `α β` indexed by template edges.
--/
+/-! ## 1. The fiber partition and its quotient -/
 
 /-- The canonical equitable partition of the total bundle by fiber index,
 given regularity of each fiber and biregularity of every coupling. -/
@@ -84,14 +53,8 @@ noncomputable def fiberEquitable
     EquitablePartition B.total I :=
   B.fiberPartition d hfib α β hcouple
 
-/-- The quotient graph of the fiber partition, as a **loopy** weighted graph.
-
-The symmetric quotient `Q̃ = D^{1/2} Q D^{-1/2}` carries a genuinely nonzero
-diagonal (its diagonal entries record the fiber regularity degrees `d i`), so
-it does *not* live in the loopless `WeightedGraph` layer.  It lives in
-`LoopyWeightedGraph` (`Graphplay.Loopy`), exactly the loopless-free Hermitian
-layer built for this purpose.  This dissolves the former `loopless` blocker:
-there is no zero-diagonal field to discharge. -/
+/-- The symmetric quotient of the fiber partition as a `LoopyWeightedGraph`: its
+diagonal entries are the fiber regularity degrees `d i`. -/
 noncomputable def fiberQuotient
     (B : GraphBundle Q V)
     (d : I → ℂ) (hfib : ∀ i, (B.fiber i).isRegular (d i))
@@ -102,24 +65,12 @@ noncomputable def fiberQuotient
   adj := (B.fiberEquitable d hfib α β hcouple).symmQuotient
   herm := (B.fiberEquitable d hfib α β hcouple).symmQuotient_isHermitian
 
-/-! ## 2. The master theorem -/
+/-! ## 2. Bundle PST and the quotient -/
 
-/-- **Master theorem (universal bundle PST lift).**
-
-If every fiber of a graph bundle is `d i`-regular and every coupling is
-`(α e, β e)`-biregular, then cell-uniform PST between cells `i` and `j` at
-time `τ` on the *total* graph holds iff PST between the corresponding
-vertices `i` and `j` holds on the *quotient* (fiber) graph.
-
-The forward direction (host → quotient) is *automatic* from
-`EquitablePartition.pst_lift` together with the observation that the
-cell-uniform subspace contains the PST source/target states (this is the
-"uniform marginalization" lemma).  The backward direction (quotient → host)
-is the content of `pst_lift`.
-
-This statement **strictly contains** the three GGPT theorems below as
-specializations to particular bundle templates and couplings; see §3.
--/
+/-- **Bundle PST lift.**  If every fiber of a graph bundle is `d i`-regular,
+every coupling is `(α e, β e)`-biregular and every fiber is nonempty, then
+cell-uniform PST between the fibers `i` and `j` at time `τ` on the total graph
+holds iff PST between `i` and `j` holds on the fiber quotient. -/
 theorem pst_iff_quotient
     (B : GraphBundle Q V)
     (d : I → ℂ) (hfib : ∀ i, (B.fiber i).isRegular (d i))
@@ -130,68 +81,21 @@ theorem pst_iff_quotient
     (i j : I) (τ : ℝ) :
     IsCellUniformPST B.total (B.fiberEquitable d hfib α β hcouple) i j τ ↔
     LoopyWeightedGraph.IsLoopyPST (B.fiberQuotient d hfib α β hcouple) j i τ := by
-  -- `IsLoopyPST (fiberQuotient) j i τ` unfolds to
-  -- `‖(fiberQuotient).evolve τ j i‖ = 1`
-  -- = `‖exp(-(I·τ) • (fiberQuotient).adj) j i‖ = 1`
-  -- = `‖exp(-(I·τ) • symmQuotient) j i‖ = 1`
-  -- (since `(fiberQuotient).adj = (fiberEquitable …).symmQuotient`), which is
-  -- exactly the right-hand side of the Bachman–Tamon iff
-  -- `EquitablePartition.cellUniformPST_iff_quotientPST` from `QuotientIff`.
-  -- The `hne` hypothesis (every cell — i.e. every fiber — nonempty) is the
-  -- one that lemma requires; we surface it as an explicit hypothesis since a
-  -- bundle may a priori have an empty fiber.
   exact (B.fiberEquitable d hfib α β hcouple).cellUniformPST_iff_quotientPST hne i j τ
-
-/-- One-way form: PST on the quotient lifts to cell-uniform PST on the
-total bundle.  This is the direction used in synthesis. -/
-theorem cellUniformPST_of_quotient_pst
-    (B : GraphBundle Q V)
-    (d : I → ℂ) (hfib : ∀ i, (B.fiber i).isRegular (d i))
-    (α β : ∀ {i j : I}, Q.Adj i j → ℂ)
-    (hcouple : ∀ {i j : I} (h : Q.Adj i j),
-      IsBiregular (B.coupling h) (α h) (β h))
-    (hne : ∀ k, (B.fiberEquitable d hfib α β hcouple).cellCard k ≠ 0)
-    (i j : I) (τ : ℝ)
-    (h : LoopyWeightedGraph.IsLoopyPST (B.fiberQuotient d hfib α β hcouple) j i τ) :
-    IsCellUniformPST B.total (B.fiberEquitable d hfib α β hcouple) i j τ :=
-  (B.pst_iff_quotient d hfib α β hcouple hne i j τ).mpr h
-
-/-- The other direction: cell-uniform PST on the total bundle descends to
-PST on the quotient. -/
-theorem quotient_pst_of_cellUniformPST
-    (B : GraphBundle Q V)
-    (d : I → ℂ) (hfib : ∀ i, (B.fiber i).isRegular (d i))
-    (α β : ∀ {i j : I}, Q.Adj i j → ℂ)
-    (hcouple : ∀ {i j : I} (h : Q.Adj i j),
-      IsBiregular (B.coupling h) (α h) (β h))
-    (hne : ∀ k, (B.fiberEquitable d hfib α β hcouple).cellCard k ≠ 0)
-    (i j : I) (τ : ℝ)
-    (h : IsCellUniformPST B.total (B.fiberEquitable d hfib α β hcouple) i j τ) :
-    LoopyWeightedGraph.IsLoopyPST (B.fiberQuotient d hfib α β hcouple) j i τ :=
-  (B.pst_iff_quotient d hfib α β hcouple hne i j τ).mp h
 
 end GraphBundle
 
-/-! ## 3. Corollaries: GGPT (1009.1340) and beyond -/
+/-! ## 3. Products -/
 
 namespace BundlePSTCorollaries
 
 variable {V W : Type*}
 variable [Fintype V] [DecidableEq V] [Fintype W] [DecidableEq W]
 
-/-! ### 3.1 GGPT: Cartesian product preserves PST -/
+/-! ### 3.1 Cartesian product -/
 
-/-- **Bridge lemma.**  The bundle-corner Cartesian product
-`GraphBundle.cartesianProduct G H` (Bundle.lean) and the first-class
-Kronecker-sum Cartesian product `WeightedGraph.cartesianProduct G H`
-(Product.lean) have the *same adjacency matrix*.
-
-The two definitions write the same entrywise sum with the two `if`-summands
-in the opposite order:
-* bundle:  `(if v₁=v₂ then H.adj w₁ w₂ else 0) + (if w₁=w₂ then G.adj v₁ v₂ else 0)`,
-* product: `(if w₁=w₂ then G.adj v₁ v₂ else 0) + (if v₁=v₂ then H.adj w₁ w₂ else 0)`,
-
-so the equality is just commutativity of addition. -/
+/-- `GraphBundle.cartesianProduct G H` and `WeightedGraph.cartesianProduct G H`
+have the same adjacency matrix. -/
 theorem graphBundle_cartesianProduct_adj_eq
     (G : WeightedGraph V) (H : WeightedGraph W) :
     (GraphBundle.cartesianProduct G H).adj =
@@ -210,21 +114,10 @@ theorem graphBundle_cartesianProduct_evolve_eq
   unfold WeightedGraph.evolve
   rw [graphBundle_cartesianProduct_adj_eq]
 
-/-- **GGPT Theorem (Cartesian, [1009.1340 §1, Christandl et al. [11]]).**
-The Cartesian product `G □ H` exhibits PST between `(u₁, w)` and `(u₂, w)`
-whenever `G` exhibits PST between `u₁` and `u₂` and `H` is *periodic at `w`*
-at the same time `τ` (i.e. `‖(H.evolve τ) w w‖ = 1`).
-
-This is the honest, fully-general transfer theorem.  GGPT derive the
-periodicity of `H` at `w` from regularity together with a spectral lattice
-condition; stated directly as `‖(H.evolve τ) w w‖ = 1` the hypothesis makes the
-statement *true* without that extra input, and iterating it from the single
-edge `K₂` yields PST on the hypercube `Q_n = K₂^□n`.
-
-Proof: the bundle-corner Cartesian product agrees with the first-class
-Kronecker-sum product (`graphBundle_cartesianProduct_evolve_eq`), so this is a
-direct application of the genuinely-proven, axiom-clean engine
-`WeightedGraph.cartesianProduct_pst` in `Graphplay/Product/PST.lean`. -/
+/-- **Cartesian products preserve PST** (GGPT 1009.1340 §1; Christandl et al.).
+`G □ H` exhibits PST between `(u₁, w)` and `(u₂, w)` whenever `G` exhibits PST
+between `u₁` and `u₂` and `H` is periodic at `w` at the same time `τ`.  Iterating
+from the single edge `K₂` gives PST on the hypercube. -/
 theorem cartesianProduct_pst
     (G : WeightedGraph V) (H : WeightedGraph W)
     (u₁ u₂ : V) (w : W) (τ : ℝ)
@@ -235,7 +128,7 @@ theorem cartesianProduct_pst
   unfold IsPST at hcore ⊢
   rwa [graphBundle_cartesianProduct_evolve_eq]
 
-/-! ### 3.2 GGPT: Lexicographic product — exact amplitude closed form -/
+/-! ### 3.2 Lexicographic product -/
 
 open scoped Kronecker in
 /-- The lexicographic adjacency is the Kronecker sum-plus-product
@@ -254,22 +147,7 @@ theorem lexProduct_adj_eq (G : WeightedGraph V) (H : WeightedGraph W) :
   · subst h; rw [ite_eq_left rfl, ite_eq_left rfl]; simp [G.loopless]
   · rw [ite_eq_right h, ite_eq_right h]; simp
 
-/-! ### 3.3 GGPT: Weak (= tensor / direct) product preserves PST -/
-
-/-- The **tensor product** (= weak / direct product) `G ⊗ H` of weighted
-graphs.  Concretely the adjacency is the entrywise Kronecker product
-`(v₁, w₁) ↦ (v₂, w₂) = G.adj v₁ v₂ · H.adj w₁ w₂`.  This is exactly the
-first-class `WeightedGraph.tensorProduct` from `Graphplay/Product.lean`
-(`herm`/`loopless` proven there), to which we delegate. -/
-noncomputable def tensorProduct (G : WeightedGraph V) (H : WeightedGraph W) :
-    WeightedGraph (V × W) :=
-  WeightedGraph.tensorProduct G H
-
-@[simp]
-theorem tensorProduct_adj (G : WeightedGraph V) (H : WeightedGraph W)
-    (p q : V × W) :
-    (tensorProduct G H).adj p q = G.adj p.1 q.1 * H.adj p.2 q.2 :=
-  rfl
+/-! ### 3.3 Tensor and strong products -/
 
 open scoped Kronecker in
 /-- **Exponential acts as `exp(eigenvalue)` on an eigenvector.**  If `M x = λ x`
@@ -308,58 +186,37 @@ theorem exp_mulVec_eigen {U : Type*} [Fintype U] [DecidableEq U]
     simpa [smul_eq_mul] using NormedSpace.exp_series_hasSum_exp' (𝕂 := ℂ) lam
   exact hφ.unique (hscalar.smul_const x)
 
-/-- **GGPT Weak product — eigenvector evolution (corrected).**
-
-The previous `tensorProduct_pst` claimed raw-vertex PST on `G ⊗ H` at the literal
-`τ` from PST of `G` alone; this is **FALSE**.  The tensor adjacency is the bare
-Kronecker **product** `A_{G⊗H} = A_G ⊗ₖ A_H`, whose exponential does *not* split
-as `exp A_G ⊗ₖ exp A_H`, and PST of `G` carries no information about the `H`
-factor at all (e.g. `H` edgeless makes `A_{G⊗H} = 0`, no transfer).  GGPT (§3)
-require `H` circulant with odd eigenvalues and `G`'s spectrum in `π·ℤ` — genuine
-*spectral* hypotheses on **both** factors.
-
-The genuinely-true core that those spectral hypotheses are built on is the
-**eigenvalue-product evolution law**: a common eigenvector `x ⊗ y`
-(`A_G x = λx`, `A_H y = μy`) evolves under the tensor walk by the scalar phase
-`exp(-iτ·λμ)`.  PST in the tensor product is then read off by combining such
-phases across the (strong-cospectral) eigenbasis.  We state and close this exact
-propagation (the real spectral content), replacing the false raw-PST claim. -/
+/-- **Tensor product: eigenvector evolution.**  The tensor adjacency is the
+Kronecker product `A_G ⊗ₖ A_H`, so a product `x ⊗ y` of eigenvectors
+(`A_G x = λx`, `A_H y = μy`) evolves by the scalar phase `exp(-iτ·λμ)`.  PST of
+`G` alone does not transfer to `G ⊗ H` (for edgeless `H` the adjacency is `0`);
+GGPT §3 obtain PST from spectral conditions on both factors through this law. -/
 theorem tensorProduct_evolve_eigenvector
     (G : WeightedGraph V) (H : WeightedGraph W)
     {x : V → ℂ} {y : W → ℂ} {lam mu : ℂ}
     (hx : G.adj.mulVec x = lam • x) (hy : H.adj.mulVec y = mu • y) (τ : ℝ) :
-    Matrix.mulVec ((tensorProduct G H).evolve τ) (WeightedGraph.tensorVec x y)
+    Matrix.mulVec ((WeightedGraph.tensorProduct G H).evolve τ) (WeightedGraph.tensorVec x y)
       = (Complex.exp (-(Complex.I * (τ : ℂ)) * (lam * mu))) • WeightedGraph.tensorVec x y := by
   classical
   let := Matrix.linftyOpNormedRing (n := V × W) (α := ℂ)
   let := Matrix.linftyOpNormedAlgebra (n := V × W) (R := ℂ) (α := ℂ)
   -- `A_{G⊗H} (x⊗y) = (λμ)(x⊗y)` (`tensorProduct_mulVec`), so `x⊗y` is an
   -- eigenvector of the generator `-(iτ)•A` with eigenvalue `-(iτ)·λμ`.
-  have heig : (tensorProduct G H).adj.mulVec (WeightedGraph.tensorVec x y)
+  have heig : (WeightedGraph.tensorProduct G H).adj.mulVec (WeightedGraph.tensorVec x y)
       = (lam * mu) • WeightedGraph.tensorVec x y :=
     WeightedGraph.tensorProduct_mulVec G H hx hy
-  have hgen : (-(Complex.I * (τ : ℂ)) • (tensorProduct G H).adj).mulVec
+  have hgen : (-(Complex.I * (τ : ℂ)) • (WeightedGraph.tensorProduct G H).adj).mulVec
       (WeightedGraph.tensorVec x y)
       = (-(Complex.I * (τ : ℂ)) * (lam * mu)) • WeightedGraph.tensorVec x y := by
     rw [Matrix.smul_mulVec, heig, smul_smul]
   -- `exp` of a matrix acts as the scalar `exp(eigenvalue)` on an eigenvector
-  -- (`exp_mulVec_eigen`, proved below from the power series).
+  -- (`exp_mulVec_eigen`).
   unfold WeightedGraph.evolve
   exact exp_mulVec_eigen _ hgen
 
-/-! ### 3.4 Strong product (beyond GGPT) -/
-
-/-- **Strong product — eigenvector evolution (corrected).**
-
-The previous `strongProduct_pst` claimed raw-vertex PST on `G ⊠ H` from PST of
-`G` alone; like the lex/tensor cases this is **FALSE** at the literal `τ` (the
-strong adjacency `A_G ⊗ I + I ⊗ A_H + A_G ⊗ₖ A_H` carries the non-factoring
-Kronecker-**product** cross-term `A_G ⊗ₖ A_H`, so a single `G`-PST hypothesis
-cannot control the walk).  The genuinely-true core is again the
-**eigenvalue evolution law**: a common eigenvector `x ⊗ y` (`A_G x = λx`,
-`A_H y = μy`) evolves under the strong walk by the scalar phase
-`exp(-iτ·(λ+μ+λμ))` (the strong product's eigenvalue is `λ+μ+λμ`,
-`strongProduct_mulVec`).  We state and close this exact propagation. -/
+/-- **Strong product: eigenvector evolution.**  The strong adjacency is
+`A_G ⊗ I + I ⊗ A_H + A_G ⊗ₖ A_H`, so a product `x ⊗ y` of eigenvectors evolves
+by the phase `exp(-iτ·(λ+μ+λμ))`. -/
 theorem strongProduct_evolve_eigenvector
     (G : WeightedGraph V) (H : WeightedGraph W)
     {x : V → ℂ} {y : W → ℂ} {lam mu : ℂ}
@@ -380,121 +237,13 @@ theorem strongProduct_evolve_eigenvector
   unfold WeightedGraph.evolve
   exact exp_mulVec_eigen _ hgen
 
-/-! ### 3.5 Conormal product (beyond GGPT) -/
-
-/-- The **conormal product** (also called the disjunctive or co-strong
-product) `G * H`: adjacency is "either factor adjacent".  Concretely we use
-the weighted inclusion–exclusion realization of the logical OR,
-
-`adj (v₁,w₁) (v₂,w₂) = G.adj v₁ v₂ + H.adj w₁ w₂ - G.adj v₁ v₂ · H.adj w₁ w₂`,
-
-which on 0/1 graphs is `1` exactly when `v₁ ∼_G v₂` *or* `w₁ ∼_H w₂` and `0`
-otherwise.  Hermitian (each term is Hermitian-symmetric) and loopless (on the
-diagonal every term vanishes by `G.loopless`/`H.loopless`). -/
-noncomputable def conormalProduct (G : WeightedGraph V) (H : WeightedGraph W) :
-    WeightedGraph (V × W) where
-  adj := Matrix.of fun p q =>
-    G.adj p.1 q.1 + H.adj p.2 q.2 - G.adj p.1 q.1 * H.adj p.2 q.2
-  herm := by
-    ext p q
-    simp only [Matrix.conjTranspose_apply, Matrix.of_apply, star_sub, star_add, star_mul']
-    rw [G.herm.apply p.1 q.1, H.herm.apply p.2 q.2, mul_comm]
-  loopless := by
-    intro v
-    simp [Matrix.of_apply, G.loopless, H.loopless]
-
-open scoped Kronecker in
-/-- **Conormal adjacency Kronecker decomposition (corrected).**
-
-The previous `conormalProduct_pst` claimed raw-vertex PST on the conormal
-product from `G`-PST; this is **FALSE** (the conormal/inclusion–exclusion
-adjacency carries the non-factoring Kronecker-**product** cross-term
-`−A_G ⊗ₖ A_H` on top of the lex-style `A_G ⊗ J_W`, `J_V ⊗ A_H` blocks, so a
-single `G`-PST hypothesis cannot control the walk; cf. the `1/|W|`-suppression
-of `lexProduct_evolve_offdiag`).  The genuinely-true content is the exact
-**adjacency decomposition** that exhibits this structure:
-
-  `A_{G*H} = A_G ⊗ₖ J_W + J_V ⊗ₖ A_H − A_G ⊗ₖ A_H`
-
-(`J_W`, `J_V` the all-ones blocks).  We state and close this exact identity,
-which replaces the false PST claim and makes the obstruction explicit. -/
-theorem conormalProduct_adj_eq (G : WeightedGraph V) (H : WeightedGraph W) :
-    (conormalProduct G H).adj
-      = G.adj ⊗ₖ (Matrix.of fun _ _ : W => (1 : ℂ))
-        + (Matrix.of fun _ _ : V => (1 : ℂ)) ⊗ₖ H.adj
-        - G.adj ⊗ₖ H.adj := by
-  ext p q
-  obtain ⟨v₁, w₁⟩ := p; obtain ⟨v₂, w₂⟩ := q
-  show G.adj v₁ v₂ + H.adj w₁ w₂ - G.adj v₁ v₂ * H.adj w₁ w₂
-      = G.adj v₁ v₂ * (1 : ℂ) + (1 : ℂ) * H.adj w₁ w₂ - G.adj v₁ v₂ * H.adj w₁ w₂
-  ring
-
-/-! ### 3.6 Disjunctive product (beyond GGPT) -/
-
-/-- The **disjunctive product** `G ∨ H`: adjacency is "G-adj OR H-adj".  The
-disjunctive product coincides with the conormal product, so we realize it by
-the same weighted inclusion–exclusion OR
-
-`adj (v₁,w₁) (v₂,w₂) = G.adj v₁ v₂ + H.adj w₁ w₂ - G.adj v₁ v₂ · H.adj w₁ w₂`,
-
-i.e. `disjunctiveProduct G H = conormalProduct G H`. -/
-noncomputable def disjunctiveProduct (G : WeightedGraph V) (H : WeightedGraph W) :
-    WeightedGraph (V × W) :=
-  conormalProduct G H
-
-open scoped Kronecker in
-/-- **Disjunctive adjacency Kronecker decomposition (corrected).**
-
-`disjunctiveProduct = conormalProduct` definitionally, so the previous
-raw-vertex PST claim is **FALSE** for the same reason
-(`conormalProduct_adj_eq`); we restate the genuinely-true adjacency
-decomposition it inherits. -/
-theorem disjunctiveProduct_adj_eq (G : WeightedGraph V) (H : WeightedGraph W) :
-    (disjunctiveProduct G H).adj
-      = G.adj ⊗ₖ (Matrix.of fun _ _ : W => (1 : ℂ))
-        + (Matrix.of fun _ _ : V => (1 : ℂ)) ⊗ₖ H.adj
-        - G.adj ⊗ₖ H.adj :=
-  conormalProduct_adj_eq G H
-
 end BundlePSTCorollaries
 
-/-! ### 3.7 TemplateJoin and ColorCompletion corollaries -/
+/-! ## 4. Quotients of Cartesian products
 
-namespace GraphBundle
-
-variable {I : Type u} [Fintype I] [DecidableEq I]
-variable {V : I → Type v}
-variable [∀ i, Fintype (V i)] [∀ i, DecidableEq (V i)]
-
--- NOTE.  Two scaffold statements once lived here — `templateJoin_pst_iff` and
--- `colorCompletion_pst_iff` (singleton-fiber / injective-color specializations of
--- bundle PST).  Both required a `WeightedGraph`-reindex/iso naturality lemma not
--- present in this layer and carried only explicit literature interfaces; neither was cited
--- anywhere.  They have been removed (our own never-proved statements, not
--- externally-citable).  The genuinely-proven bundle-PST content is the master
--- theorem `GraphBundle.pst_iff_quotient` above and the Cartesian corollary
--- `BundlePSTCorollaries.cartesianProduct_pst`.
-
-end GraphBundle
-
-/-! ## 4. GGPT–Feder reduction: naturality square between product and quotient
-
-Bachman–Tamon (arXiv:1108.0339 §3) and earlier Feder (Phys. Rev. Lett. 97
-180502) observed that the Cartesian product of quotient graphs is itself
-a quotient of the Cartesian product graph.  Categorically, this is a
-naturality square between the bifunctors
-
-  `GraphBundle.cartesianProduct` :  WG × WG → WG
-  `EquitablePartition.quotient` :  WG_partitioned → WG
-
-stating that
-
-  `( ∏_k G_k / π_k )  ≅  ( ∏_k G_k ) / π`
-
-for a canonical equitable partition `π` of `∏_k G_k` built from the
-`π_k`.  The same statement underlies Feder's hypercube-from-Cartesian
-construction (used by GGPT 1009.1340 as the path-collapsing argument).
--/
+The quotient of `G □ H` by the product of equitable partitions of `G` and `H`
+is the Kronecker sum of the two quotients (Bachman–Tamon arXiv:1108.0339 §3;
+Feder, Phys. Rev. Lett. 97 180502). -/
 
 namespace BundleFederReduction
 
@@ -609,27 +358,17 @@ noncomputable def productPartition
         exact P.uniform i' k' x y hxv hyv
       · rw [ite_eq_right h, ite_eq_right h]
 
-/-- **Bachman–Tamon–Feder naturality square**: the quotient of the
-Cartesian product by `productPartition P P'` is the Cartesian product
-of the quotient graphs.  This is the categorical statement that
-`cartesianProduct` and `quotient` commute up to a canonical isomorphism. -/
+/-- The quotient of the Cartesian product by `productPartition P P'` is the
+Kronecker sum of the factor quotients:
+`Q_{(i,j),(i',j')} = Q^P_{i i'} δ_{j j'} + δ_{i i'} Q^{P'}_{j j'}`. -/
 theorem cartesianProduct_quotient_naturality
     (G : WeightedGraph V) (H : WeightedGraph W)
     (P : EquitablePartition G I) (P' : EquitablePartition H J)
-    -- Every product-cell is nonempty, so each side has a representative to read
-    -- the quotient off of (the only hypothesis the raw-quotient identity needs).
     (hne : ∀ (i : I) (j : J), ∃ v : V, ∃ w : W, P.cells v = i ∧ P'.cells w = j)
     (i i' : I) (j j' : J) :
     (productPartition G H P P').quotient (i, j) (i', j')
       = P.quotient i i' * (if j = j' then 1 else 0)
         + (if i = i' then 1 else 0) * P'.quotient j j' := by
-  -- Formulation note: the previous statement was cast over the
-  -- *loopless* `WeightedGraph` Cartesian product applied to `symmQuotient`, whose
-  -- two `loopless` field obligations are **FALSE** (`symmQuotient` has a genuinely
-  -- nonzero diagonal).  We restate the genuine content as the **bare-matrix
-  -- Cartesian formula on the raw `quotient`**, dodging the loopless layer entirely
-  -- (cf. the `LoopyWeightedGraph` recasting note): the quotient of the Cartesian
-  -- product is the Kronecker SUM of the factor quotients.
   classical
   obtain ⟨v, w, hv, hw⟩ := hne i j
   -- `(P×P').quotient (i,j) (i',j') = branching of (v,w) into cell (i',j')`.
@@ -718,28 +457,6 @@ theorem cartesianProduct_quotient_naturality
         by_cases hzv : P.cells zv = i' <;> simp [hzv, hzw, hne']
       · simp [hzw]
 
--- NOTE.  A scaffold `def IterCartesianQuotientNaturality` once lived here — a
--- `Prop`-valued statement of the *iterated* (n-fold) Cartesian-quotient naturality
--- square, phrased as the existence of a "product quotient" matrix recovering the
--- factor symmetric quotients on its Kronecker-sum diagonal blocks.  It was never
--- proved, never inhabited, never used, and not externally citable (our own
--- statement, awaiting the iterated-Cartesian bifunctor of the `Categorical` layer);
--- it has been removed.  The genuinely-proven Feder content is the binary
--- naturality square `cartesianProduct_quotient_naturality` above, built on the
--- product partition `productPartition`.
-
 end BundleFederReduction
-
--- NOTE.  Two further scaffold layers once lived here:
---   §5 a `FiberStratification` structure + `stratified_pst_lift` (a non-regular-
---      fiber generalization requiring construction of a strata `EquitablePartition`
---      from the stratification data, carried only as an explicit literature interface), and
---   §6 three open-problem `Prop` `def`s (`OpenPGSTBundleIff`,
---      `OpenFractionalRevivalBundleIff`, `OpenStratifiedIff`).
--- All five were our own never-proved statements, cited nowhere and not externally
--- citable; they have been removed.  The genuinely-proven bundle content is the
--- master theorem `GraphBundle.pst_iff_quotient`, the Cartesian corollary
--- `cartesianProduct_pst`, the product/eigenvector evolution laws of §3, and the
--- Bachman–Tamon–Feder naturality square `cartesianProduct_quotient_naturality`.
 
 end Graphplay
