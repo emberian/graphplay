@@ -29,11 +29,10 @@ This file:
    `M̂_{u,v} = ∑_{λ ∈ spec} |(E_λ)_{u,v}|²`, reusing the projector
    calculus (`eigenProj`, `eigenProj_apply`, `eigenProj_idem`,
    `eigenProj_conjTranspose_apply`) from `Graphplay.PST.GodsilRatio`;
-2. proves the *genuinely easy* facts — symmetry, entrywise
+2. proves symmetry, entrywise
    nonnegativity, the diagonal-as-row-norm formula, the projector
    row-sum identity, and that **rows sum to 1** (doubly-stochastic);
-3. proves the correct sum-of-ranks bound on `rank M̂` (the naive
-   `rank ≤ #distinct eigenvalues` is false), and Godsil's rationality
+3. proves the sum-of-ranks bound on `rank M̂`, and Godsil's rationality
    theorem (2013): for Gaussian-rational matrices with rational spectrum by
    Lagrange idempotents (`avgMixing_rational`), and for every rational
    adjacency matrix, with no spectral hypothesis, by Galois descent from the
@@ -74,7 +73,7 @@ entrywise-nonnegative matrix; we record it valued in `ℝ`. -/
 /-- The **average mixing matrix** `M̂` of the quantum walk on `G`, defined
 entrywise as the Schur square of the spectral idempotents:
 `M̂_{u,v} = ∑_λ |(E_λ)_{u,v}|²`, the sum over distinct eigenvalues `λ` of
-`G.adj`.  This is the genuine Godsil average mixing matrix
+`G.adj`.  This is the Godsil average mixing matrix
 (`= lim_{T→∞} (1/T)∫₀^T U(t) ∘ U(-t) dt`); the Cesàro limit collapses to
 this finite sum because off-diagonal phases `e^{-it(λ-μ)}` average to
 zero. -/
@@ -672,10 +671,8 @@ def IsUniformAverageMixing (G : WeightedGraph V) : Prop :=
 The average mixing matrix decomposes as a sum, over the distinct eigenvalues, of
 the per-eigenvalue **Schur-square** matrices `(E_λ ∘ E_λ)_{u,v} = ‖(E_λ)_{u,v}‖²`.
 Rank is subadditive over finite sums, so `M̂`'s rank is bounded by the sum of the
-per-eigenvalue Schur-square ranks.  (The naive "`rank ≤ #distinct eigenvalues`"
-bound is *false* — each Schur square can itself have rank `> 1` — so we prove the
-correct sum-of-ranks bound, the genuinely reachable structural statement.  The
-sharp refinement is Godsil, JCTA 120 (2013), §4.) -/
+per-eigenvalue Schur-square ranks.  (Each Schur square can itself have rank
+`> 1`, so `rank M̂` is not bounded by the number of distinct eigenvalues.) -/
 
 /-- The per-eigenvalue **Schur-square matrix** `E_λ ∘ E_λ` (entrywise modulus
 squared of the spectral projector), valued in `ℝ`. -/
@@ -714,8 +711,7 @@ theorem matrix_rank_sum_le {n : ℕ} {ι : Type*} (s : Finset ι)
 
 /-- **Rank bound (sum-of-ranks form).**  When the vertex set is `Fin n`, the rank
 of the average mixing matrix is at most the sum, over distinct eigenvalues, of the
-ranks of the per-eigenvalue Schur squares.  This is the correct, reachable rank
-bound; the sharp count is Godsil, JCTA 120 (2013), §4. -/
+ranks of the per-eigenvalue Schur squares. -/
 theorem avgMixing_rank_le_sum_schurSq {n : ℕ} (G : WeightedGraph (Fin n)) :
     (avgMixing G).rank
       ≤ ∑ lam ∈ Finset.univ.image G.herm.eigenvalues, (eigenSchurSq G lam).rank := by

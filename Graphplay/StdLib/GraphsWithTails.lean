@@ -164,7 +164,7 @@ theorem isDark_iff_mem (G : WeightedGraph V) (r : V) (lam : ℝ) (x : V → ℂ)
 theorem darkSubspace_vanishes_at_root (G : WeightedGraph V) (r : V) (lam : ℝ)
     {x : V → ℂ} (hx : x ∈ darkSubspace G r lam) : x r = 0 := hx.2
 
-/-- Every dark vector is a genuine `λ`-eigenvector of the bulk adjacency. -/
+/-- Every dark vector is a `λ`-eigenvector of the bulk adjacency. -/
 theorem darkSubspace_isEigenvector (G : WeightedGraph V) (r : V) (lam : ℝ)
     {x : V → ℂ} (hx : x ∈ darkSubspace G r lam) :
     G.adj.mulVec x = (lam : ℂ) • x := hx.1

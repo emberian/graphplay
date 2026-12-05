@@ -1,55 +1,25 @@
 /-
 # Graphplay.StdLib.Circulant
 
-**Circulant graphs**, **integral circulant graphs**, their character-sum
-spectrum and the arithmetic data of the integral-circulant PST classification,
-plus the **bunkbed graph** `G □ K₂` and a bunkbed PST statement.
+**Circulant graphs and their character-sum spectrum, and the bunkbed graph
+`G □ K₂`.**
 
-A *circulant graph* `C_n(S)` is the Cayley graph of the cyclic group
-`ZMod n` with symmetric connection set `S ⊆ ZMod n`: vertices `i, j` are
-adjacent iff `i - j ∈ S` (or `j - i ∈ S`).  Equivalently its adjacency
-matrix is a circulant matrix.  Because `ZMod n` is abelian, the
-eigenvalues are the *character sums*
-`λ_h = ∑_{s ∈ S} ζ_n^{h·s}` (`ζ_n = e^{2πi/n}`), `h ∈ ZMod n`; these are
-real because `S` is symmetric (`s ∈ S ↔ -s ∈ S`).
+A *circulant graph* `C_n(S)` is the Cayley graph of the cyclic group `ZMod n`
+with connection set `S ⊆ ZMod n`: vertices `i, j` are adjacent iff `i - j ∈ S`
+or `j - i ∈ S`.  Its eigenvalues are the character sums
+`λ_h = ∑_{s ∈ S} ζ_n^{h·s}` (`ζ_n = e^{2πi/n}`), `h ∈ ZMod n`, which are real
+when `S` is symmetric.
 
-A circulant is **integral** when all these character sums are integers.
-Bašić–Petković–Stevanović and (independently) Saxena–Severini–Shparlinski
-gave a number-theoretic classification of which integral circulants admit
-perfect state transfer (PST): such a graph has PST iff it is integral and
-a *divisor condition* on the connection set holds (the connection set must
-avoid certain residue classes, controlled by the `2`-adic valuation of
-`n` and the divisors of `n`).
+* `circulantGraph_mulVec_chi`: each character `χ_h` is an eigenvector with
+  eigenvalue `λ_h`.
+* `circulantEigenvalue_re_mem_spectrum`: every character sum lies in the real
+  spectrum of the circulant.
+* `bunkbedGraph_pst`: PST in `G` at the PST time `π/2` of `K₂` gives PST across
+  the two copies of `G` in `G □ K₂`.
 
-This file:
-
-1. defines `circulantGraph n S` (concretely, with `herm`/`loopless`),
-2. defines the integral-circulant predicate `IsIntegralCirculant`,
-3. proves the spectral keystone `circulantEigenvalue_re_mem_spectrum`
-   (every character sum is a genuine real-spectrum eigenvalue of the
-   circulant), and defines So's gcd-class connection set `gcdClassConn`
-   and Bašić's `2`-adic divisor-stratum condition `IsBPSDivisorCondition`,
-4. defines the **bunkbed graph** `bunkbedGraph G := G □ K₂` (Cartesian
-   product with the single edge), and proves a bunkbed PST result.
-
-Cross references:
-* Bašić, Petković, Stevanović, "Perfect state transfer in integral
-  circulant graphs", Appl. Math. Lett. 22 (2009) 1117–1121
-  (arXiv:0907.2148, companion).
-* Bašić, "Characterization of quantum circulant networks having perfect
-  state transfer", Quantum Inf. Process. 12 (2013) 345–364, arXiv:1104.1825
-  — the **complete** characterisation (Theorem 22); its divisor condition is
-  defined here as `IsBPSDivisorCondition` (the classification theorem itself
-  is not formalised in this file; the general sufficient direction for abelian
-  Cayley graphs is `Graphplay.StdLib.tanFengCao_pst_of_condition`).
-* So, "Integral circulant graphs", Discrete Math. 306 (2006) 153–158 — the
-  gcd-class integrality characterisation (`gcdClassConn`).
-* Saxena, Severini, Shparlinski, "Parameters of integral circulant graphs
-  and periodic quantum dynamics", Int. J. Quantum Inf. 5 (2007) 417–430.
+References:
 * Coutinho, Godsil, *Graph Spectra and Continuous Quantum Walks* (2021),
-  Ch. 10 (circulants), Ch. 12 (products / bunkbeds).
-* The Cayley-graph pattern follows `Graphplay.PST.GodsilRatio.cayleyGraph`
-  and the `zmodChar` characters from `Graphplay.Integrations.LatticeGauge`.
+  Ch. 10 (circulants), Ch. 12 (products).
 -/
 
 import Mathlib.Data.ZMod.Basic
@@ -78,7 +48,7 @@ Two vertices `i, j` are adjacent (unit weight) iff `i ≠ j` and the
 difference `i - j` (or its negation `j - i`) lies in `S`.  Symmetrizing
 the guard on the fly (`i - j ∈ S ∨ j - i ∈ S`) makes the adjacency
 real-symmetric and loopless regardless of whether `S` was supplied
-symmetric, so the result is a genuine `WeightedGraph` (no placeholder).
+symmetric.
 
 This mirrors `Graphplay.PST.GodsilRatio.cayleyGraph` specialized to
 `Γ = ZMod n`. -/
@@ -148,7 +118,7 @@ noncomputable def zetaN (n : ℕ) : ℂ := Complex.exp (2 * Real.pi * Complex.I 
 noncomputable def chi (n : ℕ) (h j : ZMod n) : ℂ := (zetaN n) ^ (h * j).val
 
 /-- The **circulant character sum** (eigenvalue) at frequency `h`:
-`λ_h = ∑_{s ∈ S} ζ_n^{(h·s).val}`.  This is the genuine eigenvalue of the
+`λ_h = ∑_{s ∈ S} ζ_n^{(h·s).val}`.  This is the eigenvalue of the
 circulant `C_n(S)` belonging to the eigenvector `χ_h`. -/
 noncomputable def circulantEigenvalue (n : ℕ) (S : Finset (ZMod n)) (h : ZMod n) : ℂ :=
   ∑ s ∈ S, chi n h s
@@ -223,7 +193,7 @@ theorem circulantEigenvalue_im_zero (n : ℕ) [NeZero n] (S : Finset (ZMod n))
   rw [Complex.star_def, Complex.conj_eq_iff_im] at hconj
   exact hconj
 
-/-! ### The character sum is a genuine eigenvalue of the circulant -/
+/-! ### The character sum is an eigenvalue of the circulant -/
 
 /-- A vector-spectral helper: a nonzero vector `v` with `A *ᵥ v = (r : ℂ) • v`
 deposits the real scalar `r` into `spectrum ℝ A` (singular `r•1 − A`). -/
@@ -317,7 +287,7 @@ theorem circulantGraph_mulVec_chi (n : ℕ) [NeZero n] (S : Finset (ZMod n))
   show chi n h i * circulantEigenvalue n S h = circulantEigenvalue n S h * chi n h i
   rw [mul_comm]
 
-/-- **The character sum is a genuine eigenvalue (real-spectrum deposit).**  For a
+/-- **The character sum is an eigenvalue (real-spectrum deposit).**  For a
 symmetric, loopless connection set, the real number `Re(λ_h)` lies in the real
 spectrum of the circulant adjacency.  (When `S` is symmetric, `λ_h` is already
 real, so this is the eigenvalue `λ_h` itself.)  This is the Pontryagin-duality
@@ -339,106 +309,7 @@ theorem circulantEigenvalue_re_mem_spectrum (n : ℕ) [NeZero n] (S : Finset (ZM
     rw [hre]
     exact circulantGraph_mulVec_chi n S hS hL h
 
-/-! ## 2. Integral circulant graphs
-
-A circulant is **integral** (its adjacency eigenvalues are all integers)
-iff every character sum `λ_h = ∑_{s ∈ S} ζ_n^{h·s}` is an integer.  By a
-theorem of So (2005), circulant integrality is equivalent to the
-connection set `S` being a union of `gcd`-classes
-`S_n(d) = {x : gcd(x, n) = d}` over a set of divisors `d` of `n`; we take
-the *spectral* form (all character sums integral) as the definition, which
-is the form used by Bašić–Petković–Stevanović. -/
-
-/-- **Integral circulant predicate.**  The circulant `C_n(S)` is *integral*
-iff every character-sum eigenvalue `λ_h` is a (real) integer: there exists
-`m : ℤ` with `λ_h = m`.  (Equivalently, by symmetry of `S`, all `λ_h ∈ ℝ`
-and each is an algebraic integer that is rational, hence an integer.) -/
-def IsIntegralCirculant (n : ℕ) (S : Finset (ZMod n)) : Prop :=
-  ∀ h : ZMod n, ∃ m : ℤ, circulantEigenvalue n S h = (m : ℂ)
-
-/-- The empty circulant (`S = ∅`, the edgeless graph) is integral: every
-character sum is the empty sum `0 = (0 : ℤ)`. -/
-theorem isIntegralCirculant_empty (n : ℕ) :
-    IsIntegralCirculant n (∅ : Finset (ZMod n)) := by
-  intro h
-  refine ⟨0, ?_⟩
-  unfold circulantEigenvalue
-  simp
-
-/-! ## 3. The integral-circulant PST classification (Bašić 2011)
-
-The connection-set normalization: for a divisor `d ∣ n`, write
-`S_n(d) := {x ∈ ZMod n : gcd(x.val, n) = d}`.  **So's theorem** (Discrete
-Math. 306 (2006) 153–158) says a circulant is integral iff its connection
-set is a union of `gcd`-classes `S = ⋃_{d ∈ D} S_n(d)` for a set `D` of
-divisors `d ∣ n`, `d < n`.  Such a graph is the **integral circulant graph**
-`ICG_n(D)`: vertices `a, b ∈ ZMod n` adjacent iff `gcd(a − b, n) ∈ D`.
-
-**Bašić's complete characterisation** (arXiv:1104.1825, *Characterization
-of quantum circulant networks having perfect state transfer*, Quantum Inf.
-Process. 12 (2013) 345–364, **Theorem 22**).  Write `S₂(m)` for the `2`-adic
-valuation of `m` and stratify the divisor set by it:
-  `Dᵢ := {d ∈ D | S₂(n/d) = i}`,  `D₁* := D₁ \ {n/2}`,  `D₂* := D₂ \ {n/4}`,
-and `kD := {k·d | d ∈ D}`.  Then
-
-> `ICG_n(D)` has PST  ⟺  `4 ∣ n`  ∧  `D₁* = 2·D₂*`  ∧  `D₀ = 4·D₂*`
->                       ∧  (`n/4 ∈ D` ∨ `n/2 ∈ D`).
-
-The bare `4 ∣ n` (the old field) is **necessary but very far from
-sufficient**: it is the easy necessary clause (Saxena–Severini–Shparlinski
-2007; refined to `n ∈ 4ℕ`, not merely `n ∈ 4ℕ+2`, by Bašić et al.), but most
-divisor sets on a multiple of `4` violate the `2`-adic alignment
-`D₁* = 2D₂*, D₀ = 4D₂*` and the antipodal-divisor clause and so have **no**
-PST.  We therefore encode the full Theorem-22 predicate below.
-
-The eigenvalues of `ICG_n(D)` are the Ramanujan/von-Sterneck sums
-`λ_j = ∑_{d ∈ D} c(j, n/d)` (Klotz–Sander); the `2`-adic strata `Dᵢ` are
-exactly what controls the parities `λ_{2j+1}` that PST (via the
-Godsil/Bašić integer-gap criterion) constrains. -/
-
-/-- **Antipodal vertex** of `j` in `ZMod n` for even `n`: `j + n/2`.  PST in
-even circulants is always antipodal (Bašić, arXiv:1104.1825, Thm 4: if PST
-occurs between `0` and `a` then `a = n/2`). -/
-noncomputable def antipodal (n : ℕ) (j : ZMod n) : ZMod n := j + ((n / 2 : ℕ) : ZMod n)
-
-/-- The **`2`-adic divisor stratum** `Dᵢ = {d ∈ D | S₂(n/d) = i}` of a divisor
-set `D ⊆ {d : d ∣ n}` (Bašić, arXiv:1104.1825, §3).  `S₂(m) = padicValNat 2 m`
-is the exponent of `2` in `m`. -/
-def divisorStratum (n i : ℕ) (D : Finset ℕ) : Finset ℕ :=
-  D.filter (fun d => padicValNat 2 (n / d) = i)
-
-/-- **Genuine BPS divisor-class condition** (Bašić, arXiv:1104.1825,
-**Theorem 22**).  For the integral circulant `ICG_n(D)` defined by the divisor
-set `D ⊆ {d : d ∣ n, d < n}`, this is the *exact* condition characterising
-perfect state transfer:
-
-  `4 ∣ n`  ∧  `D₁* = 2·D₂*`  ∧  `D₀ = 4·D₂*`  ∧  (`n/4 ∈ D` ∨ `n/2 ∈ D`),
-
-where `Dᵢ = {d ∈ D | S₂(n/d) = i}`, `D₁* = D₁ \ {n/2}`, `D₂* = D₂ \ {n/4}`,
-and `2·X = {2d | d ∈ X}`, `4·X = {4d | d ∈ X}`.
-
-This **replaces** the old `IsBPSDivisorCondition := 4 ∣ n`, which was a false
-gutting of the characterisation: `4 ∣ n` alone is satisfied by infinitely many
-integral circulants with *no* PST (e.g. on `n = 8` the divisor set `D = {1}`
-gives `D₀ = ∅` but `n/4 = 2 ∉ D` and `n/2 = 4 ∉ D`, so the antipodal clause
-fails and `ICG₈({1})` — the cube `Q₃`'s complement-type graph — has no PST,
-yet `4 ∣ 8`).  The full predicate is genuinely hard to satisfy: it pins the
-three lower strata to dilates of `D₂*` and forces an antipodal divisor. -/
-def IsBPSDivisorCondition (n : ℕ) (D : Finset ℕ) : Prop :=
-  4 ∣ n ∧
-  divisorStratum n 1 D \ {n / 2} = (divisorStratum n 2 D \ {n / 4}).image (fun d => 2 * d) ∧
-  divisorStratum n 0 D = (divisorStratum n 2 D \ {n / 4}).image (fun d => 4 * d) ∧
-  (n / 4 ∈ D ∨ n / 2 ∈ D)
-
-/-- **So's gcd-class connection set** `S = ⋃_{d ∈ D} S_n(d)` where
-`S_n(d) = {x ∈ ZMod n : gcd(x.val, n) = d}` (So 2006).  The integral circulant
-`ICG_n(D)` is `circulantGraph n (gcdClassConn n D)`.  Every integral circulant
-arises this way, and conversely every such `S` yields an integral circulant. -/
-def gcdClassConn (n : ℕ) [NeZero n] (D : Finset ℕ) : Finset (ZMod n) :=
-  Finset.univ.filter (fun x : ZMod n => Nat.gcd x.val n ∈ D)
-
-
-/-! ## 4. The bunkbed graph `G □ K₂`
+/-! ## 2. The bunkbed graph `G □ K₂`
 
 The **bunkbed graph** of `G` is the Cartesian product `G □ K₂` — two
 copies ("bunks") of `G` connected by a perfect matching (the "posts").
@@ -474,8 +345,7 @@ the bunkbed `G □ K₂` has perfect state transfer from `(u₁, 0)` to
 `(u₂, 1)` — the walker moves *and* climbs to the other bunk simultaneously.
 
 This is the both-factors Cartesian transfer lemma specialized to the
-`K₂`-post factor; it is proved unconditionally (the product amplitude
-factors entrywise, `1 · 1 = 1`).  Citation: Coutinho–Godsil (2021), Ch. 12;
+`K₂` factor: the product amplitude factors entrywise.  Citation: Coutinho–Godsil (2021), Ch. 12;
 the product-PST mechanism of Bernasconi–Godsil–Severini. -/
 theorem bunkbedGraph_pst {V : Type*} [Fintype V] [DecidableEq V]
     (G : WeightedGraph V) {u₁ u₂ : V} (hG : IsPST G u₁ u₂ (Real.pi / 2)) :
@@ -494,22 +364,6 @@ theorem bunkbedGraph_climb {V : Type*} [Fintype V] [DecidableEq V]
     IsPST (bunkbedGraph G) (u, 0) (u, 1) (Real.pi / 2) := by
   unfold bunkbedGraph
   exact HypercubeProduct.cartesianProduct_pst_both G K2 hper isPST_K2
-
-/-- A circulant graph is, in particular, a weighted graph, so it has a
-bunkbed.  This convenience wrapper records the bunkbed of a circulant
-(the *prism over a circulant*, e.g. the Möbius–Kantor / prism graphs that
-appear in the circulant-PST literature). -/
-noncomputable def circulantBunkbed (n : ℕ) [NeZero n] (S : Finset (ZMod n)) :
-    WeightedGraph (ZMod n × Fin 2) :=
-  bunkbedGraph (circulantGraph n S)
-
-/-- **Bunkbed PST from circulant PST.**  If a circulant has antipodal PST
-at `τ = π/2`, its bunkbed transfers across *and* up to the opposite bunk at
-the same time.  Concrete instance of `bunkbedGraph_pst`. -/
-theorem circulantBunkbed_pst (n : ℕ) [NeZero n] (S : Finset (ZMod n)) {u₁ u₂ : ZMod n}
-    (h : IsPST (circulantGraph n S) u₁ u₂ (Real.pi / 2)) :
-    IsPST (circulantBunkbed n S) (u₁, 0) (u₂, 1) (Real.pi / 2) :=
-  bunkbedGraph_pst (circulantGraph n S) h
 
 end Circulant
 end StdLib

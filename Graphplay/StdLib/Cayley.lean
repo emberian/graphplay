@@ -24,15 +24,14 @@ abelian Cayley graphs:
   circulant networks having perfect state transfer*, Quantum Inf. Process. 12
   (2013) 345–364 (arXiv:1104.1825), Theorem 22.
 
-We expose `CayleyGraph`, the genuine condition `TanFengCaoPSTCondition`, and
-prove its **sufficient direction** unconditionally for every finite abelian group:
+We define `CayleyGraph` and the condition `TanFengCaoPSTCondition`, and prove
+its **sufficient direction** for every finite abelian group:
 `tanFengCao_pst_of_condition` shows that the condition yields PST from `1` to `a`
 at `τ = π / 2^ρ`, by expanding the basis vector `e_a` in the (unit-valued)
-character basis and evaluating the walk on each character eigenvector.  The
-necessity direction (PST ⇒ condition) is not formalised here.
+character basis and evaluating the walk on each character eigenvector.
 
-Concrete examples: the cycle `C_n` (antipodal PST iff `n ∈ {2, 4}`, proved
-unconditionally via Niven's theorem) and the structural sufficient criterion
+Concrete examples: the cycle `C_n` (antipodal PST iff `n ∈ {2, 4}`, via Niven's
+theorem) and the structural sufficient criterion
 `abelian_hasPST_of_admitsPST` for a finite abelian group to carry a PST-bearing
 Cayley graph.
 -/
@@ -64,7 +63,7 @@ namespace StdLib
 /-- The **Cayley graph** of a finite group `G` with connection set
 `S : Finset G`, as a `WeightedGraph`.
 
-To make this a genuine `WeightedGraph` for *any* `S` (without carrying
+To make this a `WeightedGraph` for *any* `S` (without carrying
 symmetry/looplessness hypotheses into the data), we symmetrize and
 remove loops on the fly: `g, h` are adjacent (unit weight) iff `g ≠ h`
 and `g⁻¹·h ∈ S ∨ h⁻¹·g ∈ S`.  When `S` is itself symmetric and loopless
@@ -269,7 +268,7 @@ def IsIntegralCayley {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G]
 /-- **Tan–Feng–Cao PST condition** (arXiv:1712.09260, *Perfect State Transfer
 on Abelian Cayley Graphs*, Linear Algebra Appl. 563 (2019) 331–352, **Theorem
 2.4**).  For a candidate partner `a ≠ 1` of the identity in `Cay(G, S)`
-(`d := |S|`, `α_χ := ∑_{s∈S} χ(s)`), this is the *genuine* characterisation
+(`d := |S|`, `α_χ := ∑_{s∈S} χ(s)`), this is the characterisation
 that `Cay(G, S)` has PST from `1` to `a`:
 
 * **(I)** `Cay(G, S)` is integral (`α_χ ∈ ℤ` for all `χ`);
@@ -289,7 +288,7 @@ order-2 of `a` is necessary (Tan–Feng–Cao Lemma 2.2(B)) but very far from
 sufficient — it omits integrality (I) and, crucially, the `2`-adic gap
 alignment (III).  E.g. the `3`-cube–type graph `Cay((ℤ/2)³, S)` with a
 non-aligned `S` has every non-identity element of order `2` yet no PST: it
-fails (III).  The condition (III) is the genuine arithmetic content. -/
+fails (III).  The condition (III) is the arithmetic content. -/
 def TanFengCaoPSTCondition {G : Type u} [CommGroup G] [Fintype G] [DecidableEq G]
     (S : Finset G) (a : G) : Prop :=
   a ≠ 1 ∧
@@ -444,7 +443,7 @@ private lemma two_pow_succ_dvd_of_padicValInt_ge {g : ℤ} {ρ : ℕ}
     exact ⟨k, by rw [hk, pow_succ]; ring⟩
 
 /-- **Tan–Feng–Cao sufficiency (arXiv:1712.09260, Theorem 2.4, backward
-direction, unconditional).**
+direction).**
 
 If a symmetric loopless connection set `S` on a finite abelian group `G` and an
 element `a : G` satisfy `TanFengCaoPSTCondition S a`, then `Cay(G, S)` exhibits
@@ -592,7 +591,7 @@ noncomputable def cycle (n : ℕ) [NeZero n] : WeightedGraph (ZMod n) := by
       intro v
       simp }
 
-/-! ### Antipodal-cycle specialisation (unconditional) -/
+/-! ### Antipodal-cycle specialisation -/
 
 section CyclePSTProof
 
@@ -1150,7 +1149,7 @@ private theorem cycle_even_ge_six_no_pst (n m : ℕ) [NeZero n] (hn_eq : n = 2 *
 end CyclePSTProof
 
 /-- **Cycle specialisation of the integral-circulant PST classification
-(unconditional).**
+.**
 `C_n` admits perfect state transfer between the antipodal vertices `0` and `n/2`
 iff `n ∈ {2, 4}`:
 * `n = 2` and `n = 4` exhibit antipodal PST at `τ = π / 2` (`cycle_two_pst`, `cycle_four_pst`);
@@ -1196,7 +1195,7 @@ def AbelianAdmitsPST (G : Type u) [CommGroup G] [Fintype G] [DecidableEq G] : Pr
   ∃ (a : G) (S : Finset G),
     IsSymmetricConn S ∧ IsLooplessConn S ∧ TanFengCaoPSTCondition S a
 
-/-- **Sufficiency for structural PST-admissibility (unconditional).**
+/-- **Sufficiency for structural PST-admissibility .**
 Every finite abelian group satisfying `AbelianAdmitsPST G` admits a symmetric
 loopless Cayley graph with a PST partner of the identity, by
 `tanFengCao_pst_of_condition`. -/

@@ -24,7 +24,7 @@ The mixing question on Hamming graphs is fully classified:
   `τ = 2π / 9` for `q = 3`, solving `sin²(q τ / 2) = q / 4`), and prove that
   *no* uniform mixing occurs at any time `τ` when `q ≥ 5` (`sin²(q τ / 2) ≤ 1 < q / 4`).
 
-Both halves of `hamming_uniformMixing_iff_q_le_4` are proved unconditionally here.
+Both directions are proved here as `hamming_uniformMixing_iff_q_le_4`.
 -/
 
 import Mathlib.LinearAlgebra.Matrix.Hermitian
@@ -375,7 +375,7 @@ the Krawtchouk weight), where
 (The polynomial `K_1` is the linear Krawtchouk polynomial; evaluating at
 `x = k` gives `n(q - 1) − qk`.)
 
-**PROVEN** via the product-character diagonalisation above
+Proved via the product-character diagonalisation above
 (`hamChi_eigen` + `hamLambda_weightFreq`): the frequency `weightFreq n q k`
 of Hamming weight `k` is a nonzero eigenvector with eigenvalue
 the level-`k` Krawtchouk number, deposited into the real spectrum by
@@ -391,7 +391,7 @@ theorem hamming_eigenvalue (n q : ℕ) (hq : 2 ≤ q) [Fintype (Fin n → Fin q)
   exact real_mem_spectrum_of_mulVec_smul (hamChi_ne_zero n q (weightFreq n q k))
     (hamChi_eigen n q (weightFreq n q k))
 
-/-! ## Uniform mixing iff `q ≤ 4` (Ahmadi–Belk–Tamon–Wendler 2003, unconditional)
+/-! ## Uniform mixing iff `q ≤ 4` (Ahmadi–Belk–Tamon–Wendler 2003)
 
 On the single-coordinate factor `K_q` (`completeWG q`, `adj = J - I`), writing
 `P = (1/q) • J` (`P² = P`), the propagator is
@@ -644,7 +644,7 @@ theorem hamming_evolve_apply (n q : ℕ)
   subst hF; subst hD
   exact hamming_evolve_apply_aux n q τ x y
 
-/-- **Ahmadi–Belk–Tamon–Wendler (2003), positive half (unconditional).**
+/-- **Ahmadi–Belk–Tamon–Wendler (2003), positive half.**
 For `q ∈ {2, 3, 4}`, the Hamming graph `H(n, q) = K_q^□n` is uniformly mixing at
 `τ = hammingMixingTime q` (`π / 4` for `q ∈ {2, 4}`, `2π / 9` for `q = 3`). -/
 theorem hamming_uniformMixing_of_le_four
@@ -675,7 +675,7 @@ theorem hamming_uniformMixing_of_q_le_4
     IsUniformMixing (Hamming n q) (hammingMixingTime q) :=
   hamming_uniformMixing_of_le_four n q hq2 hq4
 
-/-- **Ahmadi–Belk–Tamon–Wendler (2003), negative half (unconditional).**
+/-- **Ahmadi–Belk–Tamon–Wendler (2003), negative half.**
 For `q ≥ 5` and `n ≥ 1`, `H(n, q)` does not exhibit uniform mixing at any time
 `τ ∈ ℝ`. -/
 theorem hamming_no_uniformMixing_of_q_ge_5
@@ -755,7 +755,7 @@ theorem hamming_no_uniformMixing_of_q_ge_5
   apply mul_left_cancel₀ hqr_ne
   rw [hrow, mul_one_div_cancel hqr_ne]
 
-/-- **Ahmadi–Belk–Tamon–Wendler (2003), full classification (unconditional).**
+/-- **Ahmadi–Belk–Tamon–Wendler (2003), full classification.**
 For `n ≥ 1` and `q ≥ 2`, the Hamming graph `H(n, q)` admits uniform mixing at
 some time `τ` if and only if `q ≤ 4`. -/
 theorem hamming_uniformMixing_iff_q_le_4

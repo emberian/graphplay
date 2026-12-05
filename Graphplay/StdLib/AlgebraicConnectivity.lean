@@ -133,7 +133,7 @@ noncomputable def secondSmallestLaplacianEigenvalue
 
 To connect the concrete `laplacianForm`/`normSq`/`orthToOnes` vocabulary to
 Mathlib's spectral machinery (`IsHermitian.eigenvalues₀`), we rewrite the
-Laplacian quadratic form as the genuine Hermitian form `star x ⬝ᵥ (L *ᵥ x)`, and
+Laplacian quadratic form as the Hermitian form `star x ⬝ᵥ (L *ᵥ x)`, and
 exhibit the all-ones vector as a bottom eigenvector (`L · 𝟙 = 0`).  These two
 facts are the *hinges* of the codimension-`1` Courant–Fischer argument: the form
 is what the Rayleigh quotient measures, and `𝟙` is the eigenvector we project
@@ -389,7 +389,7 @@ Laplacian of a graph with nonnegative real edge weights is positive semidefinite
 (`laplacianForm_re_nonneg`), so every Rayleigh quotient — and hence the infimum
 — is `≥ 0`.
 
-The `RealNonnegWeights` hypothesis is genuinely needed: for general
+The `RealNonnegWeights` hypothesis is needed: for general
 complex-Hermitian weights `D_{uu} = Re(row-sum)` and the Laplacian need not be
 PSD, so this fails without it. -/
 theorem algebraicConnectivity_nonneg (G : WeightedGraph V)
