@@ -202,11 +202,11 @@ private theorem mFourier_toUnitTorus {d : Type*} [Fintype d] (n : d → ℤ) (v 
       Complex.exp (Complex.I * ((∑ r : d, (n r : ℝ) * v r : ℝ) : ℂ)) := by
   rw [UnitAddTorus.mFourier, ContinuousMap.coe_mk]
   have hterm : ∀ r : d,
-      fourier (n r) (toUnitTorus v r) =
+      AddCircle.fourier (n r) (toUnitTorus v r) =
         Complex.exp (Complex.I * ((n r : ℝ) : ℂ) * ((v r : ℝ) : ℂ)) := by
     intro r
-    simp only [toUnitTorus]
-    rw [fourier_coe_apply]
+    show AddCircle.fourier (n r) ((v r / (2 * Real.pi) : ℝ) : AddCircle (1 : ℝ)) = _
+    rw [AddCircle.fourier_coe_apply]
     congr 1
     have hpi : (Real.pi : ℂ) ≠ 0 := Complex.ofReal_ne_zero.mpr Real.pi_ne_zero
     push_cast

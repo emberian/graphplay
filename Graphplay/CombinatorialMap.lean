@@ -157,7 +157,7 @@ theorem card_E_eq_two_mul_numEdges (M : CombinatorialMap V E) :
   -- cycle type consists entirely of 2-cycles; hence `Fintype.card E` is even.
   classical
   -- `σ` has no fixed points, so its support is the whole dart set.
-  have hsupp : M.σ.support = (Finset.univ : Finset E) := by
+  have hsupp : M.σ.supportFinset = (Finset.univ : Finset E) := by
     rw [Finset.eq_univ_iff_forall]
     intro e
     exact Equiv.Perm.mem_support.mpr (M.σ_no_fixed e)
@@ -184,21 +184,21 @@ theorem darts_partition_by_faces (M : CombinatorialMap V E) :
     intro a ha b hb hab
     exact Equiv.Perm.disjoint_iff_disjoint_support.mp
       (M.facePerm.cycleFactorsFinset_pairwise_disjoint ha hb hab)
-  have hbiUnion : M.faceCycles.biUnion (fun c => c.support) = M.facePerm.support := by
+  have hbiUnion : M.faceCycles.biUnion (fun c => c.support) = M.facePerm.supportFinset := by
     ext x
     simp only [Finset.mem_biUnion]
     exact (Equiv.Perm.mem_support_iff_mem_support_of_mem_cycleFactorsFinset).symm
   -- Hence the sum of support cards equals `card φ.support`.
-  have hsum : M.faceCycles.sum (fun c => c.support.card) = M.facePerm.support.card := by
+  have hsum : M.faceCycles.sum (fun c => c.support.card) = M.facePerm.supportFinset.card := by
     rw [← Finset.card_biUnion hdisj, hbiUnion]
   -- The fixed-point set is the complement of the support.
-  have hfix : M.faceFixedPoints = M.facePerm.supportᶜ := by
+  have hfix : M.faceFixedPoints = M.facePerm.supportFinsetᶜ := by
     unfold faceFixedPoints
     ext e
     simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_compl,
       Equiv.Perm.mem_support, not_not]
   rw [hsum, hfix, Finset.card_compl]
-  have hle : M.facePerm.support.card ≤ Fintype.card E := Finset.card_le_univ _
+  have hle : M.facePerm.supportFinset.card ≤ Fintype.card E := Finset.card_le_univ _
   omega
 
 /-- Each face cycle is in fact a cycle (non-trivial cyclic permutation). -/

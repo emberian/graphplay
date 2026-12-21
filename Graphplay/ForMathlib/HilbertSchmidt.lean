@@ -583,7 +583,7 @@ function whose squared `L²`-seminorm is finite is `MemLp 2`. -/
 theorem tensorKernel_memLp (g h : Lp ℂ 2 μ) :
     MemLp (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ) := by
   have htkm := tensorKernel_aestronglyMeasurable (Lp.aestronglyMeasurable g) (Lp.aestronglyMeasurable h)
-  show eLpNorm (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ) < ∞
+  rw [memLp_iff_eLpNorm_of_ne_zero two_ne_zero]
   -- compute the squared `L²` seminorm and show it is finite
   have hsq : (eLpNorm (Function.uncurry (tensorKernel (g : Ω → ℂ) (h : Ω → ℂ))) 2 (μ.prod μ)) ^ 2
       = (eLpNorm (g : Ω → ℂ) 2 μ) ^ 2 * (eLpNorm (h : Ω → ℂ) 2 μ) ^ 2 := by

@@ -286,7 +286,8 @@ theorem exists_lowRank_correction (A : Matrix (Fin n) (Fin n) ℝ)
 theorem matrix_rank_add_le (X Y : Matrix (Fin n) (Fin n) ℝ) :
     (X + Y).rank ≤ X.rank + Y.rank := by
   -- `rank` of a matrix is `finrank` of the range of its `mulVecLin`.
-  rw [Matrix.rank, Matrix.rank, Matrix.rank, Matrix.mulVecLin_add]
+  rw [← Matrix.finrank_range_mulVecLin, ← Matrix.finrank_range_mulVecLin,
+    ← Matrix.finrank_range_mulVecLin, Matrix.mulVecLin_add]
   -- `range (f + g) ≤ range f ⊔ range g`, then `finrank` is monotone and subadditive on `⊔`.
   refine le_trans (Submodule.finrank_mono (LinearMap.range_add_le _ _)) ?_
   exact Submodule.finrank_add_le_finrank_add_finrank _ _
