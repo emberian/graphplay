@@ -692,8 +692,8 @@ helper: `rank (A + B) ≤ rank A + rank B`, from `range (f+g) ≤ range f ⊔ ra
 on the associated linear maps and subadditivity of `finrank` over `⊔`. -/
 theorem matrix_rank_add_le {n : ℕ} (A B : Matrix (Fin n) (Fin n) ℝ) :
     (A + B).rank ≤ A.rank + B.rank := by
-  unfold Matrix.rank
-  rw [Matrix.mulVecLin_add]
+  rw [← Matrix.finrank_range_mulVecLin, ← Matrix.finrank_range_mulVecLin,
+    ← Matrix.finrank_range_mulVecLin, Matrix.mulVecLin_add]
   refine (Submodule.finrank_mono (LinearMap.range_add_le A.mulVecLin B.mulVecLin)).trans ?_
   exact Submodule.finrank_add_le_finrank_add_finrank
     (LinearMap.range A.mulVecLin) (LinearMap.range B.mulVecLin)

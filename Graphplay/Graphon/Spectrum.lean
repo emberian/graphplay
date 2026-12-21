@@ -666,7 +666,8 @@ private theorem coordMulFun_eLpNorm_le (f : Lp ℂ 2 iccUnitMeasure) :
 
 private theorem coordMulFun_memLp (f : Lp ℂ 2 iccUnitMeasure) :
     MemLp (fun x : ℝ => (x : ℂ) * (f : ℝ → ℂ) x) 2 iccUnitMeasure :=
-  (coordMulFun_eLpNorm_le f).trans_lt (Lp.eLpNorm_lt_top f)
+  (memLp_iff_eLpNorm_of_ne_zero two_ne_zero).mpr
+    ((coordMulFun_eLpNorm_le f).trans_lt (Lp.eLpNorm_lt_top f))
 
 /-- Underlying `ℂ`-linear map `(f ↦ (x ↦ x · f x))` on `L²([0, 1])`. -/
 noncomputable def coordMulLM : Lp ℂ 2 iccUnitMeasure →ₗ[ℂ] Lp ℂ 2 iccUnitMeasure where

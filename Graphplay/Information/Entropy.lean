@@ -1054,7 +1054,7 @@ theorem vonNeumannEntropy_le_pinch {V K : Type*} [Fintype V] [DecidableEq V]
     have hfk : flip z k = !(z k) := by simp [flip]
     have hfl : flip z l = z l := by simp [flip, hkl.symm]
     rw [hfk, hfl]
-    cases z k <;> simp [sign]
+    cases z k <;> cases z l <;> simp [sign]
   have htwirl : (∑ z : K → Bool, p.pmf z • (U z * ρ * (U z)ᴴ)) = pinch Pr ρ := by
     have hexp : ∀ z : K → Bool,
         U z * ρ * (U z)ᴴ =
